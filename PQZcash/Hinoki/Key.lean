@@ -28,7 +28,7 @@ key declares (`Relation.acceptsInstance`), and then the circuit transcript absor
 the first proof of work is checked (`Verifier.start`). `Key.startOfBytes` decodes the proof for
 the key first. `Key.statement_eq_of_start_eq` is the binding of `PQZcash/Hinoki/Verifier.lean`
 for keys: a transcript that an accepted start leaves determines the statement and the
-commitment. The stages after these two are not written.
+commitment. The stage after these two is in `PQZcash/Hinoki/Pallas.lean`.
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` runs `Key.startOfBytes` for the Recovery key on every
 recorded proof, and compares it with the run (`Capture.keyStartAgreesWith`).
 
@@ -130,8 +130,8 @@ def proofShape? (key : Key) : Option ProofShape :=
     (Beep.Policy.ofFrame? layout.grid.logWords masks.committedWords key.frame).map fun policy =>
       { rounds := key.logBits
         pallas := key.relation.pallasLayout.proofLength
-        reduction := lengths.1
-        opening := policy.openingLengths lengths.2 }
+        reduction := lengths.reduction
+        opening := policy.openingLengths lengths.openingPrefix }
 
 /-- **Decode a proof for the key** (`from_bytes`): at the shape that the key fixes. -/
 def decodeProof? (key : Key) (bytes : List UInt8) : Option Proof :=
@@ -273,7 +273,8 @@ def testRecoveryKey : Key where
 #guard testRecoveryKey.dataWords? = some 30231
 
 -- The policy is the one that the frame spells, over a message of `2 ^ 15` words.
-#guard testRecoveryKey.policy? = Beep.Policy.new? 15 (6, 8) 18 3 30231 (some (14, 10))
+#guard testRecoveryKey.policy?
+  = Beep.Policy.new? 15 6 8 18 3 30231 (some { first := 14, second := 10 })
 
 -- The shape of a proof: 22 rounds, a Pallas stream of 4,264 bytes, a BitZ reduction stream of
 -- 11,306, and an opening stream of 21,904 bytes and from 92 to 811 hashes. A recorded proof has
