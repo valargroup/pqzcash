@@ -15,11 +15,11 @@ key's policy: `messageOfLog` at the proof's root, seed and binding evaluations
 
 Proved: that the message of the bytes is the message of the proof (`messageOfBytes_eq`).
 
-Not proved here: the opening's step for an accepted `Key.verify`, with that message. Where the log
-has to be split so that each set is fixed before its challenge, and the chance of each way to go
-wrong, are the composition's. The sets of the exchange depend on the binding points, so the log
-before a challenge has to hold the two queries that sample those, and nothing makes an adversary ask
-them in that order.
+Not proved here: the opening's step for an accepted `Key.verify`, with that message. Where the
+log has to be split so that each set is fixed before its challenge, and the chance of each way
+to go wrong, are the composition's. The sets of the exchange depend on the binding points, so
+the log before a challenge has to hold the two queries that sample those, and nothing makes an
+adversary ask them in that order.
 -/
 
 namespace PQZcash.Hinoki.Beep.Join

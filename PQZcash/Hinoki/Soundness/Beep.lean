@@ -9,8 +9,9 @@ An accepted opening shows that the packed claim holds of a message that the root
 unless the prover broke the Merkle tree or a challenge fell in a small set. This file says that
 exactly. The part about the Merkle tree is proved (`PQZcash/Hinoki/Soundness/Beep/Committed.lean`,
 `opensWord_or_break`). The part about the challenges is the round-by-round soundness of the BEEP
-paper (Bloemen–Garreta, Theorem 4.6), which is not formalized: it is the named hypothesis
-`RoundByRound`, with the errors of `PQZcash/Hinoki/Soundness/Beep/Rounds.lean`.
+paper (Bloemen–Garreta, Theorem 4.6). Here it is the named hypothesis `RoundByRound`, with the
+errors of `PQZcash/Hinoki/Soundness/Beep/Rounds.lean`, and
+`PQZcash/Hinoki/Soundness/Beep/Analysis.lean` proves it for the policies of keys.
 
 ## The word, and the messages of its list
 
@@ -76,10 +77,11 @@ that the last claim holds of the final message (`holdsOf_final`). Two rounds are
 the list bound: the binding points (`PQZcash/Hinoki/Soundness/Beep/Binding.lean`) and the first
 batch (`PQZcash/Hinoki/Soundness/Beep/Batch.lean`).
 
-Not proved: `RoundByRound`, in both fields. The paper's theorem is about its Construction 4.5,
-and the opening differs from it in the three ways that
-`PQZcash/Hinoki/Soundness/Beep/Rounds.lean` lists, so `sound` also assumes that the paper's
-analysis carries over to them. Nothing here is about chance: how a challenge is read from an
+Not proved in this file: `RoundByRound`, in both fields.
+`PQZcash/Hinoki/Soundness/Beep/Analysis.lean` proves both for the policies of keys, of the
+verifier's own exchange, which differs from the paper's Construction 4.5 in the three ways that
+`PQZcash/Hinoki/Soundness/Beep/Rounds.lean` lists. Nothing here is about chance:
+how a challenge is read from an
 oracle's answer, what a proof of work costs, and how the positions of the queries are sampled
 belong to the composition of the stages.
 -/
@@ -406,17 +408,18 @@ structure Opened (p : Policy) (claim : PackedClaim) (extended bindingPoints : Li
   /-- The rows that the second level opened are rows of the second word. -/
   second_rows : OpensWord second m.opening
 
-/-- **The round-by-round soundness of the opening, as a hypothesis**: what this formalization
-takes from the BEEP paper (Bloemen–Garreta, [BEEP: IOPPs from List Decoding with Better
-Elimination of Pretenders](https://eprint.iacr.org/2026/2930)) without proof, for a policy.
+/-- **The round-by-round soundness of the opening, as a hypothesis** of this file's lemmas, for a
+policy: the statement of the BEEP paper (Bloemen–Garreta, [BEEP: IOPPs from List Decoding with
+Better Elimination of Pretenders](https://eprint.iacr.org/2026/2930)) for the verifier's
+exchange. `Beep.Analysis.roundByRound_of_policy?` proves it for the policy of a key.
 
 The paper's Theorem 4.6 says that its Construction 4.5 is round-by-round sound, with an error
 for each round: a prover whose word has no message near it that satisfies the claim gets to an
 accepted transcript only through a challenge that is in a set, fixed before the challenge is
 sampled, of no more than the round's error of all challenges. `sound` is that, for the
 verifier's own exchange and with the errors of `Round.setSize`. Where the exchange is not the
-paper's construction (`PQZcash/Hinoki/Soundness/Beep/Rounds.lean`), it assumes that the
-analysis carries over.
+paper's construction (`PQZcash/Hinoki/Soundness/Beep/Rounds.lean`), the statement is of the
+exchange.
 
 The list bounds that the theorem takes are not assumed: they are proved in
 `PQZcash/Hinoki/Soundness/Johnson.lean`, for the thresholds that the errors are computed

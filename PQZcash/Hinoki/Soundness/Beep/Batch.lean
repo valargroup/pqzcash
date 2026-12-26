@@ -34,10 +34,9 @@ batch is in its set. `candidate_of_firstClaim` is the same with the verifier's `
 Proved: the count, for any list with a bound, and the first batch of the opening in the common
 form, for the list of the committed word.
 
-Not proved: the batches of the folds and the batch between the levels, whose lists are those of
-words that the exchange has folded. `RoundByRound.sound` still takes the whole exchange from the
-paper, the first batch included: the hypothesis is not restated from the claim after the first
-batch on, which is what `candidate_of_firstBatch` would be put in front of.
+Not proved in this file: the batches of the folds and the batch between the levels, whose lists
+are those of words that the exchange has folded. `PQZcash/Hinoki/Soundness/Beep/Analysis.lean`
+proves them, with the whole of `RoundByRound.sound`.
 -/
 
 namespace PQZcash.Hinoki.Beep

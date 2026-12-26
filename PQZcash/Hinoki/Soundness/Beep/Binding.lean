@@ -28,7 +28,8 @@ Proved: the bound, for a key's policy, from the list bound of
 `PQZcash/Hinoki/Soundness/Johnson.lean` and the zero evader's error.
 `RoundByRound.encard_bindingSet_le` is the bound under the hypothesis.
 
-Not proved: the zero evader's error, which is the field `evader` of the hypothesis. Nothing here
+Not proved in this file: the zero evader's error, which is the field `evader` of the hypothesis.
+`PQZcash/Hinoki/Soundness/Beep/Analysis/Evader.lean` proves it. Nothing here
 is about chance. That the two points are sampled after the word is fixed, and how likely a pair
 in the set is, belong to the composition of the stages.
 -/

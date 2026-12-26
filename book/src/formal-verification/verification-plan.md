@@ -185,8 +185,9 @@ of that order, or concurrently, where it makes sense.
   between the levels are each proved to keep the claim the sum of the prover's message with the
   verifier's weights, if the prover's messages are an honest prover's. These are not put
   together, so no theorem says that an honest prover is accepted. That a prover who is accepted
-  holds a message with the claimed sum is the analysis of BEEP, which is a named hypothesis
-  (`Beep.RoundByRound`) of the soundness lemma below, and no chance is bounded.
+  holds a message with the claimed sum or was lucky with a challenge, is the analysis of BEEP, which
+  is proved round by round in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`),
+  and no chance is bounded.
   An accepted verifier is proved to have got to the opening, and to have opened there the claim
   that its ring switch computed: a claim of the proof's own root, with a weight for each data
   word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of the
@@ -348,35 +349,43 @@ of that order, or concurrently, where it makes sense.
     rows that the same row of the other half chooses; and the kernel computes that the matrix ends
     as the identity, with no compiled code. So the hypothesis of the sixth stage's lemmas, that the
     basis is dual, is proved.
-  - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
+  - [x] the [BEEP](https://opencryptology.org/2026/2930) opening.
 
-    **A first version is written** (`PQZcash/Hinoki/Soundness/Beep.lean`), with the round errors of
-    the paper's Theorem 4.6 as a named hypothesis. The Merkle part is proved. The queries that a
-    prover has made when it fixes a root say which row the root commits to at each position
-    (`Beep.committedRow`). If the Merkle check then accepts another row, the run has a collision of
-    rows or of inner nodes, or a later query whose answer is a digest that was fixed by then
-    (`Beep.breakOfOpening`). The chance of that with random oracles is not bounded here. The
-    committed rows are a word of each level (`Beep.committedWord`).
+    **The lemma of the opening** (`PQZcash/Hinoki/Soundness/Beep.lean`) has two parts, and both are
+    proved. The Merkle part: the queries that a prover has made when it fixes a root say which row
+    the root commits to at each position (`Beep.committedRow`). If the Merkle check then accepts
+    another row, the run has a collision of rows or of inner nodes, or a later query whose answer is
+    a digest that was fixed by then (`Beep.breakOfOpening`). The chance of that with random oracles
+    is left to the composition. The committed rows are a word of each level (`Beep.committedWord`).
 
-    The round-by-round soundness of the paper's Theorem 4.6 is the named hypothesis
-    `Beep.RoundByRound`, stated of the verifier's own exchange. For the word that the first root
-    commits to, an accepted exchange has a message of the word's list with the proof's binding
-    evaluations at the binding points, of which the packed claim holds, or a challenge is in a set
-    that is fixed before the challenge and has no more elements than its round's error allows. The
-    list is that of the Johnson threshold, with the bound that is proved. Outside the set of the
-    binding points there is one such message (`Beep.committed`): it is fixed by the word, the
-    binding points and the binding evaluations, before the circuit's challenges. The errors are
-    computed from the policy's numbers (`Beep.Round.setSize`, `Beep.Round.space`,
-    `Beep.Round.work`), and the kernel checks at two test policies that every round's is
-    `2 ^ work / 2 ^ 128` at most. Two rounds are proved: the binding points, with the zero evader's
-    error, a field of the hypothesis (`Beep.encard_bindingSet_le`), and the first batch, for any
-    bounded list (`Beep.encard_batchSet_le`).
+    The round-by-round soundness of the paper's Theorem 4.6 is `Beep.RoundByRound`, stated of the
+    verifier's own exchange, and it is proved for every policy of a key
+    (`PQZcash/Hinoki/Soundness/Beep/Analysis.lean`, `Beep.Analysis.roundByRound_of_policy?`). For
+    the word that the first root commits to, an accepted exchange has a message of the word's list
+    with the proof's binding evaluations at the binding points, of which the packed claim holds, or
+    a challenge is in a set that is fixed before the challenge and has no more elements than its
+    round's error allows (`Beep.Round.setSize`). The sets are defined (`Beep.Analysis.sets`): for a
+    batch, the challenges with which a message of the list has the batched claim and not each claim;
+    for a fold's challenge, those of the sumcheck and those with a pretender; for a fold's points,
+    those that leave too many challenges with a pretender; for the points that bind the second
+    message, those that do not tell two messages of its list apart; and for a level's queries, the
+    positions at which a message that is not near the folded word agrees with it. Outside the set of
+    the binding points there is one message of the first list with the binding evaluations
+    (`Beep.committed`): it is fixed by the word, the binding points and the binding evaluations,
+    before the circuit's challenges.
 
-    The hypothesis is not proved. The opening is not the paper's construction in three places, which
-    the hypothesis covers: it starts with a switch of codes that has no queries, it samples distinct
-    positions, and its second level ends with the final message in the clear. The paper's conditions
-    on the threshold are not proved of the policy's numbers. No chance of a challenge is bounded. An
-    accepted verifier is joined to the hypothesis in the composition's item, below.
+    The analysis takes list decodability and nothing else of the code, so nothing of
+    [kz99/rs-ld-mca](https://github.com/kz99/rs-ld-mca) is needed. The list bounds are the Johnson
+    bound, which is proved, and the paper's Theorem 3.4, which stands in for correlated agreement,
+    is proved for any linear encoder (`PQZcash/Coding/Pretenders.lean`,
+    `Coding.card_mul_le_of_pretenders`): once the prover has fixed the evaluations of the two halves
+    of its message at a sampled point, few challenges are left at which a codeword near the folded
+    word has those evaluations without the two halves being near codewords. The three places where
+    the opening is not the paper's construction do not break the argument: the first switch of codes
+    has no queries, the positions are distinct, and the second level ends with the final message in
+    the clear. No chance of a challenge is bounded here: the sets are sets of challenges and their
+    sizes are counts. That a challenge is read from an oracle's answer with the chance that the
+    count gives, and the proofs of work, belong to the composition.
 - [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
   The composition's formula and its game are stated (`PQZcash/Hinoki/Soundness/Composition.lean`).
   `Composition.epsilon` is a rational formula in the budget, the sizes of the sets and the bits of
@@ -420,11 +429,11 @@ of that order, or concurrently, where it makes sense.
   later query has an answer among the digests that were fixed (`Beep.Join.packedHolds_or_wrong`).
   The message is the data words of the committed message, each a committed word with its pads taken
   off (`Beep.Join.dataOf`), and it is a function of the key, the log of the run and the bytes of the
-  proof (`Beep.Join.messageOfBytes`). The round-by-round soundness of the opening is still the
-  hypothesis `Beep.RoundByRound`. The sets of the exchange depend on the binding points, which the
-  opening's transcript does not absorb, so they are fixed before their challenges only if the two
-  queries of the binding points come first. Nothing is proved here of an adversary that asks them
-  later.
+  proof (`Beep.Join.messageOfBytes`). The round-by-round soundness of the opening, which this takes
+  as a hypothesis, is proved (`Beep.Analysis.roundByRound_of_policy?`). The sets of the exchange
+  depend on the binding points, which the opening's transcript does not absorb, so they are fixed
+  before their challenges only if the two queries of the binding points come first. Nothing is
+  proved here of an adversary that asks them later.
   With the three joins, the chain from an accepted opening back to the claim of the masked Pallas
   reduction exists step by step. It is not one theorem: the third stage is not proved as a whole,
   the challenges are not tied to the queries of a run, and the proof of work of the circuit proof

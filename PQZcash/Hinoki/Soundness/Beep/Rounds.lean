@@ -77,8 +77,8 @@ Definitions, and one check. The definitions say what the hypothesis of
 `PQZcash/Hinoki/Soundness/Beep.lean` bounds, and they evaluate: `§ The errors at a policy` has
 the kernel check, at the two policies of the Rust's tests, that every round has an error of
 `2 ^ work / 2 ^ 128` at most, with the bits of work that the policy asks for in front of it.
-That the opening has these errors is not proved, and neither is anything about the chance of a
-challenge, which belongs to the composition of the stages.
+That the opening has these errors is proved in `PQZcash/Hinoki/Soundness/Beep/Analysis.lean`.
+Nothing here is about the chance of a challenge, which belongs to the composition of the stages.
 -/
 
 namespace PQZcash.Hinoki.Beep

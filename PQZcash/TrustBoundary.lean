@@ -1,5 +1,6 @@
 import CompElliptic.Fields.Pasta
 import PQZcash.Coding.Johnson
+import PQZcash.Coding.Pretenders
 import PQZcash.Coding.ReedSolomon
 import PQZcash.Fields.Binary128
 import PQZcash.Fields.Binary128.Generator
@@ -35,6 +36,14 @@ import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
 import PQZcash.Hinoki.Soundness.Beep
+import PQZcash.Hinoki.Soundness.Beep.Analysis
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+import PQZcash.Hinoki.Soundness.Beep.Analysis.States
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
 import PQZcash.Hinoki.Soundness.Beep.Batch
 import PQZcash.Hinoki.Soundness.Beep.Binding
 import PQZcash.Hinoki.Soundness.Beep.Committed
@@ -1637,8 +1646,9 @@ assert_computable PQZcash.Hinoki.Beep.breakOfOpening +choice
 -- The challenges of the opening, in the order of `Beep.exchange`, each with the round of the BEEP
 -- paper that it is and its error from the numbers of the policy
 -- (`PQZcash/Hinoki/Soundness/Beep/Rounds.lean`). The errors are rational numbers that evaluate:
--- the kernel checks them at the two policies of the Rust's tests. That the opening has these
--- errors is not proved.
+-- the kernel checks them at the two policies of the Rust's tests. That the opening has these errors
+-- is `Beep.RoundByRound`, which `Beep.Analysis.roundByRound_of_policy?` proves for the policy of a
+-- key.
 assert_computable PQZcash.Hinoki.Beep.rounds
 assert_computable PQZcash.Hinoki.Beep.Round.space
 assert_computable PQZcash.Hinoki.Beep.Round.setSize
@@ -1650,7 +1660,8 @@ assert_computable PQZcash.Hinoki.Beep.totalError +choice
 -- `RoundByRound` (`PQZcash/Hinoki/Soundness/Beep.lean`). An accepted Merkle check opens rows of
 -- the word that the root commits to, or there is a break. Outside the set of the binding points,
 -- one message at most of the word's list has the binding evaluations. In an accepted exchange the
--- last claim holds of the final message. The hypothesis is not proved.
+-- last claim holds of the final message. The hypothesis is proved for the policy of a key
+-- (`Beep.Analysis.roundByRound_of_policy?`).
 assert_computable PQZcash.Hinoki.Beep.committedWord +choice
 assert_axioms PQZcash.Hinoki.Beep.length_committedWord
 assert_axioms PQZcash.Hinoki.Beep.opensWord_committedWord
@@ -1935,8 +1946,8 @@ assert_axioms PQZcash.Hinoki.Beep.Join.packedHolds_iff_holdsOf
 -- The opening, for an accepted stage (`PQZcash/Hinoki/Soundness/Join/Opening.lean`). The packed
 -- claim of the stage holds of the message that the claim's root commits to, or the run went wrong
 -- in a named way: the binding points or a challenge of the exchange is in its set, or the Merkle
--- extraction is broken at a level. `Beep.RoundByRound` of the key's policy is a hypothesis, and is
--- not proved.
+-- extraction is broken at a level. `Beep.RoundByRound` of the key's policy is a hypothesis there,
+-- and `Beep.Analysis.roundByRound_of_policy?` proves it.
 assert_axioms PQZcash.Hinoki.Beep.Join.exchange_claimOf
 assert_axioms PQZcash.Hinoki.Beep.Join.opened_claimOf
 assert_axioms PQZcash.Hinoki.Beep.Join.setsOf_bounded
@@ -2077,3 +2088,176 @@ assert_axioms PQZcash.Hinoki.RingSwitch.Dual.element_two_pow
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.pow_128
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_pow
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul
+
+/-! ## The rounds of the BEEP opening (`PQZcash/Hinoki/Soundness/Beep/Analysis/`) -/
+
+-- The zero evaders (`PQZcash/Hinoki/Soundness/Beep/Analysis/Evader.lean`). The weights that the
+-- verifier computes for a sampled point are the values there of polynomials whose degrees are
+-- their indices, so a message that is not zero has the evaluation zero at `2 ^ log - 1` points
+-- at most. `evader_of_basis` is the field `evader` of `Beep.RoundByRound`.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_roots_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_of_polynomials
+assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_weights
+assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_flatMap_scaled
+assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_powersFrom
+assert_axioms PQZcash.Hinoki.Beep.Analysis.iterate_square
+assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_interleavedWeights
+assert_axioms PQZcash.Hinoki.Beep.Analysis.evader_of_basis
+assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_samples_le
+
+-- The code of a level through its folds (`PQZcash/Hinoki/Soundness/Beep/Analysis/Encoder.lean`).
+-- The encoder of a message in rows of any number of lanes gives words of the level's code,
+-- the list of a word has the level's list bound for every number of lanes, two messages whose
+-- codewords agree at the threshold are the same, and the codeword of a folded message is the
+-- fold of the codeword.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.le_agreement_iff
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.rank_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.overlap_lt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.rank_lt_agreement
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_apply
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_interpolate
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_mem
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_zero
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.lane_injective
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_eq_dot
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.encFn_mem
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.enc_injOn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_list_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.eq_of_agree
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.getD_bindLow
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.enc_bindLow
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.map_getD_range
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.enc_one_eq_dot
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.getD_codeword
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Near.le_agreement
+
+-- A fold, round by round (`PQZcash/Hinoki/Soundness/Beep/Analysis/Fold.lean`). If the state
+-- after a fold is alive, the state before it is, or the fold's points, its challenge or its
+-- batch is in a set that is fixed before it. The sets of the challenge and of the batch are
+-- bounded here. The set of the points is not: its bound is the count of the paper's
+-- Theorem 3.4.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_biUnion_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.claim_eq_batch
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.mid_of_alive
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.encard_sumcheck_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_sumcheckSet_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.lift
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.alive_of_mid
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_challengeSet_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.fold_step
+
+-- The switch between the levels (`PQZcash/Hinoki/Soundness/Beep/Analysis/Switch.lean`): the
+-- points that bind the next message, the queries, and the batch between the levels, each with
+-- its set and the set's bound.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_collisions_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.subsingleton_of_notMem_pinSet
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_pinSet_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.card_agreeing_lt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.card_farSet_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.queries_step
+assert_axioms PQZcash.Hinoki.Beep.Analysis.foldLanes_eq_fold
+assert_axioms PQZcash.Hinoki.Beep.Analysis.dot_eqTable
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.dot_append_right
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.join_step
+
+-- Few challenges have a pretender (`PQZcash/Coding/Pretenders.lean`): the count of the BEEP
+-- paper's Theorem 3.4, for a linear encoder with a list bound and a zero evader. It takes no
+-- correlated agreement of the code.
+assert_axioms PQZcash.Coding.encard_pretenders_line_le
+assert_axioms PQZcash.Coding.exists_line_of_ne
+assert_axioms PQZcash.Coding.map_defect_eq_zero
+assert_axioms PQZcash.Coding.defect_mem
+assert_axioms PQZcash.Coding.card_mul_le_of_pretenders
+
+-- The points of a fold (`PQZcash/Hinoki/Soundness/Beep/Analysis/Deep.lean`). The count of
+-- `PQZcash/Coding/Pretenders.lean`, for the level's encoder on sequences and the sums with the
+-- rows of the sampled points, bounds the set of a fold's points by the paper's first error of
+-- a fold. No correlated agreement of the code is assumed.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.length_ofFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.toFn_mem
+assert_axioms PQZcash.Hinoki.Beep.Analysis.toFn_ofFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.samples_toFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_samples_eq_zero_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_add
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_smul
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.line_lanes
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.correlated_of_halves
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pretender_toFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_pretenders_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.length_bindLow_div
+assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_bindLow_of_lt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.deepSet_subset
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_pointsSet_le
+
+-- The folds of a level, one after another
+-- (`PQZcash/Hinoki/Soundness/Beep/Analysis/States.lean`): the state in front of each fold, the
+-- sets of its three challenges as functions of that state, their bounds, and the lemma of the
+-- level: a state that is alive after the folds was alive before them, or a challenge of a fold
+-- is in its set.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.deepWeights_eq
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.length_deepRow
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.zeroEvader_deepRow
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lanesAt_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.logAt_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.two_mul_widthAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.rank_mul_widthAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.two_mul_logAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.stateAt_congr
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.stateAt_concat
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.foldsWeights_concat
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.weights_stateAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.claim_stateAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.word_stateAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.length_weights_stateAt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_foldPoints_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_foldChallenge_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_foldBatch_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.alive_step
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.alive_of_stateAt
+
+-- How many challenges an accepted exchange sampled
+-- (`PQZcash/Hinoki/Soundness/Beep/Analysis/Exchange.lean`).
+assert_axioms PQZcash.Hinoki.Beep.Analysis.length_of_points
+assert_axioms PQZcash.Hinoki.Beep.Analysis.shape_of_fold
+assert_axioms PQZcash.Hinoki.Beep.Analysis.shape_of_folds
+assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_foldSamples
+assert_axioms PQZcash.Hinoki.Beep.Analysis.shape_of_exchange
+
+-- The round-by-round soundness of the opening (`PQZcash/Hinoki/Soundness/Beep/Analysis.lean`).
+-- The sets of the challenges of the verifier's exchange are functions of what is fixed when
+-- each challenge is sampled, and have the sizes of `Round.setSize`. An accepted exchange has
+-- the packed claim hold of a candidate, or a challenge in its set. So `Beep.RoundByRound`
+-- holds of every policy of a key: it is no longer a hypothesis. Nothing here is a
+-- probability.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.valid
+assert_axioms PQZcash.Hinoki.Beep.Analysis.ranges_of_ofFrame?
+assert_axioms PQZcash.Hinoki.Beep.Analysis.interleavedOf_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_partSet_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.getElem?_foldsBefore_of_lt
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.getD_foldsBefore
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.length_foldsBefore
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.mem_partSet
+assert_axioms PQZcash.Hinoki.Beep.Analysis.partSize_eq
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.second_words
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.first_words
+assert_axioms PQZcash.Hinoki.Beep.Analysis.secondLog_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.encard_listOf_le
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.sets_bounded
+assert_axioms PQZcash.Hinoki.Beep.Analysis.length_addPositions
+assert_axioms PQZcash.Hinoki.Beep.Analysis.length_joinWeights
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.length_firstStart
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.length_firstEnd
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.length_secondStart
+assert_axioms PQZcash.Hinoki.Beep.Analysis.weights_secondEnd
+assert_axioms PQZcash.Hinoki.Beep.Analysis.claim_secondEnd
+assert_axioms PQZcash.Hinoki.Beep.Analysis.word_firstEnd
+assert_axioms PQZcash.Hinoki.Beep.Analysis.word_secondEnd
+assert_axioms PQZcash.Hinoki.Beep.Analysis.elements_fold
+assert_axioms PQZcash.Hinoki.Beep.Analysis.fold_mem_rounds
+assert_axioms PQZcash.Hinoki.Beep.Analysis.hit_of_mem
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.hit_of_fold
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.start_alive_or_hit
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.holds_or_hit
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.roundByRound
+assert_axioms PQZcash.Hinoki.Beep.Analysis.roundByRound_of_ofFrame?
+assert_axioms PQZcash.Hinoki.Beep.Analysis.roundByRound_of_policy?
