@@ -140,6 +140,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 import PQZcash.Hinoki.Soundness.Composition.Verifier.States
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
 import PQZcash.Hinoki.Soundness.Composition.Work
 import PQZcash.Hinoki.Soundness.Johnson
 import PQZcash.Hinoki.Soundness.Join.Bitz
@@ -3650,3 +3651,17 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.secondRootAt
 -- tie for the positions of the queries of the two levels, which are sampled until enough are
 -- distinct, and it is not proved.
 assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf
+
+/-! ## Composition: the verifier, with the ties of the five stages -/
+
+-- The verifier's theorem with the ties that are built in the place of its hypotheses about
+-- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): the third, the fourth and
+-- the fifth stage whole, the sixth from the order of its queries after the fifth's and the
+-- reading and the tie of the weights of the bound bits, and the opening from the tie of the
+-- positions of its queries. Those, the test of primality, the conditions on the key and the
+-- bound on the queries are its hypotheses. The fifth stage and the opening add one event of
+-- two queries each to the eight of `pairs`.
+assert_axioms PQZcash.Hinoki.Composition.length_extra_bitzStageTies
+assert_axioms PQZcash.Hinoki.Composition.length_extra_sixthTies
+assert_axioms PQZcash.Hinoki.Composition.length_extra_openingTiesOf
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_prob_le

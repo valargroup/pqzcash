@@ -503,6 +503,15 @@ of that order, or concurrently, where it makes sense.
   thing: a class and a tie for the positions of the queries of the two levels
   (`Composition.Opening.UntiedTies`), which are sampled until enough are distinct, a number of
   samples that no class of the composition covers.
+  The ties that are built are put into the verifier's theorem
+  (`Composition.verify_soundness_tied_prob_le`,
+  `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`), so that its hypotheses are what is not
+  proved. Of the challenges: that the queries of the BitZ reduction are in the log before those of
+  the sixth stage's transcript, the reading and the tie of the weights of the bound bits, and the
+  tie of the positions of the opening's queries. Of the key and the game: three computations on the
+  key, that the test of primality takes only primes, and the bound on the queries. The formula has
+  ten events of two queries, and those that the hypotheses about the sixth stage name. The box stays
+  open for the three hypotheses about the challenges.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge
