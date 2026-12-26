@@ -159,9 +159,10 @@ of that order, or concurrently, where it makes sense.
   sumcheck are put together in the soundness lemma of the sumcheck, below: the claim of the binary
   circuit holds of a committed message only if the gates do, or a challenge is in a small set, and a
   pass gives the weights that the gates give the bits. That the packed claim holds only if the
-  batched one does is not proved, and no chance is bounded. The dual basis of the trace is checked
-  when its file is built, and not proved to be one. A key without a binary circuit, and a circuit
-  that is not placed apart from the arithmetic witness, are tested on small cases only.
+  batched one does is proved in the soundness lemma of the ring switch, below, for a dual basis that
+  is dual, and no chance is bounded. The dual basis of the trace is checked when its file is built,
+  and not proved to be one. A key without a binary circuit, and a circuit that is not placed apart
+  from the arithmetic witness, are tested on small cases only.
   `Key.beepOpening` is the seventh and last stage, the BEEP opening. It takes the packed claim and
   the bytes of the opening stream that the ring switch leaves, so `Key.beepOfBytes` is the verifier
   through it, which is the whole verifier, and `Key.verify` is its decision: one function of a key,
@@ -313,7 +314,19 @@ of that order, or concurrently, where it makes sense.
     them and is to be discharged where the stages are joined. That the challenges are sampled in the
     order that the sets need, and the chance that one of them is in its set, are for the
     composition.
-  - [ ] ring switching and trace packing;
+  - [ ] ring switching and trace packing.
+    The ring switch and the trace packing are proved sound on what the sixth stage read
+    (`PQZcash/Hinoki/Soundness/RingSwitch.lean`), for a fixed committed message: if the packed claim
+    holds of the message, then the claim of the BitZ reduction holds of the bits and the masks of
+    the message, and the claim of the binary circuit if the key has one, or a challenge is in a set
+    that is fixed before it is sampled (`RingSwitch.Packing.claim_of_packed`, `claims_of_batch`).
+    There is a set of one element at most for the scalar that batches the two claims, one of two at
+    most for each round of the opening's sumcheck, one of one at most for each of the 128 batch
+    weights of the trace packing, and one of one at most for its last scalar. The chances are not
+    added up, and no statement is a probability.
+    The trace packing is proved for a basis that is dual to `1, X, …, X ^ 127` under the trace
+    (`IsDual`). That the basis which the verifier computes is dual is tested when the file is built,
+    and is not proved: it is a named hypothesis of the lemma.
   - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
 
     **The formalization of BEEP's analysis is nontrivial.** Its pen-and-paper analysis dates

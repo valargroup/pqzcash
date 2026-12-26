@@ -72,6 +72,12 @@ import PQZcash.Hinoki.Soundness.ProductTree.Replay
 import PQZcash.Hinoki.Soundness.ProductTree.Root
 import PQZcash.Hinoki.Soundness.ProductTree.Round
 import PQZcash.Hinoki.Soundness.ProductTree.Weights
+import PQZcash.Hinoki.Soundness.RingSwitch
+import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+import PQZcash.Hinoki.Soundness.RingSwitch.Table
 import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
@@ -1404,3 +1410,58 @@ assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_of_bitzReductionWithin
 -- clear.
 assert_axioms PQZcash.Hinoki.Bitz.ProductTree.holds_of_sum
 assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_of_gridSum
+
+/-! ## The soundness of the ring switch (`PQZcash/Hinoki/Soundness/RingSwitch/`) -/
+
+-- The second part of the sixth stage, for a fixed committed message and a dual basis that is dual
+-- (`IsDual`, a hypothesis). If the packed claim holds of the message, then the claim that went into
+-- the opening's sumcheck holds of the bits and the masks of the message, or a challenge of that
+-- sumcheck or of the trace packing is in its set, for a setup that fits. What the stage takes from
+-- a key fits.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claim_of_packed
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.fits_of_ringSwitchSetup?
+
+-- The batch of the claim of the BitZ reduction with the claim of the binary circuit, for a
+-- fixed committed message: if the batched claim holds of the message, then both claims hold, or
+-- the scalar of the batch is in a set of one element at most, which the two claims and the
+-- message fix. The weights and the gap of the batched claim are those of the first claim plus
+-- the scalar times those of the second.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claims_of_batch
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.card_batchSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claimGap_batch
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.valueAt_batch
+
+-- The opening's sumcheck, for a fixed committed message: if what the rounds end with holds of
+-- the message, then the claim that went into them holds, or the challenge of a round is in its
+-- set, which has two elements at most (`Gates.card_roundSet_le`). The value of a claim's weights
+-- where the rounds end is that of the table of the bits' weights, for every claim of the stage.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claim_of_terminal
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claim_of_claimAfter
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.wsum_sumcheckWeights
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.isTable_of_binary_none
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.isTable_batch
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.isTable_binaryClaim
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.valueAt_eqTable
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claimHolds_ofArithmetic_iff
+
+-- The trace packing, for a fixed committed message and a basis that is dual under the trace
+-- (`IsDual`, a hypothesis: that the verifier's basis is dual is not proved). If the packed claim
+-- holds of the message, then what the opening's sumcheck ended with holds of its bits and
+-- masks, or one of the 128 batch weights or the last scalar is in its set. Each set has one
+-- element at most. The packed claim holds exactly if its gap is zero.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.terminal_of_packed
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.card_weightSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.card_scalarSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.packedHolds_iff_gap
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.trace_laneGap
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.beepDot_eq_wsum
+
+-- The bits of a word: a word is the sum of the basis elements at its set bits, the trace of a
+-- word times an element of a dual basis is a bit of the word, and the verifier's map of 128
+-- coefficients takes a word to the sum of the coefficients at its set bits.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.eq_sum_bits
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.trace_dual_mul
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.at_new
+
+-- Sums with the weights of an array: the verifier's sum of products is one.
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.dot_eq_wsum

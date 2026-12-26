@@ -80,11 +80,13 @@ is what is left of the opening stream, which is BEEP's.
   values of trace zero. Its packed claim has a weight for each word of the witness and its
   masks, the number that the key's layouts give (`Key.dataWords?_of_ringSwitchUsing`).
 
-These are not put together. That the claim of the binary circuit holds only if the gates do is
-not proved, nor that the batched claim holds only if both claims do, nor that the packed claim
-holds only if the batched one does. Nothing is proved of the trace packing but the test of the
-traces. And no chance is bounded: not that of a challenge that hides an error, nor that of a
-sacrificed triple that hides one.
+These are put together in other files, each up to a challenge in a small set. That the claim
+of the binary circuit holds only if the gates do is proved in
+`PQZcash/Hinoki/Soundness/BinaryGates.lean`. That the batched claim holds only if both claims do is
+proved in `PQZcash/Hinoki/Soundness/RingSwitch/Batch.lean`, and that the packed claim holds only if
+the batched one does, with the trace packing, in `PQZcash/Hinoki/Soundness/RingSwitch.lean`. No
+chance is bounded: not that of a challenge that hides an error, nor that of a sacrificed triple that
+hides one.
 
 ## What is checked
 
