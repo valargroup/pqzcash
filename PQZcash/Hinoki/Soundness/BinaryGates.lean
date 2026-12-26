@@ -50,9 +50,10 @@ errors of the gates, which the point separates.
 ## What is proved and what is not
 
 `gates_of_binaryClaim` is about the stage's own `binaryClaim`, with the product of the field
-and the constant that a pass of the verifier gives. That the claim of an accepted first part of
-the stage is that one is not proved here. The circuit of a key is one that `Circuit.read?`
-returned, and so well formed (`wellFormed_of_ringSwitchSetup?`).
+and the constant that a pass of the verifier gives. That the claim of an accepted first part of the
+stage is that one is not proved here: `RingSwitch.Join.claims_of_reduces` has the lemma for an
+accepted first part (`PQZcash/Hinoki/Soundness/Join/RingSwitch/Binary.lean`). The circuit of a key
+is one that `Circuit.read?` returned, and so well formed (`wellFormed_of_ringSwitchSetup?`).
 
 That the challenges are sampled in this order, each after what its set depends on, is not
 proved here, nor that the weights of the bound bits, which an oracle expands from a seed, are

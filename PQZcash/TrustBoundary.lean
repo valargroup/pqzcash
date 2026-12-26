@@ -67,6 +67,10 @@ import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
 import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
 import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
 import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
+import PQZcash.Hinoki.Soundness.Join.RingSwitch
+import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
+import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
+import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
@@ -1844,3 +1848,47 @@ assert_axioms PQZcash.Hinoki.Bitz.Join.holds_iff_pallasHolds
 -- elements. `Bitz.TakesOnlyPrimes` and `Bridge.SlotsCounted` are hypotheses.
 assert_axioms PQZcash.Hinoki.Bitz.Join.bitSumcheckClaim_or_mem
 assert_axioms PQZcash.Hinoki.Bitz.Join.pallasClaim_or_mem
+
+/-! ## The join of the ring switch to the stages before it (`Hinoki/Soundness/Join/RingSwitch/`) -/
+
+-- The sixth stage, from the packed claim back, for a dual basis that is dual (`IsDual`, a
+-- hypothesis). If the stage accepts for a key, it ran its steps, each from a state of the
+-- exchange that is named. And for every committed message of which the packed claim holds, the
+-- claim of the BitZ reduction holds of the bits and the masks of the message, as the sum over
+-- the witness grid that the product tree takes, and the gates and the bindings of the key's
+-- binary circuit hold of the bits, or a challenge of the stage is in its set: of the sumcheck
+-- over the products, of the batch, of the opening's sumcheck, or of the trace packing. The
+-- chance of a challenge in its set is not bounded here, and that a run of the whole verifier
+-- gives the run of the stage is not proved here.
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.bitz_of_packed
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.claims_of_ran
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.ran_of_run
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.Ran.binaryRan
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.isTable_of_reduces
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.gridSum_of_bitzHolds
+
+-- The first part of the sixth stage, with the binary circuit behind it, for fixed committed
+-- bits and masks. An accepted part ran its steps, each from a state of the exchange that is
+-- named: the sumcheck over the products, the weights of the bound bits and the scalar of the
+-- batch. If the batched claim holds, then the claim of the BitZ reduction holds and the gates
+-- and the bindings of the binary circuit hold of the bits, or the scalar of the batch is in its
+-- set, or a challenge of the sumcheck over the products is in one of its six sets.
+assert_computable PQZcash.Hinoki.RingSwitch.Join.bindingStep
+assert_computable PQZcash.Hinoki.RingSwitch.Join.BinarySteps.claim
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.claims_of_reduces
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.reduces_of_reduce
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.of_bindingStep
+
+-- The claim of the BitZ reduction, of a committed message: the sum over every bit of the witness
+-- grid that `ProductTree.products_of_gridSum` takes as its third hypothesis (`BitzHolds`). It is
+-- the claim that the ring switch takes, for what the sixth stage takes from a key.
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.bitzHolds_iff_claimHolds
+
+-- The bits of the witness in a committed message, read as Booleans. The bit that the ring
+-- switch reads as an element of the field is 1 or 0 with the Boolean, and both are zero past
+-- the words of the witness: the first two hypotheses of `ProductTree.products_of_gridSum`. What
+-- the sixth stage takes from a key has the grid and the witness words of the key's layout.
+assert_computable PQZcash.Hinoki.RingSwitch.Join.bitOf
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.bitsOf_eq_ite
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.bitsOf_eq_zero
+assert_axioms PQZcash.Hinoki.RingSwitch.Join.setup_of_bitz?

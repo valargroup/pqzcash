@@ -384,6 +384,16 @@ of that order, or concurrently, where it makes sense.
   the bit sumcheck or one of the 25 mixes is in its set (`pallasClaim_or_mem`). The sets are those
   of the stages' lemmas, of at most 2, 4, 2 and 1 elements. That an accepted `Key.verify` runs the
   stages so is not proved here.
+  The lemma of the sixth stage is joined to the lemmas before it
+  (`PQZcash/Hinoki/Soundness/Join/RingSwitch.lean`). If the stage accepts for a key and the packed
+  claim that it leaves holds of the committed message, then the claim of the BitZ reduction holds of
+  the bits and the masks of the message, as the sum over the witness grid that the lemma of the
+  product tree takes, and the gates and the bindings of the key's binary circuit hold of the bits,
+  or a challenge of the stage is in its set (`RingSwitch.Join.bitz_of_packed`). The bits are read as
+  Booleans for the product tree, and what its lemma takes of them follows (`gridSum_of_bitzHolds`).
+  Every challenge of the stage is named with the exchange that sampled it and the state that it was
+  sampled from (`Ran`), so that the composition can find its query. That the dual basis is dual is
+  still a hypothesis.
   The formula is not proved of the verifier: the lemmas of the reductions are not put in, their
   challenges are not tied to the queries of a run, and the proof of work of the circuit proof has no
   factor yet.

@@ -47,8 +47,9 @@ From the packed claim back to the claims that the stage took:
 claim holds of the message, then *either* the claim that went into the opening's sumcheck holds
 of the bits and the masks of the message, *or* a challenge of the sumcheck or of the trace
 packing is in its set (`SwitchHit`). What the stage takes from a key fits
-(`fits_of_ringSwitchSetup?`). The three steps are not joined into one lemma of the stage here.
-The claim of the binary circuit is said to hold as `Gates.gates_of_binaryClaim` takes it.
+(`fits_of_ringSwitchSetup?`). The three steps are joined into one lemma of the stage in
+`PQZcash/Hinoki/Soundness/Join/RingSwitch.lean` (`RingSwitch.Join.claims_of_ran`). The claim of the
+binary circuit is said to hold as `Gates.gates_of_binaryClaim` takes it.
 
 That the dual basis which the verifier computes is dual is not proved. `claim_of_packed` takes
 `IsDual` of the dual basis as a hypothesis: a test of it for the basis that the verifier computes is
