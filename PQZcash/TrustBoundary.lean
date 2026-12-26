@@ -96,8 +96,17 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Later
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Reads
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
@@ -3214,21 +3223,21 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_points
 
 /-! ## The ties of the opening (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/`) -/
 
--- The roots that the opening's transcripts hold
--- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Merkle.lean`). A root is read from
--- the bytes of a transcript query at a fixed place, so from the query of a digest as from
--- that of a sample: the proof's root at the head of the transcript of the witness binding and
--- of the opening's, and the opening's second root. A Merkle hash that is such a root has the
--- chance of a pair event, and an unstable extraction at a cut where the root is held is that
--- event, a collision, or a hash that is a half of an earlier node. The place of the second
--- root is not proved there.
+-- The roots that the opening's own transcripts hold
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Merkle.lean`), beside the root of a
+-- query that holds the commitment, which the composition reads. A root is read from the bytes
+-- of a transcript query at a fixed place, so from the query of a digest as from that of a
+-- sample: the proof's root at the head of the transcript of the witness binding, and the
+-- opening's second root. A Merkle hash that is such a root has the chance of a pair event, and
+-- an unstable extraction at a cut where a root is held, by any reading, is that event, a
+-- collision, or a hash that is a half of an earlier node. The place of the second root is not
+-- proved there, but in `SecondRoot.lean` below.
 assert_axioms PQZcash.Hinoki.Composition.Opening.digestOf_append
 assert_axioms PQZcash.Hinoki.Composition.Opening.encode_absorbed_root
 assert_axioms PQZcash.Hinoki.Composition.Opening.digestOf_drop_encode
-assert_axioms PQZcash.Hinoki.Composition.Opening.digestAtOffset_sample
-assert_axioms PQZcash.Hinoki.Composition.Opening.digestAtOffset_digest
-assert_axioms PQZcash.Hinoki.Composition.Opening.headRoot_prob_le
-assert_axioms PQZcash.Hinoki.Composition.Opening.secondRoot_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.ownRootOf_binding
+assert_axioms PQZcash.Hinoki.Composition.Opening.ownRootOf_opening
+assert_axioms PQZcash.Hinoki.Composition.Opening.ownRoot_prob_le
 assert_axioms PQZcash.Hinoki.Composition.Opening.events_of_unstable_at
 
 -- Classes of blocks by the number of blocks in a set
@@ -3292,8 +3301,9 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.grown_folds
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Rounds.lean`): an accepted exchange
 -- runs from station to station, and for the first batch, the challenge and the batch of a
 -- fold and the batch between the levels the run asked for the proof of work and the block
--- from the round's station, and the block is the round's challenge. `Reads`, that the
--- transcript at a station fixes what came before the round, is a hypothesis of the ties.
+-- from the round's station, and the block is the round's challenge. `Reads`, that the transcript at
+-- a station fixes what came before the round, is a hypothesis of the ties, which
+-- `Opening.reads_parseOf` proves for every round.
 assert_axioms PQZcash.Hinoki.Composition.Opening.grown_positions
 assert_axioms PQZcash.Hinoki.Composition.Opening.grown_queries
 assert_axioms PQZcash.Hinoki.Composition.Opening.length_blockOf
@@ -3349,11 +3359,13 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.binding_bad
 -- The opening, for the log of a run
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening.lean`). When the opening accepts,
 -- the packed claim holds of the message that the log of a computation gives the proof, or
--- the log is bad in the class of the binding points or of a round that has a tie, or it has
--- an event of two queries. Four hypotheses are named and not proved there:
--- `Beep.RoundByRound`, `Reads` for every round, `SecondRootAt` for the place of the second
--- root, and `PointsFirst` for the log. One way of going wrong stays as it is: a challenge
--- with no tie in its set (the points of a fold, the positions of a level's queries).
+-- the log is bad in the class of the binding points, of a round that has a tie or of the
+-- points of a fold, or it has an event of two queries. Four hypotheses are named there:
+-- `Beep.RoundByRound`, `Reads` for every round, `SecondRootAt` for the place of the second root,
+-- and `PointsFirst` for the log. Each is proved in a file of its own
+-- (`Beep.Analysis.roundByRound_of_policy?`, `Opening.reads_parseOf`, `Opening.secondRootAt`,
+-- `Opening.pointsFirst_logOf`). One way of going wrong stays as it is: the positions of a level's
+-- queries in their set.
 assert_axioms PQZcash.Hinoki.Composition.Opening.tiedWay_le
 assert_axioms PQZcash.Hinoki.Composition.Opening.word_eq_or_unstable
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_leaf
@@ -3361,10 +3373,9 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_node
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_left
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_right
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_of_unstable
-assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_of_unstable_second
+assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_of_unstable_own
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_of_broken
-assert_axioms PQZcash.Hinoki.Composition.Opening.headRootOf_sample
-assert_axioms PQZcash.Hinoki.Composition.Opening.headRootOf_digest
+assert_axioms PQZcash.Hinoki.Composition.Opening.commitment_of_hasHeader
 assert_axioms PQZcash.Hinoki.Composition.Opening.holds_of_touches
 assert_axioms PQZcash.Hinoki.Composition.Opening.holds_of_inBlock_binding
 assert_axioms PQZcash.Hinoki.Composition.Opening.root_before
@@ -3372,12 +3383,14 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.opening_or_bad
 
 -- The ties of the opening, as the verifier's theorem takes them
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Stage.lean`): the `StageTies` of the
--- opening, with a class and its term for each round and two events for the opening's roots.
+-- opening, with a class and its term for each round and one event for the opening's roots.
 -- It is built from hypotheses that are named and not proved there: `Beep.RoundByRound`,
 -- `Reads`, `SecondRootAt`, `PointsFirst` for the game that asks for the binding points first,
--- two conditions on the policy's numbers, and `UntiedTies` for the points of a fold and the
--- positions of a level's queries.
+-- two conditions on the policy's numbers, and `UntiedTies` for the positions of a level's
+-- queries. All but the last are proved in the files of the next section.
 assert_axioms PQZcash.Hinoki.Composition.Opening.terms_opening
+assert_axioms PQZcash.Hinoki.Composition.Opening.queries_mem_rounds
+assert_axioms PQZcash.Hinoki.Composition.Opening.wayOf_of_hasTie
 assert_axioms PQZcash.Hinoki.Composition.Opening.openingTies
 
 /-! ## Composition: the reading of the fifth stage (`Soundness/Composition/Verifier/Bitz/`) -/
@@ -3493,3 +3506,147 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_weighed
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsRead_of_no_circuit
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsTiesOfNoCircuit
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binary_eq_none
+
+/-! ## What the opening's ties took as hypotheses (`…/Composition/Verifier/Opening/`) -/
+
+-- The numbers of a key's policy that the opening's ties ask for
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Policy.lean`): every round's proof
+-- of work has 64 bits at most, and there is a point that binds the second level. The kernel
+-- computes the work at every combination of the parameters that key generation takes.
+assert_computable PQZcash.Hinoki.Composition.Opening.worksOf
+assert_axioms PQZcash.Hinoki.Composition.Opening.works_first_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.works_second_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.ranges_of_new?
+assert_axioms PQZcash.Hinoki.Composition.Opening.new?_of_policy?
+assert_axioms PQZcash.Hinoki.Composition.Opening.work_le_of_policy?
+assert_axioms PQZcash.Hinoki.Composition.Opening.pin_pos_of_policy?
+
+-- The opening's transcript records the steps of its exchange
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Recorded.lean`): a proof of work, a
+-- block of samples, the reading of field elements and of hashes, a fold and the folds of a
+-- level each leave a history that fixes what they returned. The queries of a level are not
+-- there, but in `Level.lean` below.
+assert_axioms PQZcash.Hinoki.Composition.Opening.agree_of_kept
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_refuseFor
+assert_axioms PQZcash.Hinoki.Composition.Opening.kept_work
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_work
+assert_axioms PQZcash.Hinoki.Composition.Opening.afterBlock_entries
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_points
+assert_axioms PQZcash.Hinoki.Composition.Opening.kept_pieces
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_pieces
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_fields
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_hashes
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_fold
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_folds
+
+-- The transcript at a round fixes what the exchange read before
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Reads.lean`): two runs from the
+-- opening's header that come to a round's station with one history read the same before the
+-- round, for the first batch, each challenge of each fold of the first level, the points that
+-- bind the second level and the positions of the first level's queries. That is `Reads` for
+-- the function that gives a history what a run with it read. The rounds after the first
+-- level's queries are not there, but in `Later.lean` below.
+assert_axioms PQZcash.Hinoki.Composition.Opening.reads_of_fixes
+assert_axioms PQZcash.Hinoki.Composition.Opening.Grown.prefix
+assert_axioms PQZcash.Hinoki.Composition.Opening.FoldsAt.grown
+assert_axioms PQZcash.Hinoki.Composition.Opening.FoldStation.grown
+assert_axioms PQZcash.Hinoki.Composition.Opening.agree_of_headers
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_batched
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_folded
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_rooted
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_pinned
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_claimed
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_foldsAt
+assert_axioms PQZcash.Hinoki.Composition.Opening.fold_of_foldsAt
+assert_axioms PQZcash.Hinoki.Composition.Opening.before_eq_of_foldStation
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_batch
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_firstFold
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_pin
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_firstQueries
+
+-- The binding points come first, in the game that asks for them
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Points.lean`): `PointsFirst` of the
+-- log of `pointsFirst key A`, for every claim, at a cut at a sample and at a cut at the work
+-- for a digest that the log has.
+assert_axioms PQZcash.Hinoki.Composition.Opening.pointsFirst_logOf
+
+-- The opening's transcript records the queries of a level
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Level.lean`): two accepted runs of
+-- them from states that agree, with histories that start one list, opened the same rows and
+-- left states that agree, whatever bound each run has on the samples of the positions. The
+-- reading of the rows is a step that is given and has to be recorded. That of the first level
+-- is. That of the second level is not there.
+assert_axioms PQZcash.Hinoki.Composition.Opening.grows_of_grown
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_of_move
+assert_axioms PQZcash.Hinoki.Composition.Opening.positions_of_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.result_positions_zero
+assert_axioms PQZcash.Hinoki.Composition.Opening.result_positions_succ
+assert_axioms PQZcash.Hinoki.Composition.Opening.sample_snd
+assert_axioms PQZcash.Hinoki.Composition.Opening.sample_entry_eq_of_comparable
+assert_axioms PQZcash.Hinoki.Composition.Opening.sample_eq_of_toList_eq
+assert_axioms PQZcash.Hinoki.Composition.Opening.sample_eq_of_comparable
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_positions
+assert_axioms PQZcash.Hinoki.Composition.Opening.queries_eq
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_afterPositions
+assert_axioms PQZcash.Hinoki.Composition.Opening.grows_queries
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_queries
+assert_axioms PQZcash.Hinoki.Composition.Opening.recorded_rows
+
+-- The transcript at a round fixes what was read before, for every round
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Later.lean`): the batch between the
+-- levels, each challenge of each fold of the second level and the positions of the second
+-- level's queries, and so `Reads` of every round for every policy.
+assert_axioms PQZcash.Hinoki.Composition.Opening.folded_eq
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_queried
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_joined
+assert_axioms PQZcash.Hinoki.Composition.Opening.same_final
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_join
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_secondFold
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes_secondQueries
+assert_axioms PQZcash.Hinoki.Composition.Opening.fixes
+assert_axioms PQZcash.Hinoki.Composition.Opening.reads_parseOf
+
+-- The points of a fold, as the tail of the block of the batch before them
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/FoldPoints.lean`). Nothing is
+-- absorbed between a batch and the points of the fold after it, so the class is one of the
+-- whole block, counted from the state after the batch's proof of work, with no work in its
+-- term: each batch has `Round.setSize` points at most, and the quotient is the round's error.
+-- The points of a fold in their set make the log of any computation that asks the exchange's
+-- queries bad in the class.
+assert_axioms PQZcash.Hinoki.Composition.Opening.fieldBytes_fieldOfBytes
+assert_axioms PQZcash.Hinoki.Composition.Opening.afterBlock_eq_sampledWith
+assert_axioms PQZcash.Hinoki.Composition.Opening.blockOf_add
+assert_axioms PQZcash.Hinoki.Composition.Opening.blockQueries_add
+assert_axioms PQZcash.Hinoki.Composition.Opening.ncard_tailAccept_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.tailWay_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.fold_ends
+assert_axioms PQZcash.Hinoki.Composition.Opening.points_of_folds
+assert_axioms PQZcash.Hinoki.Composition.Opening.behindWork_batchBefore
+assert_axioms PQZcash.Hinoki.Composition.Opening.tail_of_ran
+assert_axioms PQZcash.Hinoki.Composition.Opening.pointsWay_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.foldPoints_bad
+
+-- The place of the opening's second root
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/SecondRoot.lean`): each step of the
+-- exchange adds a number of bytes to the transcript that the policy fixes, so the transcript
+-- holds `secondRootOffset - 9` bytes when it comes to the root of the second level. That is
+-- `SecondRootAt`, for every policy. The count is of the Lean verifier's `Transcript.encode`.
+assert_computable PQZcash.Hinoki.Composition.Opening.secondRootOffset
+assert_axioms PQZcash.Hinoki.Composition.Opening.length_encode_append
+assert_axioms PQZcash.Hinoki.Composition.Opening.length_encode_singleton
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_work
+assert_axioms PQZcash.Hinoki.Composition.Opening.length_encode_afterBlock
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_points
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_pieces
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_fields
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_fold
+assert_axioms PQZcash.Hinoki.Composition.Opening.size_folds
+assert_axioms PQZcash.Hinoki.Composition.Opening.length_encode_header
+assert_axioms PQZcash.Hinoki.Composition.Opening.secondRootAt
+
+-- The ties of the opening, with what is proved taken out of their hypotheses
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean`): the `StageTies` of the
+-- opening for a key's parts and an adversary, from `UntiedTies` alone. That is a class and a
+-- tie for the positions of the queries of the two levels, which are sampled until enough are
+-- distinct, and it is not proved.
+assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf

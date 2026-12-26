@@ -18,8 +18,8 @@ file relates the two, in the game that asks for the binding points first.
   its seed and its binding evaluations. `holdsProof_circuit` proves it for the circuit
   transcript after an accepted start, whatever follows, and `holdsProof_bitz` for the
   transcripts of the BitZ reduction and of the ring switch after their header. The headers hold
-  the three themselves, so the chain of contexts is not used. The opening's transcript is not
-  here.
+  the three themselves, so the chain of contexts is not used. The opening's transcript is in
+  `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening.lean` (`Opening.commitment_of_hasHeader`).
 * `messageAt_eq_or_unstable`: take a sample of the game from a valid state that holds the
   proof's commitment, and the log of the game that asks for the binding points first, cut at
   that sample's entry. Then *either* the reading before the sample is the message of the whole

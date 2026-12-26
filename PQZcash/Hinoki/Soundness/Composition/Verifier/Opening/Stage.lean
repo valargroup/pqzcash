@@ -13,38 +13,39 @@ of a run (`opening_or_bad`), under the hypotheses that are named below.
 ## What is built
 
 `openingTies` has one class for each round of `Beep.rounds`, in order, with the round's term
-(`terms_opening`):
+(`terms_opening`, `wayOf`):
 
 * for the binding points, `bindingWay`;
 * for a round that has a tie (`HasTie`), `tiedWay`: the first batch, the challenge and the
   batch of each fold of each level, the points that bind the second level, and the batch
   between the levels;
-* for the points of a fold and the positions of a level's queries, the class that `UntiedTies`
-  gives.
+* for the points of a fold, `pointsWay`: the tails of the blocks of the batch before them;
+* for the positions of a level's queries, the class that `UntiedTies` gives.
 
-It adds two events of two queries to the eight of `pairEvents`: a Merkle hash that is the
-proof's root at the head of an earlier query of the opening's transcripts, and a Merkle hash
-that is the opening's second root.
+It adds one event of two queries to the eight of `pairEvents`: a Merkle hash that is a root
+which an earlier query of the opening's own transcripts holds (`ownRootOf`), the proof's root
+in a query of the witness binding or the opening's second root.
 
 ## What it takes
 
 * `Beep.RoundByRound` of the key's policy.
 * A proof of work of 64 bits at most for every round, and one point that binds the second
-  level: two conditions on the policy's numbers, which the kernel checks at the policies of
-  the Rust's tests.
+  level: two conditions on the policy's numbers.
 * `Reads`, for every round: the transcript at a round's station fixes what the exchange read
   before.
 * `SecondRootAt`: the number of bytes of the opening's messages before its second root.
 * `PointsFirst`, for the log of the game that asks for the binding points first and every
-  claim. That game asks for the points before a sample. A block behind a proof of work may be
-  first touched by its work, when the log has the digest of the transcript, so the hypothesis
-  also asks for the points before the query of a digest, which that game does not ask.
-* `UntiedTies`: for the points of a fold and the positions of a level's queries, a class with
-  the round's term, the bound on its chance, and the tie. No such class is built here.
+  claim.
+* `UntiedTies`: for the positions of each level's queries, a class with the round's term, the
+  bound on its chance, and the tie. No such class is built: the positions are sampled until
+  enough are distinct, a variable number of samples that no class of the composition covers.
 
 ## What is proved, and what is not
 
-Proved: the structure, from these hypotheses. None of the hypotheses is proved here.
+Proved: the structure, from these hypotheses. None of them is proved here. All but
+`UntiedTies` are proved in other files, and
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean` gives the structure from
+`UntiedTies` alone.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -52,7 +53,7 @@ namespace PQZcash.Hinoki.Composition.Opening
 open CompPoly PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
-open Beep (Policy Round Messages RoundByRound rounds committedWord)
+open Beep (Policy Round Tier Part Messages RoundByRound rounds committedWord)
 open Beep.Join (setsOf extendedOf)
 
 /-- The terms of the opening's classes are the terms of its rounds, in order. -/
@@ -65,23 +66,27 @@ theorem terms_opening (c : Counts) :
     rw [List.map_cons, List.flatMap_cons, ih]
     rfl
 
-/-- **The ties that the opening has not**, for a key, an adversary and a policy with the
-hypothesis of the opening: for the points of a fold and for the positions of a level's
-queries, a class with the round's term, the bound on its chance in the game that asks for the
-binding points first, and the tie. The tie says that such a challenge in its set, for the words
-that the log of that game gives the two roots, makes the log bad in the class of such a round,
-or is an event of two queries. -/
+/-- The positions of each level's queries are among the rounds. -/
+theorem queries_mem_rounds (p : Policy) (tier : Tier) : Round.queries tier ∈ rounds p := by
+  cases tier <;> simp [rounds]
+
+/-- **The tie that the opening has not**, for a key, an adversary and a policy with the
+hypothesis of the opening: for the positions of each level's queries, a class with the round's
+term, the bound on its chance in the game that asks for the binding points first, and the tie.
+The tie says that the positions of a level's queries in their set, for the words that the log
+of that game gives the two roots, make the log bad in the class of a level's queries, or are
+an event of two queries. -/
 structure UntiedTies (key : Key) (A : Adversary) (p : Policy) (hyp : RoundByRound p)
     (offset : ℕ) where
-  /-- The class of a round. Only those of the rounds with no tie are used. -/
-  way : Round → Way
+  /-- The class of the positions of a level's queries. -/
+  way : Tier → Way
   /-- The class has the round's term. -/
-  term_eq : ∀ round, (way round).term = roundTerm p round
+  term_eq : ∀ tier, (way tier).term = roundTerm p (.queries tier)
   /-- The chance of the class is at most the number of queries times its term. -/
-  le : ∀ round, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
-    ((pointsFirst key A).runRandom []).toOuterMeasure {y | (way round).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (way round).term.error)
-  /-- A challenge with no tie in its set makes the run go wrong. -/
+  le : ∀ tier, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+    ((pointsFirst key A).runRandom []).toOuterMeasure {y | (way tier).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (way tier).term.error)
+  /-- The positions of a level's queries in their set make the run go wrong. -/
   bad : ∀ (O : blake3.Tables) (s : Stages), s.Run O key (A.runTables O).1 (A.runTables O).2 →
     Untied (setsOf hyp
         (committedWord (logOf key A O) s.switched.packed.root (Beep.Johnson.firstCode p))
@@ -89,21 +94,37 @@ structure UntiedTies (key : Key) (A : Adversary) (p : Policy) (hyp : RoundByRoun
         (extendedOf p s.switched.packed) s.opened.binding.points)
       (committedWord (logOf key A O) s.opened.messages.folded.root (Beep.Johnson.secondCode p))
       s.opened.messages →
-    (∃ round ∈ rounds p, round ≠ .binding ∧ ¬HasTie round ∧ (way round).Bad (logOf key A O))
-      ∨ PairBad offset (logOf key A O)
+    (∃ tier, (way tier).Bad (logOf key A O)) ∨ PairBad offset (logOf key A O)
 
-open Classical in
-/-- **The class of a round of the opening**: that of the binding points, that of a round with
-a tie, or the one that is given for a round with none. -/
+/-- **The class of a round of the opening**: that of the binding points, that of the points of
+a fold, the one that is given for the positions of a level's queries, or that of a round with
+a tie. -/
 noncomputable def wayOf {p : Policy} (hyp : RoundByRound p)
-    (parse : Round → List Transcript.Entry → Messages) (untied : Round → Way) (round : Round) :
-    Way :=
-  if round = .binding then bindingWay p (Reading.ofLog p)
-  else if HasTie round then tiedWay hyp (Reading.ofLog p) parse round
-  else untied round
+    (parse : Round → List Transcript.Entry → Messages) (untied : Tier → Way) : Round → Way
+  | .binding => bindingWay p (Reading.ofLog p)
+  | .fold tier index .points => pointsWay hyp (Reading.ofLog p) parse tier index
+  | .queries tier => untied tier
+  | round => tiedWay hyp (Reading.ofLog p) parse round
+
+/-- The class of a round that has a tie. -/
+theorem wayOf_of_hasTie {p : Policy} (hyp : RoundByRound p)
+    (parse : Round → List Transcript.Entry → Messages) (untied : Tier → Way) {round : Round}
+    (htied : HasTie round) :
+    wayOf hyp parse untied round = tiedWay hyp (Reading.ofLog p) parse round := by
+  cases round with
+  | binding => exact absurd htied (by rintro (h | h) <;> first | exact h | cases h)
+  | queries tier => exact absurd htied (by rintro (h | h) <;> first | exact h | cases h)
+  | batch => rfl
+  | join => rfl
+  | pin => rfl
+  | fold tier index part =>
+    cases part with
+    | points => exact absurd htied (by rintro (h | h) <;> first | exact h | cases h)
+    | challenge => rfl
+    | batch => rfl
 
 /-- **The ties of the opening**, for a key's parts and an adversary, from the hypotheses of the
-module's head: a class with its term for each round, the two events of the opening's roots,
+module's head: a class with its term for each round, the event of the opening's own roots,
 and, for the stages of an accepted run, that the packed claim holds of the committed message
 of the run or the log of the game that asks for the binding points first went wrong. -/
 noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
@@ -121,45 +142,51 @@ noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
     rw [List.map_map, terms_opening]
     refine List.map_congr_left fun round _ => ?_
     change (wayOf hyp parse untied.way round).term = roundTerm P.policy round
-    unfold wayOf
-    split
-    · rename_i hround
-      rw [hround]
-      rfl
-    · split
-      · exact term_tiedWay hyp _ parse round
-      · exact untied.term_eq round
+    cases round with
+    | binding => rfl
+    | queries tier => exact untied.term_eq tier
+    | batch => exact term_tiedWay hyp _ parse _
+    | join => exact term_tiedWay hyp _ parse _
+    | pin => exact term_tiedWay hyp _ parse _
+    | fold tier index part =>
+      cases part with
+      | points => rfl
+      | challenge => exact term_tiedWay hyp _ parse _
+      | batch => exact term_tiedWay hyp _ parse _
   le := by
     intro w hw q hq
     obtain ⟨round, hround, rfl⟩ := List.mem_map.mp hw
-    unfold wayOf
-    split
-    · exact bindingWay_le hyp P.policy_eq _ hq
-    · split
-      · rename_i htied
-        rw [term_tiedWay]
-        exact tiedWay_le hyp _ parse htied (hbits round hround) hq
-      · exact untied.le round hq
-  extra := [DigestGuess headRootOf, DigestGuess (secondRootOf offset)]
+    have htied : ∀ {round : Round}, round ∈ rounds P.policy → HasTie round →
+        ((pointsFirst key A).runRandom []).toOuterMeasure
+            {y | (wayOf hyp parse untied.way round).Bad y.2}
+          ≤ bound ((∑ i, q i : ℕ) * (wayOf hyp parse untied.way round).term.error) := by
+      intro round hround htied
+      rw [wayOf_of_hasTie hyp parse untied.way htied, term_tiedWay]
+      exact tiedWay_le hyp _ parse htied (hbits round hround) hq
+    cases round with
+    | binding => exact bindingWay_le hyp P.policy_eq _ hq
+    | queries tier => exact untied.le tier hq
+    | batch => exact htied hround (.inl trivial)
+    | join => exact htied hround (.inl trivial)
+    | pin => exact htied hround (.inr rfl)
+    | fold tier index part =>
+      cases part with
+      | points => exact pointsWay_le hyp _ parse tier index hq
+      | challenge => exact htied hround (.inl trivial)
+      | batch => exact htied hround (.inl trivial)
+  extra := [DigestGuess (ownRootOf offset)]
   extra_le := by
     intro B hB q hq
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hB
-    rcases hB with rfl | rfl
-    · exact headRoot_prob_le hq (le_refl _)
-    · exact secondRoot_prob_le offset hq (le_refl _)
+    rw [List.mem_singleton.mp hB]
+    exact ownRoot_prob_le offset hq (le_refl _)
   bad := by
     intro O s hrun hwrong
-    have hpair : ∀ B ∈ pairEvents, B ∈ pairEvents
-        ++ [DigestGuess headRootOf, DigestGuess (secondRootOf offset)] :=
-      fun B hB => List.mem_append_left _ hB
     have hbad : PairBad offset (logOf key A O) → Breaks
         ((rounds P.policy).map (wayOf hyp parse untied.way))
-        (pairEvents ++ [DigestGuess headRootOf, DigestGuess (secondRootOf offset)])
-        (logOf key A O) := by
-      rintro (⟨B, hB, h⟩ | h | h)
-      · exact .inr ⟨B, hpair B hB, h⟩
+        (pairEvents ++ [DigestGuess (ownRootOf offset)]) (logOf key A O) := by
+      rintro (⟨B, hB, h⟩ | h)
+      · exact .inr ⟨B, List.mem_append_left _ hB, h⟩
       · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, h⟩
-      · exact .inr ⟨_, List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self), h⟩
     obtain ⟨hroot, hseed, hvalues⟩ := Key.packed_of_ringSwitchUsing hrun.switched
     rcases opening_or_bad hyp P.policy_eq hpin hreads hoffset (pointsFirst key A) O hrun.opened
         (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O (by
@@ -170,26 +197,17 @@ noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
       rw [messageOfRun, Beep.Join.messageOfBytes_eq P.policy_eq hrun.decodes, ← hroot, ← hseed,
         ← hvalues]
       exact hholds
-    · rcases hwent with hbinding | ⟨round, hround, htied, hround'⟩ | hpairBad | huntied
-      · refine .inl ⟨_, List.mem_map.mpr ⟨.binding, by simp [rounds], rfl⟩, ?_⟩
-        unfold wayOf
-        simp only [↓reduceIte]
-        exact hbinding
-      · have hne : round ≠ .binding := by
-          rintro rfl
-          rcases htied with h | h
-          · exact h
-          · exact absurd h (by decide)
-        refine .inl ⟨_, List.mem_map.mpr ⟨round, hround, rfl⟩, ?_⟩
-        unfold wayOf
-        simp only [hne, htied, ↓reduceIte]
+    · rcases hwent with hbinding | ⟨round, hround, htied, hround'⟩ | hpairBad
+        | ⟨tier, index, hround, hpoints⟩ | huntied
+      · exact .inl ⟨_, List.mem_map.mpr ⟨.binding, by simp [rounds], rfl⟩, hbinding⟩
+      · refine .inl ⟨_, List.mem_map.mpr ⟨round, hround, rfl⟩, ?_⟩
+        rw [wayOf_of_hasTie hyp parse untied.way htied]
         exact hround'
       · exact hbad hpairBad
-      · rcases untied.bad O s hrun huntied with ⟨round, hround, hne, htied, hround'⟩ | hpairBad
-        · refine .inl ⟨_, List.mem_map.mpr ⟨round, hround, rfl⟩, ?_⟩
-          unfold wayOf
-          simp only [hne, htied, ↓reduceIte]
-          exact hround'
+      · exact .inl ⟨_, List.mem_map.mpr ⟨.fold tier index .points, hround, rfl⟩, hpoints⟩
+      · rcases untied.bad O s hrun huntied with ⟨tier, htier⟩ | hpairBad
+        · exact .inl ⟨_, List.mem_map.mpr ⟨.queries tier, queries_mem_rounds P.policy tier, rfl⟩,
+            htier⟩
         · exact hbad hpairBad
 
 end PQZcash.Hinoki.Composition.Opening

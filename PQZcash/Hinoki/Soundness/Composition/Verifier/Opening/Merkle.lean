@@ -2,45 +2,41 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Join.Opening.Stable
 
 /-!
-# The roots that the opening's transcripts hold
+# The roots that the opening's own transcripts hold
 
 The opening's step ends with an unstable extraction as one of its ways to go wrong
 (`Beep.Join.Unstable`): a later query changed the word that a root commits to. The events of
 two queries of the composition (`PQZcash/Hinoki/Soundness/Composition/Verifier/Pairs.lean`)
-have it for a cut of the log at a sample from a state that holds the proof's commitment
-(`events_of_unstable`). The ties of the opening need three more cuts, and this file has them.
+have it for a cut of the log at a query that holds the proof's commitment, the query of a
+sample or of a digest (`events_of_unstable_of_root`), with `rootOf` for the root that a query
+holds. The ties of the opening need two more roots, and a cut of another form.
 
 ## What this adds
 
-* A block behind a proof of work is first touched by a sample of the block, or by the work for
-  a digest that the log has. In the second case the log before the cut has the query of the
-  digest of the transcript, and maybe no sample from it. So a root has to be read from the
-  query of a digest too.
+* The block of the binding points is sampled from the transcript of the witness binding,
+  which holds the proof's root but no commitment, so `rootOf` reads no root from it.
 * The opening has a second root, of its second level, which its own transcript absorbs after
   the folds of the first level.
-* The block of the binding points is sampled from the transcript of the witness binding.
 
-`headRootOf` and `secondRootOf offset` read a root from the bytes of a query to the transcript
-oracle, at a fixed place: after the first 9 bytes for the transcript of the witness binding and
-for the opening's, which both absorb the proof's root first, and after `offset` bytes for the
-opening's second root. A read of bytes at a fixed place is the same for the query of a sample
-and for the query of a digest (`digestAtOffset_sample`, `digestAtOffset_digest`), and gives
-one digest for a query.
-
-`DigestGuess headRootOf` and `DigestGuess (secondRootOf offset)` are then two more events of
-two queries, with the chance of `digestGuess_prob_le` (`headRoot_prob_le`,
-`secondRoot_prob_le`). They are not among the eight of `pairEvents`.
+`ownRootOf offset` reads both from the bytes of a query to the transcript oracle, at a fixed
+place: after the first 9 bytes for the transcript of the witness binding, which absorbs the
+proof's root first, and after `offset` bytes for the opening's transcript. It gives one digest
+for a query, so `DigestGuess (ownRootOf offset)` is one more event of two queries, with the
+chance of `digestGuess_prob_le` (`ownRoot_prob_le`). It is not among the eight of
+`pairEvents`.
 
 `events_of_unstable_at`: cut a log at a query to the transcript oracle. If that query or a
 query before it holds the root, by a reading `targetOf`, an unstable extraction from the log
 before the cut is a collision of the salted leaf oracle or of the node oracle, or a
-`DigestGuess` for `targetOf`, for the left half or for the right half of a node.
+`DigestGuess` for `targetOf`, for the left half or for the right half of a node. The cut may be
+at the work of a block, where the query that holds the root is the digest's, before the cut.
 
 ## What is proved, and what is not
 
-Proved: the two bounds, for every computation with a budget, the two lemmas on what a query
-holds, and `events_of_unstable_at`, for any reading. Not proved here: the number of bytes of
-the opening's messages before its second root, which `secondRootOf` takes as `offset`.
+Proved: the bound, for every computation with a budget, the lemmas on what a query holds, and
+`events_of_unstable_at`, for any reading. Not proved here: the number of bytes of the
+opening's messages before its second root, which `ownRootOf` takes as `offset`. It is
+`secondRootOffset`, in `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/SecondRoot.lean`.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -51,25 +47,23 @@ open Beep (digestOf)
 open Beep.Join (Unstable)
 open scoped ENNReal
 
-/-! ## A digest at a fixed place of a query -/
+/-! ## The root at a fixed place of a query -/
 
-/-- **The digest at a fixed place of a query**: the 32 bytes after `offset` in the input of a
-query to the transcript oracle from one of the given contexts. Other queries hold none. -/
-def digestAtOffset (contexts : Context → Bool) (offset : ℕ) : blake3.Query → Option Digest
-  | ⟨.transcript, input⟩ =>
-    if contexts input.1 then some (digestOf (input.2.drop offset)) else none
+/-- The root that an input of the transcript oracle holds, for the opening's own transcripts:
+for the transcript of the witness binding the 32 bytes after the first 9, and for the
+opening's transcript the 32 bytes after `offset`. -/
+def ownRootOfInput (offset : ℕ) (input : Context × List UInt8) : Option Digest :=
+  match input.1 with
+  | .witnessBinding => some (digestOf (input.2.drop 9))
+  | .opening => some (digestOf (input.2.drop offset))
   | _ => none
 
-/-- **The root at the head of a transcript**: the 32 bytes after the first 9, in a query from
-the transcript of the witness binding or from the opening's. Both absorb the proof's root
-first, and 9 bytes frame a message. -/
-def headRootOf : blake3.Query → Option Digest :=
-  digestAtOffset (fun context => context == .witnessBinding || context == .opening) 9
-
-/-- **The second root of the opening**: the 32 bytes after `offset`, in a query from the
-opening's transcript. -/
-def secondRootOf (offset : ℕ) : blake3.Query → Option Digest :=
-  digestAtOffset (fun context => context == .opening) offset
+/-- **The root that a query of the opening's own transcripts holds**: the proof's root, in a
+query from the transcript of the witness binding, and the opening's second root, in a query
+from the opening's transcript. Other queries hold none. -/
+def ownRootOf (offset : ℕ) : blake3.Query → Option Digest
+  | ⟨.transcript, input⟩ => ownRootOfInput offset input
+  | _ => none
 
 /-- The digest that 32 bytes are, with more bytes after them. -/
 theorem digestOf_append (root : Digest) (rest : List UInt8) :
@@ -102,54 +96,45 @@ theorem digestOf_drop_encode (pre post : List Transcript.Entry) (root : Digest)
     ← hframe, ← List.length_append, List.drop_left]
   exact digestOf_append root _
 
-/-- **The query of a sample holds the root that its transcript absorbed** after messages of
-`offset - 9` bytes. -/
-theorem digestAtOffset_sample {contexts : Context → Bool} {s : Transcript}
-    (hcontext : contexts s.context = true) {root : Digest} {pre post : List Transcript.Entry}
-    (hhistory : s.history = pre ++ .absorbed root.toList :: post) (len : ℕ) :
-    digestAtOffset contexts ((Transcript.encode pre).length + 9)
-      ⟨.transcript, s.sampleQuery len⟩ = some root := by
-  change (if contexts s.context then
-    some (digestOf ((Transcript.encode s.history ++ Transcript.samplePrefix len).drop _))
-      else none) = _
-  simp only [hcontext, ↓reduceIte]
-  rw [hhistory]
-  exact congrArg some (digestOf_drop_encode pre post root _)
+/-- **The transcript of the witness binding holds the root that it absorbed first**, in the
+query of a sample. -/
+theorem ownRootOf_binding (offset : ℕ) {s : Transcript} (hcontext : s.context = .witnessBinding)
+    {root : Digest} {post : List Transcript.Entry}
+    (hhistory : s.history = .absorbed root.toList :: post) (len : ℕ) :
+    ownRootOf offset ⟨.transcript, s.sampleQuery len⟩ = some root := by
+  change ownRootOfInput offset (s.context, Transcript.encode s.history ++ _) = _
+  rw [ownRootOfInput, hcontext, hhistory]
+  exact congrArg some (digestOf_drop_encode [] post root _)
 
-/-- **The query of a digest holds the root that its transcript absorbed** after messages of
-`offset - 9` bytes. -/
-theorem digestAtOffset_digest {contexts : Context → Bool} {s : Transcript}
-    (hcontext : contexts s.context = true) {root : Digest} {pre post : List Transcript.Entry}
-    (hhistory : s.history = pre ++ .absorbed root.toList :: post) :
-    digestAtOffset contexts ((Transcript.encode pre).length + 9)
-      ⟨.transcript, s.digestQuery⟩ = some root := by
-  change (if contexts s.context then
-    some (digestOf ((Transcript.encode s.history).drop _)) else none) = _
-  simp only [hcontext, ↓reduceIte]
-  have h := digestOf_drop_encode pre post root []
-  rw [List.append_nil] at h
-  rw [hhistory]
-  exact congrArg some h
+/-- **The opening's transcript holds the root that it absorbed** after messages of
+`offset - 9` bytes, in the query of a sample and in the query of a digest. -/
+theorem ownRootOf_opening {offset : ℕ} {s : Transcript} (hcontext : s.context = .opening)
+    {root : Digest} {pre post : List Transcript.Entry}
+    (hhistory : s.history = pre ++ .absorbed root.toList :: post)
+    (hoffset : (Transcript.encode pre).length + 9 = offset) (len : ℕ) :
+    ownRootOf offset ⟨.transcript, s.sampleQuery len⟩ = some root
+      ∧ ownRootOf offset ⟨.transcript, s.digestQuery⟩ = some root := by
+  constructor
+  · change ownRootOfInput offset (s.context, Transcript.encode s.history ++ _) = _
+    rw [ownRootOfInput, hcontext, hhistory, ← hoffset]
+    exact congrArg some (digestOf_drop_encode pre post root _)
+  · change ownRootOfInput offset (s.context, Transcript.encode s.history) = _
+    rw [ownRootOfInput, hcontext, hhistory, ← hoffset]
+    have h := digestOf_drop_encode pre post root []
+    rw [List.append_nil] at h
+    exact congrArg some h
 
-/-! ## The two events -/
+/-! ## The event -/
 
-/-- **A hash that is the root at the head of a transcript.** A computation with `budget`
+/-- **A hash that is a root of the opening's own transcripts.** A computation with `budget`
 queries gets a Merkle hash that is the root which an earlier query from the transcript of the
-witness binding or from the opening's holds with probability at most
+witness binding or from the opening's holds, at its fixed place, with probability at most
 `C(budget, 2) / 2 ^ 256`. -/
-theorem headRoot_prob_le {α : Type} {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
+theorem ownRoot_prob_le {α : Type} (offset : ℕ) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
     (hq : G.QueryBound q) {budget : ℕ} (hbudget : ∑ i, q i ≤ budget) :
-    (G.runRandom []).toOuterMeasure {y | DigestGuess headRootOf y.2}
+    (G.runRandom []).toOuterMeasure {y | DigestGuess (ownRootOf offset) y.2}
       ≤ bound (pairError budget) :=
-  (digestGuess_prob_le headRootOf hq).trans (choose_div_le_pairError hbudget)
-
-/-- **A hash that is the opening's second root.** The same for the 32 bytes after `offset` of
-an earlier query from the opening's transcript. -/
-theorem secondRoot_prob_le {α : Type} (offset : ℕ) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
-    (hq : G.QueryBound q) {budget : ℕ} (hbudget : ∑ i, q i ≤ budget) :
-    (G.runRandom []).toOuterMeasure {y | DigestGuess (secondRootOf offset) y.2}
-      ≤ bound (pairError budget) :=
-  (digestGuess_prob_le (secondRootOf offset) hq).trans (choose_div_le_pairError hbudget)
+  (digestGuess_prob_le (ownRootOf offset) hq).trans (choose_div_le_pairError hbudget)
 
 /-! ## An unstable extraction, at a cut where the root is held -/
 

@@ -17,20 +17,25 @@ round's block is sampled from (`…/Opening/Rounds.lean`).
   before each query that touches the opening's transcript (`Touches`): a sample from a state
   that starts with the header, or the work for a digest, which the log has, of such a state.
   For a round after the root of the second level, that query or one before it holds the root
-  (`HoldsSecond`), at the place `offset` of `secondRootOf`.
+  (`HoldsSecond`), at the place `offset` of `ownRootOf`.
 
 ## The hypotheses
 
 The ties take `Reads p round parse`: the transcript at the round's station fixes what the
-exchange read before the round. It is not proved here. They also take `SecondRootAt p offset`: the
-messages that the opening's transcript holds when it comes to the root of the second level have
-`offset - 9` bytes. That number is fixed by the policy, and it is not computed here.
+exchange read before the round. It is not proved here:
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Later.lean` proves it for every round.
+They also take `SecondRootAt p offset`: the messages that the opening's transcript holds when it
+comes to the root of the second level have `offset - 9` bytes. That number is fixed by the
+policy. It is computed, and the hypothesis proved for it, in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/SecondRoot.lean`.
 
 ## What is proved, and what is not
 
-Proved: the two ties, for every computation `G` and every reading of the log. Not proved:
-`Reads`, and that the set of the round at the log before a touching query is the set of the
-opening's step. The points of a fold and the positions of a level's queries have no tie here.
+Proved: the two ties, for every computation `G` and every reading of the log. Not proved
+here: the two hypotheses, and that the set of the round at the log before a touching query is
+the set of the opening's step. The points of a fold have their tie in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/FoldPoints.lean`. The positions of a
+level's queries have none.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -70,33 +75,34 @@ theorem valid_header (p : Policy) (claim : PackedClaim) (extended : List F128) :
   exact lt_of_le_of_lt (length_le_of_mem_header hmessage) (by norm_num)
 
 /-- **A query touches the opening's transcript for a claim**, after a log: it samples from a
-state that starts with the claim's header, or it is the work for a digest, which the log has,
-of such a state. -/
+valid state that starts with the claim's header, or it is the work for a digest, which the log
+has, of such a state. -/
 def Touches (p : Policy) (claim : PackedClaim) (extended : List F128) (before : blake3.Log)
     (x : blake3.Query) : Prop :=
-  ∃ s : Transcript, HasHeader p claim extended s
+  ∃ s : Transcript, s.Valid ∧ HasHeader p claim extended s
     ∧ (x = ⟨.transcript, s.sampleQuery 16⟩
       ∨ ∃ digest bits nonce,
         (⟨⟨.transcript, s.digestQuery⟩, digest⟩ : Σ x : blake3.Query, blake3.range x.1) ∈ before
           ∧ x = ⟨.transcript, Transcript.workQuery digest bits nonce⟩)
 
-/-- A query of a block from a state with the header touches the opening's transcript. -/
+/-- A query of a block from a valid state with the header touches the opening's transcript. -/
 theorem touches_of_inBlock {p : Policy} {claim : PackedClaim} {extended : List F128}
-    {s : Transcript} (hs : HasHeader p claim extended s) {count : ℕ} {x : blake3.Query}
-    (h : InBlock count s x) (before : blake3.Log) : Touches p claim extended before x := by
+    {s : Transcript} (hvalid : s.Valid) (hs : HasHeader p claim extended s) {count : ℕ}
+    {x : blake3.Query} (h : InBlock count s x) (before : blake3.Log) :
+    Touches p claim extended before x := by
   obtain ⟨blocks, -, rfl⟩ := h
   obtain ⟨hcontext, trail, htrail⟩ := hs
   have hhistory := history_afterSamples s blocks
   rw [htrail, List.append_assoc] at hhistory
-  exact ⟨afterSamples s blocks, ⟨(context_afterSamples s blocks).trans hcontext, _, hhistory⟩,
-    Or.inl rfl⟩
+  exact ⟨afterSamples s blocks, valid_afterSamples hvalid blocks,
+    ⟨(context_afterSamples s blocks).trans hcontext, _, hhistory⟩, Or.inl rfl⟩
 
-/-- A query that touches a block behind a proof of work of a state with the header touches the
-opening's transcript. -/
+/-- A query that touches a block behind a proof of work of a valid state with the header
+touches the opening's transcript. -/
 theorem touches_of_touchesWork {p : Policy} {claim : PackedClaim} {extended : List F128}
-    {t : Transcript} (ht : HasHeader p claim extended t) {bits count : ℕ} {nonce : UInt64}
-    {before : blake3.Log} {x : blake3.Query} (h : TouchesWork bits count before (t, nonce) x) :
-    Touches p claim extended before x := by
+    {t : Transcript} (hvalid : t.Valid) (ht : HasHeader p claim extended t) {bits count : ℕ}
+    {nonce : UInt64} {before : blake3.Log} {x : blake3.Query}
+    (h : TouchesWork bits count before (t, nonce) x) : Touches p claim extended before x := by
   rcases h with h | ⟨digest, hdigest, rfl⟩
   · obtain ⟨hcontext, trail, htrail⟩ := ht
     have hhistory : (afterWork t nonce).history
@@ -104,8 +110,9 @@ theorem touches_of_touchesWork {p : Policy} {claim : PackedClaim} {extended : Li
           ++ (trail ++ [.absorbed (encodeU64 nonce.toNat)]) := by
       change t.history ++ [_] = _
       rw [htrail, List.append_assoc]
-    exact touches_of_inBlock (s := afterWork t nonce) ⟨hcontext, _, hhistory⟩ h before
-  · exact ⟨t, ht, Or.inr ⟨digest, bits, nonce, hdigest, rfl⟩⟩
+    exact touches_of_inBlock (s := afterWork t nonce) (valid_afterWork hvalid nonce)
+      ⟨hcontext, _, hhistory⟩ h before
+  · exact ⟨t, hvalid, ht, Or.inr ⟨digest, bits, nonce, hdigest, rfl⟩⟩
 
 /-! ## The classes -/
 
@@ -210,7 +217,7 @@ def SecondRootAt (p : Policy) (offset : ℕ) : Prop :=
 /-- **A query of a cut, or one before it, holds the second root**, at the place `offset`. -/
 def HoldsSecond (offset : ℕ) (root : Digest) (before : blake3.Log)
     (entry : Σ x : blake3.Query, blake3.range x.1) : Prop :=
-  ∃ e' ∈ entry :: before, secondRootOf offset e'.1 = some root
+  ∃ e' ∈ entry :: before, ownRootOf offset e'.1 = some root
 
 /-- A query that touches a block behind a proof of work, of a state of the opening's transcript
 that absorbed a root after messages of `offset - 9` bytes, or a query before it, holds the
@@ -232,15 +239,10 @@ theorem holdsSecond_of_touchesWork {t : Transcript} (hcontext : t.context = .ope
       change (t.history ++ [_]) ++ _ = _
       rw [hhistory]
       simp only [List.append_assoc, List.cons_append]
-    rw [hquery, ← hoffset]
-    refine digestAtOffset_sample ?_ hsamples 16
-    rw [context_afterSamples]
-    change (t.context == Context.opening) = true
-    rw [hcontext]
-    rfl
-  · refine ⟨_, List.mem_cons_of_mem _ hdigest, ?_⟩
-    rw [← hoffset]
-    exact digestAtOffset_digest (by rw [hcontext]; rfl) hhistory
+    rw [hquery]
+    exact (ownRootOf_opening
+      ((context_afterSamples (afterWork t nonce) blocks).trans hcontext) hsamples hoffset 16).1
+  · exact ⟨_, List.mem_cons_of_mem _ hdigest, (ownRootOf_opening hcontext hhistory hoffset 16).2⟩
 
 /-- A query of a block of a state of the opening's transcript that absorbed a root after
 messages of `offset - 9` bytes holds the root. -/
@@ -257,8 +259,8 @@ theorem holdsSecond_of_inBlock {s : Transcript} (hcontext : s.context = .opening
         Transcript.Entry.sampled (firstBytes 16 (by decide) block).toList) := by
     rw [history_afterSamples, hhistory]
     simp only [List.append_assoc, List.cons_append]
-  rw [hquery, ← hoffset]
-  exact digestAtOffset_sample (by rw [context_afterSamples, hcontext]; rfl) hsamples 16
+  rw [hquery]
+  exact (ownRootOf_opening ((context_afterSamples s blocks).trans hcontext) hsamples hoffset 16).1
 
 /-- **A round behind a proof of work in its set makes the log bad.** Take an accepted exchange
 from the opening's header, with weights for the whole committed message and two binding points,
@@ -310,7 +312,8 @@ theorem tied_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading
   refine workWay_bad hyp read _ G O hvalid (by rw [hheader.1]; decide)
     (length_pos_of_behindWork p hwork) (hworked.mono hqueries) hgives
     fun after entry before hlog htouch =>
-      hset after entry before hlog (touches_of_touchesWork hheader htouch) fun hround' => ?_
+      hset after entry before hlog (touches_of_touchesWork hvalid hheader htouch)
+        fun hround' => ?_
   obtain ⟨more, hmore⟩ := (hafter hround').history hran.history_rooted
   exact holdsSecond_of_touchesWork hheader.1 (by rw [hmore]; rfl)
     (hoffset O _ attempts claim extended bindingPoints e m st hpoints hextended he hran) htouch
@@ -350,7 +353,7 @@ theorem pin_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading 
   exact blockWay_bad hyp read _ G O hvalid hstart hcount (hsampled.mono hqueries)
     ⟨hextended, ⟨claim.context, trail, hstate⟩, hbefore⟩
     fun after entry before hlog hin =>
-      hset after entry before hlog (touches_of_inBlock hheader hin before)
+      hset after entry before hlog (touches_of_inBlock hvalid hheader hin before)
         (holdsSecond_of_inBlock hheader.1 hran.history_rooted
           (hoffset O _ attempts claim extended bindingPoints e m st hpoints hextended he hran)
           before hin)
