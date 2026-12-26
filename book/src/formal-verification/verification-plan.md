@@ -335,10 +335,26 @@ of that order, or concurrently, where it makes sense.
     A first version could take the round errors of the paper's Theorem 4.6 as a named
     hypothesis, and prove only the Merkle part.
 - [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
-- [ ] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
+- [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge
   sizes and enter the BEEP round errors, so the security level rests on them.
+  `PQZcash/Coding/Johnson.lean` has the Johnson bound in the form with agreements, for any code:
+  with `n` positions, any two words agreeing at no more than `a`, and `t * t > n * a`, at most
+  `⌊n * (t - a) / (t * t - n * a)⌋` words agree with one word at `t` positions or more
+  (`Coding.Overlap.listDecodable`). `PQZcash/Coding/ReedSolomon.lean` has the overlap `k - 1` of a
+  Reed–Solomon code of dimension `k`, and of the code interleaved over any lanes.
+  `PQZcash/Hinoki/Soundness/Johnson.lean` has the policy's numbers: the code of a level is list
+  decodable at `positions - outside` with the bound `list`, for the threshold that `security` takes,
+  with an explicit slack and without one (`Beep.Johnson.listDecodable_level`), and so are the two
+  levels of every key's policy (`Beep.Johnson.listDecodable_first`,
+  `Beep.Johnson.listDecodable_second`). The kernel checks the numbers of the Recovery key's two
+  levels: 114,680 positions outside and a list bound of 4,780, and 61,376 and 430.
+  The code is the Reed–Solomon code at the points of the positions, and the encoder with the
+  verifier's basis of subspace polynomials gives words of it, injectively
+  (`Beep.Johnson.laneValue_mem_laneCode`, `Beep.Johnson.codeword_injOn`). The encoder is a
+  definition after the Rust's `evaluate_rows`, which no recorded run compares with the Rust's. The
+  numbers of queries are not treated.
 - [ ] A concrete bound, as Ironwood's budgets are: $\varepsilon$ evaluated at the recovery
   `PROFILE`'s parameters (the BEEP rate and query count, the Johnson list bounds, the grinding
   bits, and the field sizes) and proved to meet a stated security level.
