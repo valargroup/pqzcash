@@ -24,8 +24,9 @@ does not hold: the committed message, and what the stages before left.
 * `Blocks.accept B reading` gives a state the blocks that are in the set of a run of the family
   with that state, for the reading of the log before. This is the function that the
   composition's classes take.
-* `Blocks.Fixed B` is the hypothesis that makes this one set for each state: **two runs whose
-  blocks are sampled from the same state have the same set**. It is not proved here. It holds
+* `Blocks.Fixed B` is the hypothesis that makes this one set for each state: **two runs whose blocks
+  are sampled from the same state have the same set**. It is proved for the nine families of the
+  sixth stage in `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean`. It holds
   when the transcript records what the lead read and sampled, which is what
   `PQZcash/Hinoki/Soundness/Composition/Recorded.lean` is for.
 * `Blocks.Dense B count m`: each set has density `m / 2 ^ 128` at most.
@@ -41,7 +42,8 @@ does not hold: the committed message, and what the stages before left.
 ## What is proved, and what is not
 
 The bounds and the ties, for every family. That a family of the sixth stage is `Fixed` is a
-hypothesis of the bounds, named and not proved.
+hypothesis of the bounds, which
+`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -76,8 +78,9 @@ noncomputable def accept (B : Blocks ρ) (reading : blake3.Log → Transcript �
   decide (∃ i, B.state i = s ∧ B.mem i (reading before s) block)
 
 /-- **The state fixes the set**: two situations whose blocks are sampled from the same state
-have the same set, for every reading. This is a hypothesis of the bounds, and it is not proved
-for the families of the sixth stage. -/
+have the same set, for every reading. This is a hypothesis of the bounds.
+`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves it for the families of
+the sixth stage. -/
 def Fixed (B : Blocks ρ) : Prop :=
   ∀ i j, B.state i = B.state j → ∀ r block, B.mem i r block ↔ B.mem j r block
 

@@ -481,11 +481,16 @@ of that order, or concurrently, where it makes sense.
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/`): a challenge of the sumcheck over
   the products, the scalar of the batch, a round of the opening's sumcheck, a weight of the trace
   packing or its last scalar in its set makes the log bad in its class, or is one of two events of
-  two queries. The stage's entry of the verifier's theorem is built from these
-  (`RingSwitchTie.sixthTies`). It takes the tie of the weights of the bound bits, and three things
-  that are not proved here: that the state which a block is sampled from fixes its set, that the
-  stage's transcript is valid, and that the committed message, the claim of the BitZ reduction and
-  the weights of the bound bits are read from the log before a block.
+  two queries. That the state fixes the set of each family, that the stage's transcript starts
+  valid, and that the committed message is read right where a block is first touched are proved. The
+  claim of the BitZ reduction is read by running the fifth stage's exchange again against the log
+  (`claimAt`), which is right only if the fifth stage's queries are before those of the sixth in the
+  log (`ReductionFirst`). The game does not give that order: the ring switch's transcript absorbs
+  the reduction's header and the proof's reduction stream, and no challenge of the reduction, so a
+  prover may ask for a challenge of the sixth stage before those of the fifth. The stage's entry
+  (`RingSwitchTie.sixthTies`) takes that order, the reading of the weights of the bound bits
+  (`WeightsRead`), and their tie. The weights are answers of the keyed oracle to a seed that the
+  transcript samples, and the game does not ask that oracle first.
   The opening's ties are built as the verifier's theorem takes them
   (`Composition.Opening.openingTies`). Each round of the opening has a class with the term of
   `Counts.opening`, proof of work included. The binding points, the first batch, the challenge and

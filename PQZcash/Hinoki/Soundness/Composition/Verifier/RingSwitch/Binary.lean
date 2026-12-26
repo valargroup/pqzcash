@@ -40,8 +40,9 @@ the scalar of the batch.
 
 The bounds on the sets and the two ties. The class of the weights of the bound bits is not
 tied: they are answers of the keyed oracle to a seed, and not a block of the transcript, and
-`bad_of_gatesHit` leaves their case as it is. `Blocks.Fixed` of the six families is a
-hypothesis of the bounds on the chance, and is not proved.
+`bad_of_gatesHit` leaves their case as it is. `Blocks.Fixed` of the six families is a hypothesis of
+the bounds on the chance, and `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean`
+proves it.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -417,7 +418,8 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
         (GatesMem setup b.circuit) reading G (param := ()) htag (hpoint.mono hQ)
         (hkept.valid hvalid) (by rw [hkept.context]; exact hcontext) (r := message) h
         (fun nonce after x before' hlog htouch => hreads.work tagged.transcript nonce _
-          hkept.context hkept.history after x before' hlog htouch) with
+        (hkept.valid hvalid)
+        hkept.context hkept.history after x before' hlog htouch) with
         hbad | hguess | hcollision
       · exact Or.inl ⟨hzero, hbad⟩
       · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hguess))))))
@@ -448,6 +450,7 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
       (ProductMem setup b.circuit j) reading G (param := ()) hreach (hblock.mono hQ)
       (hkept.valid hvalid) (by rw [hkept.context]; exact hcontext) hmem'
       (fun nonce after x before' hlog htouch => hreads.work before.transcript nonce 1
+        (hkept.valid hvalid)
         hkept.context hkept.history after x before' hlog htouch) with
       hbad | hguess | hcollision
     · exact Or.inr (Or.inl ⟨j, hj, hbad⟩)
@@ -468,6 +471,7 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
       reading G (param := ()) htauReach (hblock.mono hQ) (hkept.valid hvalid)
       (by rw [hkept.context]; exact hcontext) hmem'
       (fun nonce after x before' hlog htouch => hreads.work righted.transcript nonce 1
+        (hkept.valid hvalid)
         hkept.context hkept.history after x before' hlog htouch) with
       hbad | hguess | hcollision
     · exact Or.inr (Or.inr (Or.inl hbad))
@@ -493,6 +497,7 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
       reading G (param := ()) hreach (hblock.mono hQ) (hkept.valid hvalid)
       (by rw [hkept.context]; exact hcontext) hmem'
       (fun nonce after x before' hlog htouch => hreads.work seconded.transcript nonce 1
+        (hkept.valid hvalid)
         hkept.context hkept.history after x before' hlog htouch) with
       hbad | hguess | hcollision
     · exact Or.inr (Or.inr (Or.inr (Or.inl hbad)))
@@ -508,6 +513,7 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
       (FourMem setup b.circuit) reading G (param := ()) hreach (hbatch.mono hQ)
       (hkept.valid hvalid) (by rw [hkept.context]; exact hcontext) (r := message) h
       (fun nonce after x before' hlog htouch => hreads.work layered.transcript nonce 4
+        (hkept.valid hvalid)
         hkept.context hkept.history after x before' hlog htouch) with
       hbad | hguess | hcollision
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hbad))))
@@ -567,7 +573,7 @@ theorem bad_of_batchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
   exact bad_of_fields (m := 1) one_ne_zero (betaLead setup b.circuit)
     (BetaMem setup b.circuit) reading G hreach (fun x hx => hQ x (hqueries x hx))
     (hkept.valid hvalid) hstarts hmem
-    (fun after x before hlog hx => hreads.plain e₂.transcript 1 hsince.context hsince.history
-      after x before hlog hx)
+    (fun after x before hlog hx => hreads.plain e₂.transcript 1 (hkept.valid hvalid)
+      hsince.context hsince.history after x before hlog hx)
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

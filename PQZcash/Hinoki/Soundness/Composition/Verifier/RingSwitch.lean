@@ -1,6 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
 
 /-!
 # The ties of the sixth stage, for the verifier
@@ -11,7 +11,7 @@ The composition's theorem for `Key.verify` takes the ties of each stage as one s
 the stage, the chance of each, and that a challenge of the stage in its set makes the log of the
 game bad. This file builds it (`sixthTies`), from the ties of the classes that
 `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/` proves, from the tie of the one
-class that it does not, and from hypotheses that are named.
+class that it does not, and from two hypotheses that are named.
 
 ## The two halves
 
@@ -28,29 +28,39 @@ the batch, or one of the opening's sumcheck or of the trace packing.
   scalar, from `Verifier/RingSwitch/Switch.lean`.
 * `ringSwitchTies`: the ties of the stage from the ties of the two halves.
 
-No event of two queries is added to the eight of `pairEvents`, but for those that the tie of
-the weights adds.
+## The readings
 
-## What is taken
+The two halves take that a reading is right where a block is first touched, or an event
+happened (`BinaryHypotheses`, `SwitchHypotheses`). The events are the eight of `pairEvents` and
+those of a list `extra`, each with the chance of a pair of queries.
 
-`BinaryHypotheses` and `SwitchHypotheses` are what the two halves take and do not prove:
-
-* that the state fixes the set, for each family (`Blocks.Fixed`);
-* that the transcript which the stage starts with is valid, for an accepted run;
-* that the reading is right where a block is first touched, or one of the eight events of two
-  queries happened (`Reads`): the reading of the message for the blocks of the sumcheck over
-  the products, and the reading of the message, of the claim of the BitZ reduction and of the
-  weights of the bound bits for the blocks after those weights;
-* that the proof of work of the point that batches the gates has 64 bits at most.
+* For the blocks of the sumcheck over the products it is the reading of the committed message.
+  `sixthTies` takes `messageAt key`, for which it is proved (`reads_message`).
+* For the blocks from the scalar of the batch on it is the reading of the message, of the claim
+  of the BitZ reduction and of the weights of the bound bits. `sixthTies` takes `sixthReading`:
+  `messageAt key`, `claimAt key P` and a reading of the weights. `reads_sixthReading` proves it
+  right from the three parts.
 
 ## What is proved, and what is not
 
 `sixthTies`, `ringSwitchTies`, `binaryTies` and `switchTies` are proved from what they take.
-The tie of the weights of the bound bits is not built: they are answers of the keyed oracle to
-a seed, and the composition has no class for them. The hypotheses are not proved. The readings
-ask more than the game that asks for the binding points first gives, for a key whose binary
-circuit is placed apart: the weights of the bound bits are in the log before a block only if
-the game asks for them first.
+That the state fixes the set of each family, that the stage's start is valid, that the proof of
+work of the point that batches the gates has 64 bits at most, and the reading of the message
+are proved, and are no hypotheses now.
+
+`sixthTies` takes three things that are not proved.
+
+* `ReductionFirst`: the queries of the run's BitZ reduction are before the queries of the sixth
+  stage's transcript in the log. The reading of the claim rests on it, and the game that asks
+  for the binding points first does not give it.
+* `WeightsRead`: the reading of the weights of the bound bits is right. They are answers of the
+  keyed oracle to a seed, and they are in the log before a block only if the game asks for them
+  first.
+* The tie of the weights of the bound bits, which is not built: the composition has no class
+  for them.
+
+For a key without a binary circuit the last two are met: `weightsRead_of_no_circuit` and
+`weightsTiesOfNoCircuit`.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -195,64 +205,47 @@ theorem breaks_mono {ways ways' : List Way} {pairs pairs' : List (blake3.Log →
 
 /-- **The ties of the sixth stage, from those of its two halves.** The classes of the stage are
 those of the binary circuit and then those of the ring switch, and a challenge of the stage in
-its set is one of the first half or one of the second. -/
+its set is one of the first half or one of the second. The events of the second half are among
+those of the first, so that none is counted twice. -/
 noncomputable def ringSwitchTies (P : KeyParts key)
     (binary : StageTies key A ((P.counts.binary.map BinaryCounts.classes).getD [])
       (binaryWrongOf key A P))
-    (switch : StageTies key A P.counts.ringSwitch (switchWrongOf key A P)) :
+    (switch : StageTies key A P.counts.ringSwitch (switchWrongOf key A P))
+    (hswitch : ∀ B ∈ switch.extra, B ∈ binary.extra) :
     StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P) where
   ways := binary.ways ++ switch.ways
   terms_eq := by
     rw [List.map_append, binary.terms_eq, switch.terms_eq, sixthClasses, Class.terms_append]
   le := fun w hw {_} hq =>
     (List.mem_append.mp hw).elim (fun h => binary.le w h hq) (fun h => switch.le w h hq)
-  extra := binary.extra ++ switch.extra
-  extra_le := fun B hB {_} hq =>
-    (List.mem_append.mp hB).elim (fun h => binary.extra_le B h hq)
-      (fun h => switch.extra_le B h hq)
+  extra := binary.extra
+  extra_le := binary.extra_le
   bad := by
     rintro O s hrun ⟨steps, hran, hhit⟩
     cases hhit with
     | gates b hb h =>
-      refine breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inl h⟩)
-        (fun w hw => List.mem_append_left _ hw) fun B hB => ?_
-      rcases List.mem_append.mp hB with hB | hB
-      · exact List.mem_append_left _ hB
-      · exact List.mem_append_right _ (List.mem_append_left _ hB)
+      exact breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inl h⟩)
+        (fun w hw => List.mem_append_left _ hw) fun B hB => hB
     | batch b hb h =>
-      refine breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inr h⟩)
-        (fun w hw => List.mem_append_left _ hw) fun B hB => ?_
-      rcases List.mem_append.mp hB with hB | hB
-      · exact List.mem_append_left _ hB
-      · exact List.mem_append_right _ (List.mem_append_left _ hB)
+      exact breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inr h⟩)
+        (fun w hw => List.mem_append_left _ hw) fun B hB => hB
     | switch h =>
       refine breaks_mono (switch.bad O s hrun ⟨steps, hran, h⟩)
         (fun w hw => List.mem_append_right _ hw) fun B hB => ?_
       rcases List.mem_append.mp hB with hB | hB
       · exact List.mem_append_left _ hB
-      · exact List.mem_append_right _ (List.mem_append_right _ hB)
+      · exact List.mem_append_right _ (hswitch B hB)
 
 /-! ## The ties of the ring switch -/
 
 /-- **What the ties of the ring switch take, and is not proved**, for a reading of what the
-transcript does not hold. -/
+transcript does not hold, and a list of events beyond the eight of two queries. -/
 structure SwitchHypotheses (key : Key) (A : Adversary) (P : KeyParts key)
-    (reading : blake3.Log → Transcript → Reading) : Prop where
-  /-- The state fixes the set of a round of the opening's sumcheck. -/
-  round : ∀ j < P.setup.grid.logBits, (roundBlocks P.setup j).Fixed
-  /-- The state fixes the set of the 128 weights of the trace packing. -/
-  delta : (deltaBlocks P.setup).Fixed
-  /-- The state fixes the set of the last scalar. -/
-  eta : (etaBlocks P.setup).Fixed
-  /-- The transcript that the stage starts with is valid, for an accepted run. -/
-  valid : ∀ (O : blake3.Tables) (s : Stages),
-    s.Run O key (A.runTables O).1 (A.runTables O).2 →
-      (start s.reduction.exchange.context s.proof P.setup.grid key.frame
-        key.relation.compactWork).transcript.Valid
+    (reading : blake3.Log → Transcript → Reading) (extra : List (blake3.Log → Prop)) : Prop where
   /-- The reading is right where a block after the first part of the stage is first touched, in
   the log of the game that asks for the binding points first: it gives the committed message of
   the run, the claim of the BitZ reduction, and the weights of the bound bits that the stage
-  read. Or one of the eight events of two queries happened. -/
+  read. Or one of the events happened. -/
   reads : ∀ (O : blake3.Tables) (s : Stages),
     s.Run O key (A.runTables O).1 (A.runTables O).2 → ∀ steps : Steps,
       Ran O P.setup s.reduction.claim
@@ -261,14 +254,18 @@ structure SwitchHypotheses (key : Key) (A : Adversary) (P : KeyParts key)
           s.switched steps →
         Reads (pointsFirst key A) O reading steps.batched.transcript
             ⟨messageOfRun key A O, s.reduction.claim, weightsOf steps.binary⟩
-          ∨ ∃ B ∈ pairEvents, B (logOf key A O)
+          ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
 
 /-- **The ties of the ring switch**: the classes of the rounds of the opening's sumcheck, of the
 128 weights of the trace packing and of its last scalar, with the chance of each, and that a
 challenge of the second part of the stage in its set makes the log bad in one of them, or is one
-of the eight events of two queries. It takes `SwitchHypotheses`. -/
+of the events. It takes `SwitchHypotheses`, and the chance of each event beyond the eight. -/
 noncomputable def switchTies (P : KeyParts key) (reading : blake3.Log → Transcript → Reading)
-    (h : SwitchHypotheses key A P reading) :
+    (extra : List (blake3.Log → Prop))
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+        ≤ bound (pairError (∑ i, q i)))
+    (h : SwitchHypotheses key A P reading extra) :
     StageTies key A P.counts.ringSwitch (switchWrongOf key A P) where
   ways := ((List.range P.setup.grid.logBits).map fun j =>
       (roundBlocks P.setup j).workWay reading 1 2)
@@ -287,13 +284,13 @@ noncomputable def switchTies (P : KeyParts key) (reading : blake3.Log → Transc
     intro w hw q hq
     rcases List.mem_append.mp hw with hw | hw
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
-      exact roundWay_le (h.round j (List.mem_range.mp hj)) reading hq
+      exact roundWay_le (fixed_roundBlocks P.setup j) reading hq
     · rcases List.mem_cons.mp hw with rfl | hw
-      · exact deltaWay_le h.delta reading hq
+      · exact deltaWay_le (fixed_deltaBlocks P.setup) reading hq
       · rw [List.mem_singleton.mp hw]
-        exact etaWay_le h.eta reading hq
-  extra := []
-  extra_le := fun B hB => by cases hB
+        exact etaWay_le (fixed_etaBlocks P.setup) reading hq
+  extra := extra
+  extra_le := hextra
   bad := by
     rintro O s hrun ⟨steps, hran, hhit⟩
     have hasks := asks_of_ran P.setup_eq hrun.switched hran
@@ -303,14 +300,15 @@ noncomputable def switchTies (P : KeyParts key) (reading : blake3.Log → Transc
       refine mem_queries_pointsFirst key A O (mem_queries_game key A O ?_)
       rw [hrun.queries_verify]
       exact List.mem_append_left _ (List.mem_append_right _ hx)
-    have hpairs : ∀ B ∈ pairEvents, B ∈ pairEvents ++ ([] : List (blake3.Log → Prop)) :=
+    have hpairs : ∀ B ∈ pairEvents, B ∈ pairEvents ++ extra :=
       fun B hB => List.mem_append_left _ hB
-    rcases h.reads O s hrun steps hran with hreads | ⟨B, hB, hevent⟩
+    rcases h.reads O s hrun steps hran with hreads | hevent
     · have hcontext : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
           key.relation.compactWork).transcript.context ≠ .openingWork := by
         show Context.ringSwitch ≠ Context.openingWork
         decide
-      rcases bad_of_switchHit hasks hQ (h.valid O s hrun) hcontext reading hreads hhit with
+      rcases bad_of_switchHit hasks hQ (valid_start_of_run hrun _ _ _ _) hcontext reading hreads
+          hhit with
         ⟨j, hj, hbad⟩ | hbad | hbad | hguess | hcollision
       · exact Or.inl ⟨_, List.mem_append_left _
           (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), hbad⟩
@@ -319,7 +317,7 @@ noncomputable def switchTies (P : KeyParts key) (reading : blake3.Log → Transc
           (List.mem_cons_of_mem _ List.mem_cons_self), hbad⟩
       · exact Or.inr ⟨WorkGuess, hpairs _ (List.mem_cons_of_mem _ List.mem_cons_self), hguess⟩
       · exact Or.inr ⟨_, hpairs _ List.mem_cons_self, hcollision⟩
-    · exact Or.inr ⟨B, hpairs B hB, hevent⟩
+    · exact Or.inr hevent
 
 /-! ## The ties of the binary circuit -/
 
@@ -352,42 +350,22 @@ def weightsClasses (P : KeyParts key) : List Class :=
     [(⟨if c.placement.isSome then 1 else 0, Term.bytes16 1⟩ : Class)]).getD []
 
 /-- **What the ties of the binary circuit take, and is not proved**, for a reading of the
-message and a reading of what else the transcript does not hold. -/
+message, a reading of what else the transcript does not hold, and a list of events beyond the
+eight of two queries. -/
 structure BinaryHypotheses (key : Key) (A : Adversary) (P : KeyParts key)
     (message : blake3.Log → Transcript → List F128)
-    (reading : blake3.Log → Transcript → Reading) : Prop where
-  /-- The state fixes the set of the point that batches the gates. -/
-  gates : ∀ c, P.setup.circuit = some c → (gatesBlocks P.setup c).Fixed
-  /-- The state fixes the set of a round over the products. -/
-  product : ∀ c, P.setup.circuit = some c → ∀ j < arity c.products,
-    (productBlocks P.setup c j).Fixed
-  /-- The state fixes the set of the sacrifice. -/
-  tau : ∀ c, P.setup.circuit = some c → (tauBlocks P.setup c).Fixed
-  /-- The state fixes the set of the join. -/
-  join : ∀ c, P.setup.circuit = some c → (joinBlocks P.setup c).Fixed
-  /-- The state fixes the set of the block of four. -/
-  four : ∀ c, P.setup.circuit = some c → (fourBlocks P.setup c).Fixed
-  /-- The state fixes the set of the scalar of the batch. -/
-  beta : ∀ c, P.setup.circuit = some c → (betaBlocks P.setup c).Fixed
-  /-- The proof of work of the point that batches the gates has 64 bits at most. -/
-  work : ∀ c, P.setup.circuit = some c → arity (3 * arity c.gates) ≤ 64
-  /-- The transcript that the stage starts with is valid, for an accepted run. -/
-  valid : ∀ (O : blake3.Tables) (s : Stages),
-    s.Run O key (A.runTables O).1 (A.runTables O).2 →
-      (start s.reduction.exchange.context s.proof P.setup.grid key.frame
-        key.relation.compactWork).transcript.Valid
+    (reading : blake3.Log → Transcript → Reading) (extra : List (blake3.Log → Prop)) : Prop where
   /-- The reading of the message is right where a block of the stage is first touched, in the
-  log of the game that asks for the binding points first, or one of the eight events of two
-  queries happened. -/
+  log of the game that asks for the binding points first, or one of the events happened. -/
   reads : ∀ (O : blake3.Tables) (s : Stages),
     s.Run O key (A.runTables O).1 (A.runTables O).2 →
       Reads (pointsFirst key A) O message
           (start s.reduction.exchange.context s.proof P.setup.grid key.frame
             key.relation.compactWork).transcript (messageOfRun key A O)
-        ∨ ∃ B ∈ pairEvents, B (logOf key A O)
+        ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
   /-- The reading is right before the first query of a block after the weights of the bound
   bits: it gives the committed message, the claim of the BitZ reduction and those weights. Or
-  one of the eight events of two queries happened. -/
+  one of the events happened. -/
   readsBatch : ∀ (O : blake3.Tables) (s : Stages),
     s.Run O key (A.runTables O).1 (A.runTables O).2 → ∀ steps : Steps,
       Ran O P.setup s.reduction.claim
@@ -397,7 +375,7 @@ structure BinaryHypotheses (key : Key) (A : Adversary) (P : KeyParts key)
         ∀ b, steps.binary = some b →
           Reads (pointsFirst key A) O reading b.weighed.transcript
               ⟨messageOfRun key A O, s.reduction.claim, b.weights⟩
-            ∨ ∃ B ∈ pairEvents, B (logOf key A O)
+            ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
 
 /-- The ways of the binary circuit's classes, for a circuit, around those of the weights of the
 bound bits: the point that batches the gates, if it has a coordinate, the rounds over the
@@ -416,11 +394,14 @@ noncomputable def binaryWays (setup : Setup) (c : Circuit)
 /-- **The ties of the binary circuit's classes**, from the tie of the weights of the bound bits:
 a class for each term of `BinaryCounts.classes`, the chance of each, and that a challenge of the
 sumcheck over the products or the scalar of the batch in its set makes the log bad in one of
-them, or is an event of two queries. It takes `BinaryHypotheses`, and the ties of the weights of
-the bound bits, which are not built. -/
+them, or is one of the events. It takes `BinaryHypotheses`, the chance of each event beyond the
+eight, and the ties of the weights of the bound bits, which are not built. -/
 noncomputable def binaryTies (P : KeyParts key) (message : blake3.Log → Transcript → List F128)
-    (reading : blake3.Log → Transcript → Reading)
-    (h : BinaryHypotheses key A P message reading)
+    (reading : blake3.Log → Transcript → Reading) (extra : List (blake3.Log → Prop))
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+        ≤ bound (pairError (∑ i, q i)))
+    (h : BinaryHypotheses key A P message reading extra)
     (weights : StageTies key A (weightsClasses P) (weightsWrongOf key A P)) :
     StageTies key A ((P.counts.binary.map BinaryCounts.classes).getD [])
       (binaryWrongOf key A P) where
@@ -465,24 +446,27 @@ noncomputable def binaryTies (P : KeyParts key) (message : blake3.Log → Transc
       · split at hw
         · cases hw
         · rw [List.mem_singleton.mp hw]
-          exact Blocks.workWay_le (h.gates c hc) (dense_gatesBlocks P.setup c) (h.work c hc)
-            message hq
+          exact Blocks.workWay_le (fixed_gatesBlocks P.setup c) (dense_gatesBlocks P.setup c)
+            (work_of_ringSwitchSetup? P.setup_eq hc) message hq
       · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
-        exact Blocks.workWay_le (h.product c hc j (List.mem_range.mp hj))
+        exact Blocks.workWay_le (fixed_productBlocks P.setup c j)
           (dense_productBlocks P.setup c j) (by decide) message hq
       · rcases List.mem_cons.mp hw with rfl | hw
-        · exact Blocks.workWay_le (h.tau c hc) (dense_tauBlocks P.setup c) (by decide) message hq
+        · exact Blocks.workWay_le (fixed_tauBlocks P.setup c) (dense_tauBlocks P.setup c)
+            (by decide) message hq
         · rcases List.mem_cons.mp hw with rfl | hw
-          · exact Blocks.workWay_le (h.join c hc) (dense_joinBlocks P.setup c) (by decide)
-              message hq
+          · exact Blocks.workWay_le (fixed_joinBlocks P.setup c) (dense_joinBlocks P.setup c)
+              (by decide) message hq
           · rw [List.mem_singleton.mp hw]
-            exact Blocks.workWay_le (h.four c hc) (dense_fourBlocks P.setup c) (by decide)
-              message hq
+            exact Blocks.workWay_le (fixed_fourBlocks P.setup c) (dense_fourBlocks P.setup c)
+              (by decide) message hq
       · exact weights.le w hw hq
       · rw [List.mem_singleton.mp hw]
-        exact Blocks.plainWay_le (h.beta c hc) (dense_betaBlocks P.setup c) reading hq
-  extra := weights.extra
-  extra_le := weights.extra_le
+        exact Blocks.plainWay_le (fixed_betaBlocks P.setup c) (dense_betaBlocks P.setup c)
+          reading hq
+  extra := weights.extra ++ extra
+  extra_le := fun B hB {_} hq =>
+    (List.mem_append.mp hB).elim (fun hB => weights.extra_le B hB hq) fun hB => hextra B hB hq
   bad := by
     rintro O s hrun ⟨steps, hran, b, hb, hhit⟩
     have hasks := asks_of_ran P.setup_eq hrun.switched hran
@@ -497,8 +481,14 @@ noncomputable def binaryTies (P : KeyParts key) (message : blake3.Log → Transc
         key.relation.compactWork).transcript.context ≠ .openingWork := by
       show Context.ringSwitch ≠ Context.openingWork
       decide
-    have hpairs : ∀ B ∈ pairEvents, B ∈ pairEvents ++ weights.extra :=
+    have hpairs : ∀ B ∈ pairEvents, B ∈ pairEvents ++ (weights.extra ++ extra) :=
       fun B hB => List.mem_append_left _ hB
+    have hmore : ∀ B ∈ pairEvents ++ extra, B ∈ pairEvents ++ (weights.extra ++ extra) :=
+      fun B hB => (List.mem_append.mp hB).elim (fun hB => List.mem_append_left _ hB)
+        fun hB => List.mem_append_right _ (List.mem_append_right _ hB)
+    have hless : ∀ B ∈ pairEvents ++ weights.extra, B ∈ pairEvents ++ (weights.extra ++ extra) :=
+      fun B hB => (List.mem_append.mp hB).elim (fun hB => List.mem_append_left _ hB)
+        fun hB => List.mem_append_right _ (List.mem_append_left _ hB)
     have hways : ∀ w ∈ binaryWays P.setup b.circuit message reading weights.ways,
         w ∈ (P.setup.circuit.map fun c =>
           binaryWays P.setup c message reading weights.ways).getD [] := by
@@ -507,7 +497,8 @@ noncomputable def binaryTies (P : KeyParts key) (message : blake3.Log → Transc
       exact hw
     rcases hhit with hgates | hbatch
     · rcases h.reads O s hrun with hreads | ⟨B, hB, hevent⟩
-      · rcases bad_of_gatesHit hasks hQ (h.valid O s hrun) hcontext message hreads hb hgates
+      · rcases bad_of_gatesHit hasks hQ (valid_start_of_run hrun _ _ _ _) hcontext message
+            hreads hb hgates
           with ⟨hzero, hbad⟩ | ⟨j, hj, hbad⟩ | hbad | hbad | hbad | hbind | hguess | hcollision
         · refine Or.inl ⟨_, hways _ ?_, hbad⟩
           simp [binaryWays, hzero]
@@ -522,32 +513,175 @@ noncomputable def binaryTies (P : KeyParts key) (message : blake3.Log → Transc
         · refine Or.inl ⟨_, hways _ ?_, hbad⟩
           simp [binaryWays]
         · refine breaks_mono (weights.bad O s hrun ⟨steps, hran, b, hb, hbind⟩)
-            (fun w hw => hways w ?_) fun B hB => hB
+            (fun w hw => hways w ?_) hless
           simp only [binaryWays, List.mem_append]
           exact Or.inl (Or.inr hw)
         · exact Or.inr ⟨WorkGuess, hpairs _ (List.mem_cons_of_mem _ List.mem_cons_self), hguess⟩
         · exact Or.inr ⟨_, hpairs _ List.mem_cons_self, hcollision⟩
-      · exact Or.inr ⟨B, hpairs B hB, hevent⟩
+      · exact Or.inr ⟨B, hmore B hB, hevent⟩
     · rcases h.readsBatch O s hrun steps hran b hb with hreads | ⟨B, hB, hevent⟩
       · refine Or.inl ⟨_, hways _ ?_,
-          bad_of_batchHit hasks hQ (h.valid O s hrun) reading hb hreads hbatch⟩
+          bad_of_batchHit hasks hQ (valid_start_of_run hrun _ _ _ _) reading hb hreads hbatch⟩
         simp [binaryWays]
-      · exact Or.inr ⟨B, hpairs B hB, hevent⟩
+      · exact Or.inr ⟨B, hmore B hB, hevent⟩
+
+/-! ## The reading of the stage -/
+
+/-- **The reading of the sixth stage**, from the log before a query and a state of the ring
+switch's transcript: the message that the log gives the state's commitment, the claim of the
+BitZ reduction that the log gives the start which the state holds, and a reading of the weights
+of the bound bits. -/
+noncomputable def sixthReading (key : Key) (P : KeyParts key)
+    (weightsAt : blake3.Log → Transcript → Array F128) (before : blake3.Log)
+    (t : Transcript) : Reading where
+  message := messageAt key before t
+  claim := claimAt key P before t
+  weights := weightsAt before t
+
+/-- **What the ties of the sixth stage take of the weights of the bound bits**: a reading of
+them is right where a block after them is first touched, or one of the events happened. The
+weights are the keyed oracle's answers for a seed that the transcript samples, so they are in
+the log before a block only if the game asks for them first. -/
+structure WeightsRead (key : Key) (A : Adversary) (P : KeyParts key)
+    (weightsAt : blake3.Log → Transcript → Array F128) (extra : List (blake3.Log → Prop)) :
+    Prop where
+  /-- The reading gives the weights that the stage read, where the block of the scalar of the
+  batch is first touched. -/
+  batch : ∀ (O : blake3.Tables) (s : Stages),
+    s.Run O key (A.runTables O).1 (A.runTables O).2 → ∀ steps : Steps,
+      Ran O P.setup s.reduction.claim
+          (start s.reduction.exchange.context s.proof P.setup.grid key.frame
+            key.relation.compactWork)
+          s.switched steps →
+        ∀ b, steps.binary = some b →
+          Reads (pointsFirst key A) O weightsAt b.weighed.transcript b.weights
+            ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+  /-- The reading gives the weights that the stage read, where a block after the first part of
+  the stage is first touched. -/
+  switch : ∀ (O : blake3.Tables) (s : Stages),
+    s.Run O key (A.runTables O).1 (A.runTables O).2 → ∀ steps : Steps,
+      Ran O P.setup s.reduction.claim
+          (start s.reduction.exchange.context s.proof P.setup.grid key.frame
+            key.relation.compactWork)
+          s.switched steps →
+        Reads (pointsFirst key A) O weightsAt steps.batched.transcript (weightsOf steps.binary)
+          ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+
+/-- The first part of an accepted stage keeps the transcript. -/
+theorem kept_batched {setup : Setup} {arithmetic : Bitz.SumClaim} {first : Bitz.Exchange}
+    {output : Output} {steps : Steps} (hran : Ran O setup arithmetic first output steps) :
+    Kept first steps.batched :=
+  keeps_firstLead setup arithmetic O first _ steps.batched (firstLead_of_reduces hran.reduces)
+
+/-- The sumcheck over the products and the weights of the bound bits keep the transcript. -/
+theorem kept_weighed {setup : Setup} {arithmetic : Bitz.SumClaim} {first : Bitz.Exchange}
+    {output : Output} {steps : Steps} (hran : Ran O setup arithmetic first output steps)
+    {b : BinarySteps} (hb : steps.binary = some b) : Kept first b.weighed :=
+  (keeps_binaryExchange _ _ O first _ _ (hran.binaryRan hb).sumcheck).trans
+    (keeps_bindingStep _ O _ _ _ (hran.binaryRan hb).bindings)
+
+/-- **The reading of the stage is right where a block is first touched**, or one of the events
+happened, if the reduction is asked before the sixth stage's transcript and the reading of the
+weights is right. The message is read from the commitment that the state holds, and the claim
+from the start of the fifth stage that it holds. -/
+theorem reads_sixthReading (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
+    {weightsAt : blake3.Log → Transcript → Array F128} {extra : List (blake3.Log → Prop)}
+    (hfirst : ReductionFirst key A P extra) {s : Stages}
+    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2) {from' : Transcript}
+    (hcontext : from'.context = .ringSwitch)
+    (hprefix : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
+      key.relation.compactWork).transcript.history <+: from'.history) {weights : Array F128}
+    (hweights : Reads (pointsFirst key A) O weightsAt from' weights
+      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)) :
+    Reads (pointsFirst key A) O (sixthReading key P weightsAt) from'
+        ⟨messageOfRun key A O, s.reduction.claim, weights⟩
+      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O) := by
+  by_cases hevent : ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+  · exact Or.inr hevent
+  have hm := (reads_message (A := A) P.policy_eq hrun.decodes s.reduction.exchange.context
+    P.setup.grid key.frame key.relation.compactWork hcontext hprefix).resolve_right
+      fun ⟨B, hB, h⟩ => hevent ⟨B, List.mem_append_left _ hB, h⟩
+  have hc := (reads_claim P hdomain hfirst hrun hcontext hprefix).resolve_right hevent
+  have hw := hweights.resolve_right hevent
+  refine Or.inl ⟨fun t nonce count ht hcx hp after x before hlog htouch => ?_,
+    fun u count hu hcx hp after x before hlog hx => ?_⟩
+  · rw [sixthReading, hm.work t nonce count ht hcx hp after x before hlog htouch,
+      hc.work t nonce count ht hcx hp after x before hlog htouch,
+      hw.work t nonce count ht hcx hp after x before hlog htouch]
+  · rw [sixthReading, hm.plain u count hu hcx hp after x before hlog hx,
+      hc.plain u count hu hcx hp after x before hlog hx,
+      hw.plain u count hu hcx hp after x before hlog hx]
+
+/-! ## A key without a binary circuit -/
+
+/-- An accepted stage of a key without a binary circuit has no steps for one. -/
+theorem binary_eq_none {setup : Setup} {arithmetic : Bitz.SumClaim} {first : Bitz.Exchange}
+    {output : Output} {steps : Steps} (hran : Ran O setup arithmetic first output steps)
+    (hnone : setup.circuit = none) : steps.binary = none := by
+  cases hb : steps.binary with
+  | none => rfl
+  | some b => exact absurd ((hran.binaryRan hb).circuit.symm.trans hnone) (by simp)
+
+/-- **A key without a binary circuit has no weights of bound bits to read**: `WeightsRead` holds
+of the reading that gives none, with no event. So the hypothesis can be met. -/
+theorem weightsRead_of_no_circuit (P : KeyParts key) (hnone : P.setup.circuit = none)
+    (extra : List (blake3.Log → Prop)) :
+    WeightsRead key A P (fun _ _ => weightsOf none) extra where
+  batch := fun _ _ _ _ hran _ hb =>
+    absurd ((binary_eq_none hran hnone).symm.trans hb) (by simp)
+  switch := fun _ _ _ _ hran => Or.inl (by
+    rw [binary_eq_none hran hnone]
+    exact ⟨fun _ _ _ _ _ _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ _ _ _ _ => rfl⟩)
+
+/-- **The tie of the weights of the bound bits, for a key without a binary circuit**: it has no
+class, and no run of it reads such weights. -/
+noncomputable def weightsTiesOfNoCircuit (P : KeyParts key) (hnone : P.setup.circuit = none) :
+    StageTies key A (weightsClasses P) (weightsWrongOf key A P) where
+  ways := []
+  terms_eq := by
+    unfold weightsClasses
+    rw [hnone]
+    rfl
+  le := fun _ hw => by cases hw
+  extra := []
+  extra_le := fun _ hB => by cases hB
+  bad := by
+    rintro O s hrun ⟨steps, hran, b, hb, -⟩
+    exact absurd ((binary_eq_none hran hnone).symm.trans hb) (by simp)
 
 /-! ## The ties of the stage -/
 
-/-- **The ties of the sixth stage.** The stage's entry of the verifier's theorem: a class for
-each term of the stage's classes, the chance of each, and that a challenge of the stage in its
-set, for the committed message of the run, makes the log of the game that asks for the binding
-points first bad in a class, or is an event of two queries. It is built from the ties of nine
-of the stage's ten kinds of class. It takes the tie of the tenth, the weights of the bound
-bits, and the hypotheses `BinaryHypotheses` and `SwitchHypotheses`. -/
-noncomputable def sixthTies (P : KeyParts key) (message : blake3.Log → Transcript → List F128)
-    (reading : blake3.Log → Transcript → Reading)
-    (hbinary : BinaryHypotheses key A P message reading)
-    (hswitch : SwitchHypotheses key A P reading)
+/-- **The ties of the sixth stage.** The stage's entry of the verifier's theorem, for a key
+whose domain is shorter than `2 ^ 64` bytes: a class for each term of the stage's classes, the
+chance of each, and that a challenge of the stage in its set, for the committed message of the
+run, makes the log of the game that asks for the binding points first bad in a class, or is one
+of the events. It is built from the ties of nine of the stage's ten kinds of class, at the
+reading `sixthReading`. It takes the tie of the tenth, the weights of the bound bits, and two
+hypotheses: that the reduction is asked before the sixth stage's transcript (`ReductionFirst`),
+and that the reading of the weights is right (`WeightsRead`). The events beyond the eight are
+those of the tie of the weights and those of `extra`, each with its chance. -/
+noncomputable def sixthTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
+    (weightsAt : blake3.Log → Transcript → Array F128) (extra : List (blake3.Log → Prop))
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+        ≤ bound (pairError (∑ i, q i)))
+    (hfirst : ReductionFirst key A P extra) (hweights : WeightsRead key A P weightsAt extra)
     (weights : StageTies key A (weightsClasses P) (weightsWrongOf key A P)) :
     StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P) :=
-  ringSwitchTies P (binaryTies P message reading hbinary weights) (switchTies P reading hswitch)
+  ringSwitchTies P
+    (binaryTies P (messageAt key) (sixthReading key P weightsAt) extra hextra
+      ⟨fun _ s hrun =>
+          (reads_message (A := A) P.policy_eq hrun.decodes s.reduction.exchange.context
+            P.setup.grid key.frame key.relation.compactWork rfl (List.prefix_refl _)).imp_right
+              fun ⟨B, hB, h⟩ => ⟨B, List.mem_append_left _ hB, h⟩,
+        fun O s hrun steps hran b hb =>
+          reads_sixthReading P hdomain hfirst hrun (kept_weighed hran hb).context
+            (kept_weighed hran hb).history (hweights.batch O s hrun steps hran b hb)⟩
+      weights)
+    (switchTies P (sixthReading key P weightsAt) extra hextra
+      ⟨fun O s hrun steps hran =>
+        reads_sixthReading P hdomain hfirst hrun (kept_batched hran).context
+          (kept_batched hran).history (hweights.switch O s hrun steps hran)⟩)
+    fun _ hB => List.mem_append_right _ hB
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

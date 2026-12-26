@@ -121,6 +121,10 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
@@ -3120,9 +3124,10 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_of_steps
 
 -- Classes of blocks of challenges, by the run that leads to them. A family of blocks gives each
 -- run the state that its block is sampled from and its set, for a reading of what the transcript
--- does not hold. Its class has the chance of its term if the state fixes the set (`Blocks.Fixed`,
--- a hypothesis that is named and not proved) and the sets are thin. A block of a run in its set
--- makes the log bad in the class, or a work in it was asked before its digest, or two digests
+-- does not hold. Its class has the chance of its term if the state fixes the set (`Blocks.Fixed`, a
+-- hypothesis there, which `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean`
+-- proves for the nine families of the sixth stage) and the sets are thin. A block of a run in its
+-- set makes the log bad in the class, or a work in it was asked before its digest, or two digests
 -- agree in their first 32 bytes: that takes no hypothesis about the family.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.density
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.workWay_le
@@ -3173,11 +3178,13 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_switchHit
 -- The ties of the sixth stage, in the form that the composition's theorem for `Key.verify`
 -- takes (`StageTies`). They are built from the ties of the binary circuit's classes and those
 -- of the ring switch's three classes. The first are built around the tie of the weights of the
--- bound bits, which is taken and not built. Both take hypotheses that are named and not proved
--- (`BinaryHypotheses`, `SwitchHypotheses`): the state fixes the set of each family, the
--- transcript that the stage starts with is valid, and the reading is right where a block is
--- first touched, or one of the eight events of two queries happened. An accepted stage has one
--- list of steps, so the steps that the join names ask queries of the stage.
+-- bound bits, which is taken and not built. Both take that a reading is right where a block is
+-- first touched, or an event happened (`BinaryHypotheses`, `SwitchHypotheses`). `sixthTies`
+-- gives them the reading `sixthReading`, and takes two hypotheses that are named and not
+-- proved: the queries of the run's BitZ reduction are before those of the sixth stage's
+-- transcript in the log (`ReductionFirst`), and the reading of the weights of the bound bits
+-- is right (`WeightsRead`). An accepted stage has one list of steps, so the steps that the
+-- join names ask queries of the stage.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ringSwitchTies
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTies
@@ -3413,3 +3420,76 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.reading_at_cut
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.history_cons_of_prefix
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzReads
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzStageTies
+
+/-! ## What the sixth stage's ties took (`Hinoki/Soundness/Composition/Verifier/RingSwitch/`) -/
+
+-- The state that a block is sampled from fixes its set, for each of the nine families of the
+-- sixth stage, with no hypothesis. Every step of the stage adds a number of entries to the
+-- history that is the same for every run, and the entries spell what the step returns. So two
+-- runs of a lead that leave one transcript added the same entries, and returned the same. The
+-- weights of the bound bits are not spelled, and nothing that a set takes of a lead needs them.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_gatesBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_productBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_tauBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_joinBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_fourBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_betaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_roundBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_deltaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_etaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_ofWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fixed_ofPlain
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.data_eq_of_spelled
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spelled.bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spelled.bind_adds
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spelled_challenge
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spelled_binaryExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spelled_firstLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.adds_bindingStep
+
+-- The transcript that the sixth stage starts with is valid, for the stages of an accepted run:
+-- the key's decoder returns a proof whose BitZ reduction stream fits in four bytes. And the
+-- proof of work of the point that batches the gates has 64 bits at most: a circuit that
+-- `Circuit.read?` returns has fewer than `2 ^ 64` gates, a word of its own bytes.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.valid_start_of_run
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.valid_start
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.work_of_ringSwitchSetup?
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.gates_lt_of_read?
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.wordAt_lt
+
+-- The reading of the committed message, where a block of the sixth stage is first touched, in
+-- the game that asks for the binding points first: it is the message of the run, or one of the
+-- eight events of two queries happened. A block is first touched by one of its samples, or by
+-- the query of its proof of work for a digest that the log has, and the game asks for the
+-- binding points before that digest. An unstable extraction is one of the events at any cut
+-- that a query which holds the root is before.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_message
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.message_or_pair_of_touchesWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.message_or_pair_of_inBlock
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.events_of_unstable_of_held
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.holdsProof_of_start
+
+-- The reading of the claim of the BitZ reduction, from the log before a query and a state of
+-- the sixth stage's transcript: the fifth stage's exchange, run again from the start that the
+-- state holds against the answers of the log. It is the claim of the run at a log that holds
+-- the queries of the run's reduction. That the log before a query of the sixth stage's
+-- transcript holds them is the hypothesis `ReductionFirst`, which is not proved: the game that
+-- asks for the binding points first does not give it.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_claim
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.claimAt_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reductionStart_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.history_of_start
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.reductionStart
+
+-- The reading of the sixth stage, from its three parts: the message, the claim of the BitZ
+-- reduction and the weights of the bound bits. It is right where a block is first touched, or
+-- an event happened, under `ReductionFirst` and a reading of the weights that is right.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_sixthReading
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_batched
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_weighed
+
+-- For a key without a binary circuit, what the ties of the sixth stage take of the weights of
+-- the bound bits is met: the reading that gives none is right, and the tie has no class.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsRead_of_no_circuit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsTiesOfNoCircuit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binary_eq_none
