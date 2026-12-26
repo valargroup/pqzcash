@@ -1,14 +1,14 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 
 /-!
-# The claim of the BitZ reduction, read from a state of the sixth stage's transcript
+# The claim of the BitZ reduction, asked for from a state of the sixth stage's transcript
 
 The sets of the sixth stage's challenges, from the scalar of the batch on, depend on the claim
-that the BitZ reduction left. A tie takes a reading of that claim from the log before a query
-and the state of the sixth stage's transcript that the query is asked from. This file gives the
-reading, and proves it right under one hypothesis about the order of the log, which is named
-and not proved.
+that the BitZ reduction left. A tie takes a reading of that claim: a computation with the
+oracles, for the log before a query and the state of the sixth stage's transcript that the
+query is asked from. This file gives the reading, and proves it right.
 
 ## What the sixth stage's transcript holds
 
@@ -25,23 +25,33 @@ claim is a function of the messages of the exchange, and those are cut from the 
 what the challenges are (the primes, and with them the lengths). So the claim is fixed by the
 state and by the oracle's answers to the fifth stage's queries, and by no less.
 
+An adversary may ask a challenge of the sixth stage before the challenges of the fifth, for
+the same proof. Then the log before the sixth stage's query does not have the answers that fix
+the claim. So the claim is not read from that log.
+
 ## The reading
 
-`claimAt` runs the fifth stage's exchange again, from the start that the state holds, against
-the answers of the log before, and computes the claim from the messages that it reads.
-`claimAt_eq`: it is the claim of the run if the log before holds the queries of the run's
-reduction, and has no two answers that agree in their first 32 bytes.
+`claimAsk` runs the fifth stage's exchange again, from the start that the state holds, against
+the oracles themselves, and computes the claim from the messages that it reads. The test of a
+block of the sixth stage runs it before it samples the block. The log before gives it only the
+inputs of the reduction, through the one sample of the context by the circuit transcript.
 
-## What is proved, and what is not
+* `apart_claimAsk`: the reading asks for no sample of a block of the state. It is cut at the
+  first query in the state's own context (`MultiOracleComp.only`), and the exchange of the
+  reduction asks none: its queries are in the context of the fp64 reduction or of the proofs of
+  work (`stays_exchange`).
+* `answers_claimAsk`: against the oracles of an accepted run, the reading returns the claim of
+  the run, and asks only queries of the run's reduction, if the log before has the sample of
+  the context and no two answers that agree in their first 32 bytes.
+
+## What is proved
 
 `reads_claim`: the reading is right wherever a block of the sixth stage is first touched, or
-an event happened, under `ReductionFirst`: every query of the run's reduction is in the log
-before every query of the sixth stage's transcript. That hypothesis is not proved, and the
-game that asks for the binding points first does not give it: an adversary may ask a challenge
-of the sixth stage before the challenges of the fifth, for the same proof. A game that also
-runs the fifth stage's exchange, for the start that the query holds, before a query of the
-ring switch's transcript would give it, with the event of a context that is used before it is
-sampled for the one query of the circuit transcript.
+one of the eight events of two queries happened, or a context was used before it was sampled
+(`BitzTie.ContextGuess`). A query that touches a block of the sixth stage holds the context, or
+comes after a digest that does. So the circuit transcript's sample of the context is in the
+log before it, or the context was used before it was sampled. There is no hypothesis about the
+order of the fifth stage's queries and the sixth's.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -101,156 +111,240 @@ theorem reductionStart_eq {layout : BitzLayout} {grid : Grid} (hgrid : grid = la
   rw [hhistory, List.take_left' hlength, List.drop_left' hlength]
   rfl
 
+/-- A history that extends the start of the sixth stage starts with the context of the
+reduction. -/
+theorem history_cons_of_start {context : Vector UInt8 32} {proof : Proof} {grid : Grid}
+    {frame : Vector UInt8 6} {compactWork : Bool} {t : Transcript}
+    (hprefix : (start context proof grid frame compactWork).transcript.history <+: t.history) :
+    ∃ tail : List Transcript.Entry, t.history = .absorbed context.toList :: tail := by
+  obtain ⟨more, hmore⟩ := history_of_start hprefix
+  obtain ⟨tail, htail⟩ := BitzTie.header_cons context proof grid frame compactWork
+    (Transcript.Entry.absorbed proof.reduction :: more)
+  exact ⟨tail, hmore.trans htail⟩
+
 /-! ## The reading -/
 
-/-- **The claim of the BitZ reduction, read from the log before a query and a state of the
-sixth stage's transcript**: the claim for the messages that the fifth stage's exchange reads
-from the start that the state holds, against the answers of the log, and for the inputs that
-the log gives the state's context. It is the empty claim if that exchange refuses. -/
-noncomputable def claimAt (key : Key) (P : KeyParts key) (before : blake3.Log)
-    (t : Transcript) : Bitz.SumClaim :=
-  match (Bitz.exchange Bitz.primeAttempts P.layout
-      (Bitz.fits P.layout (BitzTie.inputsAt key P.layout before t))).result
-      (Beep.Join.answersFrom Beep.Join.zeroTables before) (reductionStart key t) with
-  | .ok (messages, _) =>
-    Bitz.claim (· * ·) (Bitz.Powers.new (· * ·)) P.layout
-      (BitzTie.inputsAt key P.layout before t) messages
-  | .error _ => ⟨0, #[], #[]⟩
+/-- The queries that a reading for the state `t` may ask: every query but those to the
+transcript oracle in the context of `t`. A sample of a block of `t` is none of them. -/
+def apartFrom (t : Transcript) : blake3.Query → Bool
+  | ⟨.transcript, input⟩ => decide (input.1 ≠ t.context)
+  | _ => true
 
-/-- **The reading of the claim is right**, for the stages of an accepted run and a state that
-extends the start of the sixth stage, at a log that holds every query of the run's reduction
-with the oracle's answers, and no two answers that agree in their first 32 bytes. The exchange
-against the log's answers is the exchange of the run, since a run reads no more of the oracles
-than its queries. -/
-theorem claimAt_eq (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
+/-- A query that a reading for a state may ask is no sample of a block of the state. -/
+theorem not_inBlock_of_apartFrom {count : ℕ} {t : Transcript} {x : blake3.Query}
+    (h : apartFrom t x = true) : ¬InBlock count t x := by
+  rintro ⟨blocks, -, rfl⟩
+  have hne : (afterSamples t blocks).context ≠ t.context := of_decide_eq_true h
+  exact hne (context_afterSamples t blocks)
+
+/-- **The claim of the BitZ reduction, asked for from the log before a query and a state of the
+sixth stage's transcript**: the claim for the messages that the fifth stage's exchange reads
+from the start that the state holds, against the oracles, and for the inputs that the log gives
+the state's context. The exchange is cut at the first query in the state's own context. The
+claim is the empty one if the exchange is cut or refuses. -/
+noncomputable def claimAsk (key : Key) (P : KeyParts key) (before : blake3.Log)
+    (t : Transcript) : Blake3Comp Bitz.SumClaim :=
+  ((((Bitz.exchange Bitz.primeAttempts P.layout
+      (Bitz.fits P.layout (BitzTie.inputsAt key P.layout before t))).run
+        (reductionStart key t)).run).only (apartFrom t)) >>= fun result =>
+    Pure.pure (match result with
+      | some (.ok (messages, _)) =>
+        Bitz.claim (· * ·) (Bitz.Powers.new (· * ·)) P.layout
+          (BitzTie.inputsAt key P.layout before t) messages
+      | _ => ⟨0, #[], #[]⟩)
+
+/-- **The reading of the claim asks for no sample of a block of its state.** -/
+theorem apart_claimAsk (key : Key) (P : KeyParts key) : Apart (claimAsk key P) := by
+  intro count before t x hreach
+  rcases reaches_bind hreach with h | ⟨result, h⟩
+  · exact not_inBlock_of_apartFrom (of_reaches_only h)
+  · exact absurd h (not_reaches_pure _ _)
+
+/-- **The reading of the claim is right**, for the stages of an accepted run and a state of the
+ring switch's transcript that extends the start of the sixth stage: against the oracles of the
+run it returns the claim of the run's reduction, and it asks only queries of that reduction.
+The log before has the circuit transcript's sample of the context, with the oracle's answer,
+and no two answers that agree in their first 32 bytes. -/
+theorem answers_claimAsk (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
     {O : blake3.Tables} {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
     (hrun : s.Run O key publicInputs bytes) {before : blake3.Log}
-    (hanswers : ∀ e ∈ before, O e.1.1 e.1.2 = e.2)
-    (hfirst : ∀ z ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
-      s.bits.transcript).queries O, z ∈ before.keys)
+    (hsample : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
+      O .transcript (s.bits.transcript.sampleQuery 32)⟩
+        : Σ x : blake3.Query, blake3.range x.1) ∈ before)
     (hcollision : ¬before.HasProjCollision .transcript Transcript.half) {t : Transcript}
+    (hcontext : t.context = .ringSwitch)
     (hprefix : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
       key.relation.compactWork).transcript.history <+: t.history) :
-    claimAt key P before t = s.reduction.claim := by
+    (claimAsk key P before t).runTables O = s.reduction.claim
+      ∧ ∀ x ∈ (claimAsk key P before t).queries O,
+        x ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
+          s.bits.transcript).queries O := by
   obtain ⟨hvalid, -, -, hleaves⟩ := BitzTie.circuit_of_run hdomain hrun
-  obtain ⟨hsampled, hquery⟩ := BitzTie.context_of_bitzReduction P.layout_eq hrun.reduction
+  obtain ⟨hsampled, -⟩ := BitzTie.context_of_bitzReduction P.layout_eq hrun.reduction
   have hgrid : P.setup.grid = P.layout.grid := by
     obtain ⟨layout, hlayout, hgrid, -⟩ := Key.of_ringSwitchSetup? P.setup_eq
     rw [P.layout_eq, Option.some.injEq] at hlayout
     rw [hlayout]
     exact hgrid
   -- The log has the sample of the context, so it gives the inputs of the run.
-  obtain ⟨block, hmem⟩ := List.exists_of_mem_keys (hfirst _ hquery)
-  have hblock : O .transcript (s.bits.transcript.sampleQuery 32) = block := hanswers _ hmem
   have hholds : BitzTie.contextOf? t = some s.reduction.exchange.context := by
-    obtain ⟨more, hhistory⟩ := history_of_start hprefix
-    obtain ⟨tail, htail⟩ := BitzTie.header_cons s.reduction.exchange.context s.proof
-      P.setup.grid key.frame key.relation.compactWork
-      (Transcript.Entry.absorbed s.proof.reduction :: more)
-    rw [BitzTie.contextOf?, hhistory, htail]
+    obtain ⟨tail, htail⟩ := history_cons_of_start hprefix
+    rw [BitzTie.contextOf?, htail]
     exact digest?_toList _
   have hinputs : BitzTie.inputsAt key P.layout before t
       = Bitz.Inputs.of P.layout.grid s.pallas.claim s.bits.terminal s.proof.bits :=
-    BitzTie.inputsAt_eq hholds hvalid hmem (by rw [← hblock]; exact hsampled.symm) hcollision
-      hleaves
-  -- The exchange against the log's answers is that of the run.
+    BitzTie.inputsAt_eq hholds hvalid hsample hsampled.symm hcollision hleaves
+  -- The exchange of the run, whose queries are in the contexts of the reduction.
   obtain ⟨last, hresult, hqueries⟩ := BitzTie.runs_of_bitzReduction P.layout_eq hrun.reduction
-  have hreplay : (Bitz.exchange Bitz.primeAttempts P.layout
+  have hapart : ∀ x ∈ (((Bitz.exchange Bitz.primeAttempts P.layout
       (Bitz.fits P.layout
-        (Bitz.Inputs.of P.layout.grid s.pallas.claim s.bits.terminal s.proof.bits))).result
-      (Beep.Join.answersFrom Beep.Join.zeroTables before)
-      (BitzTie.startOf key P.layout s.proof s.reduction.exchange.context)
-      = .ok (s.reduction.exchange.messages, last) :=
-    (Beep.Join.runTables_answersFrom _ O _ hanswers fun x hx => hfirst x (hqueries x hx)).trans
-      hresult
-  unfold claimAt
-  rw [hinputs, reductionStart_eq hgrid s.reduction.exchange.context s.proof hprefix, hreplay]
-  exact (Bitz.ProductTree.claim_of_bitzReductionWithin P.layout_eq hrun.reduction).symm
+        (Bitz.Inputs.of P.layout.grid s.pallas.claim s.bits.terminal s.proof.bits))).run
+      (BitzTie.startOf key P.layout s.proof s.reduction.exchange.context)).run).queries O,
+      apartFrom t x = true := by
+    intro x hx
+    obtain ⟨input, rfl, hin⟩ := (stays_exchange _ _ _ O _).1 x hx
+    refine decide_eq_true ?_
+    rw [hcontext]
+    rcases hin with hin | hin
+    · rw [hin]
+      exact (by decide : Context.fp64Reduction ≠ Context.ringSwitch)
+    · rw [hin]
+      exact (by decide : Context.openingWork ≠ Context.ringSwitch)
+  unfold claimAsk
+  rw [hinputs, reductionStart_eq hgrid s.reduction.exchange.context s.proof hprefix,
+    runTables_bind, queries_bind, runTables_only O hapart, queries_only O hapart]
+  constructor
+  · have hok : ((Bitz.exchange Bitz.primeAttempts P.layout
+        (Bitz.fits P.layout
+          (Bitz.Inputs.of P.layout.grid s.pallas.claim s.bits.terminal s.proof.bits))).run
+        (BitzTie.startOf key P.layout s.proof s.reduction.exchange.context)).run.runTables O
+        = .ok (s.reduction.exchange.messages, last) := hresult
+    rw [hok]
+    exact (Bitz.ProductTree.claim_of_bitzReductionWithin P.layout_eq hrun.reduction).symm
+  · intro x hx
+    rw [queries_pure, List.append_nil] at hx
+    exact hqueries x hx
 
-/-! ## The order that the reading takes -/
+/-! ## The sample of the context is before a query that holds it -/
 
-/-- **The reduction is asked before the sixth stage's transcript.** For the stages of an
-accepted run of the game, every query of the run's BitZ reduction is in the log of the game
-that asks for the binding points first before every query, a digest or a sample, of a state of
-the ring switch's transcript that extends the start of the sixth stage. *Or* one of the events
-holds of the log: the eight of `pairEvents` and those of `extra`. -/
-def ReductionFirst (key : Key) (A : Adversary) (P : KeyParts key)
-    (extra : List (blake3.Log → Prop)) : Prop :=
-  ∀ (O : blake3.Tables) (s : Stages), s.Run O key (A.runTables O).1 (A.runTables O).2 →
-    (∀ (after : blake3.Log) (x : Σ x : blake3.Query, blake3.range x.1) (before : blake3.Log),
-        logOf key A O = after ++ x :: before →
-        ∀ t : Transcript, t.context = .ringSwitch →
-          (start s.reduction.exchange.context s.proof P.setup.grid key.frame
-            key.relation.compactWork).transcript.history <+: t.history →
-          (x.1 = ⟨.transcript, t.digestQuery⟩ ∨ ∃ n, x.1 = ⟨.transcript, t.sampleQuery n⟩) →
-          ∀ z ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
-            s.bits.transcript).queries O, z ∈ before.keys)
-      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+/-- **The circuit transcript's sample of the context is before a cut**, for the stages of an
+accepted run of the game, unless the context was used before it was sampled. The log of the
+game that asks for the binding points first is cut at an entry that is no query of the circuit
+transcript, such that the entry or one before it holds the context of the reduction. -/
+theorem sample_before_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
+    (hguess : ¬BitzTie.ContextGuess (logOf key A O))
+    {later before : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
+    (hlog : logOf key A O = later ++ x :: before)
+    (hx : ∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
+      input.1 ≠ .circuitProof)
+    {q : Σ x : blake3.Query, blake3.range x.1} (hq : q ∈ x :: before)
+    (hholds : BitzTie.contextIn q.1 = some s.reduction.exchange.context) :
+    (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
+      O .transcript (s.bits.transcript.sampleQuery 32)⟩
+        : Σ x : blake3.Query, blake3.range x.1) ∈ before := by
+  obtain ⟨-, hcircuit, -, -⟩ := BitzTie.circuit_of_run hdomain hrun
+  obtain ⟨hsampled, hfirst⟩ := BitzTie.context_of_bitzReduction P.layout_eq hrun.reduction
+  have hgame : (⟨.transcript, s.bits.transcript.sampleQuery 32⟩ : blake3.Query)
+      ∈ (game key A).queries O :=
+    mem_queries_game key A O (BitzTie.mem_queries_verify_of_bitz hrun hfirst)
+  have hentry : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
+      O .transcript (s.bits.transcript.sampleQuery 32)⟩
+        : Σ x : blake3.Query, blake3.range x.1) ∈ logOf key A O :=
+    (pointsFirst key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
+  rw [hlog] at hentry
+  rcases List.mem_append.mp hentry with hl | hr
+  · exfalso
+    obtain ⟨l₁, l₂, hsplit⟩ := List.append_of_mem hl
+    refine hguess ⟨l₁, s.bits.transcript.sampleQuery 32,
+      O .transcript (s.bits.transcript.sampleQuery 32), l₂ ++ x :: before, ?_, ?_⟩
+    · rw [hlog, hsplit, List.append_assoc, List.cons_append]
+    · rw [← hsampled]
+      exact List.mem_filterMap.mpr ⟨q, List.mem_append_right _ hq, hholds⟩
+  · rcases List.mem_cons.mp hr with heq | hb
+    · exact absurd hcircuit (hx _ (congrArg Sigma.fst heq).symm)
+    · exact hb
+
+/-! ## The reading is right -/
 
 /-- **The reading of the claim is right where a block of the stage is first touched**, or one
-of the events happened, if the reduction is asked before the sixth stage's transcript. Take
-the stages of an accepted run, for a key whose domain is shorter than `2 ^ 64` bytes, and a
-transcript `from` of the ring switch that extends the start of the sixth stage. Then `claimAt`
-gives the claim of the run's reduction for the log before the first touch of a block of any
-valid transcript that extends `from`. -/
+of the events happened: the eight of two queries, and a context that was used before it was
+sampled. Take the stages of an accepted run, for a key whose domain is shorter than `2 ^ 64`
+bytes, and a transcript `from` of the ring switch that extends the start of the sixth stage.
+Then `claimAsk` returns the claim of the run's reduction, and asks only queries of the game,
+for the log before the first touch of a block of any valid transcript that extends `from`. -/
 theorem reads_claim (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
-    {extra : List (blake3.Log → Prop)} (hfirst : ReductionFirst key A P extra)
     {O : blake3.Tables} {s : Stages} (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
     {from' : Transcript} (hcontext : from'.context = .ringSwitch)
     (hprefix : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
       key.relation.compactWork).transcript.history <+: from'.history) :
-    Reads (pointsFirst key A) O (claimAt key P) from' s.reduction.claim
-      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O) := by
-  by_cases hevent : ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+    Reads (pointsFirst key A) O (claimAsk key P) from' s.reduction.claim
+      ∨ ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf key A O) := by
+  by_cases hevent : ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf key A O)
   · exact Or.inr hevent
-  have hasked := (hfirst O s hrun).resolve_right hevent
-  have hanswers : ∀ e ∈ logOf key A O, O e.1.1 e.1.2 = e.2 :=
-    ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
-  -- The log before a cut has the oracle's answers, and no two that agree in 32 bytes.
+  have hguess : ¬BitzTie.ContextGuess (logOf key A O) := fun h =>
+    hevent ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩
+  have hgame : ∀ z ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
+      s.bits.transcript).queries O, z ∈ (pointsFirst key A).queries O := fun z hz =>
+    mem_queries_pointsFirst key A O
+      (mem_queries_game key A O (BitzTie.mem_queries_verify_of_bitz hrun hz))
+  -- A cut at an entry that is not the circuit's, with the context held at it or before it.
   have hcut : ∀ {after : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
       {before : blake3.Log}, logOf key A O = after ++ x :: before →
-      (∀ e ∈ before, O e.1.1 e.1.2 = e.2)
-        ∧ ¬before.HasProjCollision .transcript Transcript.half := by
-    intro after x before hlog
-    refine ⟨fun e he => hanswers e (by
-      rw [hlog]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ he)), ?_⟩
-    rintro ⟨a, b, r, r', hne, hf, ha, hb⟩
-    refine hevent ⟨_, List.mem_append_left _ List.mem_cons_self, a, b, r, r', hne, hf, ?_, ?_⟩
-    · rw [hlog]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ ha)
-    · rw [hlog]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ hb)
+      (∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
+        input.1 ≠ .circuitProof) →
+      ∀ {q : Σ x : blake3.Query, blake3.range x.1}, q ∈ x :: before →
+      BitzTie.contextIn q.1 = some s.reduction.exchange.context →
+      ∀ {t : Transcript}, t.context = .ringSwitch →
+      (start s.reduction.exchange.context s.proof P.setup.grid key.frame
+        key.relation.compactWork).transcript.history <+: t.history →
+      Answers (pointsFirst key A) O (claimAsk key P before t) s.reduction.claim := by
+    intro after x before hlog hx q hq hholds t ht htprefix
+    have hsample := sample_before_cut P hdomain hrun hguess hlog hx hq hholds
+    have hcollision : ¬before.HasProjCollision .transcript Transcript.half := by
+      rintro ⟨a, b, r, r', hne, hf, ha, hb⟩
+      refine hevent ⟨_, List.mem_append_left _ List.mem_cons_self, a, b, r, r', hne, hf, ?_, ?_⟩
+      · rw [hlog]
+        exact List.mem_append_right _ (List.mem_cons_of_mem _ ha)
+      · rw [hlog]
+        exact List.mem_append_right _ (List.mem_cons_of_mem _ hb)
+    obtain ⟨hresult, hqueries⟩ := answers_claimAsk P hdomain hrun hsample hcollision ht htprefix
+    exact ⟨hresult, fun z hz => hgame z (hqueries z hz)⟩
+  have hring : Context.ringSwitch ≠ Context.circuitProof := by decide
   refine Or.inl ⟨fun t nonce count ht htcontext htprefix after x before hlog htouch => ?_,
     fun u count hu hucontext huprefix after x before hlog hx => ?_⟩
-  · obtain ⟨hans, hcollision⟩ := hcut hlog
-    refine claimAt_eq P hdomain hrun hans ?_ hcollision
-      ((hprefix.trans htprefix).trans (List.prefix_append _ _))
+  · have hstate : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
+        key.relation.compactWork).transcript.history <+: (afterWork t nonce).history :=
+      (hprefix.trans htprefix).trans (List.prefix_append _ _)
     rcases htouch with ⟨blocks, -, hquery⟩ | ⟨digest, hdigest, hquery⟩
-    · -- The block is first touched by one of its samples.
-      refine hasked after x before hlog (afterSamples (afterWork t nonce) blocks)
-        ((context_afterSamples _ _).trans (htcontext.trans hcontext)) ?_ (Or.inr ⟨16, hquery⟩)
-      rw [history_afterSamples]
-      exact ((hprefix.trans htprefix).trans (List.prefix_append _ _)).trans
-        (List.prefix_append _ _)
+    · -- The block is first touched by one of its samples, which holds the context.
+      obtain ⟨tail, htail⟩ := history_cons_of_start
+        (t := afterSamples (afterWork t nonce) blocks)
+        (hstate.trans (by rw [history_afterSamples]; exact List.prefix_append _ _))
+      refine hcut hlog (BitzTie.not_circuit hquery ?_) List.mem_cons_self
+        (by rw [hquery]; exact BitzTie.contextIn_sampleQuery htail 16)
+        (htcontext.trans hcontext) hstate
+      change (afterSamples (afterWork t nonce) blocks).context ≠ _
+      rw [context_afterSamples]
+      change t.context ≠ _
+      rw [htcontext, hcontext]
+      exact hring
     · -- The block is first touched by the work for its digest, which the log has.
-      obtain ⟨newer, older, hsplit⟩ := List.append_of_mem hdigest
-      have hwhole : logOf key A O = (after ++ x :: newer)
-          ++ (⟨⟨.transcript, t.digestQuery⟩, digest⟩ : Σ x : blake3.Query, blake3.range x.1)
-            :: older := by
-        have h : logOf key A O = after ++ x :: before := hlog
-        rw [h, hsplit, List.append_assoc, List.cons_append]
-      intro z hz
-      have hbefore := hasked _ _ older hwhole t (htcontext.trans hcontext)
-        (hprefix.trans htprefix) (Or.inl rfl) z hz
-      rw [hsplit, List.keys_append, List.keys_cons]
-      exact List.mem_append_right _ (List.mem_cons_of_mem _ hbefore)
+      obtain ⟨tail, htail⟩ := history_cons_of_start (hprefix.trans htprefix)
+      exact hcut hlog
+        (BitzTie.not_circuit hquery (by decide : Context.openingWork ≠ Context.circuitProof))
+        (List.mem_cons_of_mem _ hdigest) (BitzTie.contextIn_digestQuery htail)
+        (htcontext.trans hcontext) hstate
   · obtain ⟨blocks, -, hquery⟩ := hx
-    obtain ⟨hans, hcollision⟩ := hcut hlog
-    refine claimAt_eq P hdomain hrun hans ?_ hcollision (hprefix.trans huprefix)
-    refine hasked after x before hlog (afterSamples u blocks)
-      ((context_afterSamples _ _).trans (hucontext.trans hcontext)) ?_ (Or.inr ⟨16, hquery⟩)
-    rw [history_afterSamples]
-    exact (hprefix.trans huprefix).trans (List.prefix_append _ _)
+    obtain ⟨tail, htail⟩ := history_cons_of_start (t := afterSamples u blocks)
+      ((hprefix.trans huprefix).trans
+        (by rw [history_afterSamples]; exact List.prefix_append _ _))
+    refine hcut hlog (BitzTie.not_circuit hquery ?_) List.mem_cons_self
+      (by rw [hquery]; exact BitzTie.contextIn_sampleQuery htail 16)
+      (hucontext.trans hcontext) (hprefix.trans huprefix)
+    change (afterSamples u blocks).context ≠ _
+    rw [context_afterSamples, hucontext, hcontext]
+    exact hring
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

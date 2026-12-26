@@ -52,7 +52,6 @@ theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
       ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
         ≤ bound (pairError (∑ i, q i)))
-    (hfirst : RingSwitchTie.ReductionFirst key A P extra)
     (hweights : RingSwitchTie.WeightsRead key A P weightsAt extra)
     (weights : StageTies key A (RingSwitchTie.weightsClasses P)
       (RingSwitchTie.weightsWrongOf key A P))
@@ -66,7 +65,7 @@ theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ 1 / 2 ^ (119 - bits) := by
   rw [← bound_one_div_two_pow]
-  refine (verify_soundness_tied_prob_le P hdomain weightsAt extra hextra hfirst hweights weights
+  refine (verify_soundness_tied_prob_le P hdomain weightsAt extra hextra hweights weights
     untied hkey hrange htest hq).trans (bound_mono ?_)
   rw [terms_eq (ofKey?_eq_of_hasCounts hcheck)]
   refine level_error_bound_of_pairs hbits hbudget ?_

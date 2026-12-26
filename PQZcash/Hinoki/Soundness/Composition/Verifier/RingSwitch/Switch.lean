@@ -16,8 +16,9 @@ A set of the second part depends on the committed message, on the claim of the B
 and, for a key with a binary circuit, on the weights of the bound bits. The transcript of the
 sixth stage holds none of these: the message is committed by a root in its header, the claim is
 what the fifth stage computed on a transcript of its own, and the weights are answers of the
-keyed oracle to a seed. `Reading` is the three together, and a class takes a function that
-reads them from the log before a block and from the state of the block. What the stage itself
+keyed oracle to a seed. `Reading` is the three together, and a class takes a computation that
+reads them, for the log before a block and the state of the block: it may ask the oracles
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Blocks.lean`). What the stage itself
 read and sampled is in the transcript, and is the data of the lead: the messages of the sumcheck
 over the products and the scalar of the batch, the rounds, and the values of the trace packing.
 `batchedOf` is the claim that goes into the opening's sumcheck, from a reading and that data.
@@ -33,7 +34,8 @@ over the products and the scalar of the batch, the rounds, and the values of the
 * `etaBlocks setup`: the last scalar, in its `Packing.scalarSet`. One element at most.
 
 `roundWay_le`, `deltaWay_le` and `etaWay_le` bound the chance of each class by the number of
-queries times its term in `Terms.lean`, if the state fixes the set (`Blocks.Fixed`).
+queries times its term in `Terms.lean`, if the state fixes the set (`Blocks.Fixed`) and the
+reading makes no query of a block (`Apart`).
 
 ## The tie
 
@@ -45,10 +47,12 @@ before its digest, *or* two digests in it agree in their first 32 bytes.
 
 ## What is proved, and what is not
 
-The bounds on the sets, and the tie. `Blocks.Fixed` of the three families is a hypothesis of the
-three bounds on the chance, and
-`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves it. `Reads` is a
-hypothesis of the tie: the composition has to supply the reading and prove it.
+The bounds on the sets, and the tie. `Blocks.Fixed` of the three families and `Apart` of the reading
+are hypotheses of the three bounds on the chance:
+`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves the first, and
+`apart_sixthReading` the second for the reading of the stage
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean`). `Reads` is a hypothesis of the
+tie: the composition has to supply the reading and prove it.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -111,24 +115,26 @@ theorem batched_of_reduces {setup : Setup} {arithmetic : Bitz.SumClaim}
     simp [batchedOf, hran.circuit, weightsOf, BinarySteps.claim]
 
 /-- **The reading is right where a block is first touched.** For every valid transcript that
-extends `start`: `reading` gives `r` for the log of `G` before the first entry that touches a
-block behind a proof of work of that transcript, and before the first query of a block with no
-proof of work from it. A tie takes this for the transcript that its blocks come after. The
-composition has to supply the reading and prove this. -/
+extends `start`: `reading` returns `r`, and asks only queries of `G` (`Answers`), for the log of
+`G` before the first entry that touches a block behind a proof of work of that transcript, and
+before the first query of a block with no proof of work from it. A tie takes this for the
+transcript that its blocks come after. The composition has to supply the reading and prove
+this. -/
 structure Reads {ρ : Type} (G : Blake3Comp α) (O : blake3.Tables)
-    (reading : blake3.Log → Transcript → ρ) (start : Transcript) (r : ρ) : Prop where
+    (reading : blake3.Log → Transcript → Blake3Comp ρ) (start : Transcript) (r : ρ) : Prop where
   /-- Before a block behind a proof of work is touched. -/
   work : ∀ (t : Transcript) (nonce : UInt64) (count : ℕ), t.Valid →
     t.context = start.context → start.history <+: t.history →
     ∀ (after : blake3.Log) (x : Σ x : blake3.Query, blake3.range x.1) (before : blake3.Log),
       G.logFrom O [] = after ++ x :: before →
       TouchesWork (arity (3 * count)) count before (t, nonce) x.1 →
-        reading before (afterWork t nonce) = r
+        Answers G O (reading before (afterWork t nonce)) r
   /-- Before the first query of a block with no proof of work. -/
   plain : ∀ (s : Transcript) (count : ℕ), s.Valid → s.context = start.context →
     start.history <+: s.history →
     ∀ (after : blake3.Log) (x : Σ x : blake3.Query, blake3.range x.1) (before : blake3.Log),
-      G.logFrom O [] = after ++ x :: before → InBlock count s x.1 → reading before s = r
+      G.logFrom O [] = after ++ x :: before → InBlock count s x.1 →
+        Answers G O (reading before s) r
 
 /-! ## The rounds of a sumcheck, at one round -/
 
@@ -363,31 +369,32 @@ theorem dense_etaBlocks (setup : Setup) : (etaBlocks setup).Dense 1 1 :=
   Blocks.dense_ofWork _ fun _ _ => dense_one _ (card_scalarSet_le _ _ _ _ _ _ _ _) fun _ h => h
 
 /-- **The chance of the class of a round of the opening's sumcheck**: at most the number of
-queries times `Term.block 1 2`, if the state fixes the set. -/
+queries times `Term.block 1 2`, if the state fixes the set and the reading makes no query of a
+block. -/
 theorem roundWay_le {setup : Setup} {j : ℕ} (hfixed : (roundBlocks setup j).Fixed)
-    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
-    (hq : G.QueryBound q) :
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
+    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
     (G.runRandom []).toOuterMeasure {y | ((roundBlocks setup j).workWay reading 1 2).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (Term.block 1 2).error) :=
-  Blocks.workWay_le hfixed (dense_roundBlocks setup j) (by decide) reading hq
+  Blocks.workWay_le hfixed (dense_roundBlocks setup j) (by decide) hapart hq
 
 /-- **The chance of the class of the 128 weights**: at most the number of queries times
-`Term.block 128 128`, if the state fixes the set. -/
+`Term.block 128 128`, if the state fixes the set and the reading makes no query of a block. -/
 theorem deltaWay_le {setup : Setup} (hfixed : (deltaBlocks setup).Fixed)
-    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
-    (hq : G.QueryBound q) :
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
+    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
     (G.runRandom []).toOuterMeasure {y | ((deltaBlocks setup).workWay reading 128 128).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (Term.block 128 128).error) :=
-  Blocks.workWay_le hfixed (dense_deltaBlocks setup) (by decide) reading hq
+  Blocks.workWay_le hfixed (dense_deltaBlocks setup) (by decide) hapart hq
 
 /-- **The chance of the class of the last scalar**: at most the number of queries times
-`Term.block 1 1`, if the state fixes the set. -/
+`Term.block 1 1`, if the state fixes the set and the reading makes no query of a block. -/
 theorem etaWay_le {setup : Setup} (hfixed : (etaBlocks setup).Fixed)
-    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
-    (hq : G.QueryBound q) :
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
+    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
     (G.runRandom []).toOuterMeasure {y | ((etaBlocks setup).workWay reading 1 1).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (Term.block 1 1).error) :=
-  Blocks.workWay_le hfixed (dense_etaBlocks setup) (by decide) reading hq
+  Blocks.workWay_le hfixed (dense_etaBlocks setup) (by decide) hapart hq
 
 /-! ## The tie -/
 
@@ -402,7 +409,7 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
     (hvalid : first.transcript.Valid) (hcontext : first.transcript.context ≠ .openingWork)
-    (reading : blake3.Log → Transcript → Reading) {message : List F128}
+    (reading : blake3.Log → Transcript → Blake3Comp Reading) {message : List F128}
     (hreads : Reads G O reading steps.batched.transcript
       ⟨message, arithmetic, weightsOf steps.binary⟩)
     (hhit : SwitchHit (dualBasis (· * ·)) setup output.reduced.batched steps.rounds

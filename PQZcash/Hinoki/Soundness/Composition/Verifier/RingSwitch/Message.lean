@@ -6,8 +6,8 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
 
 A tie of the sixth stage takes that the reading of the committed message is right at the log
 before the first entry that touches a block (`Reads`). This file proves it, for the reading
-`messageAt key` and the game that asks for the binding points first, up to the eight events of
-two queries.
+`messageAt key`, which asks nothing of the oracles, and the game that asks for the binding
+points first, up to the eight events of two queries.
 
 A block behind a proof of work is first touched in one of two ways.
 
@@ -266,7 +266,9 @@ theorem reads_message {policy : Beep.Policy} (hpolicy : key.policy? = some polic
     {from' : Transcript} (hcontext : from'.context = .ringSwitch)
     (hprefix : (start context proof grid frame compactWork).transcript.history
       <+: from'.history) :
-    Reads (pointsFirst key A) O (messageAt key) from' (messageOfRun key A O)
+    Reads (pointsFirst key A) O
+        (fun before t => (Pure.pure (messageAt key before t) : Blake3Comp (List F128))) from'
+        (messageOfRun key A O)
       ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
   by_cases hevent : ∃ B ∈ pairEvents, B (logOf key A O)
   · exact Or.inr hevent
@@ -294,8 +296,8 @@ theorem reads_message {policy : Beep.Policy} (hpolicy : key.policy? = some polic
     have hself : HoldsProof proof t := by
       have h := hholds []
       rwa [List.append_nil] at h
-    exact (message_or_pair_of_touchesWork hpolicy hdecode ht hself hlater hlog
-      htouch).resolve_right hevent
+    exact Answers.pure _ _ ((message_or_pair_of_touchesWork hpolicy hdecode ht hself hlater hlog
+      htouch).resolve_right hevent)
   · have hholds : ∀ blocks : List Block, HoldsProof proof (afterSamples s blocks) := by
       intro blocks
       refine holdsProof_of_start (context := context) (grid := grid) (frame := frame)
@@ -303,6 +305,7 @@ theorem reads_message {policy : Beep.Policy} (hpolicy : key.policy? = some polic
         ((context_afterSamples s blocks).trans (hscontext.trans hcontext)) ?_
       rw [history_afterSamples]
       exact (hprefix.trans hsprefix).trans (List.prefix_append _ _)
-    exact (message_or_pair_of_inBlock hpolicy hdecode hs hholds hlog hx).resolve_right hevent
+    exact Answers.pure _ _
+      ((message_or_pair_of_inBlock hpolicy hdecode hs hholds hlog hx).resolve_right hevent)
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

@@ -364,7 +364,7 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
     (hvalid : first.transcript.Valid) (hcontext : first.transcript.context ≠ .openingWork)
-    (reading : blake3.Log → Transcript → List F128) {message : List F128}
+    (reading : blake3.Log → Transcript → Blake3Comp (List F128)) {message : List F128}
     (hreads : Reads G O reading first.transcript message) {b : BinarySteps}
     (hb : steps.binary = some b)
     (hhit : Gates.Hit b.circuit (bitsOf setup.masks.witnessWords (wordOf message))
@@ -529,7 +529,7 @@ the weights of the bound bits. If the scalar that batches the two claims is in i
 theorem bad_of_batchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.SumClaim}
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
-    (hvalid : first.transcript.Valid) (reading : blake3.Log → Transcript → Reading)
+    (hvalid : first.transcript.Valid) (reading : blake3.Log → Transcript → Blake3Comp Reading)
     {message : List F128} {b : BinarySteps} (hb : steps.binary = some b)
     (hreads : Reads G O reading b.weighed.transcript ⟨message, arithmetic, b.weights⟩)
     (hhit : b.beta ∈ batchSet setup arithmetic (b.claim setup.masks.gkr.words)

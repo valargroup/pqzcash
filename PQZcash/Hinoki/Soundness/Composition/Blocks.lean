@@ -342,65 +342,6 @@ theorem mem_blockStarts {count : ℕ} {log : blake3.Log} {x : blake3.Query} {s :
   · exact List.mem_singleton.mpr (by rw [← hchoose])
   · next h => exact absurd hex h
 
-/-- **The chance of a block in its set.** Suppose that, for each log and state, `accept` holds
-of at most `m * (2 ^ 128) ^ count / 2 ^ 128` blocks of `count` elements: the sets have density
-at most `m / 2 ^ 128`. Then a computation ends with a block in its set with probability at most
-`m / 2 ^ 128` for each of its queries. -/
-theorem blockHit_prob_le {α : Type} {accept : blake3.Log → Transcript → List F128 → Bool}
-    {count m : ℕ}
-    (hdensity : ∀ before s,
-      {p : Fin count → F128 | accept before s (List.ofFn p) = true}.ncard * 2 ^ 128
-        ≤ m * (2 ^ 128) ^ count)
-    {A : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
-    (A.runRandom []).toOuterMeasure {y | BlockHit accept count y.2}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ)) := by
-  refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le (fun p : blake3.Log × Transcript => blockTest (accept p.1 p.2) count p.2)
-      (blockStarts count) (δ := fun _ => (m : ℝ≥0∞) / (2 ^ 128 : ℕ)) (Excl := fun _ => False)
-      (fun _ _ h => h) ?_ hq).trans_eq ?_)
-  · rintro y ⟨s, O, after, e, before, hs, hstart, hlog, hx, hbefore, hagrees, hqueries, hacc⟩
-    refine ⟨not_false, (before, s), ?_, ?_⟩
-    · rw [hlog]
-      exact mem_startedBy_append _ after e before (mem_blockStarts hs hstart hx hbefore)
-    · change chance (blockTest (accept before s) count s) y.2 = 1
-      rw [chance_of_agrees _ O hagrees (by rw [queries_blockTest]; exact hqueries),
-        runTables_blockTest, hacc]
-      rfl
-  · intro log x _ _ _
-    unfold blockStarts
-    split
-    · next h =>
-      obtain ⟨hs, -, -, huntouched⟩ := Classical.choose_spec h
-      have hchance := chance_of_untouched
-        (blockTest (accept log (Classical.choose h)) count (Classical.choose h)) [] log
-        fun e he hreach => huntouched e he (inBlock_of_reaches hreach)
-      rw [List.nil_append] at hchance
-      rw [List.map_singleton, List.sum_singleton, hchance]
-      exact chance_blockTest_le_of_density hs (hdensity _ _)
-    · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
-
-/-- The class of the blocks of `count` elements whose sets, which `accept` gives for the log
-before the block and the state that it is sampled from, have density at most `m / 2 ^ 128`. -/
-def Way.ofBlocks (accept : blake3.Log → Transcript → List F128 → Bool) (count m : ℕ) : Way :=
-  ⟨BlockHit accept count, Term.bytes16 m⟩
-
-/-- **The chance of a class of blocks.** A computation with `q i` queries to each oracle `i`
-ends with a block in its set with probability at most the number of its queries times the term
-of the class, `m / 2 ^ 128`. The term has no proof of work. -/
-theorem Way.ofBlocks_le {α : Type} {accept : blake3.Log → Transcript → List F128 → Bool}
-    {count m : ℕ}
-    (hdensity : ∀ before s,
-      {p : Fin count → F128 | accept before s (List.ofFn p) = true}.ncard * 2 ^ 128
-        ≤ m * (2 ^ 128) ^ count)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (Way.ofBlocks accept count m).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 m).error) := by
-  refine (blockHit_prob_le hdensity hq).trans_eq ?_
-  rw [bound_mul, bound_natCast, bound_error _ (by norm_num [Term.bytes16])]
-  change _ = _ * ((m : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 0 : ℕ) : ℝ≥0∞))
-  rw [pow_zero, mul_one]
-
 /-! ## The blocks of a run -/
 
 /-- A list with an element that has a property splits at the last such element. -/

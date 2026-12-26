@@ -77,6 +77,7 @@ import PQZcash.Hinoki.Soundness.Composition
 import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Hinoki.Soundness.Composition.Positions
+import PQZcash.Hinoki.Soundness.Composition.Preamble
 import PQZcash.Hinoki.Soundness.Composition.Recorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
@@ -141,6 +142,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
@@ -213,6 +215,7 @@ import PQZcash.Oracle.Breaks
 import PQZcash.Oracle.Guess
 import PQZcash.Oracle.Intercept
 import PQZcash.Oracle.Potential
+import PQZcash.Oracle.Preamble
 import PQZcash.Oracle.Preimage
 import PQZcash.Oracle.Soundness
 import PQZcash.Polynomial.Agreement
@@ -1873,8 +1876,6 @@ assert_axioms PQZcash.Hinoki.Composition.ncard_accepted_succ
 assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le
 assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le_of_density
 assert_axioms PQZcash.Hinoki.Composition.mem_blockStarts
-assert_axioms PQZcash.Hinoki.Composition.blockHit_prob_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofBlocks_le
 assert_axioms PQZcash.Hinoki.Composition.blockHit_logFrom
 assert_axioms PQZcash.Oracle.sum_uniform_comp_le
 assert_axioms PQZcash.Oracle.MultiOracleComp.not_reaches_pure
@@ -3202,11 +3203,9 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_switchHit
 -- of the ring switch's three classes. The first are built around the tie of the weights of the
 -- bound bits, which is taken and not built. Both take that a reading is right where a block is
 -- first touched, or an event happened (`BinaryHypotheses`, `SwitchHypotheses`). `sixthTies`
--- gives them the reading `sixthReading`, and takes two hypotheses that are named and not
--- proved: the queries of the run's BitZ reduction are before those of the sixth stage's
--- transcript in the log (`ReductionFirst`), and the reading of the weights of the bound bits
--- is right (`WeightsRead`). An accepted stage has one list of steps, so the steps that the
--- join names ask queries of the stage.
+-- gives them the reading `sixthReading`, and takes one hypothesis that is named and not
+-- proved: the reading of the weights of the bound bits is right (`WeightsRead`). An accepted
+-- stage has one list of steps, so the steps that the join names ask queries of the stage.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ringSwitchTies
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTies
@@ -3496,21 +3495,19 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.message_or_pair_of_inBloc
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.events_of_unstable_of_held
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.holdsProof_of_start
 
--- The reading of the claim of the BitZ reduction, from the log before a query and a state of
+-- The reading of the claim of the BitZ reduction, for the log before a query and a state of
 -- the sixth stage's transcript: the fifth stage's exchange, run again from the start that the
--- state holds against the answers of the log. It is the claim of the run at a log that holds
--- the queries of the run's reduction. That the log before a query of the sixth stage's
--- transcript holds them is the hypothesis `ReductionFirst`, which is not proved: the game that
--- asks for the binding points first does not give it.
+-- state holds against the oracles. It is the claim of the run where a block of the sixth stage
+-- is first touched, or one of the eight events of two queries happened, or a context was used
+-- before it was sampled. It takes no hypothesis about the order of the queries.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_claim
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.claimAt_eq
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reductionStart_eq
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.history_of_start
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.reductionStart
 
 -- The reading of the sixth stage, from its three parts: the message, the claim of the BitZ
 -- reduction and the weights of the bound bits. It is right where a block is first touched, or
--- an event happened, under `ReductionFirst` and a reading of the weights that is right.
+-- an event happened, under a reading of the weights that is right.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_sixthReading
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_batched
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_weighed
@@ -3669,11 +3666,11 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf
 
 -- The verifier's theorem with the ties that are built in the place of its hypotheses about
 -- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): the third, the fourth and
--- the fifth stage whole, the sixth from the order of its queries after the fifth's and the
--- reading and the tie of the weights of the bound bits, and the opening from the tie of the
--- positions of its queries. Those, the test of primality, the conditions on the key and the
--- bound on the queries are its hypotheses. The fifth stage and the opening add one event of
--- two queries each to the eight of `pairs`.
+-- the fifth stage whole, the sixth from the reading and the tie of the weights of the bound
+-- bits, and the opening from the tie of the positions of its queries. Those, the test of
+-- primality, the conditions on the key and the bound on the queries are its hypotheses. The
+-- fifth stage, the sixth and the opening add one event of two queries each to the eight of
+-- `pairs`.
 assert_axioms PQZcash.Hinoki.Composition.length_extra_bitzStageTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_sixthTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_openingTiesOf
@@ -3926,3 +3923,56 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.untied_bad
 assert_axioms PQZcash.Hinoki.Composition.Opening.untiedTies
 assert_axioms PQZcash.Hinoki.Composition.Opening.openingStageTies
 assert_axioms PQZcash.Hinoki.Composition.Opening.length_extra_openingStageTies
+
+/-! ## Readings that ask the oracles (`Oracle/Preamble.lean`, `…/Composition/Preamble.lean`) -/
+
+-- A test that asks first. A computation that is followed by a test has the chance of the test,
+-- if the test has it at every log that the computation's queries extend. A computation cut at
+-- the first query outside a set reaches only queries of the set, and is the computation itself
+-- against oracles for which it stays in the set.
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_bind_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.reaches_bind
+assert_axioms PQZcash.Oracle.MultiOracleComp.of_reaches_only
+assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_only
+assert_axioms PQZcash.Oracle.MultiOracleComp.queries_only
+
+-- Classes of blocks whose test asks the oracles before it samples the block, with and without
+-- a proof of work. The class has the chance of its term if the queries asked first are none of
+-- the block and the sets are thin for every answer. A block in the set for what the queries
+-- return makes the log of a run that asked them bad in the class, or a work was asked before
+-- its digest.
+assert_axioms PQZcash.Hinoki.Composition.askedHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.askedWorkHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedBlocks_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedWorkBlocks_le
+assert_axioms PQZcash.Hinoki.Composition.askedHit_logFrom
+assert_axioms PQZcash.Hinoki.Composition.askedWorkHit_logFrom
+assert_axioms PQZcash.Hinoki.Composition.chance_askedTest_le
+assert_axioms PQZcash.Hinoki.Composition.chance_workGate_le
+assert_axioms PQZcash.Hinoki.Composition.runTables_askedTest
+assert_axioms PQZcash.Hinoki.Composition.queries_askedTest
+assert_axioms PQZcash.Hinoki.Composition.runTables_workGate
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_workGate
+
+-- The readings of the sixth stage are such computations (`…/Verifier/RingSwitch/`). The
+-- exchange of the BitZ reduction asks only queries in the context of its transcript or in that
+-- of the proofs of work, so the reading that runs it asks for no sample of a block of the ring
+-- switch's transcript. Against the oracles of an accepted run it returns the run's claim, at a
+-- log that has the circuit transcript's sample of the context, and that sample is before every
+-- query that holds the context unless the context was used before it was sampled.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_exchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.apart_claimAsk
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.answers_claimAsk
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sample_before_cut
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.apart_sixthReading
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.contextGuess_cons_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.history_cons_of_start
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.not_inBlock_of_apartFrom
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Apart.pure
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Answers.pure
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Answers.bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.StaysAt.bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.StaysAt.lift_bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_challenge
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_fields
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_prime
