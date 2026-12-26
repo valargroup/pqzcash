@@ -74,6 +74,19 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Sets
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
@@ -2862,3 +2875,224 @@ assert_axioms PQZcash.Hinoki.Composition.batchSacrifice_breaks
 assert_axioms PQZcash.Hinoki.Composition.pallasStageTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_pallasStageTies
 assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_pallas_prob_le
+
+/-! ## Composition: the ties of the fifth stage (`Soundness/Composition/Verifier/Bitz/`) -/
+
+-- A block whose coordinates have sets of their own (`Density.lean`): if every set has at most
+-- `n` elements, the blocks of `k` coordinates with a coordinate in its set have density at most
+-- `k * n / 2 ^ 128`.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.hits_of_getD
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_hits_mul_le
+
+-- The steps of the BitZ reduction with their queries (`Steps.lean`). A message that is read is
+-- absorbed and asks nothing. A block of challenges was sampled behind its proof of work from
+-- the transcript of the exchange: the run asked for the digest, for the hash of the work, which
+-- passes, and for the samples, and the block is the one that the answers give.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.stepQueries
+assert_computable PQZcash.Hinoki.Composition.BitzTie.sampledBytes
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.stepQueries_bind
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_bind
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_read
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_field
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_integer
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockOf_eq_map
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.history_afterBlock
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.stepQueries_fields
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_challenge
+
+-- What the product tree's exchange leaves in the transcript (`Trace.lean`): each round and each
+-- layer went through its items, a message or a block behind its proof of work, and is what the
+-- bytes spell. The entries of rounds and of layers determine them.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.Item.entries
+assert_computable PQZcash.Hinoki.Composition.BitzTie.after
+assert_computable PQZcash.Hinoki.Composition.BitzTie.RawRound.round
+assert_computable PQZcash.Hinoki.Composition.BitzTie.RawLayer.layer
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.itemsRan_append
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ItemsRan.sampled_of_append
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_after
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Ran.trans
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_field
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_challenge
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_scalar
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_round
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_rounds
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_layer
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_layers
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.flatMap_entries_layers
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.rounds_eq_of_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.layer_eq_of_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.layers_eq_of_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_flatMap_layers
+
+-- What an accepted exchange went through (`Exchange.lean`): before the product tree, steps
+-- whose absorbed messages spell the folds, the quotient of the bridge, the primes and the five
+-- quotients, and then the items of the product tree, each block sampled behind its proof of
+-- work.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.absorbedOf
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.grew_integers
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.grew_prime
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.grew_primes
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ran_exchange
+
+-- The set of each challenge of the product tree, by what comes before it (`Sets.lean`): a
+-- challenge of `forestSets` in its set is a coordinate of the root point, a round, a sacrifice
+-- challenge, a join, or a coordinate of the last block, in a set that is written by the layers
+-- and the rounds before it. Each set has at most two elements.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_roundSetAt_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.round_of_hit
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.start_foldl_layerStep
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_joinSetAt_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.layer_of_hit
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.position_of_hit
+
+-- What a state of the stage's transcript holds (`Data.lean`): the messages before the product
+-- tree are read from the history at its start, and two data of the same shape with the same
+-- history are the same, so a state fixes what was read and sampled before it and a set that
+-- is written by the data is one set.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.firstOf
+assert_computable PQZcash.Hinoki.Composition.BitzTie.TreeData.history
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_header
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.firstOf_append
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.TreeData.eq_of_history
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_dataSet_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.leavesOf_first
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.rootTable_first
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeStart_first
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchGap_first
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchValues_first
+
+-- The classes of the product tree's challenges (`Ways.lean`): the root point, each round,
+-- sacrifice challenge and join of a layer, and the last block, each a block behind its proof
+-- of work with the term `Term.block` that `Verifier/Terms.lean` has for it. The chance of each
+-- is at most the number of queries times its term, for a grid that key generation takes.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockWay_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockWay_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_rootTargets_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_roundTargets_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_tauTargets_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_joinTargets_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_batchTargets_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeWays_le
+
+-- The ties of the product tree's challenges (`Ties.lean`), for any computation whose run has
+-- the queries of the exchange: a challenge of the product tree in its set makes the log bad in
+-- its class, or a work in the log was asked before its digest, or two digests agree in their
+-- first 32 bytes. That the reading gives the committed message wherever a block is first
+-- touched is a hypothesis (`Traced.reading`).
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.bad_of_split
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.root_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.split_layers
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.shape_of_split
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.roundWay_mem
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.endWays_mem
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.round_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.tau_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.join_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.batch_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Traced.tree_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.traced_of_exchange
+
+-- The fifth stage of a key, as the ties take it (`Run.lean`): an accepted reduction of a key
+-- ran the exchange from the transcript that absorbed the header, which is valid, and a
+-- challenge of the product tree in its set makes the log of any computation that has the
+-- reduction's queries bad in a class of the product tree.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.startOf +choice
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_history_startOf
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_le_of_mem_header
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_startOf
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.runs_of_bitzReduction
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.tree_bad_of_bitzReduction
+
+-- The queries of the fifth stage (`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz.lean`): the
+-- queries of the BitZ reduction of an accepted verifier are queries of the verifier.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.mem_queries_verify_of_bitz
+
+-- The three primes, together (`Primes.lean`). A candidate is 8 sampled bytes with two bits
+-- set, so a uniform answer gives a candidate in a set of `n` with probability at most
+-- `n / 2 ^ 62`. The test of the primes samples three primes as the verifier does and stops at
+-- one that is not accepted. Against fresh answers it passes with probability at most the
+-- product, over the primes, of the number of candidates times the accepted integers that are
+-- left, over `2 ^ 62`. With at most four accepted integers and the verifier's bound on the
+-- candidates that is the error of `Term.primes`, and the class of the primes has that chance
+-- for each query.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.candidateOfBlock
+assert_computable PQZcash.Hinoki.Composition.BitzTie.primesTest
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.eq_of_candidate_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_candidate_fibre_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.uniform_candidate_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.later_of_reaches_primeTest
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.later_of_reaches_primesTest
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Later.ne_first
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primeTest_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primesTest_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.eq_of_later
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.mem_primesStarts
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesBound_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesWay_le
+
+-- The tie of the three primes (`PrimesTie.lean`). A run of the verifier's `Bitz.primes` is a
+-- run of the test of the primes, so three primes of a run that are all accepted, for the log
+-- before the first query after the state that they start from, make the log bad in the class
+-- of the primes. The class accepts the primes of the residual of the bridge, for the reading
+-- and the quotient that the state holds, if at most four integers of 64 bits are among them.
+-- An accepted exchange ran the primes from a valid state that ends with that quotient.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.prime_test
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_test
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.first_query_of_primes
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_bad
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primeAccept_eq_true
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_primeAccept_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesClass_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_fin_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_of_exchange
+
+-- The classes of the fifth stage for a run, and the tie of the primes
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz.lean`): for an accepted BitZ reduction of a
+-- key, if each of the three primes is in the set of the residual of the bridge, the log is bad in
+-- the class of the primes. The chance of each class of `bitzWays` is at most the number of queries
+-- times its term. The reading of the log before the primes are first touched (`ReadsPrimesAt`) is a
+-- hypothesis.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_bad_of_bitzReduction
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzWays_le
+
+-- The ties of the fifth stage, for the verifier's theorem (`Stage.lean`): the terms of the
+-- classes of the stage are the terms of `Counts.bitz`, and `bitzTies` fills
+-- `StageTies key A P.counts.bitz (bitzWrongOf key A P)` with every class tied, under the
+-- hypothesis `BitzReads`: the reading gives the committed message of the run and the inputs of
+-- the reduction wherever a block of the stage or its primes are first touched, or an event of
+-- two queries holds of the log.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.scalars_terms
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.map_term_bitzWays
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.grid_counts
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzTies
+
+-- The small lemmas that the files of the fifth stage's ties use: what a step, an item, a
+-- sample or a list of entries is, taken apart.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.absorbedOf_append
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.absorbedOf_map
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.after_append
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.afterCandidate_step
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.after_nil
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.afterPrime_step
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.candidateOfBlock_lt
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.context_afterBlock
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.flatMap_entries_layer
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.flatMap_entries_rounds
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Grew.refl
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Grew.trans
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Later.of_step
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_flatMap_rounds
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_of_mem_sampledBytes
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.length_sampledBytes
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_candidateFin_fibre_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ofListLE_encodeU64
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.RawLayer.length_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.mono
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.not_refuse
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_get
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_pure
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_set
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.runTables_sample8
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.transcript_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_of_steps

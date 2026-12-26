@@ -76,9 +76,10 @@ That the claim means what the reduction is for is proved in other files. The rou
 layers are put together into the product tree in `PQZcash/Hinoki/Soundness/ProductTree.lean`:
 the products of the leaves are what the claim takes them to be, or a challenge is in a small
 set. What the terms of the congruences say of the claims that the stages before left is in
-`PQZcash/Hinoki/Soundness/Bridge.lean`. No chance is bounded: not that of a challenge that
-hides an error, nor that of a sacrificed triple that hides one, nor that of three primes that
-divide a residual.
+`PQZcash/Hinoki/Soundness/Bridge.lean`. No chance is bounded in these files: not that of a challenge
+that hides an error, nor that of a sacrificed triple that hides one, nor that of three primes that
+divide a residual. The composition bounds the chance of each class of the stage
+(`Composition.BitzTie.bitzWays_le`, in `PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz.lean`).
 
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes the claim for the Recovery key on every recorded
 run that got past the stage, and compares it with the claim that the run records

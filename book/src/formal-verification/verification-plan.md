@@ -457,6 +457,18 @@ of that order, or concurrently, where it makes sense.
   and the seventh stage are hypotheses of the theorem here
   (`Composition.verify_soundness_tied_pallas_prob_le`), with the test of primality and the check of
   a key's conditions.
+  The challenges of the fifth stage are tied to the log of a run
+  (`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz.lean`). Each has its class: the three primes
+  together, the root point, each round, sacrifice challenge and join of a layer, and the last block,
+  with the terms of the list of terms (`bitzWays`, `bitzWays_le`). The state that a challenge of the
+  product tree is sampled from fixes what the exchange read and sampled before it
+  (`TreeData.eq_of_history`), so its set is one set, of at most two elements. The three primes are
+  an event of several answers: each is the first of at most 2048 candidates that is prime and new,
+  four strings of 8 bytes give a candidate, and the chance that all three are among four primes is
+  at most the error of the term of the primes for each query (`primesWay_le`). The stage's part of
+  the verifier's theorem is filled (`bitzTies`) under one hypothesis (`BitzReads`): the reading of
+  the log gives the committed message and the inputs of the reduction where a challenge of the stage
+  is first touched, or an event of two queries happened. That hypothesis is not proved here.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge
