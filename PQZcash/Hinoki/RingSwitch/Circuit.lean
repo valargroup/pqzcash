@@ -598,7 +598,8 @@ after another. What is left of the sum of the left factors joins the total at th
 The pass is for one sum: over the gates, the weight of the gate times the value of its output
 plus its form, and over the products, the weight of the product times the value of the left
 factor, and times `eta`, the weight of the product's gate and the value of the right factor.
-That it is that sum is checked on small circuits (`§ Small circuits`), and not proved. -/
+That it is that sum is checked on small circuits (`§ Small circuits`), and proved in
+`PQZcash/Hinoki/Soundness/BinaryGates/Pass.lean` (`RingSwitch.Gates.pass_eq_flat`). -/
 def pass (c : Circuit) (s : Scale) (w : Projection) (slots : Array F128) (unit : F128) : F128 :=
   let derived :=
     c.derive slots unit c.derived { values := Array.mkEmpty c.derived, next := c.derivedAt }

@@ -32,6 +32,13 @@ import PQZcash.Hinoki.RingSwitch
 import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
+import PQZcash.Hinoki.Soundness.BinaryGates
+import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
+import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
+import PQZcash.Hinoki.Soundness.BinaryGates.Equality
+import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+import PQZcash.Hinoki.Soundness.BinaryGates.Pass
+import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
 import PQZcash.Hinoki.Soundness.BitSumcheck
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
@@ -1063,3 +1070,63 @@ assert_axioms PQZcash.Hinoki.Pallas.sentValues_size
 assert_axioms PQZcash.Hinoki.Pallas.map_gateDegrees
 assert_axioms PQZcash.Hinoki.Pallas.sum_prod_eq_claim
 assert_axioms PQZcash.Hinoki.Pallas.card_batchSet_le_of_size
+
+/-! ## The soundness of the binary circuit's sumcheck (`PQZcash/Hinoki/Soundness/BinaryGates/`) -/
+
+-- The part of the sixth stage before the batch with the arithmetic claim, for a fixed committed
+-- message: if the claim of the binary circuit holds of the message, then the gates hold of the
+-- committed bits and the bound bits agree with what they are bound to, or a challenge is in a set
+-- that is fixed before it is sampled. The binary circuit that the stage takes from a key is well
+-- formed.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.gates_of_binaryClaim
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.wellFormed_of_ringSwitchSetup?
+-- The set of the point that batches the gates has no more than `n |F| ^ (n - 1)` of the
+-- `|F| ^ n` points.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_gateSet_mul_le
+-- The weights that the claim gives the witness bits are those that the gates and the bindings
+-- give them, so the claim is one equation in the committed bits and masks.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.valueAt_binaryClaim
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.valueAt_eq_sum_weightAt
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.eq_of_claimHolds
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.flat_projectionOf
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.sum_errorAt
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.bindingsHold_iff
+
+-- The steps of the sumcheck over the products of the binary circuit, which the sixth stage runs
+-- first. Each has a set of challenges that is fixed before the challenge is sampled, and a
+-- bound on its size: two for a round, one for the sacrifice, two for the challenge that joins
+-- the children, and one point in `|F|` for a block of weights.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_roundSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.claim_of_binaryRounds
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_sacrificeSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.claim_of_layerChecks
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_joinSet_le
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_hyperplane_mul_le
+-- What the sumcheck leaves, with the words of its masks, as a value.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.eval_binarySumcheck
+
+-- The weights that batch the gates are the entries of an equality table, which the verifier
+-- holds in two halves. A sum with them is a table folded at the point, and it is zero for a
+-- table that is not zero at no more than `n |F| ^ (n - 1)` of the points.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.getD_eqTable
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.weight_of
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.weight_gate_projectionOf
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.weight_product_projectionOf
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.sum_eqAt_mul
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.card_eqAt_vanish_le
+
+-- A pass of the verifier over the gates of the binary circuit, which takes its sums block by
+-- block, is the sum over the gates that it is for. It is linear in the values of the bits.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.pass_eq_flat
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.pass_linear
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.pass_eq_sum
+
+-- What the soundness of the stage needs of a circuit, `Circuit.read?` checks.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.wellFormed_of_read?
+
+-- The two loops over the bound bits of the circuit give the sums that they are for: the
+-- constant of the bindings, and the value of the bound bits' weights at a point.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.dot_eq_sum
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.length_boundList
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.boundConstant_eq
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.dot_boundSums

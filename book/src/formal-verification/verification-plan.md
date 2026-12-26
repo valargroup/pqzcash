@@ -156,12 +156,13 @@ of that order, or concurrently, where it makes sense.
   zero. Its packed claim has a weight for each word of the witness and its masks. A round of
   either of its sumchecks is proved to leave the value of the round's polynomial at the
   challenge, and the claim after the rounds of the opening's sumcheck to be linear in what the
-  prover sent, with the weights that the packed claim gives the masks. These are not put
-  together. That the claim of the binary circuit holds only if the gates do is not proved, nor
-  that a pass gives the weights that the gates give the bits, nor that the packed claim holds
-  only if the batched one does, and no chance is bounded. The dual basis of the trace is checked
-  when its file is built, and not proved to be one. A key without a binary circuit, and a
-  circuit that is not placed apart from the arithmetic witness, are tested on small cases only.
+  prover sent, with the weights that the packed claim gives the masks. The rounds of the binary
+  sumcheck are put together in the soundness lemma of the sumcheck, below: the claim of the binary
+  circuit holds of a committed message only if the gates do, or a challenge is in a small set, and a
+  pass gives the weights that the gates give the bits. That the packed claim holds only if the
+  batched one does is not proved, and no chance is bounded. The dual basis of the trace is checked
+  when its file is built, and not proved to be one. A key without a binary circuit, and a circuit
+  that is not placed apart from the arithmetic witness, are tested on small cases only.
   `Key.beepOpening` is the seventh and last stage, the BEEP opening. It takes the packed claim and
   the bytes of the opening stream that the ring switch leaves, so `Key.beepOfBytes` is the verifier
   through it, which is the whole verifier, and `Key.verify` is its decision: one function of a key,
@@ -227,7 +228,20 @@ of that order, or concurrently, where it makes sense.
     not check: that every product has a form, and that the first equation of each query of a point
     selection is even. The stage as a whole is not proved: the steps and the rounds of the gate
     sumcheck are not put together. Which state of the transcript gives each challenge, and the
-    probability, are the composition's. The binary instance is not proved.
+    probability, are the composition's.
+    The binary instance is proved (`PQZcash/Hinoki/Soundness/BinaryGates.lean`), for a fixed
+    committed message: if the claim that the sixth stage's sumcheck over the products of the binary
+    circuit leaves holds of the message, then the gates of the circuit hold of the committed bits
+    and the bound bits agree with the cells and the constants that they are bound to, or a challenge
+    is in a set that is fixed before it is sampled (`RingSwitch.Gates.gates_of_binaryClaim`). There
+    is a set for the point that batches the gates, of no more than `n |F| ^ (n - 1)` of the
+    `|F| ^ n` points, one of two elements at most for each round, one of one element at most for the
+    sacrifice, one of two at most for the challenge that joins the children, and a hyperplane each
+    for the four challenges that batch the forms of the end and for the weights of the bound bits.
+    On the way, a pass over the gates is proved to be the sum that it is for and to be linear in the
+    bits, so a pass gives the weights that the gates give the bits. That the challenges are sampled
+    in the order that the sets need, that the weights of the bound bits, which an oracle expands
+    from a seed, are uniform, and the sum of the chances are left to the composition.
   - [x] split lookups.
     A lookup into a table of 1024 points is lowered to a point selection, whose queries have a slot
     for the product of every subset of each of three groups of the index's bits. The algebra of the
