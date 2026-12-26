@@ -37,15 +37,16 @@ in a query of the witness binding or the opening's second root.
 * `PointsFirst`, for the log of the game that asks for the binding points first and every
   claim.
 * `UntiedTies`: for the positions of each level's queries, a class with the round's term, the
-  bound on its chance, and the tie. No such class is built: the positions are sampled until
-  enough are distinct, a variable number of samples that no class of the composition covers.
+  bound on its chance, and the tie. The positions are sampled until enough are distinct, a
+  number of samples that the answers decide, so their class is not one of blocks.
 
 ## What is proved, and what is not
 
-Proved: the structure, from these hypotheses. None of them is proved here. All but
-`UntiedTies` are proved in other files, and
-`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean` gives the structure from
-`UntiedTies` alone.
+Proved: the structure, from these hypotheses. None of them is proved here. All are proved in
+other files, `UntiedTies` in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Untied.lean`, and
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean` gives the structure with
+no hypothesis.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -70,12 +71,12 @@ theorem terms_opening (c : Counts) :
 theorem queries_mem_rounds (p : Policy) (tier : Tier) : Round.queries tier ∈ rounds p := by
   cases tier <;> simp [rounds]
 
-/-- **The tie that the opening has not**, for a key, an adversary and a policy with the
-hypothesis of the opening: for the positions of each level's queries, a class with the round's
-term, the bound on its chance in the game that asks for the binding points first, and the tie.
-The tie says that the positions of a level's queries in their set, for the words that the log
-of that game gives the two roots, make the log bad in the class of a level's queries, or are
-an event of two queries. -/
+/-- **The tie of the positions of a level's queries, as the opening's ties take it**, for a
+key, an adversary and a policy with the hypothesis of the opening: for the positions of each
+level's queries, a class with the round's term, the bound on its chance in the game that asks
+for the binding points first, and the tie. The tie says that the positions of a level's
+queries in their set, for the words that the log of that game gives the two roots, make the log
+bad in the class of a level's queries, or are an event of two queries. -/
 structure UntiedTies (key : Key) (A : Adversary) (p : Policy) (hyp : RoundByRound p)
     (offset : ℕ) where
   /-- The class of the positions of a level's queries. -/

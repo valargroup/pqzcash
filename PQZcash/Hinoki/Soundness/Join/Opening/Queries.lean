@@ -17,10 +17,12 @@ So a log that holds the queries of the stage holds the queries of the two checks
 Proved: the two checks' queries and the two queries of the binding points are queries of an
 accepted stage.
 
-Not proved: which query of the stage samples each challenge of the exchange, and that the sets
+Not proved here: which query of the stage samples each challenge of the exchange, and that the sets
 of the exchange are fixed before those queries. The second needs the two queries of the binding
-points before the first query of the opening's transcript, which nothing makes an adversary
-do.
+points before the first query of the opening's transcript, which nothing makes an adversary do. The
+composition proves both for the game that asks for the binding points first
+(`Composition.Opening.openingStageTies`, in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean`).
 -/
 
 namespace PQZcash.Hinoki.Beep.Join

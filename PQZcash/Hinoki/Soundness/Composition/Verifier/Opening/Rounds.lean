@@ -50,7 +50,9 @@ not here: they are sampled right after the batch before them, with no message in
 their block does not start at a state that ends with a message.
 `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/FoldPoints.lean` takes them with that
 batch. The positions of a level's queries are not here either: they are not a block of a fixed
-number of field elements.
+number of field elements. `Ran` has the run of each level's queries, and
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Positions.lean` follows it to the
+positions.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -60,7 +62,7 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
 open Beep (Exchange Fold Folded Messages Policy Security Round Tier Part points work fields
   hashes fold folds positions exchange foldSamples foldPoint firstClaim cut rounds
-  foldRounds pinSamples result_refuseFor result_lift noRows header)
+  foldRounds pinSamples result_refuseFor result_lift noRows header finalRows dot)
 
 /-! ## The queries of a level grow the transcript -/
 
@@ -207,6 +209,17 @@ structure Ran (O : blake3.Tables) (known : List blake3.Query) (attempts : ℕ) (
     st.refolded
   /-- The final message. -/
   final : Stepped O known (fields (2 ^ p.finalLog)) st.refolded m.folded.final st.final
+  /-- The queries of the second level, which come last. -/
+  secondQueries : ∃ last, Stepped O known
+    (Beep.queries attempts p.queryWork second m.folded.root (foldPoint m.folded.second)
+      (m.folded.secondClaim (· * ·) claim.target claim.bindingValues)
+      (fun indices =>
+        finalRows (· * ·) (Bitz.eqTable (· * ·) (foldPoint m.folded.second)).toList
+          (indices.map fun position =>
+            dot (· * ·) m.folded.final
+              ((Beep.NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog
+                (Beep.fieldOfNat position)))))
+    st.final m.opening last
 
 /-- **An accepted exchange ran from station to station.** -/
 theorem ran_of_exchange {O : blake3.Tables} {known : List blake3.Query} {attempts : ℕ}
@@ -228,19 +241,18 @@ theorem ran_of_exchange {O : blake3.Tables} {known : List blake3.Query} {attempt
   obtain ⟨join, s₉, h₉, h⟩ := h.bind
   obtain ⟨secondFolds, s₁₀, h₁₀, h⟩ := h.bind
   obtain ⟨final, s₁₁, h₁₁, h⟩ := h.bind
-  have hresult := h.result
-  split at hresult
-  · rw [result_refuseFor] at hresult
-    exact absurd hresult (by simp)
-  · obtain ⟨secondOpening, s₁₂, -, hresult⟩ := Step.of_result_bind hresult
-    obtain ⟨current, s₁₃, -, hresult⟩ := Step.of_result_bind hresult
+  rcases h.of_ite with ⟨-, h⟩ | ⟨-, h⟩
+  · exact absurd h.result (by rw [result_refuseFor]; simp)
+  · obtain ⟨secondOpening, s₁₂, h₁₂, h⟩ := h.bind
+    obtain ⟨current, s₁₃, -, h⟩ := h.bind
+    have hresult := h.result
     split at hresult
     · rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hresult
       obtain ⟨rfl, -⟩ := hresult
       exact ⟨⟨s₁, s₂, s₃, s₄, s₅, s₆, s₇, s₈, s₉, s₁₀, s₁₁⟩,
         { firstWork := h₁, batch := h₂, firstFolds := h₃, root := ⟨roots, h₄, rfl⟩, pin := h₅
           pinClaims := h₆, firstQueries := h₇, joinWork := h₈, join := h₉
-          secondFolds := h₁₀, final := h₁₁ }⟩
+          secondFolds := h₁₀, final := h₁₁, secondQueries := ⟨s₁₂, h₁₂⟩ }⟩
     · rw [result_refuseFor] at hresult
       exact absurd hresult (by simp)
 

@@ -192,12 +192,12 @@ of that order, or concurrently, where it makes sense.
   the opening, and the prover is a non-goal. That a prover who is accepted holds a message with the
   claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round
   in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`), and the chance of each
-  round is bounded in the composition below, but for the positions of a level's queries. An accepted
-  verifier is proved to have got to the opening, and to have opened there the claim that its ring
-  switch computed: a claim of the proof's own root, with a weight for each data word of the key's
-  policy (`Key.of_verify`). What the six stages before the opening checked of the proof is put
-  together with this in the composition below: stage by stage in the joins, and in one theorem for
-  the verifier (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
+  round is bounded in the composition below. An accepted verifier is proved to have got to the
+  opening, and to have opened there the claim that its ring switch computed: a claim of the proof's
+  own root, with a weight for each data word of the key's policy (`Key.of_verify`). What the six
+  stages before the opening checked of the proof is put together with this in the composition below:
+  stage by stage in the joins, and in one theorem for the verifier
+  (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -495,27 +495,33 @@ of that order, or concurrently, where it makes sense.
   (`RingSwitchTie.sixthTies`) takes that order, the reading of the weights of the bound bits
   (`WeightsRead`), and their tie. The weights are answers of the keyed oracle to a seed that the
   transcript samples, and the game does not ask that oracle first.
-  The opening's classes are tied to the log of a run, but for the positions of a level's queries
+  The opening's classes are tied to the log of a run
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/`). The binding points, the first batch,
-  the three challenges of each fold, the points that bind the second level and the batch between the
-  levels each have a class with the term of `Counts.opening`, and a challenge in its set makes the
-  log bad in the class, or is an event of two queries. The points of a fold are counted as the tail
-  of the block of the batch before them, with no proof of work in their term. That the transcript at
-  a round fixes what the exchange read before, that the binding points are asked first, the place of
-  the second root in the bytes of a query, and the two conditions on the policy's numbers are proved
-  for every policy of a key. The stage's entry (`Composition.Opening.openingTiesOf`) takes one
-  thing: a class and a tie for the positions of the queries of the two levels
-  (`Composition.Opening.UntiedTies`), which are sampled until enough are distinct, a number of
-  samples that no class of the composition covers.
+  the three challenges of each fold, the points that bind the second level, the batch between the
+  levels and the positions of each level's queries each have a class with the term of
+  `Counts.opening`, and a challenge in its set makes the log bad in the class, or is an event of two
+  queries. The points of a fold are counted as the tail of the block of the batch before them, with
+  no proof of work in their term. The positions of a level's queries are sampled until enough are
+  distinct, a number of samples that the answers decide, so their class is not one of blocks. It is
+  the verifier's own sampling, as a test behind the proof of work of the queries
+  (`Composition.Way.ofWorkPositions`, `PQZcash/Hinoki/Soundness/Composition/Positions.lean`): the
+  test finds as many distinct positions as the level has queries, all in a set of `Tier.agreement`
+  positions at most, with the chance of the round's term, its proof of work included
+  (`Composition.Opening.queriesWay_le`). That the transcript at a round fixes what the exchange read
+  before, that the binding points are asked first, the place of the second root in the bytes of a
+  query, and three conditions on the policy's numbers are proved for every policy of a key. The
+  stage's entry (`Composition.Opening.openingStageTies`) takes no hypothesis, and adds one event of
+  two queries.
   The ties that are built are put into the verifier's theorem
   (`Composition.verify_soundness_tied_prob_le`,
   `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`), so that its hypotheses are what is not
-  proved. Of the challenges: that the queries of the BitZ reduction are in the log before those of
-  the sixth stage's transcript, the reading and the tie of the weights of the bound bits, and the
-  tie of the positions of the opening's queries. Of the key and the game: three computations on the
-  key, that the test of primality takes only primes, and the bound on the queries. The formula has
-  ten events of two queries, and those that the hypotheses about the sixth stage name. The box stays
-  open for the three hypotheses about the challenges.
+  proved or not yet put in. Of the challenges: that the queries of the BitZ reduction are in the log
+  before those of the sixth stage's transcript, the reading and the tie of the weights of the bound
+  bits, and the tie of the positions of the opening's queries, which is built
+  (`Composition.Opening.untiedTies`) and which the theorem still takes. Of the key and the game:
+  three computations on the key, that the test of primality takes only primes, and the bound on the
+  queries. The formula has ten events of two queries, and those that the hypotheses about the sixth
+  stage name. The box stays open for the hypotheses about the sixth stage.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

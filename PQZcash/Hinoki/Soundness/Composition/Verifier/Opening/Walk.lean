@@ -11,7 +11,8 @@ beside it can follow the exchange to a round.
 
 * `Stepped O known step s a s'`: the step ran from the state `s` to `s'` with the result `a`,
   and its queries are among `known`. A run of two steps in sequence is a run of each
-  (`Stepped.bind`), with the same `known`.
+  (`Stepped.bind`), with the same `known`, and a run of one of two steps is a run of the one
+  that the condition chooses (`Stepped.of_ite`).
 * `Grown s s'`: the transcript of `s'` is that of `s` with more entries, each shorter than
   `2 ^ 64` bytes. So it is valid if that of `s` is, and it has the same context. Every step of
   the exchange grows the transcript: `grown_work`, `grown_points`, `grown_fields`,
@@ -62,6 +63,18 @@ theorem Stepped.bind {α β : Type} {O : blake3.Tables} {known : List blake3.Que
   obtain ⟨a, s', hstep, hnext⟩ := Step.of_result_bind h.result
   exact ⟨a, s', ⟨hstep, fun x hx => h.queries x (Beep.Join.mem_asked_bind_left hx)⟩,
     ⟨hnext, fun x hx => h.queries x (Beep.Join.mem_asked_bind_right hstep hx)⟩⟩
+
+/-- A step of a run that is one of two, by a condition, is the one that the condition
+chooses. -/
+theorem Stepped.of_ite {α : Type} {O : blake3.Tables} {known : List blake3.Query} {c : Prop}
+    [Decidable c] {step step' : Beep.Step α} {s s' : Exchange} {a : α}
+    (h : Stepped O known (if c then step else step') s a s') :
+    (c ∧ Stepped O known step s a s') ∨ (¬c ∧ Stepped O known step' s a s') := by
+  by_cases hc : c
+  · simp only [hc, ↓reduceIte] at h
+    exact .inl ⟨hc, h⟩
+  · simp only [hc, ↓reduceIte] at h
+    exact .inr ⟨hc, h⟩
 
 /-- Writing a state leaves that state. -/
 theorem result_set (O : blake3.Tables) (s x : Exchange) :

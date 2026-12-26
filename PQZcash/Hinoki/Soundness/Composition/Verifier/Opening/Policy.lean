@@ -4,10 +4,11 @@ import PQZcash.Hinoki.Soundness.Join.Opening
 /-!
 # The numbers of a key's policy that the opening's ties ask for
 
-The opening's ties ask two things of a policy's numbers: that the proof of work in front of
+The opening's ties ask three things of a policy's numbers: that the proof of work in front of
 each round has 64 bits at most, which the product of a proof of work with the block behind it
-needs, and that there is one point that binds the second level at least. This file proves both
-for every policy of a key.
+needs, that there is one point that binds the second level at least, and that the number of
+positions of each level divides `2 ^ 128`, so that the low bits of a sampled field element are
+a uniform position. This file proves the three for every policy of a key.
 
 `Policy.new?` takes its parameters from small ranges: the committed message has `2 ^ 10` to
 `2 ^ 18` words, the two rates are `2 ^ -4` to `2 ^ -7` and `2 ^ -5` to `2 ^ -8`, the second
@@ -18,10 +19,12 @@ combination of the parameters (`works_first_le`, `works_second_le`: 288 and 576 
 
 * `work_le_of_policy?`: for a key's policy, every round's proof of work has 64 bits at most.
 * `pin_pos_of_policy?`: for a key's policy, there is a point that binds the second level.
+* `positions_dvd_of_policy?`: for a key's policy, the number of positions of each level is a
+  power of two that divides `2 ^ 128`.
 
 ## What is proved, and what is not
 
-Both, for every policy that `Key.policy?` gives. Nothing here bounds the work from below.
+The three, for every policy that `Key.policy?` gives. Nothing here bounds the work from below.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -152,5 +155,23 @@ theorem pin_pos_of_policy? {key : Key} {p : Policy} (h : key.policy? = some p) :
   change 0 < divCeil (128 + 2 * arity p.secondSecurity.list) (128 - p.secondLog)
   unfold divCeil
   exact Nat.div_pos (by omega) (by omega)
+
+/-- **The number of positions of each level divides `2 ^ 128`**, for a key's policy: it is a
+power of two, of 26 bits at most. -/
+theorem positions_dvd_of_policy? {key : Key} {p : Policy} (h : key.policy? = some p)
+    (tier : Tier) : tier.positions p ∣ 2 ^ 128 := by
+  obtain ⟨_, _, _, _, _, _, _, hnew⟩ := new?_of_policy? h
+  obtain ⟨hpacked, -, hrate, -, hrate', -⟩ := ranges_of_new? hnew
+  have hbounds := List.mem_range'_1.mp hpacked
+  have hfirst := List.mem_range'_1.mp hrate
+  have hsecond := List.mem_range'_1.mp hrate'
+  cases tier with
+  | first =>
+    change 2 ^ (p.packedLog - p.first.lanesLog + p.first.inverseRateLog) ∣ 2 ^ 128
+    exact pow_dvd_pow 2 (by omega)
+  | second =>
+    change 2 ^ (p.packedLog - p.first.lanesLog - p.second.lanesLog + p.second.inverseRateLog)
+      ∣ 2 ^ 128
+    exact pow_dvd_pow 2 (by omega)
 
 end PQZcash.Hinoki.Composition.Opening

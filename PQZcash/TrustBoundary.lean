@@ -76,6 +76,7 @@ import PQZcash.Hinoki.Soundness.Bridge.Weights
 import PQZcash.Hinoki.Soundness.Composition
 import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
+import PQZcash.Hinoki.Soundness.Composition.Positions
 import PQZcash.Hinoki.Soundness.Composition.Recorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
@@ -110,12 +111,14 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Reads
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Untied
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
@@ -149,6 +152,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
 import PQZcash.Hinoki.Soundness.Composition.Work
+import PQZcash.Hinoki.Soundness.Composition.WorkTest
 import PQZcash.Hinoki.Soundness.Johnson
 import PQZcash.Hinoki.Soundness.Join.Bitz
 import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
@@ -2068,8 +2072,9 @@ assert_axioms PQZcash.Hinoki.Beep.Join.messageOf_append_or_unstable
 
 -- The queries that an accepted opening asks
 -- (`PQZcash/Hinoki/Soundness/Join/Opening/Queries.lean`). They hold the queries of its two Merkle
--- checks. Which query samples each challenge of the exchange is not proved, nor that its sets are
--- fixed before those queries.
+-- checks. Which query samples each challenge of the exchange is not proved there, nor that its sets
+-- are fixed before those queries: the opening's ties prove both for the game that asks for the
+-- binding points first (`Composition.Opening.openingStageTies`).
 assert_computable PQZcash.Hinoki.Beep.Join.asked
 assert_axioms PQZcash.Hinoki.Beep.Join.asked_bind
 assert_axioms PQZcash.Hinoki.Beep.Join.mem_asked_bind_left
@@ -3372,8 +3377,8 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.binding_bad
 -- `Beep.RoundByRound`, `Reads` for every round, `SecondRootAt` for the place of the second root,
 -- and `PointsFirst` for the log. Each is proved in a file of its own
 -- (`Beep.Analysis.roundByRound_of_policy?`, `Opening.reads_parseOf`, `Opening.secondRootAt`,
--- `Opening.pointsFirst_logOf`). One way of going wrong stays as it is: the positions of a level's
--- queries in their set.
+-- `Opening.pointsFirst_logOf`). One way of going wrong stays as it is there: the positions of a
+-- level's queries in their set, which `Opening.untiedTies` ties to the log.
 assert_axioms PQZcash.Hinoki.Composition.Opening.tiedWay_le
 assert_axioms PQZcash.Hinoki.Composition.Opening.word_eq_or_unstable
 assert_axioms PQZcash.Hinoki.Composition.Opening.pairBad_leaf
@@ -3395,7 +3400,8 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.opening_or_bad
 -- It is built from hypotheses that are named and not proved there: `Beep.RoundByRound`,
 -- `Reads`, `SecondRootAt`, `PointsFirst` for the game that asks for the binding points first,
 -- two conditions on the policy's numbers, and `UntiedTies` for the positions of a level's
--- queries. All but the last are proved in the files of the next section.
+-- queries. All are proved in other files: `UntiedTies` in those of the last section of this
+-- file, and the others in those of the section on what the opening's ties took.
 assert_axioms PQZcash.Hinoki.Composition.Opening.terms_opening
 assert_axioms PQZcash.Hinoki.Composition.Opening.queries_mem_rounds
 assert_axioms PQZcash.Hinoki.Composition.Opening.wayOf_of_hasTie
@@ -3656,7 +3662,7 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.secondRootAt
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean`): the `StageTies` of the
 -- opening for a key's parts and an adversary, from `UntiedTies` alone. That is a class and a
 -- tie for the positions of the queries of the two levels, which are sampled until enough are
--- distinct, and it is not proved.
+-- distinct. The last section of this file has it, and the structure with no hypothesis.
 assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf
 
 /-! ## Composition: the verifier, with the ties of the five stages -/
@@ -3829,3 +3835,94 @@ assert_axioms PQZcash.Hinoki.Key.opensOf_honest
 assert_axioms PQZcash.Hinoki.Beep.bindingClaims_bindingBytes
 assert_axioms PQZcash.Hinoki.Beep.caseHonest_folded
 assert_axioms PQZcash.Hinoki.Beep.Case.opens_caseHonest
+
+/-! ## The positions of a level's queries (`…/Composition/Positions.lean`, `…/Opening/`) -/
+
+-- A test behind a proof of work (`PQZcash/Hinoki/Soundness/Composition/WorkTest.lean`): the
+-- product of `Work.lean`, for any test whose queries are samples from the state after the
+-- nonce, in place of the test of a block. A computation ends with a passed work and a test
+-- that passes behind it with probability at most `2 ^ -bits` times the chance of the test
+-- against fresh answers for each of its queries, unless two digests agree in their first 32
+-- bytes. A run that asks the work and the queries of the test gives the event, unless a work
+-- was asked before its digest came out. The chance of a test is a hypothesis there.
+assert_computable PQZcash.Hinoki.Composition.workThen
+assert_axioms PQZcash.Hinoki.Composition.chance_workThenTail_le
+assert_axioms PQZcash.Hinoki.Composition.chance_workThen_le
+assert_axioms PQZcash.Hinoki.Composition.runTables_workThen
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_workThen
+assert_axioms PQZcash.Hinoki.Composition.workTestHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.workTestHit_logFrom
+
+-- The positions of a level's queries (`PQZcash/Hinoki/Soundness/Composition/Positions.lean`):
+-- the verifier samples positions until enough are distinct, a number of samples that the
+-- answers decide, and the test is that sampling. Against fresh answers it finds `count`
+-- distinct positions that are all in a set of `a` positions at most with probability at most
+-- `a.descFactorial count / modulus.descFactorial count`, for a modulus that divides `2 ^ 128`
+-- and whatever the bound on the samples. `Way.ofWorkPositions` is the class behind a proof of
+-- work, with that term and the work. That a run of the verifier is the test is not proved
+-- there.
+assert_axioms PQZcash.Hinoki.Composition.mem_insertPosition
+assert_axioms PQZcash.Hinoki.Composition.insertPosition_of_mem
+assert_axioms PQZcash.Hinoki.Composition.length_insertPosition_of_notMem
+assert_axioms PQZcash.Hinoki.Composition.pairwise_insertPosition
+assert_axioms PQZcash.Hinoki.Composition.lt_of_mem_insertPosition
+assert_axioms PQZcash.Hinoki.Composition.length_le_of_pairwise
+assert_axioms PQZcash.Hinoki.Composition.length_lt_of_pairwise
+assert_computable PQZcash.Hinoki.Composition.positionOf
+assert_axioms PQZcash.Hinoki.Composition.positionOf_eq
+assert_axioms PQZcash.Hinoki.Composition.positionOf_lt
+assert_axioms PQZcash.Hinoki.Composition.uniform_positionOf_le
+assert_computable PQZcash.Hinoki.Composition.positionsTest
+assert_axioms PQZcash.Hinoki.Composition.positionsTest_of_le
+assert_axioms PQZcash.Hinoki.Composition.positionsTest_zero_of_lt
+assert_axioms PQZcash.Hinoki.Composition.positionsTest_succ_of_lt
+assert_axioms PQZcash.Hinoki.Composition.inBlock_of_reaches_positionsTest
+assert_axioms PQZcash.Hinoki.Composition.runTables_positionsTest_of_lt
+assert_axioms PQZcash.Hinoki.Composition.chance_positionsTest_fresh
+assert_axioms PQZcash.Hinoki.Composition.descFactorial_succ_eq
+assert_axioms PQZcash.Hinoki.Composition.positionsWeight_of_subset
+assert_axioms PQZcash.Hinoki.Composition.positionsWeight_of_not
+assert_axioms PQZcash.Hinoki.Composition.sampleWeight_of_mem
+assert_axioms PQZcash.Hinoki.Composition.sampleWeight_of_notMem
+assert_axioms PQZcash.Hinoki.Composition.sum_sampleWeight_le
+assert_axioms PQZcash.Hinoki.Composition.chance_mul_le_sampleWeight
+assert_axioms PQZcash.Hinoki.Composition.chance_positionsTest_mul_le
+assert_axioms PQZcash.Hinoki.Composition.chance_positionsTest_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofWorkPositions_le
+
+-- The class and the tie of the positions of a level's queries
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Positions.lean`): the class has the
+-- term of the round `queries` in `Counts.opening`, with the work of the queries, and its
+-- chance is at most the number of queries times that term. An accepted exchange ran the test
+-- from each level's station, so positions that are in their set at every cut make the log bad
+-- in the class, or give a work that was asked before its digest, or two digests that agree in
+-- their first 32 bytes. For this `Ran` has the run of the second level's queries, in
+-- `Rounds.lean` (`Stepped.of_ite`, in `Walk.lean`), and the number of positions of each level
+-- of a key's policy divides `2 ^ 128` (`positions_dvd_of_policy?`, in `Policy.lean`). The tie
+-- takes `Reads`, `SecondRootAt` and the set at each cut as hypotheses.
+assert_axioms PQZcash.Hinoki.Composition.Opening.Stepped.of_ite
+assert_axioms PQZcash.Hinoki.Composition.Opening.positions_dvd_of_policy?
+assert_axioms PQZcash.Hinoki.Composition.Opening.card_positionsSet_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.queriesAccept_iff
+assert_axioms PQZcash.Hinoki.Composition.Opening.queriesWay_le
+assert_axioms PQZcash.Hinoki.Composition.Opening.asked_positions_succ
+assert_axioms PQZcash.Hinoki.Composition.Opening.positionsTest_of_positions
+assert_axioms PQZcash.Hinoki.Composition.Opening.Positioned.mono
+assert_axioms PQZcash.Hinoki.Composition.Opening.map_position_openedRows
+assert_axioms PQZcash.Hinoki.Composition.Opening.positioned_of_queries
+assert_axioms PQZcash.Hinoki.Composition.Opening.queried_of_ran
+assert_axioms PQZcash.Hinoki.Composition.Opening.queriesWay_bad
+assert_axioms PQZcash.Hinoki.Composition.Opening.queries_bad
+
+-- The tie of the positions for the game, and the opening's ties with no hypothesis
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Untied.lean` and `Final.lean`):
+-- `untiedTies` is the `UntiedTies` of a key's parts and an adversary, with the round's term
+-- and its proof of work, and `openingStageTies` is the `StageTies` of the opening from it.
+-- That one adds one event of two queries to the eight of `pairEvents`, the one that
+-- `openingTies` adds: the class of the positions adds none. The verifier's theorems of
+-- `Tied.lean` and `Bound/Verifier.lean` are not restated with it: they still take an
+-- `UntiedTies`.
+assert_axioms PQZcash.Hinoki.Composition.Opening.untied_bad
+assert_axioms PQZcash.Hinoki.Composition.Opening.untiedTies
+assert_axioms PQZcash.Hinoki.Composition.Opening.openingStageTies
+assert_axioms PQZcash.Hinoki.Composition.Opening.length_extra_openingStageTies

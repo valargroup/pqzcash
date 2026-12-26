@@ -3,13 +3,14 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Later
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Untied
 
 /-!
 # The ties of the opening, with what is proved taken out of their hypotheses
 
 `openingTies` (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Stage.lean`) builds the
-opening's `StageTies` from named hypotheses. This file gives the same structure from the one
-that is not proved.
+opening's `StageTies` from named hypotheses. This file gives the same structure with none:
+`openingStageTies P`, for a key's parts and an adversary.
 
 `openingTiesOf` takes no hypothesis on the policy, on the game or on the transcript:
 
@@ -22,24 +23,29 @@ that is not proved.
   (`reads_parseOf`);
 * the opening's second root is at `secondRootOffset` (`secondRootAt`).
 
-Every round but two has its class in `openingTies`: the binding points, the first batch, the
-three challenges of each fold of each level, the points that bind the second level, and the
-batch between the levels.
+It takes `UntiedTies`, for the positions of the queries of the two levels: a class with the
+term of the round `queries`, the bound on its chance, and the tie. `untiedTies`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Untied.lean`) is that structure, and
+`openingStageTies` is `openingTiesOf` of it.
 
-## What it still takes
+## The class of the positions
 
-`UntiedTies`, for the positions of the queries of the two levels: a class with the term of the
-round `queries`, the bound on its chance, and the tie. The positions are sampled until enough
-of them are distinct. That is a number of samples that the answers decide, and the classes of
-the composition are of blocks of a fixed number of samples. What would give the structure is
-a class of such runs of samples behind a proof of work, with the chance that the first
-`Tier.queries` distinct positions all fall in a set of `Tier.agreement` positions at most, and
-the tie from the run of `Beep.positions` to it. The term of the round has the proof of work
-of the queries, and whether such a class keeps it is open.
+The positions are sampled until enough of them are distinct, a number of samples that the
+answers decide. Their class is the verifier's own sampling, as a test behind the proof of work
+of the queries (`PQZcash/Hinoki/Soundness/Composition/Positions.lean`): it passes with the
+chance that `Tier.queries` distinct positions all fall in a set of `Tier.agreement` positions
+at most, times `2 ^ -queryWork`. That is the term of the round in `Counts.opening`, with its
+proof of work.
+
+So every round of `Beep.rounds` has its class in `openingStageTies`, with the round's term,
+and the structure adds one event of two queries to the eight of `pairEvents`
+(`length_extra_openingStageTies`): the one of `openingTies`. The class of the positions adds
+none.
 
 ## What is proved, and what is not
 
-Proved: the structure, from `UntiedTies`. `UntiedTies` is not proved.
+Proved: the structure, with no hypothesis. The verifier's theorems that take an `UntiedTies`
+are stated in other files, and still take it.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -57,5 +63,18 @@ noncomputable def openingTiesOf {key : Key} {A : Adversary} (P : KeyParts key)
     (fun round _ => work_le_of_policy? P.policy_eq round) (pin_pos_of_policy? P.policy_eq)
     (reads_parseOf P.policy) (secondRootAt P.policy)
     (fun O claim => pointsFirst_logOf A P.policy_eq O claim) untied
+
+/-- **The ties of the opening, for a key's parts and an adversary, with no hypothesis**: every
+round of the opening has its class, with the round's term, and the positions of each level's
+queries have the class and the tie of `untiedTies`. -/
+noncomputable def openingStageTies {key : Key} {A : Adversary} (P : KeyParts key) :
+    StageTies key A P.counts.opening (openingWrongOf key A) :=
+  openingTiesOf P (untiedTies P)
+
+/-- The opening's ties add one event of two queries to the eight of `pairEvents`: a Merkle
+hash that is a root of the opening's own transcripts. -/
+theorem length_extra_openingStageTies {key : Key} {A : Adversary} (P : KeyParts key) :
+    (openingStageTies (A := A) P).extra.length = 1 :=
+  rfl
 
 end PQZcash.Hinoki.Composition.Opening

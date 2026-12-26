@@ -35,7 +35,8 @@ Proved: the two ties, for every computation `G` and every reading of the log. No
 here: the two hypotheses, and that the set of the round at the log before a touching query is
 the set of the opening's step. The points of a fold have their tie in
 `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/FoldPoints.lean`. The positions of a
-level's queries have none.
+level's queries have theirs in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Positions.lean`.
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
