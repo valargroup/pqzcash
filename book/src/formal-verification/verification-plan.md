@@ -481,25 +481,29 @@ of that order, or concurrently, where it makes sense.
   it was sampled, which is one more event of two queries (`contextGuess_le`). The binding points are
   before that sample, so the message before the touch is the message of the whole log, or the
   extraction is unstable (`message_of_sample_before`).
-  The sixth stage's classes are tied to the log of a run, but for the weights of the bound bits
+  The sixth stage's classes are tied to the log of a run
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/`): a challenge of the sumcheck over
-  the products, the scalar of the batch, a round of the opening's sumcheck, a weight of the trace
-  packing or its last scalar in its set makes the log bad in its class, or is an event of two
-  queries. That the state fixes the set of each family, that the stage's transcript starts valid,
-  and that the committed message is read right where a block is first touched are proved. The sets
-  from the scalar of the batch on depend on the claim of the BitZ reduction. The ring switch's
-  transcript absorbs the reduction's header and the proof's reduction stream, and no challenge of
-  the reduction, so a prover may ask for a challenge of the sixth stage before those of the fifth,
-  and the log before a block need not have the claim. So the claim is not read from the log: the
-  test of a block asks for it, by running the fifth stage's exchange again against the oracles, from
-  the start that the state holds (`claimAsk`). That exchange asks only in the context of the fp64
-  reduction or of the proofs of work, so it asks for no sample of the block, and the class keeps its
-  term (`PQZcash/Oracle/Preamble.lean`, `PQZcash/Hinoki/Soundness/Composition/Preamble.lean`). The
-  tie takes no order of the fifth stage's queries and the sixth's. It adds one event of two queries,
-  a context that was used before it was sampled. The stage's entry (`RingSwitchTie.sixthTies`) takes
-  the reading of the weights of the bound bits (`WeightsRead`), and their tie. The weights are
-  answers of the keyed oracle to a seed that the transcript samples, and the game does not ask that
-  oracle first.
+  the products, the weights of the bound bits, the scalar of the batch, a round of the opening's
+  sumcheck, a weight of the trace packing or its last scalar in its set makes the log bad in its
+  class, or is an event of two queries. That the state fixes the set of each family, that the
+  stage's transcript starts valid, and that the committed message is read right where a block is
+  first touched are proved. The sets from the scalar of the batch on depend on the claim of the BitZ
+  reduction. The ring switch's transcript absorbs the reduction's header and the proof's reduction
+  stream, and no challenge of the reduction, so a prover may ask for a challenge of the sixth stage
+  before those of the fifth, and the log before a block need not have the claim. So the claim is not
+  read from the log: the test of a block asks for it, by running the fifth stage's exchange again
+  against the oracles, from the start that the state holds (`claimAsk`). That exchange asks only in
+  the context of the fp64 reduction or of the proofs of work, so it asks for no sample of the block,
+  and the class keeps its term (`PQZcash/Oracle/Preamble.lean`,
+  `PQZcash/Hinoki/Soundness/Composition/Preamble.lean`). The tie takes no order of the fifth stage's
+  queries and the sixth's. The weights of the bound bits are answers of the keyed oracle to a seed
+  that the transcript samples, and the sets after them depend on them. The test of a block asks the
+  keyed oracle for the weights of the seed that the state holds (`weightsAsk`), as it asks for the
+  claim. The class of the weights themselves is a seed with no weight asked for before it was
+  sampled, whose weights are on the hyperplane that the state fixes, with the chance of one field
+  element (`weightsHit_prob_le`). A seed that was asked for before it was sampled is an event of two
+  queries that the composition has. The stage's entry (`RingSwitchTie.sixthTies`) takes no
+  hypothesis, and adds one event of two queries, a context that was used before it was sampled.
   The opening's classes are tied to the log of a run
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/`). The binding points, the first batch,
   the three challenges of each fold, the points that bind the second level, the batch between the
@@ -520,12 +524,11 @@ of that order, or concurrently, where it makes sense.
   The ties that are built are put into the verifier's theorem
   (`Composition.verify_soundness_tied_prob_le`,
   `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`), so that its hypotheses are what is not
-  proved or not yet put in. Of the challenges: the reading and the tie of the weights of the bound
-  bits, and the tie of the positions of the opening's queries, which is built
-  (`Composition.Opening.untiedTies`) and which the theorem still takes. Of the key and the game:
-  three computations on the key, that the test of primality takes only primes, and the bound on the
-  queries. The formula has eleven events of two queries, and those that the hypotheses about the
-  weights name. The box stays open for the hypotheses about the challenges.
+  proved or not yet put in. Of the challenges it takes one thing: the tie of the positions of the
+  opening's queries, which is built (`Composition.Opening.untiedTies`) and which the theorem still
+  takes. Of the key and the game: three computations on the key, that the test of primality takes
+  only primes, and the bound on the queries. The formula has eleven events of two queries. The box
+  stays open until that tie is put in.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

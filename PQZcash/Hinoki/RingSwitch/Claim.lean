@@ -85,8 +85,10 @@ of the binary circuit holds only if the gates do is proved in
 `PQZcash/Hinoki/Soundness/BinaryGates.lean`. That the batched claim holds only if both claims do is
 proved in `PQZcash/Hinoki/Soundness/RingSwitch/Batch.lean`, and that the packed claim holds only if
 the batched one does, with the trace packing, in `PQZcash/Hinoki/Soundness/RingSwitch.lean`. No
-chance is bounded: not that of a challenge that hides an error, nor that of a sacrificed triple that
-hides one.
+chance is bounded in these files: not that of a challenge that hides an error, nor that of a
+sacrificed triple that hides one. The composition bounds the chance of each class of the stage
+(`Composition.RingSwitchTie.sixthTies`, in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean`).
 
 ## What is checked
 

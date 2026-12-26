@@ -48,8 +48,11 @@ computation `C` returns `r`, and asks only queries of the run `G`.
 
 ## What is proved, and what is not
 
-The bounds and the ties, for every family. That a family is `Fixed`, that a reading makes no
-query of a block, and that a reading is right at the end of a run are hypotheses here.
+The bounds and the ties, for every family. That a family is `Fixed`, that a reading makes no query
+of a block, and that a reading is right at the end of a run are hypotheses here. For the sixth stage
+they are proved in `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` and in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean` (`apart_sixthReading`,
+`reads_sixthReading`).
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie

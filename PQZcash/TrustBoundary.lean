@@ -143,11 +143,13 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 import PQZcash.Hinoki.Soundness.Composition.Verifier.States
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
@@ -3160,10 +3162,11 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_challenge
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_fields
 
 -- The steps of the sixth stage, with their queries and their transcripts. An accepted stage for
--- a key ran its steps, and the queries of those that sample a challenge are queries of the
--- stage. Every step of the stage only extends the transcript and keeps it valid. The first part
--- is a run of what leads to its end, the rounds of a sumcheck are taken apart at any round, and
--- the trace packing at its block of 128 and at its last scalar.
+-- a key ran its steps, and the queries of those that sample a challenge, and of the weights of
+-- the bound bits, are queries of the stage. Every step of the stage only extends the transcript
+-- and keeps it valid. The first part is a run of what leads to its end, the rounds of a
+-- sumcheck are taken apart at any round, and the trace packing at its block of 128 and at its
+-- last scalar.
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.firstLead
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundLead
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.asks_of_ringSwitch
@@ -3201,10 +3204,9 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_switchHit
 -- The ties of the sixth stage, in the form that the composition's theorem for `Key.verify`
 -- takes (`StageTies`). They are built from the ties of the binary circuit's classes and those
 -- of the ring switch's three classes. The first are built around the tie of the weights of the
--- bound bits, which is taken and not built. Both take that a reading is right where a block is
--- first touched, or an event happened (`BinaryHypotheses`, `SwitchHypotheses`). `sixthTies`
--- gives them the reading `sixthReading`, and takes one hypothesis that is named and not
--- proved: the reading of the weights of the bound bits is right (`WeightsRead`). An accepted
+-- bound bits (`weightsTies`). Both take that a reading is right where a block is first
+-- touched, or an event happened (`BinaryHypotheses`, `SwitchHypotheses`). `sixthTies` gives
+-- them the reading `sixthReading`, and takes no hypothesis about the adversary. An accepted
 -- stage has one list of steps, so the steps that the join names ask queries of the stage.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ringSwitchTies
@@ -3219,9 +3221,9 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.breaks_mono
 -- batches the gates, a round over the products, the sacrifice, the join, the block of four,
 -- and the scalar of the batch. Each is a family of blocks with thin sets. A challenge of the
 -- sumcheck over the products in its set makes the log of a run bad in one of the first five,
--- or it is the weights of the bound bits that are in their hyperplane, which is not tied, or
--- one of the two pair events holds. The scalar of the batch in its set makes the log bad in
--- its class.
+-- or it is the weights of the bound bits that are in their hyperplane, which
+-- `RingSwitchTie.weightsTies` ties, or one of the two pair events holds. The scalar of the batch in
+-- its set makes the log bad in its class.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_gatesHit
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_batchHit
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.parts_of_binaryExchange
@@ -3506,17 +3508,11 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.history_of_start
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.reductionStart
 
 -- The reading of the sixth stage, from its three parts: the message, the claim of the BitZ
--- reduction and the weights of the bound bits. It is right where a block is first touched, or
--- an event happened, under a reading of the weights that is right.
+-- reduction and the weights of the bound bits. It is right where a block is first touched
+-- from a state after the weights of an accepted stage, or an event happened.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reads_sixthReading
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_batched
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.kept_weighed
-
--- For a key without a binary circuit, what the ties of the sixth stage take of the weights of
--- the bound bits is met: the reading that gives none is right, and the tie has no class.
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsRead_of_no_circuit
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsTiesOfNoCircuit
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binary_eq_none
 
 /-! ## What the opening's ties took as hypotheses (`…/Composition/Verifier/Opening/`) -/
 
@@ -3665,12 +3661,11 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf
 /-! ## Composition: the verifier, with the ties of the five stages -/
 
 -- The verifier's theorem with the ties that are built in the place of its hypotheses about
--- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): the third, the fourth and
--- the fifth stage whole, the sixth from the reading and the tie of the weights of the bound
--- bits, and the opening from the tie of the positions of its queries. Those, the test of
--- primality, the conditions on the key and the bound on the queries are its hypotheses. The
--- fifth stage, the sixth and the opening add one event of two queries each to the eight of
--- `pairs`.
+-- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): the third, the fourth,
+-- the fifth and the sixth stage whole, and the opening from the tie of the positions of its
+-- queries. That tie, the test of primality, the conditions on the key and the bound on the
+-- queries are its hypotheses. The fifth stage, the sixth and the opening add one event of two
+-- queries each to the eight of `pairs`.
 assert_axioms PQZcash.Hinoki.Composition.length_extra_bitzStageTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_sixthTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_openingTiesOf
@@ -3791,9 +3786,8 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq
 -- the five stages, and the level of the formula. For a key that passes the comparison with the
 -- numbers and a budget of at most `2 ^ bits` queries, for `bits` up to 119, the verifier
 -- accepts a statement that holds of no message with probability at most
--- `1 / 2 ^ (119 - bits)`. Its hypotheses are those of `verify_soundness_tied_prob_le`, the
--- comparison, and that the hypotheses about the sixth stage name a thousand events of two
--- queries at most.
+-- `1 / 2 ^ (119 - bits)`. Its hypotheses are those of `verify_soundness_tied_prob_le` and the
+-- comparison.
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_check
 
 /-! ## The completeness of the opening's claim (`PQZcash/Hinoki/Beep/Complete.lean`) -/
@@ -3965,7 +3959,7 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.apart_claimAsk
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.answers_claimAsk
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sample_before_cut
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.apart_sixthReading
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.contextGuess_cons_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.contextGuess_le_pair
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.history_cons_of_start
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.not_inBlock_of_apartFrom
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Apart.pure
@@ -3976,3 +3970,71 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.StaysAt.lift_bind
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_challenge
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_fields
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stays_prime
+
+/-! ## The weights of the bound bits (`…/Verifier/RingSwitch/Expansion.lean`, `Weights.lean`) -/
+
+-- A test with one decisive answer (`PQZcash/Oracle/Preamble.lean`). A test has a chance at a
+-- log if it has it at every log that adds the answers to a list of queries. If the test asks
+-- only queries of a list, and passes for at most a share of the answers to one of them that
+-- the log does not have, whatever the other answers, its chance is at most that share.
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_le_of_last
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_le_of_asked
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_le_of_fresh
+assert_axioms PQZcash.Oracle.MultiOracleComp.patched_agrees
+assert_axioms PQZcash.Oracle.MultiOracleComp.patched_cons
+assert_axioms PQZcash.Oracle.MultiOracleComp.patched_singleton_self
+assert_axioms PQZcash.Oracle.MultiOracleComp.patched_singleton_ne
+
+-- The keyed expansion of a seed (`…/Verifier/RingSwitch/Expansion.lean`). Each weight is 16
+-- bytes of an answer of the keyed oracle, and the answers that agree outside one such chunk
+-- and put the weights on a hyperplane are one in `2 ^ 128`. So the weights of a seed that the
+-- log has no query for are on a hyperplane with chance at most `1 / 2 ^ 128`.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.chance_weightsFrom_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ncard_le_of_chunk
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightAt_patched
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.toList_weightsFrom
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.getD_weightsFrom
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.queries_weightsFrom
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightAt
+
+-- The class of the weights of the bound bits (`…/Verifier/RingSwitch/Weights.lean`): a seed
+-- that a valid state sampled, with no weight of it asked for before, whose weights are in a
+-- set on a hyperplane. Its chance is `1 / 2 ^ 128` for each query. A run that sampled a seed
+-- and asked for its weights has it, if the weights are in the set for the log before the
+-- sample, or a weight of the seed was asked for before the seed was sampled, which is one of
+-- the eight events of two queries.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsHit_logFrom
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.runTables_weightsTest
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.queries_weightsTest
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.mem_seedStarts
+
+-- The tie of the weights of the bound bits, for the sixth stage. The set of a state is the
+-- hyperplane of the message that the log before gives it, with the target of the messages of
+-- the sumcheck over the products, which the history of the state spells. Weights of an
+-- accepted run on the hyperplane of the committed message make the log of the game bad in the
+-- class, or one of the eight events happened. `weightsTies` is the `StageTies` of the class,
+-- with no hypothesis and no added event.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsTies
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_weightsHit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.plane_weightsAccept
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAccept_iff
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.message_or_pair_of_seed
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_bindingExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.mem_stepQueries_bindingStep
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spelled_seedLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_seedLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_seedLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedLead
+
+-- The reading of the weights of the bound bits: the weights that the keyed oracle gives the
+-- seed at its place in the history of a state. It asks nothing of the transcript oracle, and
+-- at every state after the weights of an accepted stage it returns the weights of the stage,
+-- with queries of the stage.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.answers_weightsAsk
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.apart_weightsAsk
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedAt_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_reaches_weightsFrom
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedAt
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsAsk

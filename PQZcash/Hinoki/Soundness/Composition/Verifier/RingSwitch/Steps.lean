@@ -244,8 +244,8 @@ theorem keeps_traceValues (count : ℕ) : Keeps (traceValues count) := by
 
 /-- **The steps of an accepted stage, with their queries.** The steps are those of `Join.Ran`,
 and the queries of the steps that sample a challenge are among `Q`: the sumcheck over the
-products and the batch, for a key with a binary circuit, the rounds of the opening's sumcheck,
-and the trace packing. -/
+products, the weights of the bound bits and the batch, for a key with a binary circuit, the
+rounds of the opening's sumcheck, and the trace packing. -/
 structure Asks (O : blake3.Tables) (Q : List blake3.Query) (setup : Setup)
     (arithmetic : Bitz.SumClaim) (first : Bitz.Exchange) (output : Output) (s : Steps) :
     Prop where
@@ -254,6 +254,9 @@ structure Asks (O : blake3.Tables) (Q : List blake3.Query) (setup : Setup)
   /-- The queries of the sumcheck over the products are among `Q`. -/
   sumcheck : ∀ b, s.binary = some b →
     ∀ x ∈ stepQueries (binaryExchange b.circuit.gates b.circuit.products) O first, x ∈ Q
+  /-- The queries of the weights of the bound bits are among `Q`. -/
+  weights : ∀ b, s.binary = some b →
+    ∀ x ∈ stepQueries (bindingStep b.circuit) O b.summed, x ∈ Q
   /-- The queries of the batch are among `Q`. -/
   scalar : ∀ b, s.binary = some b →
     ∀ x ∈ stepQueries (batchExchange arithmetic.target
@@ -271,6 +274,7 @@ theorem reduces_of_runs {setup : Setup} {arithmetic : Bitz.SumClaim} {e last : B
     ∃ binary, Reduces O setup arithmetic e last reduced binary
       ∧ ∀ b, binary = some b →
         Runs (binaryExchange b.circuit.gates b.circuit.products) O Q e b.messages b.summed
+          ∧ Runs (bindingStep b.circuit) O Q b.summed b.weights b.weighed
           ∧ Runs (batchExchange arithmetic.target (b.claim setup.masks.gkr.words).target) O Q
             b.weighed b.beta last := by
   unfold reduce at h
@@ -302,7 +306,7 @@ theorem reduces_of_runs {setup : Setup} {arithmetic : Bitz.SumClaim} {e last : B
       · intro b hb
         rw [Option.some.injEq] at hb
         rw [← hb]
-        exact ⟨hsumcheck, hbeta⟩
+        exact ⟨hsumcheck, hweights, hbeta⟩
 
 /-- The queries of the stage are those of its first part, and then those of its second part
 from the state that the first leaves. -/
@@ -377,7 +381,8 @@ theorem asks_of_run {setup : Setup} {frame : Vector UInt8 6} {compactWork : Bool
         rw [← h, ← hresult]
         exact ⟨⟨binary, state, rounds, folded, traced, last⟩,
           ⟨hbinary, hrounds.1, htrace.1, hsample, rfl, rfl, rfl, rfl, rfl⟩,
-          fun b hb => (hasked b hb).1.2, fun b hb => (hasked b hb).2.2, hrounds.2, htrace.2⟩
+          fun b hb => (hasked b hb).1.2, fun b hb => (hasked b hb).2.1.2,
+          fun b hb => (hasked b hb).2.2.2, hrounds.2, htrace.2⟩
 
 /-- **An accepted stage for a key ran its steps, with their queries**, which are queries of the
 stage for the key. -/

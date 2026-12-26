@@ -52,7 +52,8 @@ are hypotheses of the three bounds on the chance:
 `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves the first, and
 `apart_sixthReading` the second for the reading of the stage
 (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean`). `Reads` is a hypothesis of the
-tie: the composition has to supply the reading and prove it.
+tie: `reads_sixthReading` proves it for the reading `sixthReading`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -118,8 +119,8 @@ theorem batched_of_reduces {setup : Setup} {arithmetic : Bitz.SumClaim}
 extends `start`: `reading` returns `r`, and asks only queries of `G` (`Answers`), for the log of
 `G` before the first entry that touches a block behind a proof of work of that transcript, and
 before the first query of a block with no proof of work from it. A tie takes this for the
-transcript that its blocks come after. The composition has to supply the reading and prove
-this. -/
+transcript that its blocks come after. `RingSwitchTie.reads_sixthReading` proves it for the reading
+of the sixth stage (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch.lean`). -/
 structure Reads {ρ : Type} (G : Blake3Comp α) (O : blake3.Tables)
     (reading : blake3.Log → Transcript → Blake3Comp ρ) (start : Transcript) (r : ρ) : Prop where
   /-- Before a block behind a proof of work is touched. -/
