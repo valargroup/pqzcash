@@ -469,6 +469,15 @@ of that order, or concurrently, where it makes sense.
   the verifier's theorem is filled (`bitzTies`) under one hypothesis (`BitzReads`): the reading of
   the log gives the committed message and the inputs of the reduction where a challenge of the stage
   is first touched, or an event of two queries happened. That hypothesis is not proved here.
+  The sixth stage's classes are tied to the log of a run, but for the weights of the bound bits
+  (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/`): a challenge of the sumcheck over
+  the products, the scalar of the batch, a round of the opening's sumcheck, a weight of the trace
+  packing or its last scalar in its set makes the log bad in its class, or is one of two events of
+  two queries. The stage's entry of the verifier's theorem is built from these
+  (`RingSwitchTie.sixthTies`). It takes the tie of the weights of the bound bits, and three things
+  that are not proved here: that the state which a block is sampled from fixes its set, that the
+  stage's transcript is valid, and that the committed message, the claim of the BitZ reduction and
+  the weights of the bound bits are read from the log before a block.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

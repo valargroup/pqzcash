@@ -106,6 +106,11 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 import PQZcash.Hinoki.Soundness.Composition.Verifier.States
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
@@ -1831,6 +1836,8 @@ assert_axioms PQZcash.Hinoki.Composition.ncard_accepted_succ
 assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le
 assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le_of_density
 assert_axioms PQZcash.Hinoki.Composition.mem_blockStarts
+assert_axioms PQZcash.Hinoki.Composition.blockHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofBlocks_le
 assert_axioms PQZcash.Hinoki.Composition.blockHit_logFrom
 assert_axioms PQZcash.Oracle.sum_uniform_comp_le
 assert_axioms PQZcash.Oracle.MultiOracleComp.not_reaches_pure
@@ -3096,3 +3103,92 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_set
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.runTables_sample8
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.transcript_eq
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_of_steps
+
+/-! ## The sixth stage's ties (`Hinoki/Soundness/Composition/Verifier/RingSwitch/`) -/
+
+-- Classes of blocks of challenges, by the run that leads to them. A family of blocks gives each
+-- run the state that its block is sampled from and its set, for a reading of what the transcript
+-- does not hold. Its class has the chance of its term if the state fixes the set (`Blocks.Fixed`,
+-- a hypothesis that is named and not proved) and the sets are thin. A block of a run in its set
+-- makes the log bad in the class, or a work in it was asked before its digest, or two digests
+-- agree in their first 32 bytes: that takes no hypothesis about the family.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.density
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.workWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.plainWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_one
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_challenge
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_fields
+
+-- The steps of the sixth stage, with their queries and their transcripts. An accepted stage for
+-- a key ran its steps, and the queries of those that sample a challenge are queries of the
+-- stage. Every step of the stage only extends the transcript and keeps it valid. The first part
+-- is a run of what leads to its end, the rounds of a sumcheck are taken apart at any round, and
+-- the trace packing at its block of 128 and at its last scalar.
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.firstLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.asks_of_ringSwitch
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.asks_of_run
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reduces_of_runs
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.queries_run
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.firstLead_of_reduces
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_firstLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.scalar_of_rounds
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_roundLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_traceExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_challenge
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_binaryExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_traceValues
+
+-- The classes of the ring switch, the second part of the sixth stage: a round of the opening's
+-- sumcheck, the 128 weights of the trace packing, and its last scalar. Each is a family of
+-- blocks behind a proof of work, with sets of two elements, of density `128 / 2 ^ 128`, and of
+-- one element, and has the chance of its term if the state fixes the set (`Blocks.Fixed`, a
+-- hypothesis). A challenge of the second part that is in its set is tied to the log of a run: the
+-- log is bad in one of the three classes, or one of the two pair events holds. The reading of what
+-- the transcript does not hold is a parameter (`Reads`, a hypothesis).
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.batchedOf
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_roundBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_deltaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_etaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_chain
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.exists_of_roundHit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.batched_of_reduces
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_switchHit
+
+-- The ties of the sixth stage, in the form that the composition's theorem for `Key.verify`
+-- takes (`StageTies`). They are built from the ties of the binary circuit's classes and those
+-- of the ring switch's three classes. The first are built around the tie of the weights of the
+-- bound bits, which is taken and not built. Both take hypotheses that are named and not proved
+-- (`BinaryHypotheses`, `SwitchHypotheses`): the state fixes the set of each family, the
+-- transcript that the stage starts with is valid, and the reading is right where a block is
+-- first touched, or one of the eight events of two queries happened. An accepted stage has one
+-- list of steps, so the steps that the join names ask queries of the stage.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ringSwitchTies
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTies
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.switchTies
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.asks_of_ran
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.steps_eq_of_ran
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.reduces_unique
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.breaks_mono
+
+-- The classes of the binary circuit, in the first part of the sixth stage: the point that
+-- batches the gates, a round over the products, the sacrifice, the join, the block of four,
+-- and the scalar of the batch. Each is a family of blocks with thin sets. A challenge of the
+-- sumcheck over the products in its set makes the log of a run bad in one of the first five,
+-- or it is the weights of the bound bits that are in their hyperplane, which is not tied, or
+-- one of the two pair events holds. The scalar of the batch in its set makes the log bad in
+-- its class.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_gatesHit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_batchHit
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.parts_of_binaryExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_gatesBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_productBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_tauBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_joinBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_fourBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_betaBlocks
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_points

@@ -1,0 +1,309 @@
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+
+/-!
+# Classes of blocks of challenges, by the run that leads to them
+
+A challenge of the sixth stage is a block of field elements that the transcript samples: behind
+a proof of work (`Bitz.challenge`, and `Bitz.scalar` for a block of one), or with none
+(`Bitz.fields`). The composition has the class of such blocks whose sets are a function of the
+log before the block and of the state that the block is sampled from (`Way.ofWorkBlocks`,
+`Way.ofBlocks`). The lemma of a stage gives the set by what the stage read and sampled before
+the block. This file is the step between the two, once for every block of the stage.
+
+## The construction
+
+A block is given by the steps that lead to it: `lead p`, a step over the exchange that returns
+what was read and sampled, for a parameter `p` of the run. `Mem d r block` says that the block
+is in its set, for the data `d` that the lead returned and a reading `r` of what the transcript
+does not hold: the committed message, and what the stages before left.
+
+* `Reach count lead` is an accepted run of the lead and of the block behind its proof of work.
+  `Blocks.ofWork count lead Mem` is the family of these runs, each with the state that its block
+  is sampled from, the transcript after the nonce, and its set.
+* `Blocks.accept B reading` gives a state the blocks that are in the set of a run of the family
+  with that state, for the reading of the log before. This is the function that the
+  composition's classes take.
+* `Blocks.Fixed B` is the hypothesis that makes this one set for each state: **two runs whose
+  blocks are sampled from the same state have the same set**. It is not proved here. It holds
+  when the transcript records what the lead read and sampled, which is what
+  `PQZcash/Hinoki/Soundness/Composition/Recorded.lean` is for.
+* `Blocks.Dense B count m`: each set has density `m / 2 ^ 128` at most.
+* `Blocks.workWay` and `Blocks.plainWay` are the classes, and `Blocks.workWay_le` and
+  `Blocks.plainWay_le` bound their chance by the number of queries times the term, under
+  `Fixed` and `Dense`.
+* `bad_of_challenge` and `bad_of_fields` are the tie: if a run of a computation asks the queries
+  of a block of the family, the block is in its set, and the reading is right when the block is
+  first touched, then the log is bad in the class, *or* a work in it was asked before its
+  digest, *or* two digests agree in their first 32 bytes. The tie takes no hypothesis about the
+  family: `Fixed` is for the chance alone.
+
+## What is proved, and what is not
+
+The bounds and the ties, for every family. That a family of the sixth stage is `Fixed` is a
+hypothesis of the bounds, named and not proved.
+-/
+
+namespace PQZcash.Hinoki.Composition.RingSwitchTie
+
+open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
+open PQZcash.Fields
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries Sampled)
+open scoped ENNReal NNReal NNRat
+
+variable {α ρ δ π : Type}
+
+/-! ## Families of blocks -/
+
+/-- **A family of blocks of challenges**: situations, each with the state that its block is
+sampled from, and with its set of blocks for a reading of what the transcript does not hold. -/
+structure Blocks (ρ : Type) where
+  /-- The situations. -/
+  ι : Type
+  /-- The state that the block of a situation is sampled from. -/
+  state : ι → Transcript
+  /-- The block is in the set of the situation, for a reading. -/
+  mem : ι → ρ → List F128 → Prop
+
+namespace Blocks
+
+open Classical in
+/-- **The blocks of a state**, for the log before: those in the set of a situation with that
+state, for the reading of the log and the state. -/
+noncomputable def accept (B : Blocks ρ) (reading : blake3.Log → Transcript → ρ)
+    (before : blake3.Log) (s : Transcript) (block : List F128) : Bool :=
+  decide (∃ i, B.state i = s ∧ B.mem i (reading before s) block)
+
+/-- **The state fixes the set**: two situations whose blocks are sampled from the same state
+have the same set, for every reading. This is a hypothesis of the bounds, and it is not proved
+for the families of the sixth stage. -/
+def Fixed (B : Blocks ρ) : Prop :=
+  ∀ i j, B.state i = B.state j → ∀ r block, B.mem i r block ↔ B.mem j r block
+
+/-- **The sets are thin**: each set of blocks of `count` elements has at most
+`m * (2 ^ 128) ^ count / 2 ^ 128` blocks, which is density `m / 2 ^ 128`. -/
+def Dense (B : Blocks ρ) (count m : ℕ) : Prop :=
+  ∀ i r, {p : Fin count → F128 | B.mem i r (List.ofFn p)}.ncard * 2 ^ 128
+    ≤ m * (2 ^ 128) ^ count
+
+/-- **The blocks of a state are one set of the family**, if the state fixes the set. So they
+are as thin as the sets. -/
+theorem density {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
+    (reading : blake3.Log → Transcript → ρ) (before : blake3.Log) (s : Transcript) :
+    {p : Fin count → F128 | B.accept reading before s (List.ofFn p) = true}.ncard * 2 ^ 128
+      ≤ m * (2 ^ 128) ^ count := by
+  by_cases hstate : ∃ i, B.state i = s
+  · obtain ⟨i, hi⟩ := hstate
+    have hset : {p : Fin count → F128 | B.accept reading before s (List.ofFn p) = true}
+        = {p : Fin count → F128 | B.mem i (reading before s) (List.ofFn p)} := by
+      ext p
+      simp only [accept, decide_eq_true_eq, Set.mem_ofPred_eq]
+      constructor
+      · rintro ⟨j, hj, hmem⟩
+        exact (hfixed j i (hj.trans hi.symm) _ _).mp hmem
+      · exact fun hmem => ⟨i, hi, hmem⟩
+    rw [hset]
+    exact hdense i _
+  · have hempty : {p : Fin count → F128 | B.accept reading before s (List.ofFn p) = true}
+        = ∅ := by
+      refine Set.eq_empty_of_forall_notMem fun p hp => ?_
+      simp only [accept, decide_eq_true_eq, Set.mem_ofPred_eq] at hp
+      obtain ⟨i, hi, -⟩ := hp
+      exact hstate ⟨i, hi⟩
+    rw [hempty, Set.ncard_empty, Nat.zero_mul]
+    exact Nat.zero_le _
+
+/-- **The class of a family of blocks behind a proof of work**, for blocks of `count` elements
+and sets of density `m / 2 ^ 128`. Its term is `Term.block count m`. -/
+noncomputable def workWay (B : Blocks ρ) (reading : blake3.Log → Transcript → ρ)
+    (count m : ℕ) : Way :=
+  Way.ofWorkBlocks (B.accept reading) (arity (3 * count)) count m
+
+/-- **The chance of the class of a family behind a proof of work.** If the state fixes the set
+and the sets are thin, a computation with `q i` queries to each oracle `i` ends with a block of
+the family in its set, behind its passed proof of work, with probability at most the number of
+its queries times `Term.block count m`. -/
+theorem workWay_le {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
+    (hbits : arity (3 * count) ≤ 64) (reading : blake3.Log → Transcript → ρ)
+    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
+    (G.runRandom []).toOuterMeasure {y | (B.workWay reading count m).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (Term.block count m).error) :=
+  Way.ofWorkBlocks_le hbits (density hfixed hdense reading) hq
+
+/-- **The class of a family of blocks with no proof of work.** Its term is `Term.bytes16 m`. -/
+noncomputable def plainWay (B : Blocks ρ) (reading : blake3.Log → Transcript → ρ)
+    (count m : ℕ) : Way :=
+  Way.ofBlocks (B.accept reading) count m
+
+/-- **The chance of the class of a family with no proof of work.** -/
+theorem plainWay_le {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
+    (reading : blake3.Log → Transcript → ρ) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
+    (hq : G.QueryBound q) :
+    (G.runRandom []).toOuterMeasure {y | (B.plainWay reading count m).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 m).error) :=
+  Way.ofBlocks_le (density hfixed hdense reading) hq
+
+end Blocks
+
+/-! ## Sets of blocks of one challenge -/
+
+/-- **A set of one challenge is thin.** If the challenges that are in the set are in a finite
+set of at most `n` elements, the blocks of one element in the set have density `n / 2 ^ 128`. -/
+theorem dense_one {P : List F128 → Prop} (S : Finset F128) {n : ℕ} (hcard : S.card ≤ n)
+    (h : ∀ c, P [c] → c ∈ S) :
+    {p : Fin 1 → F128 | P (List.ofFn p)}.ncard * 2 ^ 128 ≤ n * (2 ^ 128) ^ 1 := by
+  have hsub : {p : Fin 1 → F128 | P (List.ofFn p)} ⊆ (fun p : Fin 1 → F128 => p 0) ⁻¹' ↑S := by
+    intro p hp
+    have hlist : List.ofFn p = [p 0] := by simp [List.ofFn_succ]
+    rw [Set.mem_ofPred_eq, hlist] at hp
+    exact h _ hp
+  have hinj : Function.Injective fun p : Fin 1 → F128 => p 0 := by
+    intro p p' hpp
+    funext i
+    rw [Fin.fin_one_eq_zero i]
+    exact hpp
+  have hle : {p : Fin 1 → F128 | P (List.ofFn p)}.ncard ≤ n :=
+    (Set.ncard_le_ncard hsub (Set.toFinite _)).trans
+      ((Set.ncard_preimage_of_injective_subset_range hinj (by
+        intro c _
+        exact ⟨fun _ => c, rfl⟩)).le.trans (by rw [Set.ncard_coe_finset]; exact hcard))
+  rw [pow_one]
+  exact Nat.mul_le_mul_right _ hle
+
+/-! ## The runs that lead to a block -/
+
+/-- **A run that leads to a block behind its proof of work.** The lead, for a parameter of the
+run, is accepted from some exchange, and returns the data. The block of `count` challenges is
+accepted after it, with the nonce of its proof of work. -/
+structure Reach (count : ℕ) (lead : π → Bitz.Step δ) where
+  /-- The oracles. -/
+  O : blake3.Tables
+  /-- The parameter of the run. -/
+  param : π
+  /-- The exchange that the lead runs from. -/
+  first : Bitz.Exchange
+  /-- What the lead read and sampled. -/
+  data : δ
+  /-- The exchange after the lead. -/
+  exchange : Bitz.Exchange
+  /-- The lead is accepted. -/
+  reaches : (lead param).result O first = .ok (data, exchange)
+  /-- The nonce of the proof of work. -/
+  nonce : UInt64
+  /-- The block. -/
+  block : List F128
+  /-- The exchange after the block. -/
+  last : Bitz.Exchange
+  /-- The block is accepted after the lead. -/
+  sampled : (Bitz.challenge count).result O exchange = .ok (block, last)
+  /-- The block was sampled from the transcript after the nonce. -/
+  left : last.transcript = afterBlock O (afterWork exchange.transcript nonce) count
+
+/-- **The family of the blocks behind a proof of work that a lead leads to**, with the set
+`Mem` of the data that the lead returned. A block is sampled from the transcript after the
+nonce. -/
+def Blocks.ofWork (count : ℕ) (lead : π → Bitz.Step δ) (Mem : δ → ρ → List F128 → Prop) :
+    Blocks ρ where
+  ι := Reach count lead
+  state i := afterWork i.exchange.transcript i.nonce
+  mem i := Mem i.data
+
+/-- The sets of the family of a lead are thin, if `Mem` is. -/
+theorem Blocks.dense_ofWork {count m : ℕ} (lead : π → Bitz.Step δ)
+    {Mem : δ → ρ → List F128 → Prop}
+    (h : ∀ d r, {p : Fin count → F128 | Mem d r (List.ofFn p)}.ncard * 2 ^ 128
+      ≤ m * (2 ^ 128) ^ count) : (Blocks.ofWork count lead Mem).Dense count m :=
+  fun i r => h i.data r
+
+/-- **A block of the stage in its set makes the log bad.** Take a computation `G` and oracles
+`O`. Suppose that the lead is accepted from an exchange and leaves a valid transcript, that the
+block of `count` challenges runs after it, with queries that are queries of `G`, and that the
+block is in the set of the data for the reading `r`. Suppose that `reading` gives `r` for the
+log of `G` before the block is first touched. Then *either* the log of `G` is bad in the class
+of the family, *or* a work in it was asked before its digest, *or* two digests in it agree in
+their first 32 bytes. -/
+theorem bad_of_challenge {count m : ℕ} (hcount : count ≠ 0) (lead : π → Bitz.Step δ)
+    (Mem : δ → ρ → List F128 → Prop) (reading : blake3.Log → Transcript → ρ)
+    (G : Blake3Comp α) {O : blake3.Tables} {param : π} {first e last : Bitz.Exchange} {d : δ}
+    {block : List F128} (hlead : (lead param).result O first = .ok (d, e))
+    (hrun : Runs (Bitz.challenge count) O (G.queries O) e block last)
+    (hvalid : e.transcript.Valid) (hcontext : e.transcript.context ≠ .openingWork) {r : ρ}
+    (hmem : Mem d r block)
+    (hreading : ∀ (nonce : UInt64) (after : blake3.Log)
+      (x : Σ x : blake3.Query, blake3.range x.1) (before : blake3.Log),
+      G.logFrom O [] = after ++ x :: before →
+      TouchesWork (arity (3 * count)) count before (e.transcript, nonce) x.1 →
+        reading before (afterWork e.transcript nonce) = r) :
+    ((Blocks.ofWork count lead Mem).workWay reading count m).Bad (G.logFrom O [])
+      ∨ WorkGuess (G.logFrom O [])
+      ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
+  obtain ⟨nonce, hsampled, hblock, hleft, -⟩ := BitzTie.of_challenge hcount hrun
+  by_cases hcollision : (G.logFrom O []).HasProjCollision .transcript Transcript.half
+  · exact Or.inr (Or.inr hcollision)
+  rcases workHit_logFrom (accept := (Blocks.ofWork count lead Mem).accept reading) G O hvalid
+    hcontext (Nat.pos_of_ne_zero hcount) hsampled.digest hsampled.work hsampled.passes
+    hsampled.block (fun after x before hlog htouches => by
+      simp only [Blocks.accept, decide_eq_true_eq]
+      refine ⟨⟨O, param, first, d, e, hlead, nonce, block, last, hrun.1, hleft⟩, rfl, ?_⟩
+      show Mem d (reading before (afterWork e.transcript nonce)) _
+      rw [hreading nonce after x before hlog htouches, ← hblock]
+      exact hmem) with hhit | hguess
+  · exact Or.inl ⟨hhit, hcollision⟩
+  · exact Or.inr (Or.inl hguess)
+
+/-! ## Blocks with no proof of work -/
+
+/-- **A run that leads to a block with no proof of work**: the lead is accepted from some
+exchange, and the block is sampled from the transcript that it leaves. -/
+structure Lead (lead : π → Bitz.Step δ) where
+  /-- The oracles. -/
+  O : blake3.Tables
+  /-- The parameter of the run. -/
+  param : π
+  /-- The exchange that the lead runs from. -/
+  first : Bitz.Exchange
+  /-- What the lead read and sampled. -/
+  data : δ
+  /-- The exchange after the lead. -/
+  exchange : Bitz.Exchange
+  /-- The lead is accepted. -/
+  reaches : (lead param).result O first = .ok (data, exchange)
+
+/-- **The family of the blocks with no proof of work that a lead leads to.** A block is sampled
+from the transcript that the lead leaves. -/
+def Blocks.ofPlain (lead : π → Bitz.Step δ) (Mem : δ → ρ → List F128 → Prop) : Blocks ρ where
+  ι := Lead lead
+  state i := i.exchange.transcript
+  mem i := Mem i.data
+
+/-- The sets of the family of a lead are thin, if `Mem` is. -/
+theorem Blocks.dense_ofPlain {count m : ℕ} (lead : π → Bitz.Step δ)
+    {Mem : δ → ρ → List F128 → Prop}
+    (h : ∀ d r, {p : Fin count → F128 | Mem d r (List.ofFn p)}.ncard * 2 ^ 128
+      ≤ m * (2 ^ 128) ^ count) : (Blocks.ofPlain lead Mem).Dense count m :=
+  fun i r => h i.data r
+
+/-- **A block with no proof of work in its set makes the log bad.** As `bad_of_challenge`, for a
+block that `Bitz.fields` samples from the transcript that the lead leaves, which is valid and
+does not end with a sample. -/
+theorem bad_of_fields {count m : ℕ} (hcount : count ≠ 0) (lead : π → Bitz.Step δ)
+    (Mem : δ → ρ → List F128 → Prop) (reading : blake3.Log → Transcript → ρ)
+    (G : Blake3Comp α) {O : blake3.Tables} {param : π} {first e : Bitz.Exchange} {d : δ}
+    (hlead : (lead param).result O first = .ok (d, e))
+    (hqueries : ∀ x ∈ blockQueries O e.transcript count, x ∈ G.queries O)
+    (hvalid : e.transcript.Valid) (hstart : StartsBlock e.transcript) {r : ρ}
+    (hmem : Mem d r (blockOf O e.transcript count))
+    (hreading : ∀ (after : blake3.Log) (x : Σ x : blake3.Query, blake3.range x.1)
+      (before : blake3.Log), G.logFrom O [] = after ++ x :: before →
+      InBlock count e.transcript x.1 → reading before e.transcript = r) :
+    ((Blocks.ofPlain lead Mem).plainWay reading count m).Bad (G.logFrom O []) :=
+  blockHit_logFrom (accept := (Blocks.ofPlain lead Mem).accept reading) G O hvalid hstart
+    (Nat.pos_of_ne_zero hcount) hqueries fun after x before hlog hx => by
+      simp only [Blocks.accept, decide_eq_true_eq]
+      refine ⟨⟨O, param, first, d, e, hlead⟩, rfl, ?_⟩
+      show Mem d (reading before e.transcript) _
+      rw [hreading after x before hlog hx]
+      exact hmem
+
+end PQZcash.Hinoki.Composition.RingSwitchTie
