@@ -265,7 +265,7 @@ of that order, or concurrently, where it makes sense.
     (`PQZcash/Hinoki/Soundness/Pallas/Selections.lean`), with the even first equations as a
     hypothesis, and the equations of the relation have for a selection the reading that the first
     statement is about.
-  - [ ] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
+  - [x] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints).
     The bridge is proved from the products of the leaves on, for a fixed committed message
     (`PQZcash/Hinoki/Soundness/Bridge.lean`). That the products are what the verifier takes them to
@@ -290,9 +290,11 @@ of that order, or concurrently, where it makes sense.
     (`SlotsCounted`, a hypothesis). The value of the data in the terminal is that of the multilinear
     extension of its bits (`TerminalHolds.eval_extension`), so both ends of the rounds of the bit
     sumcheck are stated over one table.
-    Not proved: that the product tree's products are the hypothesis here, and the rounds of the bit
-    sumcheck joined to this.
-  - [ ] the GKR product tree.
+    The product tree gives the products of the leaves, and the rounds of the bit sumcheck are joined
+    to both ends of the bridge (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`). Two hypotheses stay:
+    that the test of primality takes only primes, a published computation that is not reproduced,
+    and that the slots are among the bits that the bit sumcheck counts.
+  - [x] the GKR product tree.
     The product tree of the BitZ reduction is proved sound
     (`PQZcash/Hinoki/Soundness/ProductTree.lean`), for a fixed committed message: if the fifth stage
     accepts and the claim that it leaves holds of the bits and the masks of the message, then in the
@@ -310,8 +312,8 @@ of that order, or concurrently, where it makes sense.
     the tree's point (`holds_iff_leaves`). The products are what the lemmas of the bridge start
     from.
     The lemma takes that the claims of the masked Pallas reduction and of the bit sumcheck have no
-    more weights than the layout has pads for (`Sized`), which holds of claims as those stages make
-    them and is to be discharged where the stages are joined. That the challenges are sampled in the
+    more weights than the layout has pads for (`Sized`), which is proved of the claims of the stages
+    as the verifier chains them (`Bitz.Join.sized_of_runs`). That the challenges are sampled in the
     order that the sets need, and the chance that one of them is in its set, are for the
     composition.
   - [ ] ring switching and trace packing.
@@ -372,6 +374,16 @@ of that order, or concurrently, where it makes sense.
   `PQZcash/Hinoki/Soundness/Composition/Blocks.lean`), and the factor `2 ^ -bits` of a proof of work
   in front of a block, beside two events of probability `C(budget, 2) / 2 ^ 256`
   (`PQZcash/Hinoki/Soundness/Composition/Work.lean`).
+  The fifth and fourth stages are joined into one chain, for a fixed committed message and the runs
+  of the stages as the verifier chains them (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`). If the
+  claim that the BitZ reduction leaves holds of the message (`BitzClaim`), then the terminal of the
+  bit sumcheck holds of it and the hidden columns recompose the Pallas claim (`BitSumcheckClaim`),
+  or a challenge of the product tree or the three primes are in their sets
+  (`bitSumcheckClaim_or_mem`). If those two hold, the claim that the masked Pallas reduction left
+  holds of the slots and the pads that the bits give (`PallasClaim`), or the challenge of a round of
+  the bit sumcheck or one of the 25 mixes is in its set (`pallasClaim_or_mem`). The sets are those
+  of the stages' lemmas, of at most 2, 4, 2 and 1 elements. That an accepted `Key.verify` runs the
+  stages so is not proved here.
   The formula is not proved of the verifier: the lemmas of the reductions are not put in, their
   challenges are not tied to the queries of a run, and the proof of work of the circuit proof has no
   factor yet.

@@ -27,8 +27,9 @@ The sum over the bits of the grid of the same bits of the data, each with the we
 verifier computes at its vertex, gives the mixed claim of the bridge (`mixedHolds_of_data`), so
 the two ends of the rounds of the bit sumcheck are stated over one table.
 
-Not proved: that the terminal's point has that many coordinates. It is a hypothesis here, and
-it is for the exchange of the bit sumcheck to give.
+That the terminal's point has that many coordinates is a hypothesis here.
+`Bitz.Join.length_point_of_bitSumcheckWithin` proves it of an accepted bit sumcheck, for a key with
+a layout (`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`).
 -/
 
 namespace PQZcash.Hinoki.Bitz.Bridge

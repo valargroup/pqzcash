@@ -40,10 +40,15 @@ fourth `mixedHolds_of_vertices`, each in its file.
 
 ## What is not proved
 
-* The product tree: `LeafProducts` is a hypothesis.
+* The product tree: `LeafProducts` is a hypothesis here. `Bitz.Join.leafProducts_or_hit` gives it
+  for an accepted BitZ reduction whose claim holds of the message, or a challenge of the product
+  tree is in its set (`PQZcash/Hinoki/Soundness/Join/Bitz/Leaves.lean`).
 * The rounds of the bit sumcheck, which lead from `TerminalHolds` to the claim that they start
   from. That claim is a hypothesis of `mixedHolds_of_vertices`, and that the terminal's point
   has a coordinate for each of the grid's `logBits` is one of `TerminalHolds.eval_extension`.
+  `Bitz.Join.pallasClaim_or_mem` follows the rounds (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`), and
+  `Bitz.Join.length_point_of_bitSumcheckWithin` gives the point its length
+  (`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`).
 * That the slots are among the bits that the sumcheck counts: `SlotsCounted` is a hypothesis,
   which neither the compiled circuit nor `Key.bitz?` tests.
 * How the three primes and the mixes come out of the transcript, and so the probability that

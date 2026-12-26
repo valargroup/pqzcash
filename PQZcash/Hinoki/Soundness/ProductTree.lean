@@ -41,8 +41,9 @@ The messages of an accepted exchange have the shape (`Shape.of_exchange`,
 `shape_of_bitzReductionWithin`), and an accepted reduction with the layout of a key has the fit
 (`Fits.of_bitzReductionWithin`). The fit takes one hypothesis, `Sized`: the claims that the
 masked Pallas reduction and the bit sumcheck left have no more weights than the layout has pads
-for. Claims as those stages make them are so (`Sized.of_claims`). That the claims which the
-stage is run on are so made is not proved here. What the products of the leaves say about the
+for. Claims as those stages make them are so (`Sized.of_claims`). `Bitz.Join.sized_of_runs` proves
+that the claims which the stage is run on are so made
+(`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`). What the products of the leaves say about the
 integers of the reduction is not in this file, and no chance is bounded here.
 -/
 
@@ -499,8 +500,8 @@ theorem claim_of_bitzReductionWithin {O : blake3.Tables} {key : Key} {attempts :
 the bit sumcheck has a weight for no more coefficients of rounds than the layout has words for,
 which is two for each coordinate of a bit address. The Pallas claim has a weight for no more
 pads than the layout has Pallas pads. Claims as the two stages make them have exactly as many
-(`Sized.of_claims`). That the claims which the stage is run on are so made is not proved
-here. -/
+(`Sized.of_claims`). `Bitz.Join.sized_of_runs` proves that the claims which the stage is run on are
+so made (`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`). -/
 structure Sized (layout : BitzLayout) (pallas : Pallas.Claim) (terminal : BitSumcheck.Terminal) :
     Prop where
   /-- The weights of the coefficients of the rounds of the bit sumcheck. -/

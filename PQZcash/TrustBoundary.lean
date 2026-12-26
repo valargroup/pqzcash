@@ -62,6 +62,11 @@ import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Hinoki.Soundness.Composition.Work
 import PQZcash.Hinoki.Soundness.Johnson
+import PQZcash.Hinoki.Soundness.Join.Bitz
+import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
+import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
+import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
+import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
@@ -1241,10 +1246,11 @@ assert_axioms PQZcash.Hinoki.Bitz.Bridge.termsValue_fp64Equation
 assert_axioms PQZcash.Hinoki.Bitz.Bridge.small_fp64Equation
 
 -- The integer folds and the two fp64 congruences
--- (`PQZcash/Hinoki/Soundness/Bridge/Terminal.lean`). That the products of the leaves are what
--- the verifier takes them to be is a hypothesis (`LeafProducts`): the product tree is not
--- proved here. Under it, the integers that the masks of the folds hide are the folds of the
--- committed bits, and the terminal of the bit sumcheck holds of the committed message.
+-- (`PQZcash/Hinoki/Soundness/Bridge/Terminal.lean`). That the products of the leaves are what the
+-- verifier takes them to be is a hypothesis (`LeafProducts`): the product tree is not in that file,
+-- and `Bitz.Join.leafProducts_or_hit` gives the hypothesis from it. Under it, the integers that the
+-- masks of the folds hide are the folds of the committed bits, and the terminal of the bit sumcheck
+-- holds of the committed message.
 assert_axioms PQZcash.Hinoki.Bitz.Bridge.prod_witnessLeaves
 assert_axioms PQZcash.Hinoki.Bitz.Bridge.foldSum_eq_unmasked
 assert_axioms PQZcash.Hinoki.Bitz.Bridge.cast_setSum_of_congruence
@@ -1406,7 +1412,8 @@ assert_axioms PQZcash.Hinoki.Bitz.ProductTree.prod_witnessFactors
 -- the pads: the loops of `Bitz.pallasBridge`, `Bitz.fp64Equation` and `CoordinateTerms.append`
 -- are followed as folds, for the bits of their terms. What is left is a hypothesis, `Sized`:
 -- that the claims of the two stages before have no more weights than the layout has pads for,
--- which holds of claims as those stages make them.
+-- which holds of claims as those stages make them: `Bitz.Join.sized_of_runs` proves it of the
+-- claims that the two stages leave.
 assert_axioms PQZcash.Hinoki.Bitz.ProductTree.pads_of_padLeaves
 assert_axioms PQZcash.Hinoki.Bitz.ProductTree.append_eq
 assert_axioms PQZcash.Hinoki.Bitz.ProductTree.terms_fp64Equation
@@ -1789,3 +1796,51 @@ assert_axioms PQZcash.Hinoki.Composition.choose_div_le_pairError
 assert_axioms PQZcash.Oracle.OracleSpec.Log.hits_append_cons
 assert_axioms PQZcash.Oracle.MultiOracleComp.chance_query_of_some
 assert_axioms PQZcash.Oracle.MultiOracleComp.chance_query_of_none
+
+/-! ## The fifth and fourth stages, joined (`PQZcash/Hinoki/Soundness/Join/Bitz/`) -/
+
+-- The products of the leaves that the product tree proves are those that the bridge takes
+-- (`Leaves.lean`), so the bridge's hypothesis is the first case of the product tree's
+-- dichotomy.
+assert_axioms PQZcash.Hinoki.Bitz.Join.leafProducts_of_products
+assert_axioms PQZcash.Hinoki.Bitz.Join.leafProducts_or_hit
+
+-- What the runs before the BitZ reduction give (`Runs.lean`): the challenges of an accepted
+-- exchange of the bit sumcheck are 25 mixes and a point with a coordinate for each of the
+-- grid's `logBits`, a proof announces 25 columns, and the claims that the masked Pallas
+-- reduction and the bit sumcheck leave have the sizes that the product tree's lemma takes.
+assert_axioms PQZcash.Hinoki.Bitz.Join.length_columns
+assert_axioms PQZcash.Hinoki.Bitz.Join.facts_of_exchange
+assert_axioms PQZcash.Hinoki.Bitz.Join.length_point_of_bitSumcheckWithin
+assert_axioms PQZcash.Hinoki.Bitz.Join.claim?_of_pallasReduction
+assert_axioms PQZcash.Hinoki.Bitz.Join.sized_of_runs
+
+-- The two ends of the bit sumcheck (`Ends.lean`). What the bridge proves of the terminal is
+-- what the bit sumcheck's lemma takes: the two write the same table of bits, the same pads of
+-- the rounds and the same hidden columns. The claim that the rounds start from is the mixed
+-- claim of the bridge, for slots that are among the bits that the sumcheck counts.
+assert_axioms PQZcash.Hinoki.Bitz.Join.dataTable_eq
+assert_axioms PQZcash.Hinoki.Bitz.Join.clearColumns_eq
+assert_axioms PQZcash.Hinoki.Bitz.Join.columnValues_eq
+assert_axioms PQZcash.Hinoki.Bitz.Join.differences_eq
+assert_axioms PQZcash.Hinoki.Bitz.Join.dot_map_range
+assert_axioms PQZcash.Hinoki.Bitz.Join.dot_roundPads
+assert_axioms PQZcash.Hinoki.Bitz.Join.holds_of_terminalHolds
+assert_axioms PQZcash.Hinoki.Bitz.Join.sum_of_batched
+assert_axioms PQZcash.Hinoki.Bitz.Join.mixedHolds_of_batched
+
+-- The claim that the masked Pallas reduction left, for the slots and the pads that the bits of
+-- the committed message give, is the claim that the bridge proves (`Pallas.lean`).
+assert_axioms PQZcash.Hinoki.Bitz.Join.slotValues_of_le
+assert_axioms PQZcash.Hinoki.Bitz.Join.sum_range_eq_of_zero
+assert_axioms PQZcash.Hinoki.Bitz.Join.holds_iff_pallasHolds
+
+-- The two steps (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`), for the three runs as the
+-- verifier chains them. If the claim that the BitZ reduction leaves holds of the committed
+-- message, then the terminal of the bit sumcheck holds of it and the hidden columns recompose
+-- the Pallas claim, or a challenge of the product tree or the three primes are in their sets.
+-- If those two hold, the claim that the masked Pallas reduction left holds, or the challenge
+-- of a round or one of the 25 mixes is in its set. The sets have at most 2, 4, 2 and 1
+-- elements. `Bitz.TakesOnlyPrimes` and `Bridge.SlotsCounted` are hypotheses.
+assert_axioms PQZcash.Hinoki.Bitz.Join.bitSumcheckClaim_or_mem
+assert_axioms PQZcash.Hinoki.Bitz.Join.pallasClaim_or_mem
