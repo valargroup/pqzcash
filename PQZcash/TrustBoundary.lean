@@ -32,12 +32,18 @@ import PQZcash.Hinoki.RingSwitch
 import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
+import PQZcash.Hinoki.Soundness.BitSumcheck
+import PQZcash.Hinoki.Soundness.Pallas
+import PQZcash.Hinoki.Soundness.Pallas.Batch
+import PQZcash.Hinoki.Soundness.Pallas.Reduce
 import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
 import PQZcash.Meta.AxiomCheck
+import PQZcash.Polynomial.Agreement
 import PQZcash.Polynomial.MultilinearFold
 import PQZcash.Polynomial.SchwartzZippel
+import PQZcash.Polynomial.Sumcheck
 
 /-!
 # Trust boundary, build-checked
@@ -137,6 +143,13 @@ assert_axioms PQZcash.Polynomial.eval_extension
 assert_axioms PQZcash.Polynomial.eval_vertex
 assert_axioms PQZcash.Polynomial.multilinear_vanishing_prob_le
 assert_axioms PQZcash.Polynomial.extension_agreement_prob_le
+
+-- What the soundness lemmas of the reductions share: two different polynomials of degree at
+-- most `d` agree at no more than `d` points, and a uniform element is in a set of `n` elements
+-- with probability at most `n / |α|`.
+assert_axioms PQZcash.Polynomial.card_agree_le
+assert_axioms PQZcash.Polynomial.card_agree_le_of_sum_ne
+assert_axioms PQZcash.Oracle.uniform_le_of_ncard_le
 
 /-! ## Random oracles (`PQZcash/Oracle/`) -/
 
@@ -753,3 +766,125 @@ assert_axioms PQZcash.Hinoki.Capture.accepted_beepRun
 -- The key check takes the claim of the BitZ reduction and the answers of the binary circuit
 -- from an earlier run. The run is still the verifier's.
 assert_axioms PQZcash.Hinoki.Capture.beepRunUsing_answerWith
+
+/-! ## The soundness of the sumchecks (`Polynomial/Sumcheck.lean`, `Hinoki/Soundness/`) -/
+
+-- The sumcheck, round by round. If the claim after a round is true, the claim before it is true
+-- or the challenge is where the prover's polynomial agrees with the honest one without being
+-- it: a set of at most `d` elements, fixed before the challenge. All the rounds follow, for any
+-- family of honest polynomials, and a polynomial in `n` variables gives such a family.
+assert_axioms PQZcash.Polynomial.mem_agreeSet
+assert_axioms PQZcash.Polynomial.card_agreeSet_le
+assert_axioms PQZcash.Polynomial.Sumcheck.round
+assert_axioms PQZcash.Polynomial.Sumcheck.round_of_sum
+assert_axioms PQZcash.Polynomial.claimAfter_take_left
+assert_axioms PQZcash.Polynomial.Sumcheck.card_roundSet_le
+assert_axioms PQZcash.Polynomial.Sumcheck.roundSet_take
+assert_axioms PQZcash.Polynomial.Sumcheck.claim_eq_or_mem
+assert_axioms PQZcash.Polynomial.Sumcheck.claim_eq_or_mem_of_sum
+assert_axioms PQZcash.Polynomial.eval_quadraticRound
+assert_axioms PQZcash.Polynomial.quadraticRound_zero_add_one
+assert_axioms PQZcash.Polynomial.natDegree_quadraticRound_le
+assert_axioms PQZcash.Polynomial.eval_fixFirst
+assert_axioms PQZcash.Polynomial.degreeOf_fixFirst_le
+assert_axioms PQZcash.Polynomial.sum_vertex_succ
+assert_axioms PQZcash.Polynomial.eval_roundPolynomial
+assert_axioms PQZcash.Polynomial.eval_roundPolynomial_zero_add_one
+assert_axioms PQZcash.Polynomial.natDegree_roundPolynomial_le
+assert_axioms PQZcash.Polynomial.partialSum_eq_eval
+assert_axioms PQZcash.Polynomial.Sumcheck.isSum_ofMvPolynomial
+assert_axioms PQZcash.Polynomial.sum_eq_or_mem_of_claimAfter
+-- The verifier's sumchecks are of products of multilinear extensions of tables, and a
+-- polynomial of degree at most 1 in each variable is the extension of its values on the cube.
+assert_axioms PQZcash.Polynomial.degreeOf_extension_mul_le
+assert_axioms PQZcash.Polynomial.sum_extension_mul
+assert_axioms PQZcash.Polynomial.exists_vertex_eq
+assert_axioms PQZcash.Polynomial.eq_extension_of_degreeOf_le
+assert_axioms PQZcash.Polynomial.dot_eq_or_mem_of_claimAfter
+
+-- The fp64 bit sumcheck (`PQZcash/Hinoki/Soundness/BitSumcheck.lean`). The verifier's rounds
+-- are a sumcheck's, and the pads move its last claim by what the terminal's weights give them.
+-- The weight of the terminal is the extension of the bits' weights: the loops that compute it
+-- give polynomials of degree at most 1 in each coordinate of the point. So for a fixed
+-- committed message, if the terminal holds of it, the claim that the rounds took holds of it or
+-- the challenge of some round is in a set of at most 2 elements.
+assert_axioms PQZcash.Hinoki.BitSumcheck.take_clearRounds
+assert_axioms PQZcash.Hinoki.BitSumcheck.claimAfter_clearRounds
+assert_axioms PQZcash.Hinoki.BitSumcheck.card_roundSetOf_le
+assert_axioms PQZcash.Hinoki.BitSumcheck.dot_eq_or_mem
+assert_axioms PQZcash.Hinoki.BitSumcheck.bitWeight_eq_dot
+assert_axioms PQZcash.Hinoki.BitSumcheck.inWindow_eqTable
+assert_axioms PQZcash.Hinoki.BitSumcheck.tableIn_weightColumns
+assert_axioms PQZcash.Hinoki.BitSumcheck.exists_eval_weightAt
+assert_axioms PQZcash.Hinoki.BitSumcheck.weightAt_eq_extension
+assert_axioms PQZcash.Hinoki.BitSumcheck.card_roundSet_le
+assert_axioms PQZcash.Hinoki.BitSumcheck.roundSet_take
+assert_axioms PQZcash.Hinoki.BitSumcheck.batched_or_mem
+assert_axioms PQZcash.Hinoki.BitSumcheck.length_rounds_of_exchange
+assert_axioms PQZcash.Hinoki.Key.exchange_of_bitSumcheckWithin
+assert_axioms PQZcash.Hinoki.Key.batched_or_mem_of_bitSumcheckWithin
+assert_axioms PQZcash.Hinoki.Key.batched_or_mem_of_bitSumcheck
+assert_axioms PQZcash.Hinoki.Key.logBits_of_bitz?
+
+-- The gate sumcheck of the masked Pallas reduction (`PQZcash/Hinoki/Soundness/Pallas.lean`).
+-- The claim after a round of `gateRounds`, at the pads, is the value at the challenge of the
+-- polynomial that the round sent. The values of that polynomial at 0 and at 1 add up to the claim
+-- before the round, and its degree is at most the number of the round's coefficients. A sacrifice
+-- leaves its triple right, for pads that its forms hold of, or its challenge is the one value in
+-- its set. The batch of the forms leaves the forms zero at the pads and the last form with the
+-- value that the claim has, or its challenge is a root of a polynomial of the forms' values.
+assert_axioms PQZcash.Hinoki.Pallas.result_forIn
+assert_axioms PQZcash.Hinoki.Pallas.result_forIn_pure
+assert_axioms PQZcash.Hinoki.Pallas.result_lift
+assert_axioms PQZcash.Hinoki.Pallas.of_constrain
+assert_axioms PQZcash.Hinoki.Pallas.reads_of_read
+assert_axioms PQZcash.Hinoki.Pallas.reads_of_challenge
+assert_axioms PQZcash.Hinoki.Pallas.reads_of_grind
+assert_axioms PQZcash.Hinoki.Pallas.reads_of_message
+assert_axioms PQZcash.Hinoki.Pallas.claimAfterRounds_append
+assert_axioms PQZcash.Hinoki.Pallas.sentPolynomial_zero_add_one
+assert_axioms PQZcash.Hinoki.Pallas.natDegree_sentPolynomial_le
+assert_axioms PQZcash.Hinoki.Pallas.eval_roundClaim
+assert_axioms PQZcash.Hinoki.Pallas.of_maskedProduct
+assert_axioms PQZcash.Hinoki.Pallas.of_sacrifice
+assert_axioms PQZcash.Hinoki.Pallas.card_sacrificeSet
+assert_axioms PQZcash.Hinoki.Pallas.tripleAt_or_mem_sacrificeSet
+assert_axioms PQZcash.Hinoki.Pallas.tripleAt_or_mem_of_sacrifice
+assert_axioms PQZcash.Hinoki.Pallas.of_mul
+assert_axioms PQZcash.Hinoki.Pallas.Multiplied.holds
+assert_axioms PQZcash.Hinoki.Pallas.Multiplied.of_reads
+assert_axioms PQZcash.Hinoki.Pallas.Multiplied.trans
+assert_axioms PQZcash.Hinoki.Pallas.Multiplied.of_mul
+assert_axioms PQZcash.Hinoki.Pallas.two_le_gateDegree
+assert_axioms PQZcash.Hinoki.Pallas.of_gateRounds
+assert_axioms PQZcash.Hinoki.Pallas.size_checks_of_gateRounds
+assert_axioms PQZcash.Hinoki.Pallas.natDegree_ofCoefficients_le
+assert_axioms PQZcash.Hinoki.Pallas.eq_zero_of_ofCoefficients_eq_zero
+assert_axioms PQZcash.Hinoki.Pallas.eval_batchFrom_eq
+assert_axioms PQZcash.Hinoki.Pallas.card_batchSet_le
+assert_axioms PQZcash.Hinoki.Pallas.eq_and_zero_or_mem_batchSet
+assert_axioms PQZcash.Hinoki.Pallas.of_batchChecks
+assert_axioms PQZcash.Hinoki.Pallas.of_finish
+
+-- The batch of the equations (`PQZcash/Hinoki/Soundness/Pallas/Batch.lean`). The weights of the
+-- equations are those of a sampled point. A coordinate of the point folds the table of the
+-- equations' values, so if the batch is zero, the values are zero or a coordinate is the one
+-- challenge at which a table that is not zero folds to zero.
+assert_axioms PQZcash.Hinoki.Pallas.size_eqTable
+assert_axioms PQZcash.Hinoki.Pallas.getD_eqTable_append
+assert_axioms PQZcash.Hinoki.Pallas.tableAt_nil
+assert_axioms PQZcash.Hinoki.Pallas.tableAt_append
+assert_axioms PQZcash.Hinoki.Pallas.card_foldSet_le_one
+assert_axioms PQZcash.Hinoki.Pallas.zeroBelow_or_mem_foldSet
+assert_axioms PQZcash.Hinoki.Pallas.zeroBelow_or_mem_of_batch
+assert_axioms PQZcash.Hinoki.Pallas.runTables_forIn
+assert_axioms PQZcash.Hinoki.Pallas.equations_of_batch
+
+-- The masked Pallas reduction from its challenges' lemmas
+-- (`PQZcash/Hinoki/Soundness/Pallas/Reduce.lean`). An accepted reduction of a key is `reduce`
+-- from the exchange that the stage starts in. When `reduce` does not refuse, it reads the masked
+-- sum of the slots, runs the gate sumcheck on what the batch of the equations leaves, samples the
+-- challenge of the projection, and ends the exchange with the projected claim. The projection is
+-- not proved.
+assert_axioms PQZcash.Hinoki.Pallas.of_reduce
+assert_axioms PQZcash.Hinoki.Pallas.reduce_of_pallasReduction

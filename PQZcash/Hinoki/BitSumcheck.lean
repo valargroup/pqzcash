@@ -77,9 +77,9 @@ The weight of the terminal is computed in coordinates, and it is the element tha
 own arithmetic gives: the sum of the mixes, each times the value at the point of its coefficient
 (`weight_terminal`).
 
-That the claim says anything of the witness is not proved: the sumcheck, the chance of a
-challenge that hides an error, and the masks of the columns and of the coefficients are not
-stated.
+What the claim says of a committed message is proved in
+`PQZcash/Hinoki/Soundness/BitSumcheck.lean`: the sumcheck, with the masks of the columns and of
+the coefficients. The chance of a challenge that hides an error is not stated.
 
 ## What is checked
 

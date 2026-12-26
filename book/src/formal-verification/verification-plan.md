@@ -118,8 +118,9 @@ of that order, or concurrently, where it makes sense.
   The value that its rounds end with is proved to be linear in what the prover announced, with
   the weights that its claim carries. It samples a challenge at most three times, where the
   Rust samples until the bytes are an element. That bound only refuses: with a larger one the
-  stage accepts whatever it accepted, and leaves the same. That its claim says anything of the
-  witness is not proved.
+  stage accepts whatever it accepted, and leaves the same. What its claim says of a committed
+  message is proved in the soundness lemma of the sumcheck, below: the mixed claim of the bridge
+  columns holds of the message, or the challenge of a round is in a small set.
   `Key.bitzReduction` is the fifth stage, the BitZ reduction, and `Key.bitzOfBytes` is the
   verifier through it: on the Recovery key its two transcripts have the bytes of every recorded
   run that got to it, its claim is the recorded one, and it refuses the run that the Rust
@@ -196,7 +197,25 @@ of that order, or concurrently, where it makes sense.
   that gets there it decides as the Rust did, and its transcript has the bytes that the Rust had
   hashed, which follows from the replay of the run.
 - [ ] A soundness lemma for each reduction, bottom-up:
-  - [ ] sumcheck (the Pallas gate, fp64 bit, and binary instances);
+  - [ ] sumcheck (the Pallas gate, fp64 bit, and binary instances).
+    The sumcheck is proved round by round for any polynomial in `n` variables of degree at most `d`
+    in each (`PQZcash/Polynomial/Sumcheck.lean`): if the claim after the last round is the value of
+    the polynomial at the challenges, then the first claim is its sum over the Boolean cube, or the
+    challenge of some round is in a set of at most `d` elements that is fixed before the challenge.
+    The fp64 bit sumcheck is an instance (`PQZcash/Hinoki/Soundness/BitSumcheck.lean`): if the
+    terminal that the fourth stage leaves holds of the committed message, with the pads that mask
+    the columns and the coefficients, then the mixed claim of the bridge columns holds of it, or a
+    round's challenge is in a set of at most 2 elements. The weight of the terminal is proved to be
+    the multilinear extension of the weights of the witness bits.
+    A round of the Pallas gate sumcheck is read at the committed pads
+    (`PQZcash/Hinoki/Soundness/Pallas.lean`): its claim is the value at the challenge of a
+    polynomial of the gate's degree whose values at 0 and 1 sum to the claim before. Of the third
+    stage's other challenges, the sacrifice of a product (a set of one element), the batch of the
+    forms (at most as many elements as forms) and the batch of the equations (at most one element
+    for each coordinate) are proved in the same form.
+    The third stage as a whole is not: its rounds are not joined, and the projection onto the slots,
+    the batched check of the products and a definition of when the equations hold are missing. The
+    binary instance is not proved.
   - [ ] split lookups;
   - [ ] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints);
