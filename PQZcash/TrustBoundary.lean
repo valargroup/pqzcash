@@ -40,6 +40,16 @@ import PQZcash.Hinoki.Soundness.BinaryGates.Gates
 import PQZcash.Hinoki.Soundness.BinaryGates.Pass
 import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
 import PQZcash.Hinoki.Soundness.BitSumcheck
+import PQZcash.Hinoki.Soundness.Bridge
+import PQZcash.Hinoki.Soundness.Bridge.Columns
+import PQZcash.Hinoki.Soundness.Bridge.Equation
+import PQZcash.Hinoki.Soundness.Bridge.Extension
+import PQZcash.Hinoki.Soundness.Bridge.Layout
+import PQZcash.Hinoki.Soundness.Bridge.Masks
+import PQZcash.Hinoki.Soundness.Bridge.Pallas
+import PQZcash.Hinoki.Soundness.Bridge.Primes
+import PQZcash.Hinoki.Soundness.Bridge.Terminal
+import PQZcash.Hinoki.Soundness.Bridge.Weights
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
@@ -1130,3 +1140,134 @@ assert_axioms PQZcash.Hinoki.RingSwitch.Gates.dot_eq_sum
 assert_axioms PQZcash.Hinoki.RingSwitch.Gates.length_boundList
 assert_axioms PQZcash.Hinoki.RingSwitch.Gates.boundConstant_eq
 assert_axioms PQZcash.Hinoki.RingSwitch.Gates.dot_boundSums
+
+/-! ## The soundness of the BitZ bridge (`PQZcash/Hinoki/Soundness/Bridge/`) -/
+
+-- What the layout of a key has, of what the bridge needs: a grid of at most `2 ^ 25` rows, and
+-- between 1 and 63 bits for a column.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.keyLayout_of_bitz?
+
+-- The integer that a mask hides is what was sent plus what the pad adds, and the terms that the
+-- verifier gives the bits of a pad sum to that.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.unmasked_eq
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.cast_setSum_maskTerms
+
+-- The equation of the Pallas bridge (`PQZcash/Hinoki/Soundness/Bridge/Pallas.lean`): the loops
+-- of `Bitz.pallasBridge` leave residues of the Pallas modulus, and in the field the equation
+-- says that the hidden columns recompose the Pallas claim.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.pallasBridge_eq_foldl
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.coefficient_lt_of_mem_pallasBridge
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.target_pallasBridge_lt
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.cast_pallasBridge
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.recomposes_of_bridge
+
+-- The three primes (`PQZcash/Hinoki/Soundness/Bridge/Primes.lean`). The residual of the bridge
+-- is computed from the committed message and what was read before the primes. A fingerprint
+-- that holds says that its prime divides it, it is below `2 ^ 280` in absolute value, and so
+-- at most four primes of 64 bits with the top bit set divide it.
+assert_computable PQZcash.Hinoki.Bitz.Bridge.residual
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.abs_residual_lt
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.dvd_residual_of_fingerprint
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.finite_primeSet
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.ncard_primeSet_le
+-- The same of an accepted stage. That a prime of the stage is in the set rests on the test of
+-- primality taking only primes, which is a hypothesis (`Bitz.TakesOnlyPrimes`). That it divides
+-- the residual, and the size of the set, do not.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columns_lt_of_bitSumcheckWithin
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.dvd_residual_of_fingerprints
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.ncard_primeSet_residual_le
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.residual_eq_zero_or_mem_primeSet
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.recomposes_or_mem_primeSet
+
+-- The digits and the 25 columns (`PQZcash/Hinoki/Soundness/Bridge/Columns.lean`). The true
+-- columns of the committed message recombine to the weighted sum of the slots' values and are
+-- below `2 ^ columnBits`, so below the order of the fp64 field.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_limb
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.getD_digits
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_products
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_columnSum
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columnSum_lt
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.natCast_injOn
+-- The 25 mixes. The set of a mix has at most one element and is fixed by the columns and the
+-- mixes before it: the mix of the last column that is wrong.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.ncard_mixSet_le
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.errors_eq_zero_or_mem_mixSet
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columns_eq_or_mem_mixSet
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.pallasHolds_of_columns
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.pallasHolds_or_mem_mixSet
+
+-- The equation of the bit sumcheck's terminal
+-- (`PQZcash/Hinoki/Soundness/Bridge/Equation.lean`): what the three loops of
+-- `Bitz.fp64Equation` compute, in the extension of the fp64 field, and that every coefficient
+-- is a residue.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.append_eq_foldl
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.termsValue_append
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.small_append
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.fp64Equation_eq_foldl
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_target_fp64Equation
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.termsValue_fp64Equation
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.small_fp64Equation
+
+-- The integer folds and the two fp64 congruences
+-- (`PQZcash/Hinoki/Soundness/Bridge/Terminal.lean`). That the products of the leaves are what
+-- the verifier takes them to be is a hypothesis (`LeafProducts`): the product tree is not
+-- proved here. Under it, the integers that the masks of the folds hide are the folds of the
+-- committed bits, and the terminal of the bit sumcheck holds of the committed message.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.prod_witnessLeaves
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.foldSum_eq_unmasked
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.cast_setSum_of_congruence
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.termsValue_eq_target
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.terminal_eq_of_congruences
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_folds_of
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.foldSum_eq_unmasked_of_leafProducts
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.terminalHolds_of_leafProducts
+
+-- The bridge, put together (`PQZcash/Hinoki/Soundness/Bridge.lean`): from the products of the
+-- leaves, the terminal holds of the committed message, and the hidden columns recompose the Pallas
+-- claim unless each of the three primes is in its set. It rests on `LeafProducts` and on
+-- `Bitz.TakesOnlyPrimes`.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.bridge_sound
+
+-- The weights of the bit sumcheck (`PQZcash/Hinoki/Soundness/Bridge/Weights.lean`): what the
+-- four loops of `BitWeights.weightColumns` compute at any point. The coefficient of a mix is
+-- the column of the bridge with the weights that the point's two tables give the bits in the
+-- place of the bits, so the coefficients at the bits of the message add up to the true columns.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.weightColumns_eq_foldl
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.suffixTable_spec
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.weightLoop_spec
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.digitLoop_spec
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.limbLoop_spec
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.slotLoop_spec
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_weightColumns
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columnAt_indicator
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columnAt_sum
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_columnAt_single
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.columnSum_congr
+-- The tables of a vertex of the cube give the bit at the vertex's address the weight 1 and
+-- every other bit 0. So the sum over the bits of the grid, each with the weight that the
+-- verifier computes at its vertex, is the mixed claim of the bridge, if the slots are among
+-- the bits that the sumcheck counts (`SlotsCounted`, a hypothesis).
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.size_eqTable
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.getD_eqTable_append
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_getD_eqTable_bits
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.tableWeight_of_bits
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.integerAt_testBit
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.tableWeight_vertex
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.mixedHolds_of_vertices
+
+-- The data in the terminal (`PQZcash/Hinoki/Soundness/Bridge/Extension.lean`). An entry of a
+-- point's table is the weight of a vertex of the cube at the point, and the weight of a bit of
+-- the grid is that of its row times that of its column. So the value of the data in the
+-- terminal is the value at the terminal's point of the multilinear extension of the bits of
+-- the data, for a point with a coordinate for each of the grid's `logBits`.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_getD_eqTable
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.eqWeight_add
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_getD_eqTable_take
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.toField_getD_eqTable_drop
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.sum_grid
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.dataAt_eq_sum
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.dataAt_eq_eval
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.TerminalHolds.eval_extension
+-- The sum over the bits of the grid of the same bits of the data, each with the weight that the
+-- verifier computes at its vertex, gives the mixed claim of the bridge.
+assert_axioms PQZcash.Hinoki.Bitz.Bridge.mixedHolds_of_data

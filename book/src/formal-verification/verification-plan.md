@@ -266,7 +266,31 @@ of that order, or concurrently, where it makes sense.
     hypothesis, and the equations of the relation have for a selection the reading that the first
     statement is about.
   - [ ] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
-    three-prime fingerprints);
+    three-prime fingerprints).
+    The bridge is proved from the products of the leaves on, for a fixed committed message
+    (`PQZcash/Hinoki/Soundness/Bridge.lean`). That the products are what the verifier takes them to
+    be is a hypothesis (`LeafProducts`), which the product tree is to give. Under it, the integers
+    that the masks of the folds hide are the folds of the committed bits, and the two congruences
+    modulo the order of the fp64 field say that the terminal of the bit sumcheck holds of the
+    message (`terminalHolds_of_leafProducts`), with no challenge.
+    The three fingerprints say that the 25 hidden columns recompose the Pallas claim, or each of the
+    three primes is in a set of at most four elements that is fixed before the primes are sampled:
+    the primes of at least `2 ^ 63` that divide the residual of the bridge, which is below `2 ^ 280`
+    (`recomposes_or_mem_primeSet`). That a prime of the stage is a prime rests on the test of
+    primality (`Bitz.TakesOnlyPrimes`).
+    The true columns of the message recombine to the weighted sum of the slots' values and are below
+    the order of the fp64 field, and if the mixed sum of the hidden columns is that of the true
+    ones, each hidden column is the true one, or the mix of the last wrong column is in a set of at
+    most one element that is fixed before that mix (`columns_eq_or_mem_mixSet`). These give the
+    claim of the masked Pallas reduction (`pallasHolds_or_mem_mixSet`).
+    The weights of the bit sumcheck are followed through the loops of `BitWeights.weightColumns`: at
+    the vertex of a bit they are the digits and the limbs of the columns, so the sum over the bits
+    of the grid that the rounds of the bit sumcheck start from is that mixed sum
+    (`mixedHolds_of_vertices`), if the slots are among the bits that the sumcheck counts
+    (`SlotsCounted`, a hypothesis). The value of the data in the terminal is that of the multilinear
+    extension of its bits (`TerminalHolds.eval_extension`), so both ends of the rounds of the bit
+    sumcheck are stated over one table.
+    Not proved: the product tree, and the rounds of the bit sumcheck joined to this.
   - [ ] the GKR product tree;
   - [ ] ring switching and trace packing;
   - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
