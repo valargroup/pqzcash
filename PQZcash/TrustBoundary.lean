@@ -6,11 +6,16 @@ import PQZcash.Fields.Fp64
 import PQZcash.Fields.PowMod
 import PQZcash.Hash.Blake3
 import PQZcash.Hash.Blake3.Bytes
+import PQZcash.Hinoki.Beep.Basis
+import PQZcash.Hinoki.Beep.Claim
+import PQZcash.Hinoki.Beep.Mask
+import PQZcash.Hinoki.Beep.Opening
 import PQZcash.Hinoki.BitSumcheck
 import PQZcash.Hinoki.Bitz
 import PQZcash.Hinoki.Bitz.Claim
 import PQZcash.Hinoki.Bitz.Congruence
 import PQZcash.Hinoki.Bitz.Primality
+import PQZcash.Hinoki.Capture.Beep
 import PQZcash.Hinoki.Capture.Blake3
 import PQZcash.Hinoki.Capture.Fingerprint
 import PQZcash.Hinoki.Capture.Key
@@ -417,6 +422,11 @@ assert_axioms PQZcash.Hinoki.Key.runTables_ringSwitchOfBytes
 assert_axioms PQZcash.Hinoki.RingSwitch.Circuit.answer_eq
 assert_axioms PQZcash.Hinoki.RingSwitch.run_mulFast
 
+-- Where a pass reads a form byte by byte, it reads no more wires than the bytes hold, so a
+-- form costs no more work than the bytes are long. The bound leaves out no wire of a form that
+-- ends within the bytes.
+assert_axioms PQZcash.Hinoki.RingSwitch.Circuit.min_wiresLeft
+
 -- A program that runs the stage on proofs that ask the same of the binary circuit may take a
 -- value that was taken before: it is the circuit's answer, and the stage is the verifier's.
 -- What the stage asked, it keeps with the answers.
@@ -462,6 +472,95 @@ assert_axioms PQZcash.Hinoki.RingSwitch.traceWitnesses_spec
 assert_axioms PQZcash.Hinoki.RingSwitch.trace_rho
 assert_axioms PQZcash.Hinoki.RingSwitch.trace_basis
 assert_axioms PQZcash.Hinoki.RingSwitch.traceZero_iff
+
+/-! ## The BEEP opening (`PQZcash/Hinoki/Beep/`) -/
+
+-- The seventh and last stage of the verifier, for a key: what goes through the opening's two
+-- transcripts, and whether the verifier accepts.
+assert_computable PQZcash.Hinoki.Beep.runExchange +choice
+assert_computable PQZcash.Hinoki.Key.beepOpeningWithin +choice
+assert_computable PQZcash.Hinoki.Key.beepOpening +choice
+assert_computable PQZcash.Hinoki.Key.beepAccepts +choice
+assert_axioms PQZcash.Hinoki.Beep.runTables_runExchange
+assert_axioms PQZcash.Hinoki.Key.runTables_beepOpeningWithin
+assert_axioms PQZcash.Hinoki.Key.runTables_beepAccepts
+
+-- The verifier, on the bytes of a proof: the seven stages as one function of a key, the
+-- public inputs and the bytes. The opening is of the packed claim that the ring switch
+-- computed, on the bytes that the ring switch left, and the verifier accepts exactly if it
+-- gets to the opening and the opening accepts. The key check runs it on the Recovery key.
+assert_computable PQZcash.Hinoki.Key.beepOfBytesUsing +choice
+assert_computable PQZcash.Hinoki.Key.beepOfBytes +choice
+assert_computable PQZcash.Hinoki.Beep.accepted +choice
+assert_computable PQZcash.Hinoki.Key.verify +choice
+assert_axioms PQZcash.Hinoki.Key.runTables_beepOfBytes
+assert_axioms PQZcash.Hinoki.Key.runTables_verify
+assert_axioms PQZcash.Hinoki.Key.verify_iff
+
+-- What an accepted verifier opened: a packed claim of the proof's commitment, with a weight
+-- for each data word of the key's policy, which the opening extended and read to the end of
+-- the bytes that the ring switch left.
+assert_axioms PQZcash.Hinoki.Beep.Policy.dataWords_of_new?
+assert_axioms PQZcash.Hinoki.Beep.Policy.dataWords_of_ofFrame?
+assert_axioms PQZcash.Hinoki.Key.dataWords?_of_policy?
+assert_axioms PQZcash.Hinoki.Key.packed_of_ringSwitchUsing
+assert_axioms PQZcash.Hinoki.Key.of_ringSwitchOfBytes
+assert_axioms PQZcash.Hinoki.Key.of_verify
+
+-- The two bounds, which the Rust does not have, only refuse: larger ones change nothing that
+-- is accepted, in the mask's weights, in the exchange and in the stage.
+assert_axioms PQZcash.Hinoki.Beep.Mask.extend_mono
+assert_axioms PQZcash.Hinoki.Beep.exchange_mono
+assert_axioms PQZcash.Hinoki.Beep.runExchange_mono
+assert_axioms PQZcash.Hinoki.Key.beepOpeningWithin_mono
+
+-- What an accepted stage read: the folds of its two levels with a first challenge that is not
+-- zero, as many rows as each level has queries with their Merkle checks accepted, and a final
+-- message that opens the claim. The rows of the second level fold to the final message's
+-- values, since each has a lane that is reconstructed.
+assert_axioms PQZcash.Hinoki.Beep.of_exchange
+assert_axioms PQZcash.Hinoki.Beep.of_runExchange
+assert_axioms PQZcash.Hinoki.Key.of_beepOpeningWithin
+assert_axioms PQZcash.Hinoki.Beep.Read.dot_row
+assert_axioms PQZcash.Hinoki.Beep.dot_reconstruct
+
+-- Two tests of the Rust that do not refuse. The opening reads exactly the siblings that a
+-- Merkle check takes, so the Rust's test of their number decides nothing. And a row of the
+-- final level always has a lane to leave out: the weights of a Boolean cube sum to 1.
+assert_axioms PQZcash.Hinoki.Beep.climb_siblingCount
+assert_axioms PQZcash.Hinoki.Beep.sum_eqTable
+assert_axioms PQZcash.Hinoki.Beep.omittedLane_eqTable_isSome
+
+-- The compact mask (`PQZcash/Hinoki/Beep/Mask.lean`): the weights of a claim, extended to the
+-- committed message, with BLAKE3's stream for the verifier's mixer. They are one for each
+-- word, and they open the data words that the mask hides, for every message and every stream.
+assert_computable PQZcash.Hinoki.Beep.Mask.extend
+assert_computable PQZcash.Hinoki.Beep.blake3Mixer
+assert_axioms PQZcash.Hinoki.Beep.Mask.size_extend
+assert_axioms PQZcash.Hinoki.Beep.Mask.dot_extend
+-- A policy that key generation builds, and so the policy of a key, has room for the pads of its
+-- mask: the Rust takes for granted that it has no more data words than words.
+assert_axioms PQZcash.Hinoki.Beep.Policy.dataWords_add_le_of_new?
+assert_axioms PQZcash.Hinoki.Beep.Policy.dataWords_add_le_of_ofFrame?
+
+-- The final test is computed with `F128.mulFast`, which is the product of the field. So it is
+-- the test that the field's own product gives.
+assert_computable PQZcash.Hinoki.Beep.Folded.opensOf
+assert_axioms PQZcash.Hinoki.Beep.Folded.opensOf_eq
+
+-- What the steps keep (`PQZcash/Hinoki/Beep/Claim.lean`), with an honest prover's messages: a
+-- batch, a fold, and the batch between the levels each leave the sum of the message that they
+-- leave with the weights that they leave.
+assert_axioms PQZcash.Hinoki.Beep.dot_batchWeights
+assert_axioms PQZcash.Hinoki.Beep.dot_bindLow
+assert_axioms PQZcash.Hinoki.Beep.dot_bindLow_left
+assert_axioms PQZcash.Hinoki.Beep.Fold.claim_eq_dot
+assert_axioms PQZcash.Hinoki.Beep.joinClaim_eq_dot
+
+-- The weights of a point of the code (`PQZcash/Hinoki/Beep/Basis.lean`): the scaled weights
+-- are the weights times the scale, and there are as many as a lane has words.
+assert_axioms PQZcash.Hinoki.Beep.NovelBasis.scaledWeights_eq_map
+assert_axioms PQZcash.Hinoki.Beep.NovelBasis.length_weights
 
 /-! ## The verifier (`PQZcash/Hinoki/Verifier.lean`) -/
 
@@ -638,3 +737,19 @@ assert_axioms PQZcash.Hinoki.Capture.replaysBlake3_eq
 -- A capture that is not well formed does not replay. A fixture's test of a malformed capture
 -- gets the second fact from the first by this, in place of a second computation.
 assert_axioms PQZcash.Hinoki.Capture.replays_eq_false_of_not_wellFormed
+
+-- The BEEP opening for a key, compared with a run (`PQZcash/Hinoki/Capture/Beep.lean`): the two
+-- transcripts, the claim of each level, each Merkle check, and where a refused run stopped. The
+-- opening is the last stage of the verifier's run on the capture's public inputs and proof, so
+-- nothing of its claim is read from the run. That run has the run through the sixth stage,
+-- and it accepts exactly if the verifier accepts the capture's proof.
+assert_computable PQZcash.Hinoki.Capture.beepRunUsing +choice
+assert_computable PQZcash.Hinoki.Capture.beepRun +choice
+assert_computable PQZcash.Hinoki.Capture.openingOf +choice
+assert_computable PQZcash.Hinoki.Capture.beepMatches +choice
+assert_computable PQZcash.Hinoki.Capture.beepAgreesWith +choice
+assert_axioms PQZcash.Hinoki.Capture.ringSwitchRun_eq_map_beepRun
+assert_axioms PQZcash.Hinoki.Capture.accepted_beepRun
+-- The key check takes the claim of the BitZ reduction and the answers of the binary circuit
+-- from an earlier run. The run is still the verifier's.
+assert_axioms PQZcash.Hinoki.Capture.beepRunUsing_answerWith

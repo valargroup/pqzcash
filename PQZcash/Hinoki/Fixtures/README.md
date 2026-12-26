@@ -200,12 +200,14 @@ For each capture:
   opening stream only the length is read. The bit sumcheck is decoded, and no theorem of a
   fixture reads its rounds or its columns after the first: the key check does, when it runs the
   bit sumcheck.
-- **The Lean verifier is run through its sixth stage, the binary circuit and the ring switch.**
-  The stage after it, the BEEP opening, is not written. The masked Pallas reduction, the bit
-  sumcheck, the BitZ reduction and the ring switch need the key, so no theorem of a fixture is
-  about them: the key check runs them. The binary circuit of a key is kept as its bytes, which
-  are hashed. Its wires are read and checked to name a bit or a derived wire of the circuit, and
-  they are not kept: the sixth stage reads them from the bytes again.
+- **The Lean verifier is run by the key check, and by no theorem of a fixture.** The masked
+  Pallas reduction, the bit sumcheck, the BitZ reduction, the ring switch and the BEEP opening
+  need the key, so no theorem of a fixture is about them. The key check runs them as one run of
+  the verifier on the bytes of each proof (`Key.beepOfBytes`), and each stage takes what the
+  stage before it left: nothing that a stage needs is read from the run. The binary circuit of
+  a key is kept as its bytes, which are hashed. Its wires are read and checked to name a bit or
+  a derived wire of the circuit, and they are not kept: the sixth stage reads them from the
+  bytes again.
 - A capture is one run. The checks are about that run, and are not a proof about the verifier.
 
 ## What the proofs trust
@@ -355,7 +357,51 @@ circuit ([`../Relation/Bytes.lean`](../Relation/Bytes.lean)) into a key
   fails too with a term more in the claim of the binary circuit, with one more in a number of
   weights that it compares, with a byte more in the ring switch's stream, and on a capture
   whose stages say that the run did not get past the stage, or that it was accepted where the
-  stage refused.
+  stage refused. It fails as well on a capture that leaves out a part that the stage has: the
+  weights of a term's columns, the stream of the binding weights, either claim, or the packed
+  claim. So it does with a start of that stream that is no hexadecimal, with a claim or binding
+  weights recorded that a refused stage did not get to, with stages that say that the run got
+  to the stage where the verifier did not, and with a value less of the rows' weights than the
+  batched claim has terms;
+- that the BEEP opening for the key does what each run did
+  ([`../Beep/Opening.lean`](../Beep/Opening.lean), `Capture.beepMatches` in
+  [`../Capture/Beep.lean`](../Capture/Beep.lean)): `Key.beepOfBytes` runs the verifier on the bytes
+  of the proof, through its last stage. So the opening is of the packed claim that the ring switch
+  computed, on the bytes of the proof's opening stream after the 3,584 that the stages before it
+  read, and nothing of the claim is read from the run. On the accepted run it accepts. Its
+  transcript and the transcript of the witness binding have the bytes that the run hashed, all
+  883,411 and all 164 of them. The first 2,048 weights that the opening's transcript absorbs are the
+  weights of the mask's pads, which the Lean mixer derives from the proof's seed, and the last
+  30,231 are the weights of the data words, which the ring switch computed. The claims of the two
+  levels are the recorded ones: the root, the challenges of the folds, the running claim, and the 37
+  and the 28 positions of the queries. The two Merkle checks are the recorded ones: every field
+  element of the opened rows, with the lane of each of the second level's rows that the verifier
+  reconstructs, the salts, the siblings, and the decision. It refuses the two runs that the Rust
+  refused in that stage, with transcripts that have all the bytes of that run's and with the levels
+  and the Merkle checks that the run got to: one at its test of the final message, after one level,
+  and one at the second Merkle check. On the nine runs that stopped before the opening, the verifier
+  does not get to it either. The run is the one whose sixth stage is compared above
+  (`Capture.ringSwitchRun_eq_map_beepRun`), and it is still the verifier's run
+  (`Capture.beepRunUsing_answerWith`). The oracles are BLAKE3, computed with the work of each
+  recorded stream shared between its prefixes (`Capture.sharingTables_eq`);
+- that this comparison fails on a capture with one digit changed in the weight of the first pad,
+  in the last byte of the opening's stream or of the stream of the witness binding, in the root,
+  the last fold challenge or the claim of the last level, or in the root, the rows, the salts or
+  the siblings of the last Merkle check. It fails as well with a byte more in the opening's
+  stream, with another position in the last level or in the last Merkle check, with another
+  number of leaves or another width of a row, with a level or a Merkle check less, with the
+  decision of the last Merkle check or of the run changed, and without the opening's
+  transcript. For a run that was refused, it fails as well with a refused proof of work
+  recorded where the run has none, so the kind of the refusal is compared. For a run that
+  stopped before the opening, it fails on a capture that says that the run got to it;
+- that the opening depends on what the ring switch leaves it: with one bit changed in the root,
+  the seed of the mixer, the binding evaluations or the context of the packed claim of the
+  accepted run, with one more in its target or in the weight of its last data word, or without
+  the first of the bytes that the ring switch left, the opening for the key is refused at a
+  proof of work. Its transcript has absorbed the claim by then, and the nonce of the proof is
+  for another transcript;
+- that the verifier for the key accepts the proof of the accepted run, and refuses the proofs
+  of the eleven others (`Key.verify`, by `Capture.accepted_beepRun`).
 
 So `capture_proofDecodes`, which decodes each proof at the pinned shape, is about the shape that
 the key fixes, and `capture_instance`, which the kernel checks for each fixture against the

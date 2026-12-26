@@ -978,11 +978,37 @@ def testStream : List UInt8 := List.replicate (156 + 8 * 34 + 2068) 0 ++ [9, 9, 
   = { accepted := true, steps := 333, left := 3, claims := true, bound := 0, weights := 167
       asked := 2 }
 
+-- A circuit that is not placed apart ends after the last of its bits. From the witness bit 249
+-- on, its eight bits are not all in the grid of 256, and it is refused where the placed one
+-- is. From the bit 248 on it is taken.
+#guard testRun (testSetup (Circuit.read? ((Circuit.testCircuit 3 2 5).section 249 false))) 8
+    testStream
+  = { accepted := false, steps := 37, left := 2343, claims := false, bound := 0, weights := 0
+      asked := 0 }
+#guard (testRun (testSetup (Circuit.read? ((Circuit.testCircuit 3 2 5).section 248 false))) 8
+  testStream).accepted
+
 -- Without a binary circuit the claim of the BitZ reduction goes into the opening's sumcheck as
 -- it is, and the circuit is asked nothing.
 #guard testRun (testSetup none) 8 (testStream.drop 156)
   = { accepted := true, steps := 303, left := 3, claims := true, bound := 0, weights := 156
       asked := 0 }
+
+-- Without a binary circuit the batched claim is the claim of the BitZ reduction: its target,
+-- its terms and the weights of its masks, and no weights of a binary circuit.
+#guard
+  let arithmetic := testArithmetic 8
+  let setup := testSetup none
+  match (run F128.mulFast setup (setup.answers Circuit.answer) (Vector.replicate 6 0) true
+      { testProof with opening := testStream.drop 156 } (Vector.replicate 32 0)
+      arithmetic).runTables testTables with
+  | .ok output =>
+    let batched := output.reduced.batched
+    output.reduced.binary.isNone && batched.binary.isNone
+      && batched.target == arithmetic.target && batched.maskWeights == arithmetic.maskWeights
+      && batched.terms.map (·.rows) == arithmetic.terms.map (·.rows)
+      && batched.terms.map (·.columns) == arithmetic.terms.map (·.columns)
+  | .error _ => false
 
 -- The constant of the bindings and the sums of their weights by column, for the small circuit
 -- in a grid of 8 rows. Its first binding binds the bits 1 to 3 of the circuit, which are the
@@ -1000,6 +1026,43 @@ def testStream : List UInt8 := List.replicate (156 + 8 * 34 + 2068) 0 ++ [9, 9, 
         == #[weight 0 * row 4 + weight 1 * row 5,
           weight 0 * row 2 + weight 1 * row 3 + weight 4 * row 4,
           weight 2 * row 4 + weight 3 * row 7, 0]
+  | none => false
+
+-- The batch of a claim that has a term, as the Rust's `batch` takes one: the term goes after
+-- those of the arithmetic claim, with the weight of each column times `beta`, and the shorter
+-- list of the masks' weights counts as zeros. The claim of a binary circuit has no term.
+#guard
+  let beta := Circuit.testField 40
+  let arithmetic := testArithmetic 2
+  let term : Bitz.SumTerm :=
+    { rows := #[Circuit.testField 41], columns := #[Circuit.testField 42, Circuit.testField 43] }
+  let batched := batch (· * ·) beta arithmetic
+    { target := Circuit.testField 44, terms := #[term], binary := none
+      maskWeights := #[Circuit.testField 45] }
+  batched.target == arithmetic.target + beta * Circuit.testField 44
+    && batched.terms.map (·.rows) == arithmetic.terms.map (·.rows) ++ #[term.rows]
+    && batched.terms.map (·.columns) == arithmetic.terms.map (·.columns)
+      ++ #[#[Circuit.testField 42 * beta, Circuit.testField 43 * beta]]
+    && batched.maskWeights
+      == #[Circuit.testField 600 + beta * Circuit.testField 45, Circuit.testField 601]
+    && batched.binary.isNone
+
+-- A cell may lie in two columns. With the cell of the first binding from the witness bit 7 on,
+-- its two bits are the last of the first column and the first of the second.
+#guard
+  let weights := (Array.range 5).map fun k => Circuit.testField (700 + k)
+  let rows := (Array.range 8).map fun k => Circuit.testField (800 + k)
+  let weight (k : ℕ) : F128 := weights.getD k 0
+  let row (k : ℕ) : F128 := rows.getD k 0
+  match Circuit.read? ({ Circuit.testPlaced with
+      bindings :=
+        [{ start := 1, width := 3, bits := .cell 7 2 },
+          { start := 6, width := 2, bits := .constant 2 }] }.section 0 true) with
+  | some c =>
+    c.boundSums (· * ·) weights rows 4
+      == #[weight 0 * row 7,
+        weight 0 * row 2 + weight 1 * row 3 + weight 1 * row 0 + weight 4 * row 4,
+        weight 2 * row 4 + weight 3 * row 7, 0]
   | none => false
 
 -- The stage that takes the answers of an earlier run leaves the same packed claim, and asks

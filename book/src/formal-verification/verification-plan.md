@@ -160,7 +160,34 @@ of that order, or concurrently, where it makes sense.
   only if the batched one does, and no chance is bounded. The dual basis of the trace is checked
   when its file is built, and not proved to be one. A key without a binary circuit, and a
   circuit that is not placed apart from the arithmetic witness, are tested on small cases only.
-  The stage after it, the BEEP opening, is not written.
+  `Key.beepOpening` is the seventh and last stage, the BEEP opening. It takes the packed claim and
+  the bytes of the opening stream that the ring switch leaves, so `Key.beepOfBytes` is the verifier
+  through it, which is the whole verifier, and `Key.verify` is its decision: one function of a key,
+  the public inputs and the bytes of a proof. On the Recovery key it accepts the accepted run, where
+  the two transcripts of the opening have every byte that the run hashed, and the claims of its two
+  levels and its two Merkle checks are the recorded ones. It refuses the eleven other runs, two of
+  them in the opening, where the Rust refused them: one at the test of the final message and one at
+  the second Merkle check. Nothing of the packed claim is read from a run: the opening is of the
+  claim that the sixth stage computed. With one part of that claim changed, or without the first
+  byte that the sixth stage left, the opening is refused at a proof of work. The stage computes with
+  the faster product of the binary field, as the BitZ reduction does. The Rust samples the positions
+  of a level's queries until it has enough distinct ones, and reads the stream of the mask's mixer
+  until a scale is not zero: here both have a bound, and the bounds only refuse. The mixer's stream
+  is BLAKE3's, which the oracles of the model do not have, so the stage takes it as a function.
+  What an accepted stage read is proved: the folds of its two levels with a first challenge that
+  is not zero, as many rows as each level has queries with their Merkle checks accepted, a final
+  message that opens the claim, and rows of the second level that fold to the final message's
+  values. The weights that the stage extends to the compact mask are proved to open the data
+  words that the mask hides, for every message and every mixer. A batch, a fold and the batch
+  between the levels are each proved to keep the claim the sum of the prover's message with the
+  verifier's weights, if the prover's messages are an honest prover's. These are not put
+  together, so no theorem says that an honest prover is accepted. That a prover who is accepted
+  holds a message with the claimed sum is the analysis of BEEP, which is not formalized, and no
+  chance is bounded.
+  An accepted verifier is proved to have got to the opening, and to have opened there the claim
+  that its ring switch computed: a claim of the proof's own root, with a weight for each data
+  word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of
+  the proof is not put together with this.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -224,13 +251,14 @@ of that order, or concurrently, where it makes sense.
     it does not keep the wires. The stage that checks the binary circuit reads them from the
     bytes again, in each of its passes (`RingSwitch.Circuit.pass`), and finds the parts of the
     circuit there (`RingSwitch.Circuit.read?`).
-  - [ ] The claims of each stage, compared with the Lean verifier. The captures carry them, down
-    to the packed claim that BEEP opens, with each table of a sum claim by its multilinear
-    fingerprint and the weights of each sum claim by their evaluation at the same point. The key
-    check compares them through the packed claim: the claim of the binary circuit and the
-    batched claim by the evaluation of all their weights, which is a pass over the binary
-    circuit, and the packed claim by each of its weights. What BEEP derived at each level is not
-    compared.
+  - [ ] The claims of each stage, compared with the Lean verifier. The captures carry them, down to
+    the packed claim that BEEP opens, with each table of a sum claim by its multilinear fingerprint
+    and the weights of each sum claim by their evaluation at the same point. The key check compares
+    them through the packed claim: the claim of the binary circuit and the batched claim by the
+    evaluation of all their weights, which is a pass over the binary circuit, and the packed claim
+    by each of its weights. What BEEP derived at each level is compared too: the root, the
+    challenges of the folds, the running claim and the positions of the queries. The opening is run
+    on the packed claim that the sixth stage leaves, and on no claim that a run records.
 
 ### Circuit track
 

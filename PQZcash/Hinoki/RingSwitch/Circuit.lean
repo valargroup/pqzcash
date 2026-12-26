@@ -63,11 +63,21 @@ Recovery key. So it reads a wire with one call of the core library that takes ei
 (`load`), wherever eight bytes are left. `wiresTagged` and `wiresPlain` do that, and `wires`
 reads byte by byte.
 
+## Bytes that are no circuit
+
+The pass is for a circuit that `Circuit.read?` returns. The parts of such a circuit end where
+its bytes do, so each of its forms ends within the bytes. In other bytes a form could spell any
+number of wires. Where the pass reads byte by byte, it reads no more wires than the bytes after
+the form hold (`Circuit.wiresLeft`), which leaves out no wire of a form that ends within the
+bytes (`Circuit.min_wiresLeft`). So a form costs no more work than the bytes are long, on any
+bytes. A pass that read a form at a wrong place would read as many wires as the bytes there
+happen to spell: with the bound, a test of such a pass fails, where it would not end.
+
 ## What is proved, and what is checked
 
-Nothing is proved of the pass. A value that was taken from the circuit before is the circuit's
-answer (`Circuit.answerWith_eq`), and the pass with `F128.mulFast` is the pass with the product
-of the field (`Circuit.answer_eq`).
+Nothing is proved of what the pass computes. A value that was taken from the circuit before is
+the circuit's answer (`Circuit.answerWith_eq`), and the pass with `F128.mulFast` is the pass
+with the product of the field (`Circuit.answer_eq`).
 
 `§ Small circuits` checks, when this file is built, that the pass over the bytes of a small
 circuit gives the sum that it is for, which is written there from the circuit's structure with
@@ -451,6 +461,23 @@ def wiresPlain (bytes : ByteArray) (slots : Array F128) : ℕ → ℕ → F128 �
     wiresPlain bytes slots count (position + 4)
       (sum + slots.getD (load bytes position % 4294967296) 0)
 
+/-- The number of wires that the bytes from `position` on hold. -/
+def wiresLeft (bytes : ByteArray) (tagged : Bool) (position : ℕ) : ℕ :=
+  (bytes.size - position) / wireBytes tagged
+
+/-- **The wires of a form that ends within the bytes are no more than the bytes hold.** So the
+bound on the wires that `form` reads byte by byte leaves out no wire of such a form. -/
+theorem min_wiresLeft {bytes : ByteArray} {tagged : Bool} {position count : ℕ}
+    (h : position + count * wireBytes tagged ≤ bytes.size) :
+    min count (wiresLeft bytes tagged position) = count := by
+  have hwire : 0 < wireBytes tagged := by
+    unfold wireBytes
+    split <;> decide
+  apply Nat.min_eq_left
+  unfold wiresLeft
+  rw [Nat.le_div_iff_mul_le hwire]
+  omega
+
 /-- The value of an affine form, and where the form ends. -/
 structure Form where
   /-- The value. -/
@@ -461,7 +488,9 @@ structure Form where
 /-- **The value of the affine form at `position`** (`evaluate_affine`), for the values of the
 bits and of the derived wires, and for the value `unit` of a constant: `unit` if the form has a
 constant, plus the values of its wires. The wires are read eight bytes at a time if the bytes go
-on for four bytes after the form, and byte by byte if not. -/
+on for four bytes after the form, and byte by byte if not. Byte by byte, no more wires are read
+than the bytes after the form's header hold, so that a form that runs past the end of the bytes
+costs no more work than the bytes are long (`min_wiresLeft`). -/
 def form (c : Circuit) (slots derived : Array F128) (unit : F128) (position : ℕ) : Form :=
   let count := wordAt c.bytes (position + 1)
   let next := position + 9 + count * wireBytes c.tagged
@@ -470,7 +499,9 @@ def form (c : Circuit) (slots derived : Array F128) (unit : F128) (position : �
       if next + 4 ≤ c.bytes.size then
         if c.tagged then wiresTagged c.bytes slots derived count (position + 9) constant
         else wiresPlain c.bytes slots count (position + 9) constant
-      else wires c.bytes c.tagged slots derived count (position + 9) constant
+      else
+        wires c.bytes c.tagged slots derived
+          (min count (wiresLeft c.bytes c.tagged (position + 9))) (position + 9) constant
     next := next }
 
 /-- The values of the derived wires so far, and where the next one is in the bytes. -/
@@ -722,6 +753,13 @@ structure TestCircuit where
   addresses : Option (List ℕ)
   /-- The bindings of a circuit that is placed apart. -/
   bindings : List Binding
+  /-- The first witness bit after those of a circuit that is placed apart, if it is written as
+  another than the one after the largest address. -/
+  stop : Option ℕ := none
+  /-- The inputs that the bytes list, each four bytes. -/
+  inputs : List ℕ := []
+  /-- The number of bindings to cells that the bytes list, each 32 bytes, which are zeros. -/
+  cells : ℕ := 0
 
 open PQZcash.Hinoki.Relation in
 /-- Append an affine form: its constant, the number of its wires, and the wires. -/
@@ -733,9 +771,11 @@ def putTestForm (tagged : Bool) (out : ByteArray) (form : TestForm) : ByteArray 
     (putU64 (out.push (if form.constant then 1 else 0)) form.wires.length)
 
 open PQZcash.Hinoki.Relation in
-/-- The bytes of a small circuit, as `BinaryCircuit::absorb` writes a circuit: with no input, one
-word addition of two bits if `addition` is set, and no binding to a cell. The placement follows
-for a circuit that is placed apart. -/
+/-- The bytes of a small circuit, as `BinaryCircuit::absorb` writes a circuit: with its inputs,
+one word addition of three bits if `addition` is set, a constant and two bits of the circuit of
+either kind, and its bindings to cells. The placement follows for a circuit that is placed
+apart: no arithmetic bit, the first weighed bit 5, and its end, which is the bit after the
+largest address, or `t.stop`. -/
 def TestCircuit.bytes (t : TestCircuit) (addition : Bool) : ByteArray := Id.run do
   let tagged := !t.derived.isEmpty
   let mut out :=
@@ -743,7 +783,10 @@ def TestCircuit.bytes (t : TestCircuit) (addition : Bool) : ByteArray := Id.run 
       t.derived.foldl (putTestForm tagged)
         (putU64 "bitz-binary-circuit-v2".toUTF8 t.derived.length)
     else "bitz-binary-circuit-v1".toUTF8
-  out := putU64 (putU64 (putU64 out t.bits) 0) t.gates.length
+  out := putU64 (putU64 out t.bits) t.inputs.length
+  for input in t.inputs do
+    out := putU32 out input
+  out := putU64 out t.gates.length
   for gate in t.gates do
     out := putU32 out gate.output
     if tagged then out := putU64 out 0
@@ -754,13 +797,13 @@ def TestCircuit.bytes (t : TestCircuit) (addition : Bool) : ByteArray := Id.run 
     | none => out := out.push 0
   if addition then
     out := putU64 (out ++ "bitz-word-additions-v1".toUTF8) 1
-    for number in [1, 0, 1, 0, 2] do
+    for number in [1, 0, 1, 0, 3] do
       out := putU64 out number
-    out := putU32 ((out.push 1).push 3) 0
-  out := putU64 out 0
+    out := putU32 ((putU32 ((out.push 1).push 2) 0).push 3) 0
+  out := putU64 out t.cells ++ ByteArray.mk (Array.replicate (32 * t.cells) 0)
   if let some addresses := t.addresses then
     out := out ++ "separated binary witness v1".toUTF8
-    for number in [0, 0, addresses.foldl max 0 + 1, addresses.length] do
+    for number in [0, 5, t.stop.getD (addresses.foldl max 0 + 1), addresses.length] do
       out := putU64 out number
     for address in addresses do
       out := putU32 out address
@@ -780,11 +823,11 @@ def TestCircuit.section (t : TestCircuit) (start : ℕ) (addition : Bool) :
   bytes := t.bytes addition
   bits := t.bits
   derived := t.derived.length
-  inputs := 0
+  inputs := t.inputs.length
   gates := t.gates.length
   products := (t.gates.filter (·.factors.isSome)).length
   additions := if addition then 1 else 0
-  bindings := 0
+  bindings := t.cells
   arithmeticBits := t.addresses.map fun _ => 0
 
 /-- The value of a form of a small circuit, from the structure. -/
@@ -915,6 +958,16 @@ def testPass (t : TestCircuit) (w : Projection) : Bool :=
     cut.pass (Scale.of F128.mulFast w) w slots 1 == t.sum w slots 1
   | none => false
 
+-- A form that spells more wires than the bytes hold is read to the end of the bytes, and no
+-- further: here it spells two bits, and the bytes end after the first.
+#guard
+  let slots := (Array.range 8).map testField
+  let spelled := putTestForm true .empty { constant := false, wires := [.bit 5, .bit 6] }
+  match read? ((testCircuit 5 6 13).section 0 false) with
+  | some c =>
+    ({ c with bytes := spelled.extract 0 14 }.form slots #[] 1 0).value == testField 5
+  | none => false
+
 /-- A small circuit that is placed apart, with a word addition: its eight bits are witness bits
 from 9 on in two runs, and two bindings bind bits to a cell and to a constant. -/
 def testPlaced : TestCircuit :=
@@ -930,7 +983,7 @@ def testPlaced : TestCircuit :=
   | some c =>
     (List.range 8).map c.address == [9, 10, 11, 20, 21, 22, 23, 12]
       && (c.placement.map fun p => (p.projectionStart, p.stop, p.bindings.toList))
-        == some (0, 24, testPlaced.bindings)
+        == some (5, 24, testPlaced.bindings)
       && c.products == 3
   | none => false
 
@@ -948,13 +1001,77 @@ def testPlaced : TestCircuit :=
       && c.answer (.constant w) == testPlaced.sum w (Array.replicate 8 0) 1
   | none => false
 
--- A circuit that is not placed apart has its bits from its first witness bit on.
-#guard ((read? ((testCircuit 3 2 5).section 40 false)).map fun c => (c.address 0, c.address 7))
-  == some (40, 47)
+-- A circuit that is not placed apart has its bits from its first witness bit on, and ends
+-- after the last of them.
+#guard ((read? ((testCircuit 3 2 5).section 40 false)).map fun c =>
+    (c.address 0, c.address 7, c.stop))
+  == some (40, 47, 48)
+
+-- The inputs and the bindings to cells that the bytes list are passed over: the pass over a
+-- circuit that lists three inputs and two such bindings gives its sum, with a word addition
+-- after its gates too.
+#guard testPass { testCircuit 5 6 13 with inputs := [0, 2, 4], cells := 2 } (testWeights 4 3)
+#guard
+  let t : TestCircuit := { testCircuit 5 6 13 with inputs := [0, 2, 4], cells := 2 }
+  (read? (t.section 0 true)).isSome
+
+-- An output and a wire name a bit by four bytes. In a circuit of 70,000 bits the first gate
+-- gives the bit 69,999 and its form has the bit 69,998, where the low two bytes alone name
+-- other bits: with derived wires, and without.
+#guard [testCircuit 5 6 13, testCircuit 4 0 11].all fun t =>
+  testPass
+    { t with
+      bits := 70000
+      gates := t.gates.modify 0 fun gate =>
+        { gate with
+          output := 69999
+          linear := { gate.linear with wires := .bit 69998 :: gate.linear.wires } } }
+    (testWeights 4 3)
+
+-- The three ways of reading wires give the same: eight bytes at a time with tags and without,
+-- and byte by byte. Here the wires are the bit 70,000, the derived wire 70,001 and the bit 3,
+-- in bytes that go on for eight more.
+#guard
+  let slots := (Array.range 70002).map testField
+  let derived := (Array.range 70002).map fun k => testField (80000 + k)
+  let more := ByteArray.mk (Array.replicate 8 0)
+  let tagged :=
+    putTestForm true .empty { constant := false, wires := [.bit 70000, .derived 70001, .bit 3] }
+      ++ more
+  let plain :=
+    putTestForm false .empty { constant := false, wires := [.bit 70000, .bit 3] } ++ more
+  wiresTagged tagged slots derived 3 9 0 == testField 70000 + testField 150001 + testField 3
+    && wires tagged true slots derived 3 9 0 == wiresTagged tagged slots derived 3 9 0
+    && wiresPlain plain slots 2 9 0 == testField 70000 + testField 3
+    && wires plain false slots derived 2 9 0 == wiresPlain plain slots 2 9 0
+
+-- An address is four bytes: here the last bit of the circuit is the witness bit 70,000.
+#guard (read? ({ testPlaced with
+    addresses := some [9, 10, 11, 20, 21, 22, 23, 70000] }.section 0 true)).map (·.address 7)
+  == some 70000
+
+-- A constant is read whole, all 32 bytes of it.
+#guard
+  let constant := 2 ^ 254 + 2 ^ 130 + 5
+  (read? ({ testPlaced with
+      bindings := [{ start := 6, width := 2, bits := .constant constant }] }.section 0
+    true)).map (·.bindings.toList)
+    == some [{ start := 6, width := 2, bits := .constant constant }]
+
+/-- The first position at which the bytes go on with a tag, for the tests, and the number of the
+bytes if there is none. -/
+def tagAt (bytes : ByteArray) (tag : String) : ℕ :=
+  ((List.range bytes.size).find? fun position => hasTag bytes position tag).getD bytes.size
+
+/-- A section with one of its bytes set, for the tests. -/
+def withByte (binary : Relation.BinarySection) (position : ℕ) (byte : UInt8) :
+    Relation.BinarySection :=
+  { binary with bytes := binary.bytes.set! position byte }
 
 -- What is refused: bytes with a byte more or less, a section that counts another number of
--- gates, of products or of derived wires, a gate whose output is no bit of the circuit, an
--- address that is not below the end, and a binding of bits that the circuit does not have.
+-- gates, of products, of derived wires or of bits, a placement with fewer addresses than the
+-- circuit has bits, a binding of bits that the circuit does not have, and a binding to a cell
+-- whose bits are not all below the end.
 #guard
   let binary := testPlaced.section 0 true
   (read? { binary with bytes := binary.bytes.push 0 }).isNone
@@ -969,6 +1086,60 @@ def testPlaced : TestCircuit :=
       bindings := [{ start := 6, width := 3, bits := .constant 2 }] }.section 0 true)).isNone
     && (read? ({ testPlaced with
       bindings := [{ start := 1, width := 3, bits := .cell 22 3 }] }.section 0 true)).isNone
+
+-- Each number that the bytes carry is refused if it alone is changed, in the bytes of the
+-- circuit that is read: the number of derived wires, of bits, of gates and of word additions,
+-- and the number of the addresses of the placement. So is a byte that says whether a gate has
+-- a product and is 2, a bit of a word addition of a kind that there is not, and a binding
+-- that is neither to a cell nor to a constant.
+#guard
+  let binary := testPlaced.section 0 true
+  let additions := tagAt binary.bytes "bitz-word-additions-v1"
+  let placement := tagAt binary.bytes "separated binary witness v1" + 27
+  match read? binary with
+  | some c =>
+    [(22, 3), (c.gatesAt - 24, 9), (c.gatesAt - 8, 6),
+        (afterForm binary.bytes true (c.gatesAt + 12), 2), (additions + 22, 2),
+        (additions + 71, 4), (placement + 24, 7), (placement + 88, 2)].all
+      fun (position, byte) =>
+        position < binary.bytes.size && binary.bytes.get! position != byte
+          && (read? (withByte binary position byte)).isNone
+  | none => false
+
+-- A circuit without derived wires is read by its own tag, and not with another byte in it.
+#guard
+  let binary := (testCircuit 4 0 11).section 0 false
+  (read? binary).isSome && (read? (withByte binary 21 0x33)).isNone
+
+-- A gate whose output is no bit of the circuit is refused, with nothing else changed: the
+-- first gate or the last one gives bit 8 of the circuit's eight bits. With bit 7 for either,
+-- the circuit is read.
+#guard
+  let withOutput (gate output : ℕ) : TestCircuit :=
+    { testPlaced with
+      gates := testPlaced.gates.modify gate fun g => { g with output := output } }
+  [0, 4].all fun gate =>
+    (read? ((withOutput gate 7).section 0 true)).isSome
+      && (read? ((withOutput gate 8).section 0 true)).isNone
+
+-- An address that is not below the end of the placement is refused, with nothing else changed:
+-- the end is written as 23, and the first address, the last one or one between them is 23.
+-- With 24 for the end, each of the three is read.
+#guard
+  [[23, 10, 11, 20, 21, 22, 9, 12], [9, 10, 11, 20, 21, 22, 23, 12],
+      [9, 10, 11, 20, 21, 22, 12, 23]].all fun addresses =>
+    let placed (stop : ℕ) : TestCircuit :=
+      { testPlaced with addresses := some addresses, stop := some stop }
+    (read? ((placed 24).section 0 true)).isSome && (read? ((placed 23).section 0 true)).isNone
+
+-- A binding may end with the circuit's last bit, and the bits of its cell with the last bit
+-- below the end. Of a binding and its cell, the narrower one counts: the cell ends at bit 24
+-- of 24 with the width 2 of either, where the other has 3.
+#guard
+  [({ start := 5, width := 3, bits := .cell 21 3 } : Binding),
+      { start := 1, width := 3, bits := .cell 22 2 },
+      { start := 1, width := 2, bits := .cell 22 3 }].all fun binding =>
+    (read? ({ testPlaced with bindings := [binding] }.section 0 true)).isSome
 
 -- A value that was taken before is taken again for the same question, and not for another.
 #guard
