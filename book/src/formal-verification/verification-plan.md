@@ -243,6 +243,18 @@ of that order, or concurrently, where it makes sense.
     bits, so a pass gives the weights that the gates give the bits. That the challenges are sampled
     in the order that the sets need, that the weights of the bound bits, which an oracle expands
     from a seed, are uniform, and the sum of the chances are left to the composition.
+    The properties of a key that these lemmas and the bridge's take as hypotheses are decided by
+    checks that a program runs (`PQZcash/Hinoki/Soundness/KeyConditions.lean`): every product has a
+    form, the first equation of each query of a point selection is even, and every bit of every slot
+    is a bit that the bit sumcheck counts. `Key.soundnessConditions` is `true` exactly when the
+    three hold, in the form in which the lemmas take them (`Key.soundnessConditions_iff`), and it
+    reads the key once. The key check computes it for the Recovery key, which passes. That is a
+    computation and not a theorem: no key is proved to meet the conditions, and `Relation.parse`
+    returns compiled circuits that do not. One case is proved: a compiled circuit without factored
+    gates that `Relation.parse` returns has two forms in each product
+    (`Pallas.productsHaveForms_of_parse`). The Recovery key has factored gates, where the reader
+    takes the number of a product's forms from the bytes and does not refuse a number below 2, which
+    halo2 never writes.
   - [x] split lookups.
     A lookup into a table of 1024 points is lowered to a point selection, whose queries have a slot
     for the product of every subset of each of three groups of the index's bits. The algebra of the
@@ -294,7 +306,8 @@ of that order, or concurrently, where it makes sense.
     The product tree gives the products of the leaves, and the rounds of the bit sumcheck are joined
     to both ends of the bridge (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`). Two hypotheses stay:
     that the test of primality takes only primes, a published computation that is not reproduced,
-    and that the slots are among the bits that the bit sumcheck counts.
+    and that the slots are among the bits that the bit sumcheck counts, which the key check computes
+    for the Recovery key (`Key.soundnessConditions`).
   - [x] the GKR product tree.
     The product tree of the BitZ reduction is proved sound
     (`PQZcash/Hinoki/Soundness/ProductTree.lean`), for a fixed committed message: if the fifth stage

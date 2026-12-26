@@ -269,6 +269,12 @@ circuit ([`../Relation/Bytes.lean`](../Relation/Bytes.lean)) into a key
   for a key that key generation builds;
 - the values that `Recovery/PinnedKey.lean` gives the theorems: the shape of a proof, and what
   the key declares of its public inputs;
+- that the key meets the conditions that the soundness lemmas take of a key
+  (`Key.soundnessConditions`,
+  [`../Soundness/KeyConditions/Checks.lean`](../Soundness/KeyConditions/Checks.lean)): every
+  product has a form, the first equation of each query of a point selection is even, and every
+  bit of every slot is one that the bit sumcheck counts. The reader of a compiled circuit
+  checks none of the three;
 - that the compiled circuit fits every fixture, in its instance columns, its witness bits and its
   flag for compact proofs of work, and that the key derives the two numbers of words that the
   Rust exporter writes in each fixture's key;

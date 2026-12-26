@@ -78,6 +78,9 @@ import PQZcash.Hinoki.Soundness.Join.RingSwitch
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+import PQZcash.Hinoki.Soundness.KeyConditions
+import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+import PQZcash.Hinoki.Soundness.KeyConditions.Parse
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
@@ -1983,3 +1986,45 @@ assert_axioms PQZcash.Hinoki.Beep.Join.mem_queries_of_secondCheck
 -- The message is a function of the key, the log and the proof's bytes, and it is the message of the
 -- proof that the bytes decode to.
 assert_axioms PQZcash.Hinoki.Beep.Join.messageOfBytes_eq
+
+/-! ## The conditions on a key, as checks (`PQZcash/Hinoki/Soundness/KeyConditions/`) -/
+
+-- Three properties of a key that the lemmas of the third and of the fourth stage take as
+-- hypotheses, each as a function that reads the key once
+-- (`PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`): every product has a form, the first
+-- equation of each query of a point selection is even, and the slots are among the bits that
+-- the bit sumcheck counts. A program runs them on a key.
+assert_computable PQZcash.Hinoki.Relation.productsHaveForms
+assert_computable PQZcash.Hinoki.Relation.evenEquations
+assert_computable PQZcash.Hinoki.BitzLayout.countedBits
+assert_computable PQZcash.Hinoki.Relation.slotsCounted
+assert_computable PQZcash.Hinoki.Key.slotsCounted
+assert_computable PQZcash.Hinoki.Key.soundnessConditions
+
+-- Each check holds exactly when its hypothesis does, in the form in which the lemma of its
+-- stage takes it (`PQZcash/Hinoki/Soundness/KeyConditions.lean`). That a key meets the
+-- conditions is not proved: `Relation.parse` takes compiled circuits that do not.
+assert_axioms PQZcash.Hinoki.Relation.productsHaveForms_iff
+assert_axioms PQZcash.Hinoki.Relation.evenEquations_iff
+assert_axioms PQZcash.Hinoki.BitzLayout.lt_countedBits_iff
+assert_axioms PQZcash.Hinoki.Relation.slotsCounted_iff
+assert_axioms PQZcash.Hinoki.Key.slotsCounted_iff
+assert_axioms PQZcash.Hinoki.Key.soundnessConditions_iff
+assert_axioms PQZcash.Hinoki.Key.of_soundnessConditions
+
+-- What `Relation.parse` gives of the conditions
+-- (`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). A compiled circuit without factored
+-- gates that it returns has two forms in each product, so every product has a form. With
+-- factored gates the reader takes the number of forms from the bytes, and gives nothing.
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_of_forall
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_mono
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_pure
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_bind
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_bind_any
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_forIn
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_many
+assert_axioms PQZcash.Hinoki.Relation.Reader.gives_relation
+assert_axioms PQZcash.Hinoki.Relation.length_forms_of_read
+assert_axioms PQZcash.Hinoki.Relation.read_of_parse
+assert_axioms PQZcash.Hinoki.Relation.length_forms_of_parse
+assert_axioms PQZcash.Hinoki.Pallas.productsHaveForms_of_parse

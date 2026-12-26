@@ -3,6 +3,7 @@ import PQZcash.Hinoki.Capture.Key
 import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
 import PQZcash.Hinoki.Relation.Bytes
+import PQZcash.Hinoki.Soundness.KeyConditions.Checks
 import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
 import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
 import PQZcash.Hinoki.Fixtures.Recovery.RejectedBitSumcheck.Fixture
@@ -39,6 +40,11 @@ It reads the whole file, and it exits with 1 if a check fails. The checks are:
   `Key.proofShape?` derives them to be (`PQZcash/Hinoki/Key.lean`).
 * The key has the values that `Recovery/PinnedKey.lean` gives for the fixtures' theorems: the
   shape of a proof, the number of instance columns, and what is declared of the public inputs.
+* The key meets the conditions that the soundness lemmas take of a key
+  (`Key.soundnessConditions`, in `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`): every
+  product has a form, the first equation of each query of a point selection is even, and
+  every bit of every slot is one that the bit sumcheck counts. `Relation.parse` checks none of
+  the three.
 * The compiled circuit fits every fixture, and the key derives the numbers of words that the
   fixture's key records.
 * The proof of every fixture decodes for the key, as halo2's `from_bytes` decoded it.
@@ -521,6 +527,10 @@ def main (args : List String) : IO UInt32 := do
   failed := (← report (relation.instanceColumns == Fixtures.Recovery.instanceColumns
       && relation.instanceRule == Fixtures.Recovery.instanceRule)
     "the public inputs are declared as PinnedKey.lean has them") || failed
+  failed := (← report key.soundnessConditions
+    "the key meets the conditions of the soundness lemmas: every product has a form, the \
+      first equation of each query is even, and the bit sumcheck counts every bit of every \
+      slot") || failed
   let mut known : Option Bitz.Known := none
   -- What the sixth stage takes from the key, the bytes of the opening stream that it reads, and
   -- what the runs so far asked of the binary circuit, with the answers.

@@ -118,6 +118,7 @@ jobs:
               - 'PQZcash/Hinoki/RingSwitch/**'
               - 'PQZcash/Hinoki/Capture/RingSwitch.lean'
               - 'PQZcash/Hinoki/Step.lean'
+              - 'PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean'
               - 'scripts/regenerate-fingerprint-fixtures.sh'
               - 'scripts/check-layouts-against-halo2.py'
               - '.github/workflows/fixtures.yml'
