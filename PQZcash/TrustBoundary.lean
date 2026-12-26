@@ -11,6 +11,7 @@ import PQZcash.Hash.Blake3
 import PQZcash.Hash.Blake3.Bytes
 import PQZcash.Hinoki.Beep.Basis
 import PQZcash.Hinoki.Beep.Claim
+import PQZcash.Hinoki.Beep.Complete
 import PQZcash.Hinoki.Beep.Mask
 import PQZcash.Hinoki.Beep.Opening
 import PQZcash.Hinoki.BitSumcheck
@@ -3791,3 +3792,40 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq
 -- comparison, and that the hypotheses about the sixth stage name a thousand events of two
 -- queries at most.
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_check
+
+/-! ## The completeness of the opening's claim (`PQZcash/Hinoki/Beep/Complete.lean`) -/
+
+-- An honest prover's messages of the claim's exchange, for a message and any challenges: the
+-- coefficients and the evaluations of each fold, the evaluations that bind the second level's
+-- message, the queried rows of the first commitment, and the final message. They are computed.
+-- They pass the final test (`Folded.opens`) if the packed claim holds of the message and the
+-- claim's binding values are the message's evaluations at the binding points, for a policy
+-- whose folds leave a message, a message and weights of the committed message's length, and an
+-- exchange with the policy's numbers of folds. This is the final test alone: nothing of the
+-- transcript, the proofs of work, the Merkle checks or the stream, and no stage but the
+-- seventh.
+assert_computable PQZcash.Hinoki.Beep.Folded.honest
+assert_axioms PQZcash.Hinoki.Beep.foldl_claim_honestFolds
+assert_axioms PQZcash.Hinoki.Beep.dot_codeRow_eqTable
+assert_axioms PQZcash.Hinoki.Beep.Folded.opens_honest
+assert_axioms PQZcash.Hinoki.Beep.Folded.opensOf_honest
+-- The queried rows of an honest prover are rows of the codeword of its message, in the code
+-- that the soundness analysis is about. They are computed with the verifier's basis, which has
+-- the weights of a basis of the rows' own number of coordinates, as the Rust's commitment
+-- makes.
+assert_axioms PQZcash.Hinoki.Beep.Folded.opensWord_honest
+assert_axioms PQZcash.Hinoki.Beep.NovelBasis.weights_new_of_le
+assert_axioms PQZcash.Hinoki.Beep.codeRow_new_of_le
+
+-- The conditions can be met. The policy of a key has folds that leave a message, and the
+-- weights that the opening extends have the length, so for a key the theorem takes a message
+-- of which the packed claim holds and an exchange with the policy's numbers of folds. Any two
+-- field elements are the binding values of a header. The messages of the small case of
+-- `PQZcash/Hinoki/Beep/Claim.lean` are an honest prover's, so its final test passes for every
+-- message of the case.
+assert_axioms PQZcash.Hinoki.Beep.Policy.lanesLog_add_le_of_ofFrame?
+assert_axioms PQZcash.Hinoki.Key.lanesLog_add_le_of_policy?
+assert_axioms PQZcash.Hinoki.Key.opensOf_honest
+assert_axioms PQZcash.Hinoki.Beep.bindingClaims_bindingBytes
+assert_axioms PQZcash.Hinoki.Beep.caseHonest_folded
+assert_axioms PQZcash.Hinoki.Beep.Case.opens_caseHonest

@@ -53,9 +53,15 @@ the product of the field:
 * the batch between the levels is the claim about the same message with the weights after it
   (`joinClaim_eq_dot`).
 
-These are the steps of the completeness of the opening, and they are not put together: no
-theorem says that an honest prover is accepted. Of soundness, that a prover who passes the
-final test held a message with the claimed sum is the analysis of BEEP (Bloemen–Garreta,
+These are the steps of the completeness of the opening. `PQZcash/Hinoki/Beep/Complete.lean` puts
+them together: for a policy whose folds leave a message, as the policy of every key is, the
+messages of an honest prover that holds a message of which the packed claim holds pass the final
+test, whatever the verifier samples (`Folded.opens_honest`). That is the final test alone. No
+theorem says that the verifier accepts an honest prover's proof: nothing is proved of an honest
+prover's transcript, proofs of work, Merkle paths or stream.
+
+Of soundness, that a prover who passes the final test held a message with the claimed sum is the
+analysis of BEEP (Bloemen–Garreta,
 [BEEP: IOPPs from List Decoding with Better Elimination of
 Pretenders](https://eprint.iacr.org/2026/2930)), which
 `PQZcash/Hinoki/Soundness/Beep/Analysis.lean` proves of this exchange. No chance is bounded here.

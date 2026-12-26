@@ -183,17 +183,21 @@ of that order, or concurrently, where it makes sense.
   values. The weights that the stage extends to the compact mask are proved to open the data
   words that the mask hides, for every message and every mixer. A batch, a fold and the batch
   between the levels are each proved to keep the claim the sum of the prover's message with the
-  verifier's weights, if the prover's messages are an honest prover's. These are not put
-  together, so no theorem says that an honest prover is accepted. That a prover who is accepted
-  holds a message with the claimed sum or was lucky with a challenge, is the analysis of BEEP, which
-  is proved round by round in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`),
-  and the chance of each round is bounded in the composition below, but for the positions of a
-  level's queries. An accepted verifier is proved to have got to the opening, and to have opened
-  there the claim that its ring switch computed: a claim of the proof's own root, with a weight for
-  each data word of the key's policy (`Key.of_verify`). What the six stages before the opening
-  checked of the proof is put together with this in the composition below: stage by stage in the
-  joins, and in one theorem for the verifier (`Composition.verify_soundness_prob_le`), from
-  hypotheses that it names.
+  verifier's weights, if the prover's messages are an honest prover's. They are put together for the
+  claim (`Beep.Folded.opens_honest`, `PQZcash/Hinoki/Beep/Complete.lean`): for the policy of every
+  key and for any challenges, the messages of an honest prover that holds a message of which the
+  packed claim holds pass the final test of the opening. That is the test of the final message
+  alone. No theorem says that the verifier accepts an honest prover's proof: nothing is proved of an
+  honest prover's transcript, proofs of work, Merkle checks or stream, or of the six stages before
+  the opening, and the prover is a non-goal. That a prover who is accepted holds a message with the
+  claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round
+  in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`), and the chance of each
+  round is bounded in the composition below, but for the positions of a level's queries. An accepted
+  verifier is proved to have got to the opening, and to have opened there the claim that its ring
+  switch computed: a claim of the proof's own root, with a weight for each data word of the key's
+  policy (`Key.of_verify`). What the six stages before the opening checked of the proof is put
+  together with this in the composition below: stage by stage in the joins, and in one theorem for
+  the verifier (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
