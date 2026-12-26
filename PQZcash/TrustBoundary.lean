@@ -33,6 +33,9 @@ import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
 import PQZcash.Hinoki.Soundness.BitSumcheck
+import PQZcash.Hinoki.Soundness.Lookup
+import PQZcash.Hinoki.Soundness.Lookup.Equations
+import PQZcash.Hinoki.Soundness.Lookup.Projection
 import PQZcash.Hinoki.Soundness.Pallas
 import PQZcash.Hinoki.Soundness.Pallas.Batch
 import PQZcash.Hinoki.Soundness.Pallas.Reduce
@@ -888,3 +891,54 @@ assert_axioms PQZcash.Hinoki.Pallas.equations_of_batch
 -- not proved.
 assert_axioms PQZcash.Hinoki.Pallas.of_reduce
 assert_axioms PQZcash.Hinoki.Pallas.reduce_of_pallasReduction
+
+/-! ## The soundness of the split lookup (`Hinoki/Soundness/Lookup.lean`) -/
+
+-- The algebra of the lowering of a lookup into a table of points. A query has a slot for the
+-- product of every subset of each group of its index's bits. If the subsets are linked by bits,
+-- which the equations of the bit products say, what the query adds to the equation of a
+-- coordinate is the table's coordinate at the index, times the value of the low group's empty
+-- subset. So the two equations of a query hold only for the table's point at the index, or, for
+-- the tagged table, for a disabled query with the index and both coordinates zero. That a
+-- compiled circuit links its subsets this way is a hypothesis (`Lowered`).
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.group_of_bitProduct
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.products_of_links
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.indicators_of_products
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.cast_number
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.subsetIndicator_of_bits
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.indicators_of_links
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.selected_of_lowered
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.plain_of_equations
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.tagged_of_equations
+
+-- What the stage's projection of a selection computes (`Hinoki/Soundness/Lookup/Projection.lean`).
+-- For any values of the slots, `Pallas.projectSelection` adds to the weighted sum of the slots
+-- its three weights times the values, at the point of the gate sumcheck, of the selection's
+-- three tables. The sum over the cube of the product of the three tables is the sum, over the
+-- equations, of the batch's weight times what the selection adds to the equation, if the first
+-- equation of each query is even (`EvenEquations`, a hypothesis that `Relation.parse` does not
+-- check). The other hypotheses are what `Relation.parse` checks and what the rounds of the gate
+-- sumcheck give.
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.projectSelection_eq
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.projectSelection_same
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.getD_eqTable_append_append
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_eqTable
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.equations_pair
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_monomialCoefficients
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.slotSum_projectSelection
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_tables
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_tables_of_batch
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_added
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_tables_eq_sum_added
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.rounds_of_mem
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.inRange_of_parse
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.of_inRange
+
+-- The two equations of a query in the relation (`Hinoki/Soundness/Lookup/Equations.lean`).
+-- Where each query has its own pair of equations, an even one and the next, what the selection
+-- adds to the pair is what that query selects, so the two equations hold only for the table's
+-- point at the index. That the queries have such pairs is two hypotheses (`EvenEquations`,
+-- `OwnEquations`) that `Relation.parse` does not check.
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.added_of_own
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.plain_of_added
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.tagged_of_added

@@ -216,7 +216,26 @@ of that order, or concurrently, where it makes sense.
     The third stage as a whole is not: its rounds are not joined, and the projection onto the slots,
     the batched check of the products and a definition of when the equations hold are missing. The
     binary instance is not proved.
-  - [ ] split lookups;
+  - [ ] split lookups.
+    A lookup into a table of 1024 points is lowered to a point selection, whose queries have a slot
+    for the product of every subset of each of three groups of the index's bits. The algebra of the
+    lowering is proved (`PQZcash/Hinoki/Soundness/Lookup.lean`): if the bits are bits and the
+    subsets are linked by them, which the equations of the bit products say, what a query adds to
+    the equation of a coordinate is the table's coordinate at the index. So the two equations of a
+    query hold only for the table's point at the index, or, for the tagged table, for a disabled
+    query with the index and both coordinates zero
+    (`PQZcash/Hinoki/Soundness/Lookup/Equations.lean`).
+    What the third stage's projection of a selection computes is proved of the verifier's own
+    function (`PQZcash/Hinoki/Soundness/Lookup/Projection.lean`): for any values of the slots, it
+    adds to the weighted sum of the slots its three weights times the values, at the point of the
+    gate sumcheck, of three tables of the selection, and the sum over the cube of the product of the
+    three tables is the selection's share of the batched equations. Both are identities, with no set
+    of challenges of their own: the mix of the two coordinates of a point is the first coordinate of
+    the batching point, which the batch of the equations counts.
+    Three properties of a compiled circuit are hypotheses, which halo2's compiler meets and
+    `Relation.parse` does not check: that the subsets of a query are linked by its bits, that the
+    first equation of each query is even, and that each query has its own two equations.
+    The lemma of the third stage, which is to use these statements, is not proved.
   - [ ] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints);
   - [ ] the GKR product tree;
