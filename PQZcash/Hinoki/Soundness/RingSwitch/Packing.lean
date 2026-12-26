@@ -65,9 +65,9 @@ Each of the 129 sets has one element at most (`card_scalarSet_le`, `card_weightS
 sumcheck ended with holds of the bits and the masks of the message, *or* a batch weight or the
 last scalar is in its set (`TraceHit`).
 
-It is proved for a basis that is dual to `1, X, …, X ^ 127` under the trace (`IsDual`), and that
-the basis which the verifier computes (`dualBasis`) is dual is not proved: a test of it is
-evaluated when `PQZcash/Hinoki/RingSwitch/Trace.lean` is built. It is proved for a point of
+It is proved for a basis that is dual to `1, X, …, X ^ 127` under the trace (`IsDual`). That the
+basis which the verifier computes (`dualBasis`) is dual is proved in
+`PQZcash/Hinoki/Soundness/RingSwitch/Dual.lean`. It is proved for a point of
 seven coordinates at least and a witness of no more words than the other coordinates address,
 which hold for the stage of a key. That the weights are sampled independently of each other,
 and the chance that a challenge is in its set, belong to the composition of the stages.

@@ -106,6 +106,10 @@ import PQZcash.Hinoki.Soundness.ProductTree.Weights
 import PQZcash.Hinoki.Soundness.RingSwitch
 import PQZcash.Hinoki.Soundness.RingSwitch.Batch
 import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
+import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Powers
+import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
 import PQZcash.Hinoki.Soundness.RingSwitch.Packing
 import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
 import PQZcash.Hinoki.Soundness.RingSwitch.Table
@@ -1482,10 +1486,10 @@ assert_axioms PQZcash.Hinoki.RingSwitch.Packing.valueAt_eqTable
 assert_axioms PQZcash.Hinoki.RingSwitch.Packing.claimHolds_ofArithmetic_iff
 
 -- The trace packing, for a fixed committed message and a basis that is dual under the trace
--- (`IsDual`, a hypothesis: that the verifier's basis is dual is not proved). If the packed claim
--- holds of the message, then what the opening's sumcheck ended with holds of its bits and
--- masks, or one of the 128 batch weights or the last scalar is in its set. Each set has one
--- element at most. The packed claim holds exactly if its gap is zero.
+-- (`IsDual`, a hypothesis, which `RingSwitch.Dual.isDual_dualBasis` proves of the verifier's
+-- basis). If the packed claim holds of the message, then what the opening's sumcheck ended with
+-- holds of its bits and masks, or one of the 128 batch weights or the last scalar is in its set.
+-- Each set has one element at most. The packed claim holds exactly if its gap is zero.
 assert_axioms PQZcash.Hinoki.RingSwitch.Packing.terminal_of_packed
 assert_axioms PQZcash.Hinoki.RingSwitch.Packing.card_weightSet_le
 assert_axioms PQZcash.Hinoki.RingSwitch.Packing.card_scalarSet_le
@@ -2028,3 +2032,48 @@ assert_axioms PQZcash.Hinoki.Relation.length_forms_of_read
 assert_axioms PQZcash.Hinoki.Relation.read_of_parse
 assert_axioms PQZcash.Hinoki.Relation.length_forms_of_parse
 assert_axioms PQZcash.Hinoki.Pallas.productsHaveForms_of_parse
+
+/-! ## The verifier's dual basis is dual (`PQZcash/Hinoki/Soundness/RingSwitch/Dual/`) -/
+
+-- The basis that the verifier computes for the trace packing is dual to `1, X, …, X ^ 127`
+-- under the trace, with no hypothesis. So the lemmas of the sixth stage that take `IsDual` of the
+-- verifier's basis hold of it. The kernel computes, and no compiled code: the products by `X`, the
+-- bits of the traces of the powers of `X`, and the 128 steps of the elimination on the matrix of
+-- the traces.
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.isDual_dualBasis
+
+-- The elimination: at every step a row of what was the matrix is the sum of the rows of the
+-- matrix that the same row of the other half chooses, and what was the matrix ends as the
+-- identity. The kernel runs the steps on a list of rows, with `matrixStep`, which is proved to
+-- be the matrix's half of the verifier's step.
+assert_computable PQZcash.Hinoki.RingSwitch.Dual.matrixStep
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.Combines.step
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.Combines.foldl
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.combines_start
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.matrix_step
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.matrix_foldl
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.matrix_spec
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.matrix_end
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.pivot_eq
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.swapRows_eq
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.clear_eq
+
+-- The matrix of the traces and the sums of its rows: the verifier's matrix is fixed by the
+-- traces of the powers of `X`, the sum of the rows that an integer chooses is additive, and its
+-- bits are the traces of the products with the element of the integer.
+assert_computable PQZcash.Hinoki.RingSwitch.Dual.combine
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.gram_eq
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.combine_xor
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.combine_two_pow
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul_element
+
+-- The traces of the powers of `X` below 255, as the bits of one integer: the basis elements
+-- are the powers of `X`, `X ^ 128` reduces to four lower powers, and the trace is additive.
+assert_computable PQZcash.Hinoki.RingSwitch.Dual.tracePowers
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.shift_spec
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.reduce_spec
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.tracePowers_spec
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.element_two_pow
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.pow_128
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_pow
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul

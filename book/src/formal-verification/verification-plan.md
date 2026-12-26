@@ -159,10 +159,10 @@ of that order, or concurrently, where it makes sense.
   sumcheck are put together in the soundness lemma of the sumcheck, below: the claim of the binary
   circuit holds of a committed message only if the gates do, or a challenge is in a small set, and a
   pass gives the weights that the gates give the bits. That the packed claim holds only if the
-  batched one does is proved in the soundness lemma of the ring switch, below, for a dual basis that
-  is dual, and no chance is bounded. The dual basis of the trace is checked when its file is built,
-  and not proved to be one. A key without a binary circuit, and a circuit that is not placed apart
-  from the arithmetic witness, are tested on small cases only.
+  batched one does is proved in the soundness lemma of the ring switch, below, and no chance is
+  bounded. The dual basis of the trace is checked when its file is built, and it is proved to be one
+  in the soundness lemma of the ring switch, below. A key without a binary circuit, and a circuit
+  that is not placed apart from the arithmetic witness, are tested on small cases only.
   `Key.beepOpening` is the seventh and last stage, the BEEP opening. It takes the packed claim and
   the bytes of the opening stream that the ring switch leaves, so `Key.beepOfBytes` is the verifier
   through it, which is the whole verifier, and `Key.verify` is its decision: one function of a key,
@@ -330,7 +330,7 @@ of that order, or concurrently, where it makes sense.
     as the verifier chains them (`Bitz.Join.sized_of_runs`). That the challenges are sampled in the
     order that the sets need, and the chance that one of them is in its set, are for the
     composition.
-  - [ ] ring switching and trace packing.
+  - [x] ring switching and trace packing.
     The ring switch and the trace packing are proved sound on what the sixth stage read
     (`PQZcash/Hinoki/Soundness/RingSwitch.lean`), for a fixed committed message: if the packed claim
     holds of the message, then the claim of the BitZ reduction holds of the bits and the masks of
@@ -340,9 +340,14 @@ of that order, or concurrently, where it makes sense.
     most for each round of the opening's sumcheck, one of one at most for each of the 128 batch
     weights of the trace packing, and one of one at most for its last scalar. The chances are not
     added up, and no statement is a probability.
-    The trace packing is proved for a basis that is dual to `1, X, …, X ^ 127` under the trace
-    (`IsDual`). That the basis which the verifier computes is dual is tested when the file is built,
-    and is not proved: it is a named hypothesis of the lemma.
+    The trace packing is proved for a basis that is dual to `1, X, …, X ^ 127` under the trace, and
+    the basis that the verifier computes is proved dual (`RingSwitch.Dual.isDual_dualBasis`, in
+    `PQZcash/Hinoki/Soundness/RingSwitch/Dual.lean`). The verifier inverts the matrix of the traces
+    of `X ^ i * X ^ j` by an elimination beside the identity. The matrix is fixed by the traces of
+    255 powers of `X`; the elimination keeps each row of what was the matrix equal to the sum of the
+    rows that the same row of the other half chooses; and the kernel computes that the matrix ends
+    as the identity, with no compiled code. So the hypothesis of the sixth stage's lemmas, that the
+    basis is dual, is proved.
   - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
 
     **A first version is written** (`PQZcash/Hinoki/Soundness/Beep.lean`), with the round errors of
@@ -406,8 +411,8 @@ of that order, or concurrently, where it makes sense.
   or a challenge of the stage is in its set (`RingSwitch.Join.bitz_of_packed`). The bits are read as
   Booleans for the product tree, and what its lemma takes of them follows (`gridSum_of_bitzHolds`).
   Every challenge of the stage is named with the exchange that sampled it and the state that it was
-  sampled from (`Ran`), so that the composition can find its query. That the dual basis is dual is
-  still a hypothesis.
+  sampled from (`Ran`), so that the composition can find its query. Its one hypothesis, that the
+  dual basis is dual, is proved (`RingSwitch.Dual.isDual_dualBasis`).
   The lemma of the opening is joined to an accepted run of the stage
   (`PQZcash/Hinoki/Soundness/Join/Opening.lean`). If the opening accepts on a packed claim, the
   claim holds of the message that the claim's root commits to, or the binding points or a challenge

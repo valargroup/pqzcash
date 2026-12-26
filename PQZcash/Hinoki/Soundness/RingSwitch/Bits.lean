@@ -18,8 +18,9 @@ the trace packing (`PQZcash/Hinoki/Soundness/RingSwitch/Packing.lean`) takes abo
 
 ## What is proved, and what is not
 
-That the basis which the verifier computes (`dualBasis`) is dual is not proved. A test of it is
-evaluated when `PQZcash/Hinoki/RingSwitch/Trace.lean` is built, and the soundness of the trace
+That the basis which the verifier computes (`dualBasis`) is dual is proved in
+`PQZcash/Hinoki/Soundness/RingSwitch/Dual.lean` (`RingSwitch.Dual.isDual_dualBasis`). A test of it
+is evaluated when `PQZcash/Hinoki/RingSwitch/Trace.lean` is built, and the soundness of the trace
 packing takes `IsDual` of the basis as a hypothesis.
 -/
 
@@ -117,8 +118,8 @@ theorem trace_bit_mul {b : F128} (hb : b = 0 ∨ b = 1) (y : F128) :
 
 /-- **A basis is dual to `1, X, …, X ^ 127` under the trace**: it has 128 elements, and the trace
 of `X ^ i` times its element `j` is 1 if `i = j` and 0 if not. The trace packing is sound for
-such a basis. For the basis that the verifier computes (`dualBasis`), the test that this holds is
-evaluated when `PQZcash/Hinoki/RingSwitch/Trace.lean` is built, and it is not proved. -/
+such a basis. For the basis that the verifier computes (`dualBasis`),
+`RingSwitch.Dual.isDual_dualBasis` proves it. -/
 structure IsDual (dual : Array F128) : Prop where
   /-- The basis has 128 elements. -/
   size : dual.size = 128

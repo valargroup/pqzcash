@@ -51,9 +51,8 @@ packing is in its set (`SwitchHit`). What the stage takes from a key fits
 `PQZcash/Hinoki/Soundness/Join/RingSwitch.lean` (`RingSwitch.Join.claims_of_ran`). The claim of the
 binary circuit is said to hold as `Gates.gates_of_binaryClaim` takes it.
 
-That the dual basis which the verifier computes is dual is not proved. `claim_of_packed` takes
-`IsDual` of the dual basis as a hypothesis: a test of it for the basis that the verifier computes is
-evaluated when `PQZcash/Hinoki/RingSwitch/Trace.lean` is built.
+`claim_of_packed` takes `IsDual` of the dual basis as a hypothesis. That the dual basis which
+the verifier computes is dual is proved in `PQZcash/Hinoki/Soundness/RingSwitch/Dual.lean`.
 
 `claim_of_packed` is about rounds of which what the sumcheck ended with is `terminalOf`. That
 these went through the transcript is not said here. That each challenge is sampled after what
