@@ -56,6 +56,12 @@ import PQZcash.Hinoki.Soundness.BinaryGates.Gates
 import PQZcash.Hinoki.Soundness.BinaryGates.Pass
 import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
 import PQZcash.Hinoki.Soundness.BitSumcheck
+import PQZcash.Hinoki.Soundness.Bound
+import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+import PQZcash.Hinoki.Soundness.Bound.Opening
+import PQZcash.Hinoki.Soundness.Bound.Quotient
+import PQZcash.Hinoki.Soundness.Bound.Recovery
+import PQZcash.Hinoki.Soundness.Bound.Verifier
 import PQZcash.Hinoki.Soundness.Bridge
 import PQZcash.Hinoki.Soundness.Bridge.Columns
 import PQZcash.Hinoki.Soundness.Bridge.Equation
@@ -3665,3 +3671,123 @@ assert_axioms PQZcash.Hinoki.Composition.length_extra_bitzStageTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_sixthTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_openingTiesOf
 assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_prob_le
+
+/-! ## A concrete bound -/
+
+-- The sum of the terms as a quotient of natural numbers
+-- (`PQZcash/Hinoki/Soundness/Bound/Quotient.lean`): the errors of the terms of a list of
+-- classes, added one fraction at a time with none reduced, so that comparing the sum with
+-- `a / 2 ^ k` is an inequality of natural numbers. It also has the bound of a Pallas
+-- challenge's term and of a pair event for a bound on the queries. Nothing there is about a
+-- key.
+assert_axioms PQZcash.Hinoki.Composition.Class.mem_terms
+assert_computable PQZcash.Hinoki.Composition.Term.denominator
+assert_axioms PQZcash.Hinoki.Composition.Term.denominator_ne_zero
+assert_axioms PQZcash.Hinoki.Composition.Term.error_le
+assert_axioms PQZcash.Hinoki.Composition.Term.error_eq
+assert_axioms PQZcash.Hinoki.Composition.Term.error_pallas_le
+assert_computable PQZcash.Hinoki.Composition.Class.quotient
+assert_axioms PQZcash.Hinoki.Composition.Class.quotient_ne_zero
+assert_axioms PQZcash.Hinoki.Composition.Class.sum_error_eq_quotient
+assert_computable PQZcash.Hinoki.Composition.Class.sumError +choice
+assert_axioms PQZcash.Hinoki.Composition.Class.sumError_append
+assert_axioms PQZcash.Hinoki.Composition.Class.sumError_eq_quotient
+assert_axioms PQZcash.Hinoki.Composition.Class.quotient_pos
+assert_axioms PQZcash.Hinoki.Composition.Class.sumError_le
+assert_axioms PQZcash.Hinoki.Composition.Class.sumError_lt
+assert_axioms PQZcash.Hinoki.Composition.Class.lt_sumError
+assert_axioms PQZcash.Hinoki.Composition.Class.sumError_eq
+assert_axioms PQZcash.Hinoki.Composition.div_two_pow_add_le
+assert_axioms PQZcash.Hinoki.Composition.le_div_two_pow_add
+assert_computable PQZcash.Hinoki.Composition.Counts.binaryClasses
+assert_axioms PQZcash.Hinoki.Composition.Counts.sum_error_terms
+assert_axioms PQZcash.Hinoki.Composition.pairError_le
+
+-- The counts of the Recovery key, and the sum of the errors of their terms
+-- (`PQZcash/Hinoki/Soundness/Bound/Recovery.lean`): 51 classes of 474 challenges and blocks,
+-- whose errors sum to between `261 / 2 ^ 128` and `262 / 2 ^ 128`, so to `1 / 2 ^ 119` at most
+-- and to more than `1 / 2 ^ 120`, with the sum of each stage and the largest term. The kernel
+-- checks the numbers. The counts are explicit numbers, and the test key has none.
+-- `Recovery.hasCounts` (`PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean`, which has no proof)
+-- is a program that compares a key with the same numbers, as plain values, and a key that
+-- passes has the counts. That a key passes is a run of the program, and not a theorem: the
+-- key check (`PQZcash/Hinoki/Fixtures/KeyCheck.lean`) runs it on the Recovery key.
+assert_axioms PQZcash.Hinoki.Composition.Counts.ofKey?_eq_some
+assert_computable PQZcash.Hinoki.Composition.Recovery.policy
+assert_axioms PQZcash.Hinoki.Composition.Recovery.ofFrame?_eq
+assert_computable PQZcash.Hinoki.Composition.Recovery.counts
+assert_axioms PQZcash.Hinoki.Composition.Recovery.ofKey?_eq
+assert_computable PQZcash.Hinoki.Composition.Recovery.hasCounts
+assert_axioms PQZcash.Hinoki.Composition.Recovery.ofKey?_eq_of_hasCounts
+assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq_of_arity
+assert_axioms PQZcash.Hinoki.Composition.Recovery.numbers
+assert_axioms PQZcash.Hinoki.Composition.Recovery.length_classes
+assert_axioms PQZcash.Hinoki.Composition.Recovery.stages
+assert_axioms PQZcash.Hinoki.Composition.Recovery.proper_classes
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_error_between
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_error_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.lt_sum_error
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_pallas
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_bitSumcheck
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_bitz
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_binary
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_ringSwitch
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_opening
+assert_axioms PQZcash.Hinoki.Composition.Recovery.error_le_of_mem
+assert_axioms PQZcash.Hinoki.Composition.Recovery.largest_mem
+
+-- The opening at the Recovery key's policy
+-- (`PQZcash/Hinoki/Soundness/Bound/Opening.lean`): which rounds have the list bounds of the
+-- Johnson analysis in their sets, 4,780 and 430, and the term of each round. For every policy
+-- the work of a batch and of a fold's challenge covers its set, so the term is `1 / 2 ^ 128` at
+-- most. At the Recovery key the largest term of a round is `62237 / 2 ^ 144`, and with no proof
+-- of work the errors of the rounds would sum to between `1 / 2 ^ 109` and `1 / 2 ^ 108`. That the
+-- sets of the rounds are no larger is `Beep.RoundByRound`, which is proved for every policy of a
+-- key (`Beep.Analysis.roundByRound_of_policy?`).
+assert_computable PQZcash.Hinoki.Composition.roundTerm
+assert_axioms PQZcash.Hinoki.Composition.tier_security_eq
+assert_axioms PQZcash.Hinoki.Composition.error_le_of_le_two_pow
+assert_axioms PQZcash.Hinoki.Composition.error_challenge_le
+assert_axioms PQZcash.Hinoki.Composition.error_batch_le
+assert_axioms PQZcash.Hinoki.Composition.error_foldBatch_le
+assert_axioms PQZcash.Hinoki.Composition.error_join_le
+assert_computable PQZcash.Hinoki.Composition.openingUnworked
+assert_axioms PQZcash.Hinoki.Composition.totalError_eq
+assert_axioms PQZcash.Hinoki.Composition.Recovery.thresholds
+assert_axioms PQZcash.Hinoki.Composition.Recovery.listDecodable_first
+assert_axioms PQZcash.Hinoki.Composition.Recovery.listDecodable_second
+assert_axioms PQZcash.Hinoki.Composition.Recovery.rounds_eq
+assert_axioms PQZcash.Hinoki.Composition.Recovery.round_errors
+assert_axioms PQZcash.Hinoki.Composition.Recovery.error_batches
+assert_axioms PQZcash.Hinoki.Composition.Recovery.error_challenges
+assert_axioms PQZcash.Hinoki.Composition.Recovery.round_error_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.totalError_between
+
+-- The bound (`PQZcash/Hinoki/Soundness/Bound.lean`): the composition's formula at the Recovery
+-- key's counts. The formula charges each unit of the budget with the sum of the terms, so
+-- `1 / 2 ^ 119` is the error for one unit: for every budget up to `2 ^ 119` the formula is at
+-- most `budget / 2 ^ 119`, with any number of pair events up to `2 ^ 10`. With a budget of at
+-- most `2 ^ q`, for `q` up to 119, it is at most `1 / 2 ^ (119 - q)`: `1 / 2 ^ 55` with a
+-- budget of `2 ^ 64`, and `1 / 2 ^ 39` with `2 ^ 80`. The budget is not the number of queries:
+-- the verifier's counts a query to the transcript oracle three times. With a budget of at most
+-- three times `2 ^ q`, for `q` up to 118, the formula is at most `1 / 2 ^ (118 - q)`. The same
+-- holds of every key whose counts are these. These are values of the formula.
+assert_axioms PQZcash.Hinoki.Composition.bound_one_div_two_pow
+assert_axioms PQZcash.Hinoki.Composition.Recovery.query_error_bound_of_pairs
+assert_axioms PQZcash.Hinoki.Composition.Recovery.level_error_bound_of_pairs
+assert_axioms PQZcash.Hinoki.Composition.Recovery.queries_error_bound_of_pairs
+assert_axioms PQZcash.Hinoki.Composition.Recovery.lt_epsilon
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_error_between_largest
+assert_computable PQZcash.Hinoki.Composition.Recovery.classesWithWork
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_error_withWork_lt
+assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq
+
+-- The verifier's error at the Recovery key's numbers
+-- (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): the verifier's theorem with the ties of
+-- the five stages, and the level of the formula. For a key that passes the comparison with the
+-- numbers and a budget of at most `2 ^ bits` queries, for `bits` up to 119, the verifier
+-- accepts a statement that holds of no message with probability at most
+-- `1 / 2 ^ (119 - bits)`. Its hypotheses are those of `verify_soundness_tied_prob_le`, the
+-- comparison, and that the hypotheses about the sixth stage name a thousand events of two
+-- queries at most.
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_check

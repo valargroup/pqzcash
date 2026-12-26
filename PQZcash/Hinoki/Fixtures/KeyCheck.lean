@@ -3,6 +3,7 @@ import PQZcash.Hinoki.Capture.Key
 import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
 import PQZcash.Hinoki.Relation.Bytes
+import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
 import PQZcash.Hinoki.Soundness.KeyConditions.Checks
 import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
 import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
@@ -45,6 +46,12 @@ It reads the whole file, and it exits with 1 if a check fails. The checks are:
   product has a form, the first equation of each query of a point selection is even, and
   every bit of every slot is one that the bit sumcheck counts. `Relation.parse` checks none of
   the three.
+* The key has the numbers that the bound on the verifier's soundness error is evaluated at
+  (`Composition.Recovery.hasCounts`, in `PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean`): its
+  equations, the rounds and the degree of its gate sumcheck, the products that are left and the
+  sum of the gate degrees, its grid, the gates and the products of its binary circuit, which is
+  placed apart, and the policy of its opening. A key with these numbers has the counts of the
+  bound (`PQZcash/Hinoki/Soundness/Bound/Recovery.lean`).
 * The compiled circuit fits every fixture, and the key derives the numbers of words that the
   fixture's key records.
 * The proof of every fixture decodes for the key, as halo2's `from_bytes` decoded it.
@@ -531,6 +538,14 @@ def main (args : List String) : IO UInt32 := do
     "the key meets the conditions of the soundness lemmas: every product has a form, the \
       first equation of each query is even, and the bit sumcheck counts every bit of every \
       slot") || failed
+  failed := (← report (Composition.Recovery.hasCounts key)
+    s!"the key has the numbers that the soundness bound is evaluated at: \
+      {Composition.Recovery.equations} equations, a gate sumcheck of \
+      {Composition.Recovery.gateRounds} rounds and degree {Composition.Recovery.gateDegree} \
+      that leaves {Composition.Recovery.products} products, gate degrees that sum to \
+      {Composition.Recovery.gateFactors}, a binary circuit of \
+      {Composition.Recovery.binaryGates} gates of which {Composition.Recovery.binaryProducts} \
+      have a product, placed apart, the grid, and the policy of the opening") || failed
   let mut known : Option Bitz.Known := none
   -- What the sixth stage takes from the key, the bytes of the opening stream that it reads, and
   -- what the runs so far asked of the binary circuit, with the answers.

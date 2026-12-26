@@ -532,9 +532,35 @@ of that order, or concurrently, where it makes sense.
   (`Beep.Johnson.laneValue_mem_laneCode`, `Beep.Johnson.codeword_injOn`). The encoder is a
   definition after the Rust's `evaluate_rows`, which no recorded run compares with the Rust's. The
   numbers of queries are not treated.
-- [ ] A concrete bound, as Ironwood's budgets are: $\varepsilon$ evaluated at the recovery
-  `PROFILE`'s parameters (the BEEP rate and query count, the Johnson list bounds, the grinding
-  bits, and the field sizes) and proved to meet a stated security level.
+- [x] A concrete bound, as Ironwood's budgets are: $\varepsilon$ evaluated at the recovery
+  `PROFILE`'s parameters (the BEEP rate and query count, the Johnson list bounds, the grinding bits,
+  and the field sizes) and proved to meet a stated security level.
+  The formula is evaluated (`PQZcash/Hinoki/Soundness/Bound.lean`). The composition's formula is
+  `budget * (sum of the terms) + pairs * C(budget, 2) / 2^256`, and the budget counts a query to the
+  transcript three times. At the numbers of the Recovery key (`Recovery.counts`) there are 474
+  terms, in 51 classes, and the kernel checks that they sum to between `261 / 2^128` and
+  `262 / 2^128`. So the error for one unit of the budget is `1 / 2^119` at most, and more than
+  `1 / 2^120` (`Recovery.sum_error_le`, `Recovery.lt_sum_error`). With at most `2^q` queries the
+  formula is at most `1 / 2^(118 - q)`, the pair events included: `1 / 2^54` with `2^64` queries
+  (`Recovery.queries_error_bound_of_pairs`).
+  The numbers are the key's. `PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean` has them as plain
+  values, the key check compares them with the Recovery key (`Recovery.hasCounts`), and a key that
+  passes has the counts of the bound (`Recovery.ofKey?_eq_of_hasCounts`). That is a run of a program
+  on a key that is not committed, and not a theorem.
+  In units of `1 / 2^128`, the fifth stage has 154 of the sum, the fourth 69, the binary circuit
+  13.1, the ring switch 11.5 and the opening 13.8, and the third stage nothing that counts. The
+  largest term is `1 / 2^127`, of a round of the fp64 bit sumcheck, and the sum is 131 times that at
+  most: summing the terms costs 7 bits. The list bounds of the two levels, 4,780 and 430, are in the
+  sets of the opening's batches and folds, and in the bits of work in front of them, which cover the
+  sets: each such round has `1 / 2^128` at most (`Recovery.error_batches`,
+  `Recovery.error_challenges`). Without its proofs of work the opening's rounds would sum to between
+  `1 / 2^109` and `1 / 2^108` (`Recovery.totalError_between`).
+  For the verifier the level is a probability (`Recovery.verify_soundness_prob_le_of_check`,
+  `PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): for a key that passes the comparison and a budget
+  of at most `2^bits`, the verifier accepts a statement that holds of no message with probability at
+  most `1 / 2^(119 - bits)`, under the hypotheses that the composition's theorem names, above. The
+  terms of the third and of the fourth stage count no proof of work: with the 10 bits in front of
+  each round of the fp64 bit sumcheck a unit's level would be 120.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

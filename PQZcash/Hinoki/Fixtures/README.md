@@ -275,6 +275,13 @@ circuit ([`../Relation/Bytes.lean`](../Relation/Bytes.lean)) into a key
   product has a form, the first equation of each query of a point selection is even, and every
   bit of every slot is one that the bit sumcheck counts. The reader of a compiled circuit
   checks none of the three;
+- that the key has the numbers that the bound on the verifier's soundness error is evaluated at
+  (`Composition.Recovery.hasCounts`,
+  [`../Soundness/Bound/KeyNumbers.lean`](../Soundness/Bound/KeyNumbers.lean)): its equations,
+  the rounds and the degree of its gate sumcheck, the products that are left and the sum of the
+  gate degrees, its grid, the gates and the products of its binary circuit, which is placed
+  apart, and the policy of its opening. A key with these numbers has the counts of the bound
+  ([`../Soundness/Bound/Recovery.lean`](../Soundness/Bound/Recovery.lean));
 - that the compiled circuit fits every fixture, in its instance columns, its witness bits and its
   flag for compact proofs of work, and that the key derives the two numbers of words that the
   Rust exporter writes in each fixture's key;
