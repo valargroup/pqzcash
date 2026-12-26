@@ -72,12 +72,13 @@ congruence multiply to 1 exactly if its integer equation holds with the quotient
 hides (`prod_congruence_eq_one_iff`), and the lane of a fold multiplies to the image of the
 masked fold exactly if the witness's fold is what the mask hides (`fold_mul_prod_eq_iff`).
 
-That the claim means what the reduction is for is not proved. The rounds and the layers are not
-put together into the product tree, so nothing says that the products of the leaves are what the
-claim takes them to be. Nothing is stated of the terms of the congruences: that the bridge's
-equation and the terminal's are the ones that the stages before left. And no chance is bounded:
-not that of a challenge that hides an error, nor that of a sacrificed triple that hides one, nor
-that of three primes that divide a residual.
+That the claim means what the reduction is for is proved in other files. The rounds and the
+layers are put together into the product tree in `PQZcash/Hinoki/Soundness/ProductTree.lean`:
+the products of the leaves are what the claim takes them to be, or a challenge is in a small
+set. What the terms of the congruences say of the claims that the stages before left is in
+`PQZcash/Hinoki/Soundness/Bridge.lean`. No chance is bounded: not that of a challenge that
+hides an error, nor that of a sacrificed triple that hides one, nor that of three primes that
+divide a residual.
 
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes the claim for the Recovery key on every recorded
 run that got past the stage, and compares it with the claim that the run records

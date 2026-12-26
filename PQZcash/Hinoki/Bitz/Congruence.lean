@@ -25,7 +25,8 @@ mean, with the product of the field.
   two sides that agree modulo `2 ^ 128 - 1` are the same.
 
 Nothing here is about the product tree: that the claim which the reduction leaves says that
-these products are what the verifier takes them to be is not proved.
+these products are what the verifier takes them to be is proved in
+`PQZcash/Hinoki/Soundness/ProductTree.lean`.
 -/
 
 namespace PQZcash.Hinoki.Bitz

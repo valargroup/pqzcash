@@ -138,9 +138,8 @@ of that order, or concurrently, where it makes sense.
   integer fold multiplies to the image of the masked fold exactly if the witness's fold is what
   the mask hides. A round of the product tree is proved to leave the value of the round's
   polynomial at the challenge, and the end of a layer to check that the claim is the product of
-  the two children, if the triple that it sacrifices is a product. These are not put together:
-  that the claim says of the witness what the reduction is for is not proved, and no chance is
-  bounded.
+  the two children, if the triple that it sacrifices is a product. The soundness lemmas of the
+  bridge and of the product tree, below, put these together, and no chance is bounded.
   The pads of the Recovery key lie in columns that no integer fold is over, so the recorded runs
   do not test the weights that the claim takes away from the pads: a small case does, on a
   layout whose pads begin in a column that the folds are over.
@@ -290,8 +289,30 @@ of that order, or concurrently, where it makes sense.
     (`SlotsCounted`, a hypothesis). The value of the data in the terminal is that of the multilinear
     extension of its bits (`TerminalHolds.eval_extension`), so both ends of the rounds of the bit
     sumcheck are stated over one table.
-    Not proved: the product tree, and the rounds of the bit sumcheck joined to this.
-  - [ ] the GKR product tree;
+    Not proved: that the product tree's products are the hypothesis here, and the rounds of the bit
+    sumcheck joined to this.
+  - [ ] the GKR product tree.
+    The product tree of the BitZ reduction is proved sound
+    (`PQZcash/Hinoki/Soundness/ProductTree.lean`), for a fixed committed message: if the fifth stage
+    accepts and the claim that it leaves holds of the bits and the masks of the message, then in the
+    lane of each fold the leaves of the witness and of the fold's mask multiply to the image of the
+    masked fold, and the leaves of each of the five congruences multiply to 1, or a challenge of the
+    product tree is in a set that is fixed before it is sampled
+    (`Bitz.ProductTree.products_of_bitzReductionWithin`).
+    There is a set of one element at most for each coordinate of the root point, one of two at most
+    for each round of a layer, one of one at most for a layer's sacrifice challenge and for the
+    challenge that joins its two children, and one of one at most for each challenge of the block
+    that batches the checks of the masks.
+    On the way, the loops of `Bitz.tree` are proved to be the layers of a GKR protocol over the
+    tree, and the loops of `Bitz.claim` to give the weights of the leaves: the claim holds of a
+    message exactly if what the tree leaves is the value of the extension of the message's leaves at
+    the tree's point (`holds_iff_leaves`). The products are what the lemmas of the bridge start
+    from.
+    The lemma takes that the claims of the masked Pallas reduction and of the bit sumcheck have no
+    more weights than the layout has pads for (`Sized`), which holds of claims as those stages make
+    them and is to be discharged where the stages are joined. That the challenges are sampled in the
+    order that the sets need, and the chance that one of them is in its set, are for the
+    composition.
   - [ ] ring switching and trace packing;
   - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
 

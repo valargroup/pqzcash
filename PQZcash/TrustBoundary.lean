@@ -62,6 +62,16 @@ import PQZcash.Hinoki.Soundness.Pallas.Project
 import PQZcash.Hinoki.Soundness.Pallas.Reduce
 import PQZcash.Hinoki.Soundness.Pallas.Selections
 import PQZcash.Hinoki.Soundness.Pallas.Stage
+import PQZcash.Hinoki.Soundness.ProductTree
+import PQZcash.Hinoki.Soundness.ProductTree.Extension
+import PQZcash.Hinoki.Soundness.ProductTree.Layers
+import PQZcash.Hinoki.Soundness.ProductTree.Leaves
+import PQZcash.Hinoki.Soundness.ProductTree.Linear
+import PQZcash.Hinoki.Soundness.ProductTree.Pads
+import PQZcash.Hinoki.Soundness.ProductTree.Replay
+import PQZcash.Hinoki.Soundness.ProductTree.Root
+import PQZcash.Hinoki.Soundness.ProductTree.Round
+import PQZcash.Hinoki.Soundness.ProductTree.Weights
 import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
@@ -1271,3 +1281,126 @@ assert_axioms PQZcash.Hinoki.Bitz.Bridge.TerminalHolds.eval_extension
 -- The sum over the bits of the grid of the same bits of the data, each with the weight that the
 -- verifier computes at its vertex, gives the mixed claim of the bridge.
 assert_axioms PQZcash.Hinoki.Bitz.Bridge.mixedHolds_of_data
+
+/-! ## The soundness of the GKR product tree (`PQZcash/Hinoki/Soundness/ProductTree.lean`) -/
+
+-- Tables and their extensions at a point, and the polynomial of a round: its value at a
+-- challenge is the weighted sum of the two tables with a coordinate bound, and its degree is at
+-- most 2. A node of a product tree is the product of the leaves below it.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.extension_cons
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.weighted_eq_extension
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.eval_roundSum
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.natDegree_roundSum_le
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.subtree_eq_prod
+
+-- The steps of the product tree of the BitZ reduction. Each has a set of challenges that is
+-- fixed before the challenge is sampled, and a bound on its size: two for a round, one for the
+-- challenge that joins the two children, and one for each challenge of the last block. The
+-- sacrifice is that of the binary circuit's sumcheck, above.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.eval_roundClaim
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.ncard_roundBad_le
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.round_sound
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.ncard_joinBad_le
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.children_of_join
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.ncard_batchBad_le
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.batch_sound
+
+-- The layers, one after the other: if the claim after them is the extension of a table of
+-- leaves, and the forms that they say are zero are zero, then the claim before them is the
+-- extension of the table of the nodes of the product tree over the leaves, or a challenge of a
+-- layer is in its set, which has at most two elements.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.rounds_sound
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.layer_sound
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.layers_sound
+
+-- `Bitz.tree` replays the product tree with loops. The loops are folds, and for messages with
+-- the shape of an accepted exchange they take the layers as the lemmas above do. So if what
+-- the tree leaves has the value of the extension of a table of leaves at the tree's point,
+-- then the root is the extension, at the root point, of the products of the leaves of each
+-- lane, or a challenge of a layer or of the last block is in its set.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.tree_eq
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.layersState_spec
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.tree_value
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.tree_sound
+
+-- The roots of the lanes are batched at the root point: `Bitz.root` is the extension, at that
+-- point, of the values that the verifier takes the roots to be. An extension that is zero at a
+-- point is of a table that is zero, or a coordinate of the point is in its set, which has at
+-- most one element. So if what `Bitz.tree` leaves, started from `Bitz.root`, is the extension
+-- of a table of leaves, the product of the leaves of each lane is the value that the verifier
+-- takes it to be, or a challenge is in its set.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.ncard_pointBad_le
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.point_sound
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.extension_reverse
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.root_eq
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.forest_sound
+
+-- The leaves of a committed message are in lanes: those of the witness and of a fold's mask in
+-- the lane of the fold, and those of a congruence in the lane of the congruence. So the product
+-- of a lane's leaves is the product of the leaves that `PQZcash/Hinoki/Bitz/Claim.lean`
+-- computes. If what `Bitz.tree` leaves is the extension of those leaves, the products are what
+-- the verifier takes them to be, or a challenge is in its set.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.prod_leafTable_fold
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.prod_leafTable_congruence
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.Shape.shaped
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_of_tree
+
+-- `Bitz.claim` turns what the tree leaves into a claim about the bits of the committed message,
+-- with loops over the leaves of the trees and over the pads. The loops are folds. The claim
+-- gives a bit of the witness the weight of its leaves, and a bit of the pads the weight of the
+-- leaves that are linear in it. So it holds of the committed message exactly if what the tree
+-- leaves is the extension of the message's leaves at the tree's point.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.claim_eq
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.padsValue_foldl_treeStep
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.termsWeight_padTerms
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.holds_claim_iff
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.extension_lanes
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.trees_toList
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.extension_leafTable
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.holds_iff_leaves
+
+-- The soundness of the product tree: if the claim that `Bitz.claim` leaves holds of the
+-- committed message, the products of the leaves are what the verifier takes them to be, or a
+-- challenge is in its set.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_sound
+
+-- The messages of an accepted exchange have the shape that the soundness of the product tree
+-- takes: a root point of a coordinate for each coordinate of a lane, layers with the numbers of
+-- rounds that the grid gives, and a challenge of the last block for each form of a layer. And
+-- an accepted exchange gives two parts of the fit: the number of the masked folds, and a lane
+-- for each congruence.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.Shape.of_exchange
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.shape_of_bitzReductionWithin
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.Fits.of_read
+
+-- The witness's leaves in the lane of a fold, as leaves of a tree, have the values that the
+-- lanes of the first block hold. This is what lets the products be stated for the leaves of
+-- each fold by its index.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.prod_witnessFactors
+
+-- The soundness of the product tree for a BitZ reduction that accepts with the layout of a
+-- key. The layout of a key fits its grid, the claim of the stage is the claim of `Bitz.claim`
+-- with the product of the field, and every leaf that is linear in a bit is linear in a bit of
+-- the pads: the loops of `Bitz.pallasBridge`, `Bitz.fp64Equation` and `CoordinateTerms.append`
+-- are followed as folds, for the bits of their terms. What is left is a hypothesis, `Sized`:
+-- that the claims of the two stages before have no more weights than the layout has pads for,
+-- which holds of claims as those stages make them.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.pads_of_padLeaves
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.append_eq
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.terms_fp64Equation
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.termsIn_fp64Equation
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.terms_pallasBridge
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.bits_pallasBridge
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.padLeaves_of_lengths
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.layout_of_bitz?
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.claim_of_bitzReductionWithin
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.Sized.of_claims
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.Fits.of_bitzReductionWithin
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_of_bitzReductionWithin
+
+-- The same from the claim of the reduction as a sum over every bit of the witness grid, each
+-- bit a field element with the weight that the claim's terms give it. This is the form in
+-- which the sixth stage leaves the claim. It is for a message whose bits after the pads are
+-- clear.
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.holds_of_sum
+assert_axioms PQZcash.Hinoki.Bitz.ProductTree.products_of_gridSum
