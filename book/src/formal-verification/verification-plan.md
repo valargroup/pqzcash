@@ -357,6 +357,24 @@ of that order, or concurrently, where it makes sense.
     on the threshold are not proved of the policy's numbers. No chance of a challenge is bounded,
     and an accepted verifier is not yet joined to the hypothesis.
 - [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
+  The composition's formula and its game are stated (`PQZcash/Hinoki/Soundness/Composition.lean`).
+  `Composition.epsilon` is a rational formula in the budget, the sizes of the sets and the bits of
+  the proofs of work: the budget times the sum of a term for each class of challenges, and
+  `C(budget, 2) / 2 ^ 256` for each event of two queries. A way for a run to go wrong is a property
+  of the log of the game, with its term (`Composition.Way`), and a class of single challenges has
+  the chance of its term for each query (`Composition.Way.ofTargets_le`).
+  The parts that do not depend on a reduction are proved: the union bound over the ways of going
+  wrong, with sets that may depend on the earlier queries (`PQZcash/Oracle/Breaks.lean`), the game
+  of an adversary and the verifier (`PQZcash/Oracle/Soundness.lean`), the chance that an answer
+  gives a challenge in a set of `n`, for the verifier's four ways of reading one
+  (`PQZcash/Hinoki/Soundness/Composition/Challenges.lean`), the chance of a block of challenges in a
+  set of bounded density, whatever the order of the queries (`PQZcash/Oracle/Potential.lean`,
+  `PQZcash/Hinoki/Soundness/Composition/Blocks.lean`), and the factor `2 ^ -bits` of a proof of work
+  in front of a block, beside two events of probability `C(budget, 2) / 2 ^ 256`
+  (`PQZcash/Hinoki/Soundness/Composition/Work.lean`).
+  The formula is not proved of the verifier: the lemmas of the reductions are not put in, their
+  challenges are not tied to the queries of a run, and the proof of work of the circuit proof has no
+  factor yet.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

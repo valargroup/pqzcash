@@ -57,6 +57,10 @@ import PQZcash.Hinoki.Soundness.Bridge.Pallas
 import PQZcash.Hinoki.Soundness.Bridge.Primes
 import PQZcash.Hinoki.Soundness.Bridge.Terminal
 import PQZcash.Hinoki.Soundness.Bridge.Weights
+import PQZcash.Hinoki.Soundness.Composition
+import PQZcash.Hinoki.Soundness.Composition.Blocks
+import PQZcash.Hinoki.Soundness.Composition.Challenges
+import PQZcash.Hinoki.Soundness.Composition.Work
 import PQZcash.Hinoki.Soundness.Johnson
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
@@ -90,6 +94,10 @@ import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
 import PQZcash.Meta.AxiomCheck
+import PQZcash.Oracle.Breaks
+import PQZcash.Oracle.Potential
+import PQZcash.Oracle.Preimage
+import PQZcash.Oracle.Soundness
 import PQZcash.Polynomial.Agreement
 import PQZcash.Polynomial.MultilinearFold
 import PQZcash.Polynomial.SchwartzZippel
@@ -1648,3 +1656,136 @@ assert_axioms PQZcash.Hinoki.Beep.length_powersFrom
 assert_axioms PQZcash.Hinoki.Beep.length_interleavedWeights
 assert_axioms PQZcash.Hinoki.Beep.candidate_of_firstBatch
 assert_axioms PQZcash.Hinoki.Beep.candidate_of_firstClaim
+
+/-! ## Composition: from the lemmas of the reductions to one probability -/
+
+-- A run against fixed functions leaves the log of a random run (`PQZcash/Oracle/Breaks.lean`),
+-- so a reduction can say in which order the answers were given. With it, the chance of an event
+-- is at most the sum of the chances of finitely many ways for the log to go wrong.
+assert_computable PQZcash.Oracle.MultiOracleComp.logFrom
+assert_axioms PQZcash.Oracle.MultiOracleComp.logFrom_spec
+assert_axioms PQZcash.Oracle.MultiOracleComp.logFrom_of_mem_support
+assert_axioms PQZcash.Oracle.MultiOracleComp.exists_tables_log_of_mem_support
+assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_support
+assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_breaks
+assert_axioms PQZcash.Oracle.MultiOracleComp.hits_prob_le_of_const
+assert_axioms PQZcash.Oracle.OracleSpec.Log.hits_of_mem_split
+assert_axioms PQZcash.Oracle.MultiOracleComp.hits_logFrom_of_mem_queries
+
+-- A verifier that takes its challenges from oracles (`PQZcash/Oracle/Soundness.lean`): the game of
+-- an adversary and the verifier. Against fixed functions it gives the adversary's output and the
+-- verifier's decision on it, it makes the adversary's queries and then the verifier's, and it has
+-- the sum of their budgets.
+assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_soundnessGame
+assert_axioms PQZcash.Oracle.MultiOracleComp.queries_soundnessGame
+assert_axioms PQZcash.Oracle.MultiOracleComp.QueryBound.soundnessGame
+
+-- From a set of challenges to a set of answers (`PQZcash/Oracle/Preimage.lean`): the answers
+-- that give a challenge in a set of `n` are at most `n` times the answers that give one.
+assert_axioms PQZcash.Oracle.ncard_preimage_le
+assert_axioms PQZcash.Oracle.uniform_preimage_le
+assert_axioms PQZcash.Oracle.uniform_preimage_le_div
+assert_axioms PQZcash.Oracle.ncard_fibre_comp_le
+
+-- The challenges of Hinoki's verifier (`PQZcash/Hinoki/Soundness/Composition/Challenges.lean`).
+-- Each kind is a function of the answer to the query of a sample, and a uniform answer gives a
+-- challenge in a set of `n` with chance at most `n / 2 ^ 128` for the field with `2 ^ 128`
+-- elements and for the extension of the fp64 field, `n * (2 ^ 512 / p + 1) / 2 ^ 512` for the
+-- Pallas base field, and `n / 2 ^ 256` for a context or a seed.
+assert_axioms PQZcash.Hinoki.Composition.sample_fst
+assert_axioms PQZcash.Hinoki.Composition.ncard_firstBytes_fibre_le
+assert_axioms PQZcash.Hinoki.Composition.fieldOfBytes_injective
+assert_axioms PQZcash.Hinoki.Composition.uniform_fieldOfBlock_le
+assert_axioms PQZcash.Hinoki.Composition.result_fields
+assert_axioms PQZcash.Hinoki.Composition.uniform_fq2OfBlock_le
+assert_axioms PQZcash.Hinoki.Composition.ncard_pallasOfBlock_fibre_le
+assert_axioms PQZcash.Hinoki.Composition.uniform_pallasOfBlock_le
+assert_axioms PQZcash.Hinoki.Composition.result_challenge
+assert_axioms PQZcash.Hinoki.Composition.sample_half
+assert_axioms PQZcash.Hinoki.Composition.uniform_half_le
+
+-- The composition (`PQZcash/Hinoki/Soundness/Composition.lean`). The formula for the error is
+-- a rational number that evaluates, from the budget, the terms of the classes of challenges and
+-- the number of events of two answers that agree. The game, the ways for a run to go wrong and
+-- the chance of a class of single challenges are there. No lemma of a reduction is proved
+-- there, and no bound on the chance that the verifier accepts a false statement.
+assert_computable PQZcash.Hinoki.Composition.Term.error +choice
+assert_computable PQZcash.Hinoki.Composition.epsilon +choice
+assert_axioms PQZcash.Hinoki.Composition.bound_mono
+assert_axioms PQZcash.Hinoki.Composition.bound_div_natCast
+assert_axioms PQZcash.Hinoki.Composition.bound_error
+assert_axioms PQZcash.Hinoki.Composition.bound_epsilon
+assert_axioms PQZcash.Hinoki.Composition.toOuterMeasure_exists_mem_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofTargets_le
+assert_axioms PQZcash.Hinoki.Composition.uniform_onTranscript_le
+
+-- Events of several answers together (`PQZcash/Oracle/Potential.lean`): the potential method,
+-- and the bound for a family of tests that take several queries each, such as a block of
+-- challenges or a proof of work with the challenge behind it. The chance of a test is not
+-- changed by a fresh answer on average, is 0 or 1 once the log has its answers, and is the chance
+-- from the empty log while the log has none of them. No test of the verifier is built there.
+assert_axioms PQZcash.Oracle.MultiOracleComp.potential_prob_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_query
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_congr
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_cons
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_of_agrees
+assert_axioms PQZcash.Oracle.MultiOracleComp.reaches_of_mem_queries
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_of_untouched
+assert_axioms PQZcash.Oracle.MultiOracleComp.tests_prob_le
+
+-- A block of challenges (`PQZcash/Hinoki/Soundness/Composition/Blocks.lean`): the verifier
+-- samples a block with one query for each element, and a reduction bounds the density of a set
+-- of whole blocks. The test of a block passes with probability at most the density, in whatever
+-- order the queries of the block are asked, and a run that asks them ends with a block in its set
+-- in its log. The proof of work in front of a block is not used. The last four are the general
+-- lemmas that this needed, in `PQZcash/Oracle/Potential.lean`.
+assert_computable PQZcash.Hinoki.Composition.afterSample
+assert_computable PQZcash.Hinoki.Composition.blockTest
+assert_computable PQZcash.Hinoki.Composition.blockQueries
+assert_axioms PQZcash.Hinoki.Composition.runTables_blockTest
+assert_axioms PQZcash.Hinoki.Composition.queries_blockTest
+assert_axioms PQZcash.Hinoki.Composition.inBlock_of_reaches
+assert_axioms PQZcash.Hinoki.Composition.eq_of_inBlock
+assert_axioms PQZcash.Hinoki.Composition.ncard_accepted_succ
+assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le
+assert_axioms PQZcash.Hinoki.Composition.chance_blockTest_le_of_density
+assert_axioms PQZcash.Hinoki.Composition.mem_blockStarts
+assert_axioms PQZcash.Hinoki.Composition.blockHit_logFrom
+assert_axioms PQZcash.Oracle.sum_uniform_comp_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.not_reaches_pure
+assert_axioms PQZcash.Oracle.MultiOracleComp.reaches_query_iff
+assert_axioms PQZcash.Oracle.MultiOracleComp.mem_startedBy_append
+
+-- A block behind a proof of work (`PQZcash/Hinoki/Soundness/Composition/Work.lean`): the
+-- verifier asks the digest of the transcript, hashes its first 32 bytes with a nonce, and
+-- samples the block only if the hash has enough leading zeros. A computation ends with a passed
+-- work and the block behind it in its set with probability at most `2 ^ -bits` times the density
+-- of the set for each of its queries, unless two digests agree in their first 32 bytes. A run
+-- that asks the queries of the work and of the block gives the event, unless a work was asked
+-- before its digest came out. That the verifier's stages ask them is not proved there. Two of
+-- the general lemmas are in `PQZcash/Oracle/Potential.lean` and the last in
+-- `PQZcash/Oracle/Breaks.lean`.
+assert_computable PQZcash.Hinoki.Composition.afterWork
+assert_computable PQZcash.Hinoki.Composition.workTest
+assert_axioms PQZcash.Hinoki.Composition.afterWork_inj
+assert_axioms PQZcash.Hinoki.Composition.workQuery_inj
+assert_axioms PQZcash.Hinoki.Composition.not_inBlock_workQuery
+assert_axioms PQZcash.Hinoki.Composition.not_inBlock_digestQuery
+assert_axioms PQZcash.Hinoki.Composition.chance_workTail_le
+assert_axioms PQZcash.Hinoki.Composition.chance_workTest_le
+assert_axioms PQZcash.Hinoki.Composition.runTables_workTest
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_workTest
+assert_axioms PQZcash.Hinoki.Composition.eq_of_touchesWork
+assert_axioms PQZcash.Hinoki.Composition.mem_workStarts
+assert_axioms PQZcash.Hinoki.Composition.workHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.halfCollision_prob_le
+assert_axioms PQZcash.Hinoki.Composition.prefixOf_workQuery
+assert_axioms PQZcash.Hinoki.Composition.workGuess_prob_le
+assert_axioms PQZcash.Hinoki.Composition.exists_first_split
+assert_axioms PQZcash.Hinoki.Composition.work_notMem_keys
+assert_axioms PQZcash.Hinoki.Composition.workHit_logFrom
+assert_axioms PQZcash.Hinoki.Composition.Way.ofWorkBlocks_le
+assert_axioms PQZcash.Hinoki.Composition.choose_div_le_pairError
+assert_axioms PQZcash.Oracle.OracleSpec.Log.hits_append_cons
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_query_of_some
+assert_axioms PQZcash.Oracle.MultiOracleComp.chance_query_of_none
