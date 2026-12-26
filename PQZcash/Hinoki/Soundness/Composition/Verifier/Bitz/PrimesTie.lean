@@ -23,6 +23,8 @@ that second case to the log of a run: the log is bad in the class of the primes.
   with the quotient of the bridge.
 
 Proved: the statements above. Not proved here: that a reading gives the committed message.
+`bitzReads` proves it for the reading `bitzReading`, or an event of two queries happened
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie

@@ -24,11 +24,9 @@ reading.
 
 Proved: the terms, the chance of each class in the game that asks for the binding points
 first, and that a challenge of the stage in its set makes the log bad in a class or is an event
-of two queries, under `BitzReads`. Not proved: `BitzReads`, for a reading of the log. The
-message's part of it is `messageAt_eq_or_unstable` where a block is first touched by one of its
-samples. Where it is first touched by its proof of work, and for the inputs of the reduction,
-which the stage's transcript holds only through the context that the circuit transcript
-sampled, it is open.
+of two queries, under `BitzReads`. Not proved here: `BitzReads`, for a reading of the log.
+`bitzReads` proves it for the reading `bitzReading`, with one more event of two queries
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie

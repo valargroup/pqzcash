@@ -21,8 +21,9 @@ and states the tie of the product tree for it.
   `G`, a challenge of the product tree in its set makes the log of `G` bad in a class of
   `treeWays`, *or* a work was asked before its digest, *or* two digests agree in 32 bytes.
 
-Proved: the statements above, for a key with a layout. Not proved here: `ReadsAt` for a reading
-of the log, which the composition has to supply.
+Proved: the statements above, for a key with a layout. Not proved here: `ReadsAt` for a reading of
+the log. `bitzReads` proves it for the reading `bitzReading`, or an event of two queries happened
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie

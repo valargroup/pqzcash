@@ -51,8 +51,9 @@ fourth `mixedHolds_of_vertices`, each in its file.
   (`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`).
 * That the slots are among the bits that the sumcheck counts: `SlotsCounted` is a hypothesis,
   which neither the compiled circuit nor `Key.bitz?` tests.
-* How the three primes and the mixes come out of the transcript, and so the probability that
-  one of them is in its set.
+* How the three primes and the mixes come out of the transcript, and so the probability that one of
+  them is in its set. The composition has both: `Composition.bitSumcheckTies` for the mixes and
+  `Composition.BitzTie.bitzStageTies` for the primes.
 -/
 
 namespace PQZcash.Hinoki.Bitz.Bridge

@@ -21,6 +21,8 @@ that second case to the log of a run: the log is bad in the class of that challe
 
 Proved: the ties, for any computation `G` whose run has the queries of the exchange. Not proved
 here: that a reading gives the committed message, which is the hypothesis `Traced.reading`.
+`bitzReads` proves it for the reading `bitzReading`, or an event of two queries happened
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie

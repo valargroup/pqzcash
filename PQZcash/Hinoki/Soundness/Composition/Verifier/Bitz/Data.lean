@@ -24,8 +24,9 @@ state holds, and that the state fixes it.
   the fifth: the bits, the words of the masks of the product tree, and the inputs of the
   reduction. `leavesOf` is the table of leaves for a reading.
 
-Proved: the statements above. Not proved here: that a reading of a log gives the committed
-message.
+Proved: the statements above. Not proved here: that a reading of a log gives the committed message.
+`bitzReads` proves it for the reading `bitzReading`, or an event of two queries happened
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie

@@ -466,10 +466,17 @@ of that order, or concurrently, where it makes sense.
   (`TreeData.eq_of_history`), so its set is one set, of at most two elements. The three primes are
   an event of several answers: each is the first of at most 2048 candidates that is prime and new,
   four strings of 8 bytes give a candidate, and the chance that all three are among four primes is
-  at most the error of the term of the primes for each query (`primesWay_le`). The stage's part of
-  the verifier's theorem is filled (`bitzTies`) under one hypothesis (`BitzReads`): the reading of
-  the log gives the committed message and the inputs of the reduction where a challenge of the stage
-  is first touched, or an event of two queries happened. That hypothesis is not proved here.
+  at most the error of the term of the primes for each query (`primesWay_le`). The reading is
+  proved, so the fifth stage is tied end to end (`bitzStageTies`,
+  `PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`): its part of the verifier's
+  theorem takes no hypothesis but that the key's domain is shorter than `2 ^ 64` bytes. The
+  reduction's transcript holds the inputs of the reduction only through the context that the circuit
+  transcript sampled, so the reading takes the circuit state whose sample of that context the log
+  has, and the circuit transcript fixes what the third and the fourth stage left (`Leaves.unique`).
+  That sample is before every first touch of a challenge of the stage, or a context was used before
+  it was sampled, which is one more event of two queries (`contextGuess_le`). The binding points are
+  before that sample, so the message before the touch is the message of the whole log, or the
+  extraction is unstable (`message_of_sample_before`).
   The sixth stage's classes are tied to the log of a run, but for the weights of the bound bits
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/`): a challenge of the sumcheck over
   the products, the scalar of the batch, a round of the opening's sumcheck, a weight of the trace
