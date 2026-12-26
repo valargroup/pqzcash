@@ -189,8 +189,9 @@ of that order, or concurrently, where it makes sense.
   (`Beep.RoundByRound`) of the soundness lemma below, and no chance is bounded.
   An accepted verifier is proved to have got to the opening, and to have opened there the claim
   that its ring switch computed: a claim of the proof's own root, with a weight for each data
-  word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of
-  the proof is not put together with this.
+  word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of the
+  proof is put together with this stage by stage, in the joins of the soundness lemmas below, and
+  not yet in one theorem.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -356,8 +357,8 @@ of that order, or concurrently, where it makes sense.
     The hypothesis is not proved. The opening is not the paper's construction in three places, which
     the hypothesis covers: it starts with a switch of codes that has no queries, it samples distinct
     positions, and its second level ends with the final message in the clear. The paper's conditions
-    on the threshold are not proved of the policy's numbers. No chance of a challenge is bounded,
-    and an accepted verifier is not yet joined to the hypothesis.
+    on the threshold are not proved of the policy's numbers. No chance of a challenge is bounded. An
+    accepted verifier is joined to the hypothesis in the composition's item, below.
 - [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
   The composition's formula and its game are stated (`PQZcash/Hinoki/Soundness/Composition.lean`).
   `Composition.epsilon` is a rational formula in the budget, the sizes of the sets and the bits of
@@ -394,9 +395,22 @@ of that order, or concurrently, where it makes sense.
   Every challenge of the stage is named with the exchange that sampled it and the state that it was
   sampled from (`Ran`), so that the composition can find its query. That the dual basis is dual is
   still a hypothesis.
-  The formula is not proved of the verifier: the lemmas of the reductions are not put in, their
-  challenges are not tied to the queries of a run, and the proof of work of the circuit proof has no
-  factor yet.
+  The lemma of the opening is joined to an accepted run of the stage
+  (`PQZcash/Hinoki/Soundness/Join/Opening.lean`). If the opening accepts on a packed claim, the
+  claim holds of the message that the claim's root commits to, or the binding points or a challenge
+  of the exchange is in its set, or the Merkle extraction went wrong: two queries collide, or a
+  later query has an answer among the digests that were fixed (`Beep.Join.packedHolds_or_wrong`).
+  The message is the data words of the committed message, each a committed word with its pads taken
+  off (`Beep.Join.dataOf`), and it is a function of the key, the log of the run and the bytes of the
+  proof (`Beep.Join.messageOfBytes`). The round-by-round soundness of the opening is still the
+  hypothesis `Beep.RoundByRound`. The sets of the exchange depend on the binding points, which the
+  opening's transcript does not absorb, so they are fixed before their challenges only if the two
+  queries of the binding points come first. Nothing is proved here of an adversary that asks them
+  later.
+  With the three joins, the chain from an accepted opening back to the claim of the masked Pallas
+  reduction exists step by step. It is not one theorem: the third stage is not proved as a whole,
+  the challenges are not tied to the queries of a run, and the proof of work of the circuit proof
+  has no factor yet.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

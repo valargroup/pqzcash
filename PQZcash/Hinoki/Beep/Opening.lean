@@ -145,7 +145,8 @@ The verifier accepts exactly if it gets to the opening and the opening accepts
 computed, which is of the proof's commitment and has a weight for each data word of the key's
 policy, so that the mask of the opening extends exactly those weights (`Key.of_verify`, with
 `Key.Accepted`). What the stages before the opening checked of the proof is in their own
-files, and is not put together with this.
+files, and the files of `PQZcash/Hinoki/Soundness/Join/` put it together with this, stage by
+stage.
 
 ## What is checked
 
