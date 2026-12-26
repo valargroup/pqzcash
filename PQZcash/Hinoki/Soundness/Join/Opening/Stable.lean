@@ -30,8 +30,10 @@ digest that was fixed before it was asked.
 Proved: the statement, for one preimage (`preimage_append_or_break`), a digest of the walk
 (`digestAt_append_or_break`), a row (`committedRow_append_or_unstable`) and the word.
 
-Not proved: the chance of an unstable extraction. It is that of a collision, and of a hit for
-each later query.
+Not proved here: the chance of an unstable extraction. It is that of a collision, and of a hit for
+each later query. The composition bounds it: an unstable extraction at a query that holds the root
+is one of the events of two queries (`Composition.events_of_unstable_of_root`), each with chance at
+most `pairError` of the budget (`Composition.pairEvents_le`).
 -/
 
 namespace PQZcash.Hinoki.Beep.Join

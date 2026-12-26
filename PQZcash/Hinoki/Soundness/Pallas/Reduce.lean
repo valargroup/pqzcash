@@ -20,8 +20,9 @@ its challenge) is in `Project.lean`. The check of the products in one batch, whi
 with 4 products or more has, is in `Products.lean`. That the sum over the cube is the batch of
 the equations' values, with a definition of when the equations of a relation hold of the
 slots, is in `Equations.lean` and `Gate.lean`. `Stage.lean` has the claim of the gate's tables
-after the challenges and the number of the forms. The stage as one lemma is not in these
-files.
+after the challenges and the number of the forms. The stage as one lemma is
+`Composition.equationsHold_or_pallasWrong`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Steps.lean`).
 -/
 
 namespace PQZcash.Hinoki.Pallas

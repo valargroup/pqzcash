@@ -41,9 +41,10 @@ Proved: the extraction is a function of the log, and an accepted check opens the
 computes a break (`breakOfOpening`).
 
 Not proved here: the chance of a break against random oracles. In Hinoki the root is fixed when a
-transcript first hashes it, which is a query among the prover's others. The composition has to
-take the log up to that query and bound the hits after it, for which `breakOfOpening` and
-`hits_prob_le` are the tools. Nothing here says that the committed rows are near a codeword: that
+transcript first hashes it, which is a query among the prover's others. The composition takes the
+log up to such a query: an extraction that changes after it is one of the events of two queries
+(`Composition.events_of_unstable_of_root`), each with chance at most `pairError` of the budget
+(`Composition.pairEvents_le`). Nothing here says that the committed rows are near a codeword: that
 is the analysis of BEEP, in `PQZcash/Hinoki/Soundness/Beep.lean`.
 -/
 

@@ -1,0 +1,406 @@
+import PQZcash.Hinoki.Soundness.Composition.Verifier
+import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+
+/-!
+# The ties of the fourth stage
+
+The fourth stage, the fp64 bit sumcheck, has two classes of challenges: the 25 mixes of the
+columns, and a challenge for each round. This file ties both to the log of the game that asks
+for the binding points first, and so fills the stage's part of the verifier's theorem
+(`StageTies`).
+
+* `MixAt key j s d` and `RoundAt key i s d` say that the datum `d` is at the state `s`: some
+  accepted third stage and the part of the fourth stage's exchange before the challenge, against
+  some oracles, read and sampled `d` and stood at `s`. A datum is what the set of the challenge
+  depends on: the weights that the third stage left, the columns, the mixes and the challenges
+  before, and for a round the rounds up to its own. A state has one datum (`MixAt.unique`,
+  `RoundAt.unique`), because the transcript records the third stage and the exchange.
+* `mixSets` and `roundSets` are the sets of a state, for a reading of the bits of the
+  committed message from the log before. They have at most 1 and 2 elements. `mixWay` and
+  `roundWay` are the classes, with the terms of `Counts.bitSumcheck`.
+* `mix_breaks` and `round_breaks`: in an accepted run, a mix or the challenge of a round in
+  its set, for the bits of the committed message of the run, makes the log bad in its class,
+  or one of the eight events of two queries happened.
+* `bitSumcheckTies` is the `StageTies` of the fourth stage, and
+  `verify_soundness_tied_bits_prob_le` is the verifier's theorem with it: the ties of the
+  other four stages stay hypotheses.
+
+## What is proved, and what is not
+
+The stage's ties hold for every key whose domain is shorter than `2 ^ 64` bytes, every
+adversary and all oracles. They add no event of two queries. Nothing here is about the other
+stages.
+-/
+
+namespace PQZcash.Hinoki.Composition
+
+open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
+open PQZcash.Fields PQZcash.Fields.Fp64
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open Beep.Join (asked)
+
+/-! ## The queries and the states of the stage -/
+
+/-- The queries of the bit sumcheck for a key are those of its exchange. -/
+theorem queries_bitSumcheck (O : blake3.Tables) (key : Key) (words : Array Fp) (proof : Proof)
+    (t : Transcript) :
+    (key.bitSumcheck words proof t).queries O
+      = asked (BitSumcheck.exchange BitSumcheck.sampleAttempts key.relation.columnBits
+        key.logBits proof.bits) O t := by
+  unfold Key.bitSumcheck Key.bitSumcheckWithin
+  rw [queries_bind, queries_pure, List.append_nil]
+  rfl
+
+/-- A query of the fourth stage of an accepted run is a query of the game. -/
+theorem mem_queries_game_of_bitSumcheck {key : Key} {A : Adversary} {O : blake3.Tables}
+    {s : Stages} (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2) {x : blake3.Query}
+    (hx : x ∈ asked (BitSumcheck.exchange BitSumcheck.sampleAttempts key.relation.columnBits
+      key.logBits s.proof.bits) O s.pallas.transcript) : x ∈ (game key A).queries O := by
+  refine mem_queries_game key A O ?_
+  rw [hrun.queries_verify]
+  simp only [List.mem_append]
+  refine Or.inl (Or.inl (Or.inl (Or.inr ?_)))
+  rw [queries_bitSumcheck]
+  exact hx
+
+/-- **A state of the fourth stage is valid and holds the proof's commitment**: a state whose
+context is that of the transcript which the third stage left, and whose history starts with
+that transcript's and is a start of the history that the fourth stage leaves. -/
+theorem state_of_bitSumcheck {key : Key} {O : blake3.Tables} {publicInputs : List (List Fp)}
+    {bytes : List UInt8} {s : Stages} (hdomain : key.header.domain.length < 2 ^ 64)
+    (hrun : s.Run O key publicInputs bytes) {c : BitSumcheck.Challenges}
+    (hexchange : (BitSumcheck.exchange BitSumcheck.sampleAttempts key.relation.columnBits
+      key.logBits s.proof.bits).result O s.pallas.transcript = .ok (c, s.bits.transcript))
+    {t : Transcript} (hcontext : t.context = s.pallas.transcript.context)
+    (hfrom : s.pallas.transcript.history <+: t.history)
+    (hto : t.history <+: s.bits.transcript.history) : t.Valid ∧ HoldsProof s.proof t := by
+  constructor
+  · exact valid_of_prefix hto (valid_exchange _ _ _ _ O _ c _ hexchange
+      (valid_of_pallasReduction hdomain hrun.starts hrun.pallas))
+  · obtain ⟨hpallas, hstart⟩ := grows_of_pallasReduction hrun.pallas
+    obtain ⟨seed, hcircuit, -, -⟩ := Verifier.history_of_start hrun.starts
+    obtain ⟨rest, hrest⟩ := hstart.trans hfrom
+    obtain ⟨context, history⟩ := t
+    dsimp only at hcontext hrest
+    rw [hcontext, hpallas, hcircuit, ← hrest]
+    exact holdsProof_circuit hrun.starts rest
+
+/-! ## The mixes -/
+
+/-- What the set of a mix depends on, besides the committed message: the weights that the
+third stage left, the columns, and the mixes before. -/
+structure MixData where
+  /-- The weights of the slots that the masked Pallas reduction left. -/
+  words : Array Fp
+  /-- The columns of the proof. -/
+  columns : Vector UInt64 25
+  /-- The mixes before this one. -/
+  earlier : List Fq2
+
+/-- **The datum of mix `j` is at the state `s`**: some accepted third stage of the key and the
+part of the exchange before the mix, against some oracles, left the weights, read the columns
+and sampled the earlier mixes of the datum, and `s` is the state after them with samples that
+were no element. -/
+def MixAt (key : Key) (j : ℕ) (s : Transcript) (d : MixData) : Prop :=
+  ∃ (O : blake3.Tables) (publicInputs : List (List Fp)) (proof : Proof) (start : Transcript)
+    (pallas : Pallas.Output) (mid : Transcript) (failed : List (List UInt8)),
+    (Verifier.start key.header publicInputs proof).runTables O = some start
+      ∧ (key.pallasReduction publicInputs proof start).runTables O = .ok pallas
+      ∧ (mixPrefix BitSumcheck.sampleAttempts proof.bits j).result O pallas.transcript
+        = .ok (d.earlier, mid)
+      ∧ s = ⟨mid.context, mid.history ++ failed.map .sampled⟩
+      ∧ d.words = pallas.batch.words ∧ d.columns = proof.bits.columns
+
+/-- **A state has one datum of a mix**: the transcript records the third stage and the part of
+the exchange before the mix. -/
+theorem MixAt.unique {key : Key} {j : ℕ} {s : Transcript} {d d' : MixData}
+    (h : MixAt key j s d) (h' : MixAt key j s d') : d = d' := by
+  obtain ⟨O, publicInputs, proof, start, pallas, mid, failed, hstart, hpallas, hprefix, rfl,
+    hwords, hcolumns⟩ := h
+  obtain ⟨O', publicInputs', proof', start', pallas', mid', failed', hstart', hpallas',
+    hprefix', hstate, hwords', hcolumns'⟩ := h'
+  have hmid : mid.history <+: mid.history ++ failed.map Transcript.Entry.sampled :=
+    List.prefix_append _ _
+  have hmid' : mid'.history <+: mid.history ++ failed.map Transcript.Entry.sampled := by
+    have hhistory := congrArg Transcript.history hstate
+    dsimp only at hhistory
+    rw [hhistory]
+    exact List.prefix_append _ _
+  obtain ⟨-, -, -, hbatch, htranscript⟩ := pallasReduction_recorded hstart hstart' hpallas
+    hpallas' ((grows_mixPrefix _ _ _ O _ _ mid hprefix).2.trans hmid)
+    ((grows_mixPrefix _ _ _ O' _ _ mid' hprefix').2.trans hmid')
+  obtain ⟨⟨hearlier, hsame⟩, -⟩ := (same_mixPrefix _ proof.bits proof'.bits j).of_prefixes
+    (F := bitFrame) htranscript hprefix hprefix' hmid hmid'
+  obtain ⟨words, columns, earlier⟩ := d
+  obtain ⟨words', columns', earlier'⟩ := d'
+  dsimp only at hwords hcolumns hwords' hcolumns' hearlier
+  rw [hwords, hcolumns, hwords', hcolumns', hearlier, hbatch, hsame]
+
+/-- **The set of mix `j`**, for the state that it is sampled from and the log before its
+query: the set of the bridge's lemma (`Bitz.Bridge.mixSet`), for the datum at the state and
+the bits that `bits` reads from the log and the state. -/
+def mixSets (key : Key) (layout : BitzLayout) (bits : blake3.Log → Transcript → ℕ → Bool)
+    (j : ℕ) (log : blake3.Log) (s : Transcript) : Set Fq2 :=
+  {c | ∃ d : MixData, MixAt key j s d
+    ∧ c ∈ Bitz.Bridge.mixSet
+      (Bitz.Bridge.columnErrors key.relation d.words layout (bits log s)
+        (d.columns.toList.map (·.toNat)))
+      d.earlier}
+
+/-- The set of a mix has at most one element. -/
+theorem ncard_mixSets_le (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (j : ℕ) (log : blake3.Log) (s : Transcript) :
+    (mixSets key layout bits j log s).ncard ≤ 1 :=
+  ncard_setOf_exists_le (P := MixAt key j s) (fun d d' h h' => by rw [h.unique h'])
+    fun _ _ => Bitz.Bridge.ncard_mixSet_le _ _
+
+/-- **The class of mix `j`.** -/
+def mixWay (key : Key) (layout : BitzLayout) (bits : blake3.Log → Transcript → ℕ → Bool)
+    (j : ℕ) : Way :=
+  Way.ofFq2States (mixSets key layout bits j) 1
+
+/-! ## The rounds -/
+
+/-- What the set of a round depends on, besides the committed message: the weights that the
+third stage left, the columns, the rounds up to this one, the mixes, and the challenges of the
+rounds before. -/
+structure RoundData where
+  /-- The weights of the slots that the masked Pallas reduction left. -/
+  words : Array Fp
+  /-- The columns of the proof. -/
+  columns : Vector UInt64 25
+  /-- The rounds of the proof up to this one. -/
+  rounds : List BitRound
+  /-- The 25 mixes. -/
+  mixes : List Fq2
+  /-- The challenges of the rounds before this one. -/
+  earlier : List Fq2
+
+/-- **The datum of round `i` is at the state `s`**: some accepted third stage of the key and
+the part of the exchange before the round's challenge, against some oracles, left the weights,
+read the columns and the rounds up to this one, and sampled the mixes and the earlier
+challenges of the datum, and `s` is the state after them with samples that were no element. -/
+def RoundAt (key : Key) (i : ℕ) (s : Transcript) (d : RoundData) : Prop :=
+  ∃ (O : blake3.Tables) (publicInputs : List (List Fp)) (proof : Proof) (start : Transcript)
+    (pallas : Pallas.Output) (work : Transcript) (failed : List (List UInt8)),
+    (Verifier.start key.header publicInputs proof).runTables O = some start
+      ∧ (key.pallasReduction publicInputs proof start).runTables O = .ok pallas
+      ∧ i < proof.bits.rounds.length
+      ∧ (roundPrefix BitSumcheck.sampleAttempts proof.bits i).result O pallas.transcript
+        = .ok ((d.mixes, d.earlier), work)
+      ∧ s = ⟨work.context, work.history ++ failed.map .sampled⟩
+      ∧ d.words = pallas.batch.words ∧ d.columns = proof.bits.columns
+      ∧ d.rounds = proof.bits.rounds.take (i + 1)
+
+/-- **A state has one datum of a round.** -/
+theorem RoundAt.unique {key : Key} {i : ℕ} {s : Transcript} {d d' : RoundData}
+    (h : RoundAt key i s d) (h' : RoundAt key i s d') : d = d' := by
+  obtain ⟨O, publicInputs, proof, start, pallas, work, failed, hstart, hpallas, hi, hprefix,
+    rfl, hwords, hcolumns, hrounds⟩ := h
+  obtain ⟨O', publicInputs', proof', start', pallas', work', failed', hstart', hpallas', hi',
+    hprefix', hstate, hwords', hcolumns', hrounds'⟩ := h'
+  have hwork : work.history <+: work.history ++ failed.map Transcript.Entry.sampled :=
+    List.prefix_append _ _
+  have hwork' : work'.history <+: work.history ++ failed.map Transcript.Entry.sampled := by
+    have hhistory := congrArg Transcript.history hstate
+    dsimp only at hhistory
+    rw [hhistory]
+    exact List.prefix_append _ _
+  obtain ⟨-, -, -, hbatch, htranscript⟩ := pallasReduction_recorded hstart hstart' hpallas
+    hpallas' ((grows_roundPrefix _ _ _ O _ _ work hprefix).2.trans hwork)
+    ((grows_roundPrefix _ _ _ O' _ _ work' hprefix').2.trans hwork')
+  obtain ⟨⟨hresult, hsame, htake⟩, -⟩ :=
+    (same_roundPrefix _ proof.bits proof'.bits hi hi').of_prefixes (F := bitFrame) htranscript
+      hprefix hprefix' hwork hwork'
+  rw [Prod.mk.injEq] at hresult
+  obtain ⟨words, columns, rounds, mixes, earlier⟩ := d
+  obtain ⟨words', columns', rounds', mixes', earlier'⟩ := d'
+  dsimp only at hwords hcolumns hrounds hwords' hcolumns' hrounds' hresult
+  rw [hwords, hcolumns, hrounds, hwords', hcolumns', hrounds', hresult.1, hresult.2, hbatch,
+    hsame, htake]
+
+/-- **The set of the challenge of round `i`**, for the state that it is sampled from and the
+log before its query: the set of the sumcheck's lemma (`BitSumcheck.roundSet`), for the datum
+at the state and the bits that `bits` reads from the log and the state. -/
+noncomputable def roundSets (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) (log : blake3.Log) (s : Transcript) :
+    Set Fq2 :=
+  {c | ∃ d : RoundData, RoundAt key i s d
+    ∧ c ∈ (BitSumcheck.roundSet key.relation d.words layout (bits log s)
+      { columns := d.columns, rounds := d.rounds } d.mixes d.earlier : Set Fq2)}
+
+/-- The set of a round has at most two elements. -/
+theorem ncard_roundSets_le (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) (log : blake3.Log) (s : Transcript) :
+    (roundSets key layout bits i log s).ncard ≤ 2 := by
+  refine ncard_setOf_exists_le (P := RoundAt key i s) (fun d d' h h' => by rw [h.unique h'])
+    fun d _ => ?_
+  rw [Set.ncard_coe_finset]
+  exact BitSumcheck.card_roundSet_le _ _ _ _ _ _ _
+
+/-- **The class of the challenge of round `i`.** -/
+noncomputable def roundWay (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) : Way :=
+  Way.ofFq2States (roundSets key layout bits i) 2
+
+/-! ## The ties -/
+
+variable {key : Key} {A : Adversary}
+
+/-- The reading of the bits of the committed message, from the log before a query and the
+state that the query samples from. -/
+noncomputable def bitsAt (key : Key) (P : KeyParts key) (before : blake3.Log)
+    (s : Transcript) : ℕ → Bool :=
+  bitsOfMessage P (messageAt key before s)
+
+/-- **A mix in its set makes the run go wrong.** In an accepted run, if mix `j` is in the set
+of the bridge's lemma for the bits of the committed message of the run, then *either* the log
+of the game that asks for the binding points first is bad in the class of the mix, *or* one
+of the eight events of two queries happened. -/
+theorem mix_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2) {c : BitSumcheck.Challenges}
+    (hexchange : (BitSumcheck.exchange BitSumcheck.sampleAttempts key.relation.columnBits
+      key.logBits s.proof.bits).result O s.pallas.transcript = .ok (c, s.bits.transcript))
+    {j : ℕ} (hj : j < 25)
+    (hmem : c.mixes.getD j 0 ∈ Bitz.Bridge.mixSet
+      (Bitz.Bridge.columnErrors key.relation s.pallas.batch.words P.layout
+        (bitsOfMessage P (messageOfRun key A O)) (s.proof.bits.columns.toList.map (·.toNat)))
+      (c.mixes.take j)) :
+    (mixWay key P.layout (bitsAt key P) j).Bad (logOf key A O)
+      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+  obtain ⟨mid, t, failed, hprefix, ht, hc, hto, hasked⟩ := mix_state hexchange hj
+  have hgrows := grows_mixPrefix _ _ _ O _ _ mid hprefix
+  have hfrom : s.pallas.transcript.history <+: t.history := by
+    rw [ht]
+    exact hgrows.2.trans (List.prefix_append _ _)
+  obtain ⟨hvalid, hholds⟩ := state_of_bitSumcheck hdomain hrun hexchange
+    (by rw [ht]; exact hgrows.1) hfrom hto
+  have hquery := mem_queries_game_of_bitSumcheck hrun hasked
+  rcases reading_or_pair P.policy_eq hrun.decodes hvalid (len := 16) (by norm_num) hholds
+    hquery with hread | hpair
+  · refine .inl (Way.ofStates_bad (pointsFirst key A) O hvalid
+      (mem_queries_pointsFirst key A O hquery) fun after before hlog => ?_)
+    refine ⟨c.mixes.getD j 0, ⟨⟨s.pallas.batch.words, s.proof.bits.columns, c.mixes.take j⟩,
+      ⟨O, (A.runTables O).1, s.proof, s.start, s.pallas, mid, failed, hrun.starts, hrun.pallas,
+        hprefix, ht, rfl, rfl⟩, ?_⟩, hc⟩
+    change _ ∈ Bitz.Bridge.mixSet (Bitz.Bridge.columnErrors key.relation s.pallas.batch.words
+      P.layout (bitsOfMessage P (messageAt key before t)) _) _
+    rw [hread after before hlog]
+    exact hmem
+  · exact .inr hpair
+
+/-- **The challenge of a round in its set makes the run go wrong.** In an accepted run, if
+the challenge of round `i` is in the set of the sumcheck's lemma for the bits of the committed
+message of the run, then *either* the log of the game that asks for the binding points first
+is bad in the class of the round, *or* one of the eight events of two queries happened. -/
+theorem round_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2) {c : BitSumcheck.Challenges}
+    (hexchange : (BitSumcheck.exchange BitSumcheck.sampleAttempts key.relation.columnBits
+      key.logBits s.proof.bits).result O s.pallas.transcript = .ok (c, s.bits.transcript))
+    {i : ℕ} (hi : i < c.point.length)
+    (hmem : c.point[i] ∈ BitSumcheck.roundSet key.relation s.pallas.batch.words P.layout
+      (bitsOfMessage P (messageOfRun key A O)) s.proof.bits c.mixes (c.point.take i)) :
+    (roundWay key P.layout (bitsAt key P) i).Bad (logOf key A O)
+      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+  have hlength := (BitSumcheck.lengths_of_exchange hexchange).2
+  have hi' : i < s.proof.bits.rounds.length := hlength ▸ hi
+  obtain ⟨work, t, failed, hprefix, ht, hc, hto, hasked⟩ := round_state hexchange hi'
+  have hgrows := grows_roundPrefix _ _ _ O _ _ work hprefix
+  have hfrom : s.pallas.transcript.history <+: t.history := by
+    rw [ht]
+    exact hgrows.2.trans (List.prefix_append _ _)
+  obtain ⟨hvalid, hholds⟩ := state_of_bitSumcheck hdomain hrun hexchange
+    (by rw [ht]; exact hgrows.1) hfrom hto
+  have hquery := mem_queries_game_of_bitSumcheck hrun hasked
+  rcases reading_or_pair P.policy_eq hrun.decodes hvalid (len := 16) (by norm_num) hholds
+    hquery with hread | hpair
+  · refine .inl (Way.ofStates_bad (pointsFirst key A) O hvalid
+      (mem_queries_pointsFirst key A O hquery) fun after before hlog => ?_)
+    refine ⟨c.point.getD i 0, ⟨⟨s.pallas.batch.words, s.proof.bits.columns,
+        s.proof.bits.rounds.take (i + 1), c.mixes, c.point.take i⟩,
+      ⟨O, (A.runTables O).1, s.proof, s.start, s.pallas, work, failed, hrun.starts,
+        hrun.pallas, hi', hprefix, ht, rfl, rfl, rfl⟩, ?_⟩, hc⟩
+    change _ ∈ (BitSumcheck.roundSet key.relation s.pallas.batch.words P.layout
+      (bitsOfMessage P (messageAt key before t))
+      { columns := s.proof.bits.columns, rounds := s.proof.bits.rounds.take (i + 1) } c.mixes
+      (c.point.take i) : Set Fq2)
+    rw [hread after before hlog]
+    have htake := BitSumcheck.roundSet_take key.relation s.pallas.batch.words P.layout
+      (bitsOfMessage P (messageOfRun key A O)) s.proof.bits c.mixes (c.point.take i)
+    rw [List.length_take, Nat.min_eq_left hi.le] at htake
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+    exact Finset.mem_coe.mpr (htake ▸ hmem)
+  · exact .inr hpair
+
+/-! ## The stage's structure -/
+
+/-- **The ties of the fourth stage**: the `StageTies` of the fp64 bit sumcheck, for a key
+whose domain is shorter than `2 ^ 64` bytes. The ways are the classes of the 25 mixes and of
+the rounds' challenges, with the terms of `Counts.bitSumcheck`, and no event of two queries is
+added. -/
+noncomputable def bitSumcheckTies (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64) :
+    StageTies key A P.counts.bitSumcheck (bitSumcheckWrongOf key A P) where
+  ways := (List.range 25).map (mixWay key P.layout (bitsAt key P))
+    ++ (List.range P.counts.grid.logBits).map (roundWay key P.layout (bitsAt key P))
+  terms_eq := by
+    rw [List.map_append, List.map_map, List.map_map]
+    change (List.range 25).map (fun _ => Term.bytes16 1)
+      ++ (List.range P.counts.grid.logBits).map (fun _ => Term.bytes16 2) = _
+    rw [List.map_const', List.map_const', List.length_range, List.length_range]
+    simp [Class.terms, Counts.bitSumcheck]
+  le w hw q hq := by
+    rcases List.mem_append.mp hw with hw | hw
+    · obtain ⟨j, -, rfl⟩ := List.mem_map.mp hw
+      exact Way.ofFq2States_le (ncard_mixSets_le key P.layout (bitsAt key P) j) hq
+    · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
+      exact Way.ofFq2States_le (ncard_roundSets_le key P.layout (bitsAt key P) i) hq
+  extra := []
+  extra_le B hB := absurd hB (by simp)
+  bad O s hrun hwrong := by
+    obtain ⟨c, hexchange, ⟨i, hi, hmem⟩ | ⟨j, hj, hmem⟩⟩ := hwrong
+    · have hrounds : i < P.counts.grid.logBits := by
+        have hlength := (BitSumcheck.lengths_of_exchange hexchange).2
+        have hproof := (of_exchange hexchange).1
+        have hgrid := (RingSwitch.Join.setup_of_bitz? P.setup_eq P.layout_eq).1
+        have hbits := Key.logBits_of_bitz? P.layout_eq
+        change i < P.setup.grid.logBits
+        rw [hgrid, hbits, ← hproof, ← hlength]
+        exact hi
+      rcases round_breaks P hdomain hrun hexchange hi hmem with hbad | hpair
+      · exact .inl ⟨_, List.mem_append_right _
+          (List.mem_map.mpr ⟨i, List.mem_range.mpr hrounds, rfl⟩), hbad⟩
+      · obtain ⟨B, hB, hevent⟩ := hpair
+        exact .inr ⟨B, List.mem_append_left _ hB, hevent⟩
+    · rcases mix_breaks P hdomain hrun hexchange hj hmem with hbad | hpair
+      · exact .inl ⟨_, List.mem_append_left _
+          (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩), hbad⟩
+      · obtain ⟨B, hB, hevent⟩ := hpair
+        exact .inr ⟨B, List.mem_append_left _ hB, hevent⟩
+
+/-- **Soundness of Hinoki's verifier, with the fourth stage's ties proved.** As
+`verify_soundness_prob_le`, for a key whose domain is shorter than `2 ^ 64` bytes, with the
+ties of the fourth stage from `bitSumcheckTies`. The ties of the other four stages stay
+hypotheses. -/
+theorem verify_soundness_tied_bits_prob_le (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
+    (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
+    (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
+    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
+      ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key)
+        (pairs + (pallas.extra.length + bitz.extra.length + ringSwitch.extra.length
+          + opening.extra.length))) := by
+  have h := verify_soundness_prob_le P pallas (bitSumcheckTies P hdomain) bitz ringSwitch
+    opening hkey hrange htest hq
+  have hextra : (bitSumcheckTies (A := A) P hdomain).extra.length = 0 := rfl
+  rwa [hextra, Nat.add_zero] at h
+
+end PQZcash.Hinoki.Composition

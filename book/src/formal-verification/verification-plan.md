@@ -111,8 +111,8 @@ of that order, or concurrently, where it makes sense.
   product through a triple, a sacrifice and the one challenge that a wrong triple passes for,
   and the batch of the checks, so that an accepted end of the exchange leaves the value of the
   form that the reduction ended with if the forms that it collected are zero. That its claim holds
-  only if the equations of the compiled circuit do is proved step by step in the soundness lemma of
-  the sumcheck, below, and not for the stage as a whole.
+  of a committed message only if the equations of the compiled circuit do, or a challenge is in a
+  small set, is proved in the soundness lemma of the sumcheck, below.
   `Key.bitSumcheck` is the fourth stage, the fp64 bit sumcheck, and `Key.bitSumcheckOfBytes` is
   the verifier through it: on the Recovery key it has the transcript and the whole claim of
   every recorded run that got past it, and it refuses the two runs that the Rust refused there.
@@ -187,12 +187,12 @@ of that order, or concurrently, where it makes sense.
   together, so no theorem says that an honest prover is accepted. That a prover who is accepted
   holds a message with the claimed sum or was lucky with a challenge, is the analysis of BEEP, which
   is proved round by round in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`),
-  and no chance is bounded.
+  and of the chances only that of the Merkle part is bounded, in the composition below.
   An accepted verifier is proved to have got to the opening, and to have opened there the claim
   that its ring switch computed: a claim of the proof's own root, with a weight for each data
   word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of the
-  proof is put together with this stage by stage, in the joins of the soundness lemmas below, and
-  not yet in one theorem.
+  proof is put together with this in the composition below: stage by stage in the joins, and in one
+  theorem for the verifier (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -200,8 +200,8 @@ of that order, or concurrently, where it makes sense.
   that it leaves determines the statement, the commitment and the nonce. On every captured run
   that gets there it decides as the Rust did, and its transcript has the bytes that the Rust had
   hashed, which follows from the replay of the run.
-- [ ] A soundness lemma for each reduction, bottom-up:
-  - [ ] sumcheck (the Pallas gate, fp64 bit, and binary instances).
+- [x] A soundness lemma for each reduction, bottom-up:
+  - [x] sumcheck (the Pallas gate, fp64 bit, and binary instances).
     The sumcheck is proved round by round for any polynomial in `n` variables of degree at most `d`
     in each (`PQZcash/Polynomial/Sumcheck.lean`): if the claim after the last round is the value of
     the polynomial at the challenges, then the first claim is its sum over the Boolean cube, or the
@@ -217,20 +217,20 @@ of that order, or concurrently, where it makes sense.
     stage's other challenges, the sacrifice of a product (a set of one element), the batch of the
     forms (at most as many elements as forms) and the batch of the equations (at most one element
     for each coordinate) are proved in the same form.
-    The steps of the third stage are proved (`PQZcash/Hinoki/Soundness/Pallas/`).
-    `Pallas.EquationsHold` says when the equations of the compiled circuit hold of the slots' values
-    and the public inputs, and follows halo2's own check of a witness. The sum that the gate
-    sumcheck is for is the batch of the equations' values, less the batch's constant and the
-    weighted sum of the slots (`Pallas.gate_claim_eq_batch`). The check of the products in one batch
-    gives the triples of the products, or a coordinate of its mix, a round's challenge or its
-    sacrifice challenge is in its set (`Pallas.triplesAt_or_mem_of_checkBatchedProducts`). The
-    projection gives the values of the gate's tables at the point, or its challenge is in a set of
-    at most as many elements as the terminal products have factors (`Pallas.eq_or_mem_of_project`).
-    Two properties of a key are hypotheses, which halo2's compiler meets and `Relation.parse` does
-    not check: that every product has a form, and that the first equation of each query of a point
-    selection is even. The stage as a whole is not proved: the steps and the rounds of the gate
-    sumcheck are not put together. Which state of the transcript gives each challenge, and the
-    probability, are the composition's.
+    The third stage as a whole is proved in the composition
+    (`Composition.equationsHold_or_pallasWrong`,
+    `PQZcash/Hinoki/Soundness/Composition/Verifier/Steps.lean`): when the masked Pallas reduction
+    accepts, if the claim that it leaves holds of the slots' values and the pads, then the equations
+    of the compiled circuit hold of the slots' values and the public inputs (`Pallas.EquationsHold`,
+    which follows halo2's own check of a witness), or a challenge is in a set that is fixed before
+    it. The sets have at most one element for each coordinate of the point that batches the
+    equations; at most the degree of the gate sumcheck for each of its rounds; one element for each
+    sacrifice of a product, and with the check of the products in one batch at most one for each
+    coordinate of its mix and at most 2 for each round of its sumcheck; at most as many elements as
+    the terminal products have factors for the challenge of the projection; and at most as many as
+    there are forms for the batch of the forms. Two properties of a key are hypotheses, which
+    halo2's compiler meets and `Relation.parse` does not check: that every product has a form, and
+    that the first equation of each query of a point selection is even.
     The binary instance is proved (`PQZcash/Hinoki/Soundness/BinaryGates.lean`), for a fixed
     committed message: if the claim that the sixth stage's sumcheck over the products of the binary
     circuit leaves holds of the message, then the gates of the circuit hold of the committed bits
@@ -410,8 +410,8 @@ of that order, or concurrently, where it makes sense.
   (`bitSumcheckClaim_or_mem`). If those two hold, the claim that the masked Pallas reduction left
   holds of the slots and the pads that the bits give (`PallasClaim`), or the challenge of a round of
   the bit sumcheck or one of the 25 mixes is in its set (`pallasClaim_or_mem`). The sets are those
-  of the stages' lemmas, of at most 2, 4, 2 and 1 elements. That an accepted `Key.verify` runs the
-  stages so is not proved here.
+  of the stages' lemmas, of at most 2, 4, 2 and 1 elements. An accepted `Key.verify` runs each stage
+  on what the stage before it left (`Composition.stages_of_verify`).
   The lemma of the sixth stage is joined to the lemmas before it
   (`PQZcash/Hinoki/Soundness/Join/RingSwitch.lean`). If the stage accepts for a key and the packed
   claim that it leaves holds of the committed message, then the claim of the BitZ reduction holds of
@@ -432,12 +432,31 @@ of that order, or concurrently, where it makes sense.
   proof (`Beep.Join.messageOfBytes`). The round-by-round soundness of the opening, which this takes
   as a hypothesis, is proved (`Beep.Analysis.roundByRound_of_policy?`). The sets of the exchange
   depend on the binding points, which the opening's transcript does not absorb, so they are fixed
-  before their challenges only if the two queries of the binding points come first. Nothing is
-  proved here of an adversary that asks them later.
-  With the three joins, the chain from an accepted opening back to the claim of the masked Pallas
-  reduction exists step by step. It is not one theorem: the third stage is not proved as a whole,
-  the challenges are not tied to the queries of a run, and the proof of work of the circuit proof
-  has no factor yet.
+  before their challenges only if the two queries of the binding points come first. The composition
+  for the verifier, below, bounds the chance in a game that asks for them first.
+  The composition for the verifier is stated (`PQZcash/Hinoki/Soundness/Composition/Verifier.lean`).
+  For a game of at most `q i` queries to each oracle, the verifier of a key accepts public inputs
+  for which the statement holds of no committed message with probability at most
+  `epsilon budget (terms key) pairs`, with the budget `∑ q + 2 q_transcript` and any events of two
+  queries that the ties add (`Composition.verify_soundness_prob_le`). The statement is the equations
+  of the compiled circuit at the slots that the message gives, with the gates and the bindings of
+  the binary circuit. The terms are a function of the key (`Composition.terms`), and the eight
+  events of two queries are properties of a log with proved chances (`Composition.pairEvents_le`).
+  The chance is bounded in a game that asks for the two binding points before each query to the
+  transcript oracle that holds their root, a sample or the query for a digest
+  (`Composition.pointsFirst`). That game accepts exactly as the game does and has the same chance of
+  each result (`MultiOracleComp.intercept_prob_eq`), and in it the message that the log before a
+  challenge gives is the committed message, or the Merkle extraction is unstable
+  (`Composition.messageAt_eq_or_unstable_entry`). The ties of the challenges to the queries of a run
+  are one structure for each stage (`Composition.StageTies`). The third and the fourth stage's are
+  proved (`Composition.pallasStageTies`, `Composition.bitSumcheckTies`), from the statement that a
+  transcript records what an exchange read and sampled
+  (`PQZcash/Hinoki/Soundness/Composition/Recorded.lean`). For the third stage the lemmas of the gate
+  sumcheck and of the checks of the products' triples are proved with each challenge as what the
+  exchange sampled (`Composition.gate_claim_or_round_of_reduce`). The ties of the fifth, the sixth
+  and the seventh stage are hypotheses of the theorem here
+  (`Composition.verify_soundness_tied_pallas_prob_le`), with the test of primality and the check of
+  a key's conditions.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

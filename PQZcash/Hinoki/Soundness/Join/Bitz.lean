@@ -50,7 +50,8 @@ are the challenges `c` of its exchange (`BitSumcheck.exchange`), which the hypot
   among the bits that the sumcheck counts (`Bridge.SlotsCounted`). Both stay hypotheses.
 * The chance that a challenge is in its set, which is the composition's.
 
-That an accepted `Key.verify` gives the three runs of the hypotheses is not proved here.
+That an accepted `Key.verify` gives the three runs of the hypotheses is
+`Composition.stages_of_verify` (`PQZcash/Hinoki/Soundness/Composition/Verifier/Stages.lean`).
 -/
 
 namespace PQZcash.Hinoki.Bitz.Join

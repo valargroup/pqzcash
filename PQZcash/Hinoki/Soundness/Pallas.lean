@@ -43,7 +43,9 @@ Not proved in this file: the soundness of the rounds, that the triples are right
 products are checked in one batch (`checkBatchedProducts`), that the groups' values are those
 of a gate polynomial of the relation, the batch of the equations, and the stage as a whole.
 The triples, the groups' values and the batch are proved in
-`PQZcash/Hinoki/Soundness/Pallas/Products.lean`, `Project.lean` and `Equations.lean`.
+`PQZcash/Hinoki/Soundness/Pallas/Products.lean`, `Project.lean` and `Equations.lean`. The rounds and
+the stage as a whole are the composition's (`Composition.gate_claim_or_round_of_reduce`,
+`Composition.equationsHold_or_pallasWrong`).
 -/
 
 namespace PQZcash.Hinoki.Pallas

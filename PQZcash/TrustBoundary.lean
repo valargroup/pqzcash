@@ -69,6 +69,34 @@ import PQZcash.Hinoki.Soundness.Bridge.Weights
 import PQZcash.Hinoki.Soundness.Composition
 import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
+import PQZcash.Hinoki.Soundness.Composition.Recorded
+import PQZcash.Hinoki.Soundness.Composition.Verifier
+import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
+import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 import PQZcash.Hinoki.Soundness.Composition.Work
 import PQZcash.Hinoki.Soundness.Johnson
 import PQZcash.Hinoki.Soundness.Join.Bitz
@@ -127,6 +155,8 @@ import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
 import PQZcash.Meta.AxiomCheck
 import PQZcash.Oracle.Breaks
+import PQZcash.Oracle.Guess
+import PQZcash.Oracle.Intercept
 import PQZcash.Oracle.Potential
 import PQZcash.Oracle.Preimage
 import PQZcash.Oracle.Soundness
@@ -1138,8 +1168,9 @@ assert_axioms PQZcash.Hinoki.Pallas.eq_or_mem_of_project
 -- that the gate sumcheck ended with is the value of its table at the point, the terminal products
 -- add up to the claim of the gate's tables after all the challenges. The forms that `finish`
 -- batches are counted, and their number bounds the set of the batch's challenge. That every product
--- has a form is a hypothesis. The stage as one lemma is not there, no challenge is sampled, and no
--- probability is said.
+-- has a form is a hypothesis. The stage as one lemma is not there: it is
+-- `Composition.equationsHold_or_pallasWrong`. No challenge is sampled there, and no probability is
+-- said.
 assert_axioms PQZcash.Hinoki.Pallas.sentValues_size
 assert_axioms PQZcash.Hinoki.Pallas.map_gateDegrees
 assert_axioms PQZcash.Hinoki.Pallas.sum_prod_eq_claim
@@ -1743,8 +1774,9 @@ assert_axioms PQZcash.Hinoki.Composition.uniform_half_le
 -- The composition (`PQZcash/Hinoki/Soundness/Composition.lean`). The formula for the error is
 -- a rational number that evaluates, from the budget, the terms of the classes of challenges and
 -- the number of events of two answers that agree. The game, the ways for a run to go wrong and
--- the chance of a class of single challenges are there. No lemma of a reduction is proved
--- there, and no bound on the chance that the verifier accepts a false statement.
+-- the chance of a class of single challenges are there. No lemma of a reduction is proved there,
+-- and no bound on the chance that the verifier accepts a false statement:
+-- `PQZcash/Hinoki/Soundness/Composition/Verifier.lean` has both for Hinoki's verifier.
 assert_computable PQZcash.Hinoki.Composition.Term.error +choice
 assert_computable PQZcash.Hinoki.Composition.epsilon +choice
 assert_axioms PQZcash.Hinoki.Composition.bound_mono
@@ -2261,3 +2293,572 @@ assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.holds_or_hit
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Ranges.roundByRound
 assert_axioms PQZcash.Hinoki.Beep.Analysis.roundByRound_of_ofFrame?
 assert_axioms PQZcash.Hinoki.Beep.Analysis.roundByRound_of_policy?
+
+/-! ## Composition: the verifier -/
+
+-- The terms of the verifier's error
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Terms.lean`): the classes of challenges of
+-- every stage, in the order of the transcript, each with its count from the key and its term,
+-- and the number of pair events. These are definitions, which evaluate. That a class has the
+-- chance of its term is not proved there. The counts of a key have the products of the key's
+-- layout, and their number of forms is the third stage's `Pallas.formCount`.
+assert_computable PQZcash.Hinoki.Composition.Class.terms
+assert_axioms PQZcash.Hinoki.Composition.Class.terms_append
+assert_axioms PQZcash.Hinoki.Composition.Class.sum_error_terms
+assert_computable PQZcash.Hinoki.Composition.Term.block
+assert_computable PQZcash.Hinoki.Composition.Term.primes
+assert_computable PQZcash.Hinoki.Composition.Counts.ofKey?
+assert_computable PQZcash.Hinoki.Composition.Counts.pallas
+assert_computable PQZcash.Hinoki.Composition.Counts.bitSumcheck
+assert_computable PQZcash.Hinoki.Composition.Counts.bitz
+assert_computable PQZcash.Hinoki.Composition.BinaryCounts.classes
+assert_computable PQZcash.Hinoki.Composition.Counts.ringSwitch
+assert_computable PQZcash.Hinoki.Composition.Counts.opening
+assert_computable PQZcash.Hinoki.Composition.Counts.classes
+assert_computable PQZcash.Hinoki.Composition.Counts.terms
+assert_computable PQZcash.Hinoki.Composition.terms
+assert_computable PQZcash.Hinoki.Composition.pairs
+assert_axioms PQZcash.Hinoki.Composition.Counts.batched_of_ofKey?
+assert_axioms PQZcash.Hinoki.Composition.Counts.forms_eq_formCount
+
+-- The stages of an accepted verifier
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Stages.lean`): an accepted `Key.verify` is
+-- taken apart into the accepted run of each stage, on what the stage before it left, in the
+-- form that the stages' lemmas take, and these are the stages of `Key.Accepted`.
+assert_axioms PQZcash.Hinoki.Composition.stages_of_verify
+
+-- A challenge and the state that it is sampled from
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/States.lean`): a class of single challenges
+-- whose sets are given for the transcript state that a challenge is sampled from and the log
+-- before its query. A query samples from one valid state at most, so the class has the chance
+-- of one set for each query, and a challenge of a run that is in the set of its state makes the
+-- log of the run bad in the class. Which state a challenge of the verifier is sampled from is
+-- said class by class.
+assert_axioms PQZcash.Hinoki.Composition.uniform_stateTargets_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofStates_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofStates_bad
+assert_axioms PQZcash.Hinoki.Composition.Way.ofPallasStates_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofFq2States_le
+assert_axioms PQZcash.Hinoki.Composition.ncard_setOf_exists_le
+
+-- The queries of an accepted verifier
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Queries.lean`): they are the queries of its
+-- stages in order, each stage on what the stage before it left, so a query of a stage is a
+-- query of the game.
+assert_axioms PQZcash.Hinoki.Composition.Stages.Run.queries_verify
+
+-- The tie of the point that batches the equations
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Point.lean`), the first class of the third
+-- stage. The state that a coordinate is sampled from holds the public inputs and the
+-- coordinates before, so a coordinate has one set, of at most one element, and the class has
+-- the term of one Pallas challenge. A batch of values that is zero has every equation's value zero,
+-- or a coordinate of the sampled point is in its set. In an accepted run of the game, a coordinate
+-- that is in its set, for the values that a function gives from the log before the coordinate's
+-- query, makes the log bad in the class of the coordinate. That the values are those at a committed
+-- message is not said there.
+assert_computable PQZcash.Hinoki.Composition.afterChallenges
+assert_computable PQZcash.Hinoki.Composition.challengeBlocks
+assert_computable PQZcash.Hinoki.Composition.challengeQueries
+assert_computable PQZcash.Hinoki.Composition.pointState
+assert_computable PQZcash.Hinoki.Composition.startState +choice
+assert_axioms PQZcash.Hinoki.Composition.getElem?_challengeBlocks
+assert_axioms PQZcash.Hinoki.Composition.mem_challengeQueries
+assert_axioms PQZcash.Hinoki.Composition.sampleLoop
+assert_axioms PQZcash.Hinoki.Composition.batch_of_challengeBlocks
+assert_axioms PQZcash.Hinoki.Composition.start_eq_startState
+assert_axioms PQZcash.Hinoki.Composition.pointData_eq
+assert_axioms PQZcash.Hinoki.Composition.ncard_pointSets_le
+assert_axioms PQZcash.Hinoki.Composition.pointWay_le
+assert_axioms PQZcash.Hinoki.Composition.pointWay_bad
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_game
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_verify_of_point
+assert_axioms PQZcash.Hinoki.Composition.zero_or_mem_of_sampled_batch
+
+-- A computation that asks more before each of its queries (`PQZcash/Oracle/Intercept.lean`).
+-- Against fixed functions it has the result of the computation without, its queries each come
+-- after what is asked before them, and its budget is the computation's with what is asked.
+-- The log of a run is the log of its queries, and in it what is asked before a query has its
+-- entries before the query's. Against random oracles the result has the distribution that it
+-- has without: an answer that is drawn early is the answer that would be drawn late.
+assert_computable PQZcash.Oracle.MultiOracleComp.intercept
+assert_computable PQZcash.Oracle.MultiOracleComp.record
+assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.queries_intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.QueryBound.intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.logFrom_eq_record
+assert_axioms PQZcash.Oracle.MultiOracleComp.mem_keys_record
+assert_axioms PQZcash.Oracle.MultiOracleComp.record_split
+assert_axioms PQZcash.Oracle.MultiOracleComp.pre_subset_of_flatMap
+assert_axioms PQZcash.Oracle.MultiOracleComp.pre_mem_keys_of_intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.mem_of_mem_record
+assert_axioms PQZcash.Oracle.MultiOracleComp.mem_queries_of_mem_logFrom_intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.runRandom_bind
+assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_congr
+assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_presample
+assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_after
+assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_intercept
+assert_axioms PQZcash.Oracle.MultiOracleComp.intercept_prob_eq
+
+-- The commitment that a transcript holds
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Commitment.lean`): the root, the seed and the
+-- binding evaluations are read from a state of a transcript by its context, and a state whose
+-- history starts with the header of the circuit transcript, of the reduction's, of the ring
+-- switch's or of the opening's holds those of the proof or the claim that the header is of.
+-- `stateOf?` chooses the valid state that a query samples from, and is not computable.
+assert_computable PQZcash.Hinoki.Composition.digest?
+assert_computable PQZcash.Hinoki.Composition.commitmentOf
+assert_computable PQZcash.Hinoki.Composition.circuitCommitment?
+assert_computable PQZcash.Hinoki.Composition.commitment?
+assert_axioms PQZcash.Hinoki.Composition.digest?_toList
+assert_axioms PQZcash.Hinoki.Composition.commitmentOf_absorbed
+assert_axioms PQZcash.Hinoki.Composition.commitment?_witnessBinding
+assert_axioms PQZcash.Hinoki.Composition.commitment?_circuit
+assert_axioms PQZcash.Hinoki.Composition.commitment?_bitz
+assert_axioms PQZcash.Hinoki.Composition.commitment?_opening
+assert_axioms PQZcash.Hinoki.Composition.stateOf?_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.digestStateOf?_digestQuery
+assert_axioms PQZcash.Hinoki.Composition.commitment?_append
+assert_axioms PQZcash.Hinoki.Composition.commitmentOfQuery?_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.commitmentOfQuery?_digestQuery
+
+-- The game that asks for the binding points first
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Game.lean`). Before a sample from a state
+-- that holds a commitment, the two queries of the binding points of its root and seed are
+-- asked. The game with those queries has the result of the game, at most three times its
+-- queries to the transcript oracle, and in its log the binding points come before the sample.
+-- `ReductionsAsking` is what the composition takes from the lemmas of the reductions, with the
+-- log and the chances of a game that asks more, and its bound is for the game itself.
+-- `bindingPre` and `pointsFirst` are not computable: they choose the state of a query.
+assert_axioms PQZcash.Hinoki.Composition.queryBound_sample
+assert_axioms PQZcash.Hinoki.Composition.queryBound_samplePoints
+assert_axioms PQZcash.Hinoki.Composition.context_of_mem_queries_samplePoints
+assert_axioms PQZcash.Hinoki.Composition.bindingPre_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.queryBound_bindingPre
+assert_axioms PQZcash.Hinoki.Composition.witnessBinding_of_mem_queries_bindingPre
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_pointsFirst
+assert_axioms PQZcash.Hinoki.Composition.queryBound_pointsFirst
+assert_axioms PQZcash.Hinoki.Composition.sum_pointsFirst_budget
+assert_axioms PQZcash.Hinoki.Composition.bindingPoints_before
+assert_axioms PQZcash.Hinoki.Composition.bindingPre_digestQuery
+assert_axioms PQZcash.Hinoki.Composition.bindingPoints_before_digest
+assert_axioms PQZcash.Hinoki.Composition.bindingPoints_before_entry
+assert_axioms PQZcash.Hinoki.Composition.ReductionsAsking.breaks_of_accepts
+assert_axioms PQZcash.Hinoki.Composition.ReductionsAsking.soundness_prob_le
+
+-- The committed message, read before a challenge
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Reading.lean`): the message that the log
+-- before a query gives the commitment of the state that the query samples from. The states of the
+-- circuit transcript, and of the transcripts of the BitZ reduction and of the ring switch, hold the
+-- proof's commitment. In the game that asks for the binding points first, the reading before a
+-- sample from such a state is the message of the whole log, or the Merkle extraction is unstable
+-- from the log before the sample. The chance of an unstable extraction is not bounded there.
+-- `messageAt` is not computable: the message of a word is chosen.
+assert_axioms PQZcash.Hinoki.Composition.messageAt_eq
+assert_axioms PQZcash.Hinoki.Composition.holdsProof_circuit
+assert_axioms PQZcash.Hinoki.Composition.holdsProof_bitz
+assert_axioms PQZcash.Hinoki.Composition.messageAt_eq_or_unstable
+assert_axioms PQZcash.Hinoki.Composition.messageAt_eq_or_unstable_of_points
+assert_axioms PQZcash.Hinoki.Composition.messageAt_eq_or_unstable_entry
+
+-- An answer that an earlier query fixed (`PQZcash/Oracle/Guess.lean`): the chance of a bad
+-- answer when the set of bad answers grows with the whole log, and not with the queries of
+-- one oracle. With at most one bad value for each earlier query, among `m`, it is
+-- `C(Q, 2) / m` for `Q` queries in all.
+assert_axioms PQZcash.Oracle.MultiOracleComp.sum_update_succ
+assert_axioms PQZcash.Oracle.MultiOracleComp.hits_prob_le_of_length
+assert_axioms PQZcash.Oracle.MultiOracleComp.guess_prob_le
+
+-- The events of two queries (`PQZcash/Hinoki/Soundness/Composition/Verifier/Pairs.lean`): the
+-- eight events that the verifier's bound counts, as properties of a log, each with chance at
+-- most `C(budget, 2) / 2 ^ 256` for a computation of at most `budget` queries. A Merkle hash
+-- that is a digest which an earlier query fixed is bounded for any reading of one digest from
+-- a query. An unstable Merkle extraction for the root that a sample's state holds is one of
+-- five of the events. The opening's second root needs one more event, which is not listed.
+-- `rootOf` and `pairEvents` are not computable: they choose the state of a query.
+assert_computable PQZcash.Hinoki.Composition.guessTargets
+assert_computable PQZcash.Hinoki.Composition.leftOf
+assert_computable PQZcash.Hinoki.Composition.rightOf
+assert_computable PQZcash.Hinoki.Composition.seedOf
+assert_axioms PQZcash.Hinoki.Composition.card_digest
+assert_axioms PQZcash.Hinoki.Composition.uniform_mem_list_le
+assert_axioms PQZcash.Hinoki.Composition.digestGuess_prob_le
+assert_axioms PQZcash.Hinoki.Composition.rootOf_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.seedGuess_prob_le
+assert_axioms PQZcash.Hinoki.Composition.length_pairEvents
+assert_axioms PQZcash.Hinoki.Composition.digestCollision_prob_le
+assert_axioms PQZcash.Hinoki.Composition.pairEvents_le
+assert_axioms PQZcash.Hinoki.Composition.hasCollision_of_collision
+assert_axioms PQZcash.Hinoki.Composition.events_of_unstable
+assert_axioms PQZcash.Hinoki.Composition.rootOf_digestQuery
+assert_axioms PQZcash.Hinoki.Composition.events_of_unstable_of_root
+assert_axioms PQZcash.Hinoki.Composition.events_of_unstable_entry
+
+-- What a transcript records (`PQZcash/Hinoki/Soundness/Composition/Recorded.lean`): the
+-- property of a step that its result, and the state that it leaves but for the unread bytes,
+-- is fixed by the history that it leaves. Two accepted runs from states that agree are
+-- compared when one history is a prefix of the other, so the property passes through `>>=`
+-- and through loops. A step that adds a fixed number of entries and returns a function of
+-- them has it, and so has a step that reads the state and then runs one that has it. No step
+-- of an exchange is shown to have it there.
+assert_axioms PQZcash.Hinoki.Composition.Comparable.of_prefix
+assert_axioms PQZcash.Hinoki.Composition.Comparable.append_eq
+assert_axioms PQZcash.Hinoki.Composition.Frame.Grows.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.Grows.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.Same.pure
+assert_axioms PQZcash.Hinoki.Composition.Frame.Same.mono
+assert_axioms PQZcash.Hinoki.Composition.Frame.Same.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.Same.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.Same.of_prefixes
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.pure
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.of_never
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.refuse
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.of_appended
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.of_state
+assert_axioms PQZcash.Hinoki.Composition.Frame.Recorded.get_bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.KeepsValid.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.KeepsValid.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.KeepsValid.of_appended
+assert_axioms PQZcash.Hinoki.Composition.Frame.KeepsValid.of_state
+assert_axioms PQZcash.Hinoki.Composition.Frame.KeepsValid.get_bind
+assert_axioms PQZcash.Hinoki.Composition.valid_of_prefix
+
+-- What the transcript of the bit sumcheck records
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/BitRecorded.lean`): the fourth stage's
+-- exchange through `Recorded.lean`. A challenge, with the samples that were no element, and a
+-- list of challenges are recorded. Two accepted runs of the exchange from one transcript, on
+-- two decoded proofs and against any oracles, whose histories are comparable, sampled the same
+-- challenges and read the same proof. The ties of the stage's classes are not there.
+assert_computable PQZcash.Hinoki.Composition.sampled16
+assert_axioms PQZcash.Hinoki.Composition.encode_inj
+assert_axioms PQZcash.Hinoki.Composition.of_sampleOr
+assert_axioms PQZcash.Hinoki.Composition.recorded_sampleOr
+assert_axioms PQZcash.Hinoki.Composition.recorded_challenge
+assert_axioms PQZcash.Hinoki.Composition.recorded_challenges
+assert_axioms PQZcash.Hinoki.Composition.grows_absorbAll
+assert_axioms PQZcash.Hinoki.Composition.same_absorbAll
+assert_axioms PQZcash.Hinoki.Composition.of_checkWork
+assert_axioms PQZcash.Hinoki.Composition.grows_checkWork
+assert_axioms PQZcash.Hinoki.Composition.same_checkWork
+assert_axioms PQZcash.Hinoki.Composition.grows_rounds
+assert_axioms PQZcash.Hinoki.Composition.same_rounds
+assert_axioms PQZcash.Hinoki.Composition.grows_exchange
+assert_axioms PQZcash.Hinoki.Composition.same_ite_refuse
+assert_axioms PQZcash.Hinoki.Composition.same_exchange
+
+-- The steps of the chain, for the stages of an accepted verifier
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Steps.lean`): the lemmas of the third to the
+-- sixth stage, each for the stages of an accepted run and one message. The claim that a stage
+-- leaves holds of the message only if the claim that it took holds, or a challenge of the
+-- stage is in its set, which `PallasWrong`, `BitSumcheckWrong`, `BitzWrong` and
+-- `RingSwitchWrong` name. The hypotheses of the stages' lemmas stay named.
+assert_axioms PQZcash.Hinoki.Composition.equationsHold_or_pallasWrong
+assert_axioms PQZcash.Hinoki.Composition.pallasClaim_or_wrong
+assert_axioms PQZcash.Hinoki.Composition.bitSumcheckClaim_or_wrong
+assert_axioms PQZcash.Hinoki.Composition.bitzHolds_or_wrong
+
+-- The composition for Hinoki's verifier (`PQZcash/Hinoki/Soundness/Composition/Verifier.lean`):
+-- one bound for `Key.verify`, under named hypotheses. The chance that an adversary gets a
+-- statement accepted that holds of no message is at most the formula at the terms of the key,
+-- the eight events of two queries and those that the ties add, with the budget of the game and
+-- two more queries for each of its queries to the transcript oracle. Not proved, and
+-- hypotheses of the theorem: the ties of the challenges to the log, one structure for each of
+-- the five stages (`StageTies`), and that the test of primality takes only primes. The
+-- conditions on the key are a check that is computed for a key. That the dual basis is dual
+-- and the round-by-round soundness of the opening are proved below this file.
+assert_computable PQZcash.Hinoki.Composition.KeyParts.counts
+assert_computable PQZcash.Hinoki.Composition.sixthClasses
+assert_axioms PQZcash.Hinoki.Composition.KeyParts.ofKey?_eq
+assert_axioms PQZcash.Hinoki.Composition.KeyParts.terms_eq
+assert_axioms PQZcash.Hinoki.Composition.Breaks.mono
+assert_axioms PQZcash.Hinoki.Composition.Tied.length_extra_ofStages
+assert_axioms PQZcash.Hinoki.Composition.soundness_of_tied_prob_le
+assert_axioms PQZcash.Hinoki.Composition.reading_or_pair
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_prob_le
+
+-- What the circuit transcript records of the masked Pallas exchange
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasRecorded.lean`): the third stage's
+-- steps that read the stream and sample, through `Recorded.lean`. A read, a challenge, a
+-- challenge behind a proof of work and the adding of a form are recorded, and so is every
+-- step that is built from them, up to the whole exchange, `Pallas.reduce`, for any batch.
+-- The stage for a key, with the batch's point and the verifier's start, is not there.
+assert_computable PQZcash.Hinoki.Composition.challengeOfBytes +choice
+assert_axioms PQZcash.Hinoki.Composition.of_pallasRead
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasRead
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasMaskAt
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasMessage
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasChallenge
+assert_axioms PQZcash.Hinoki.Composition.of_pallasGrind
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasGrind
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasConstrain
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasMaskedProduct
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasSacrifice
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasMul
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasGateRounds
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasCheckBatchedProducts
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasBatchChecks
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasFinish
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasReduce
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasRead
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasChallenge
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasGrind
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasConstrain
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasMessage
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasMul
+assert_axioms PQZcash.Hinoki.Composition.valid_pallasReduce
+assert_computable PQZcash.Hinoki.Composition.finishPrefix +choice
+assert_axioms PQZcash.Hinoki.Composition.recorded_pallasFinishPrefix
+
+-- What the circuit transcript records of the third stage
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasStage.lean`): two accepted masked
+-- Pallas reductions of one key, each from an accepted start, against any oracles, whose
+-- histories are prefixes of one list, are of the same public inputs and left the same claim,
+-- the same batch and the same transcript. The public inputs are read from the header, the
+-- batch is a function of the answers to the samples of its point, and the exchange is
+-- recorded. The states inside the stage are not treated there.
+assert_computable PQZcash.Hinoki.Composition.columnMessages +choice
+assert_axioms PQZcash.Hinoki.Composition.cells_of_header
+assert_axioms PQZcash.Hinoki.Composition.publicInputs_eq_of_prefixes
+assert_axioms PQZcash.Hinoki.Composition.start_eq_of_prefixes
+assert_axioms PQZcash.Hinoki.Composition.runTables_forIn_congr
+assert_axioms PQZcash.Hinoki.Composition.batch_eq_of_blocks
+assert_axioms PQZcash.Hinoki.Composition.transcript_batch
+assert_axioms PQZcash.Hinoki.Composition.blocks_eq_of_prefixes
+assert_axioms PQZcash.Hinoki.Composition.pallasReduction_recorded
+assert_axioms PQZcash.Hinoki.Composition.valid_of_pallasReduction
+assert_axioms PQZcash.Hinoki.Composition.grows_of_pallasReduction
+
+-- The states that the challenges of the bit sumcheck are sampled from
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/BitStates.lean`): an accepted exchange of
+-- the fourth stage, cut at each of its challenges. For mix `j` and for the challenge of round
+-- `i`: the run before it as a run of its own, the state of its sample, the challenge as the
+-- element that the answer gives, the query among the exchange's, and the state's history as a
+-- start of the history that the exchange leaves. The exchange keeps the transcript valid, and
+-- two runs of the part before a challenge with comparable histories sampled and read the same.
+assert_axioms PQZcash.Hinoki.Composition.valid_exchange
+assert_axioms PQZcash.Hinoki.Composition.of_exchange
+assert_axioms PQZcash.Hinoki.Composition.challenge_state
+assert_axioms PQZcash.Hinoki.Composition.exchange_eq_of_accepted
+assert_axioms PQZcash.Hinoki.Composition.challenge_at
+assert_axioms PQZcash.Hinoki.Composition.round_at
+assert_axioms PQZcash.Hinoki.Composition.mix_state
+assert_axioms PQZcash.Hinoki.Composition.round_state
+assert_axioms PQZcash.Hinoki.Composition.same_mixPrefix
+assert_axioms PQZcash.Hinoki.Composition.same_roundPrefix
+
+-- The ties of the fourth stage (`PQZcash/Hinoki/Soundness/Composition/Verifier/BitSumcheck.lean`):
+-- the 25 mixes and the challenges of the rounds of the fp64 bit sumcheck, tied to the log of
+-- the game that asks for the binding points first. A state has one datum of a mix and of a
+-- round, since the transcript records the third stage and the exchange, so each set is one
+-- set, of at most 1 and 2 elements. A challenge in its set makes the log bad in its class, or
+-- one of the eight events of two queries happened. This fills the stage's part of the
+-- verifier's theorem, whose other four stages stay hypotheses.
+assert_axioms PQZcash.Hinoki.Composition.queries_bitSumcheck
+assert_axioms PQZcash.Hinoki.Composition.state_of_bitSumcheck
+assert_axioms PQZcash.Hinoki.Composition.MixAt.unique
+assert_axioms PQZcash.Hinoki.Composition.ncard_mixSets_le
+assert_axioms PQZcash.Hinoki.Composition.RoundAt.unique
+assert_axioms PQZcash.Hinoki.Composition.ncard_roundSets_le
+assert_axioms PQZcash.Hinoki.Composition.mix_breaks
+assert_axioms PQZcash.Hinoki.Composition.round_breaks
+assert_axioms PQZcash.Hinoki.Composition.bitSumcheckTies
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_bits_prob_le
+
+-- The third stage's ties, from those of its exchange
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasPoint.lean`): the point that batches
+-- the equations is the point that the transcript samples, and its tie is joined to the stage.
+-- A coordinate in its set, for the committed message of the run, makes the log bad in its
+-- class, or one of the eight events of two queries happened.
+assert_axioms PQZcash.Hinoki.Composition.point_breaks
+
+-- The states of the third stage's exchange
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasStates.lean`): what the classes of the
+-- exchange's challenges share. A query of the exchange of an accepted run is one of the
+-- game's. A state has one datum of a part of the exchange that the transcript records: the
+-- batch of the equations, what the part returned, and its forms. So the set of a state is one
+-- set, and a challenge in the set of its datum, for the committed message of the run, makes
+-- the log bad in the class, or one of the eight events of two queries happened.
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_pallasReduction_of_asked
+assert_axioms PQZcash.Hinoki.Composition.mem_queries_game_of_reduce
+assert_axioms PQZcash.Hinoki.Composition.grows_startOf
+assert_axioms PQZcash.Hinoki.Composition.pallasStart_recorded
+assert_axioms PQZcash.Hinoki.Composition.PallasAt.unique
+assert_axioms PQZcash.Hinoki.Composition.ncard_pallasSets_le
+assert_axioms PQZcash.Hinoki.Composition.pallasWay_le
+assert_axioms PQZcash.Hinoki.Composition.state_of_pallas
+assert_axioms PQZcash.Hinoki.Composition.pallas_breaks
+assert_axioms PQZcash.Hinoki.Composition.pallasState_breaks
+
+-- The classes of the third stage's exchange, one kind at a time
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasSplit.lean`): the stage's hypothesis
+-- about the exchange's seven classes, split into the rounds of the gate sumcheck, the
+-- products' own sacrifices, the projection, the check of the products in one batch, and the
+-- batch of the forms. The ties of the exchange are built from the ties of the five kinds, and
+-- those of the check of the products in one batch from the ties of its three classes.
+assert_computable PQZcash.Hinoki.Composition.gateClasses
+assert_computable PQZcash.Hinoki.Composition.ownClasses
+assert_computable PQZcash.Hinoki.Composition.projectionClasses
+assert_computable PQZcash.Hinoki.Composition.batchClasses
+assert_computable PQZcash.Hinoki.Composition.formsClasses
+assert_axioms PQZcash.Hinoki.Composition.pallasRestClasses_eq
+assert_computable PQZcash.Hinoki.Composition.batchMixClasses
+assert_computable PQZcash.Hinoki.Composition.batchRoundClasses
+assert_computable PQZcash.Hinoki.Composition.batchSacrificeClasses
+assert_axioms PQZcash.Hinoki.Composition.batchClasses_eq
+
+-- The ties of the projection and of the batch of the forms
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasEnds.lean`): the two challenges of the
+-- third stage's exchange that are sampled once each, behind a proof of work. The part of the
+-- exchange before each is recorded, so a state has one datum, and the sets of the stage's
+-- lemma have at most as many elements as the terminal products have factors, and as there
+-- are forms. A challenge in its set, for the committed message of the run, makes the log bad
+-- in its class, or one of the eight events of two queries happened.
+assert_computable PQZcash.Hinoki.Composition.projectionPrefix +choice
+assert_computable PQZcash.Hinoki.Composition.formsPrefix +choice
+assert_axioms PQZcash.Hinoki.Composition.recorded_projectionPrefix
+assert_axioms PQZcash.Hinoki.Composition.recorded_formsPrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.result_projectionPrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.result_formsPrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.mem_asked_projection
+assert_axioms PQZcash.Hinoki.Composition.mem_asked_finish
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.mem_asked_forms
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.prefix_afterProjection
+assert_axioms PQZcash.Hinoki.Composition.ncard_projectionSets_le
+assert_axioms PQZcash.Hinoki.Composition.ncard_formsSets_le
+assert_axioms PQZcash.Hinoki.Composition.projection_breaks
+assert_axioms PQZcash.Hinoki.Composition.forms_breaks
+
+-- The third stage's exchange, with its challenges as what it sampled
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasNamed.lean`). A challenge, without and
+-- with a proof of work, is the element that the answer to a sample at a state gives, and the
+-- sample's query is one of the step's. The gate sumcheck is its rounds and then its terminal
+-- products, and the rounds are sound with the round that went wrong as what the exchange ran:
+-- the claim before it, the challenges before it and its masked coefficients are what the part
+-- of the exchange before the round's challenge returned.
+assert_axioms PQZcash.Hinoki.Composition.result_forIn_cut
+assert_axioms PQZcash.Hinoki.Composition.asked_get_bind
+assert_axioms PQZcash.Hinoki.Composition.pallasChallenge_state
+assert_axioms PQZcash.Hinoki.Composition.pallasGrind_state
+assert_computable PQZcash.Hinoki.Composition.gateMessages +choice
+assert_computable PQZcash.Hinoki.Composition.gateRound +choice
+assert_computable PQZcash.Hinoki.Composition.gateRoundsBefore +choice
+assert_computable PQZcash.Hinoki.Composition.gateProducts +choice
+assert_computable PQZcash.Hinoki.Composition.gateRoundPrefix +choice
+assert_axioms PQZcash.Hinoki.Composition.gateRounds_eq
+assert_axioms PQZcash.Hinoki.Composition.recorded_gateMessages
+assert_axioms PQZcash.Hinoki.Composition.recorded_gateRound
+assert_axioms PQZcash.Hinoki.Composition.recorded_gateRoundsBefore
+assert_axioms PQZcash.Hinoki.Composition.recorded_gateRoundPrefix
+assert_axioms PQZcash.Hinoki.Composition.recorded_gateProducts
+assert_axioms PQZcash.Hinoki.Composition.of_gateMessages
+assert_axioms PQZcash.Hinoki.Composition.of_gateRound
+assert_axioms PQZcash.Hinoki.Composition.of_gateRoundsBefore
+assert_axioms PQZcash.Hinoki.Composition.GateRoundRan.mono
+assert_axioms PQZcash.Hinoki.Composition.gateRoundsBefore_sound
+assert_axioms PQZcash.Hinoki.Composition.of_gateProducts
+assert_axioms PQZcash.Hinoki.Composition.card_gateRoundSetAt_le
+
+-- The ties of the rounds of the gate sumcheck
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasGate.lean`): the part of the exchange
+-- before the challenge of a round is recorded, so a state has one datum, and the set of the
+-- stage's lemma has at most as many elements as the degree of the gate sumcheck. The challenge
+-- of a round in its set, for the committed message of the run, makes the log bad in the
+-- round's class, or one of the eight events of two queries happened.
+assert_computable PQZcash.Hinoki.Composition.gatePrefix +choice
+assert_axioms PQZcash.Hinoki.Composition.recorded_gatePrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.result_gatePrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.mem_asked_gate
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.prefix_afterGate
+assert_axioms PQZcash.Hinoki.Composition.ncard_gateSets_le
+assert_axioms PQZcash.Hinoki.Composition.gate_breaks
+
+-- The products' own sacrifices, as what the exchange sampled
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasSacrificed.lean`). Without a batch, a
+-- multiplication samples the challenge of its product's sacrifice from a state of the
+-- exchange, and the sample's query is one of the step's. So for pads that the forms after the
+-- gate sumcheck hold of, the triple of each product is right, or the gate sumcheck sampled a
+-- challenge that is in the set of the product's sacrifice.
+assert_axioms PQZcash.Hinoki.Composition.SampledBetween.mono
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.of_same
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.refl
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.of_reads
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.mono
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.trans
+assert_axioms PQZcash.Hinoki.Composition.sampled_of_mul
+assert_axioms PQZcash.Hinoki.Composition.Sacrificed.of_mul
+assert_axioms PQZcash.Hinoki.Composition.sacrificed_of_gateProducts
+assert_axioms PQZcash.Hinoki.Composition.sacrificed_of_gateRounds
+
+-- The ties of the products' own sacrifices
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasOwn.lean`): the set of a sacrifice is
+-- fixed by the pads and the product, and has one element. The challenge of a product's
+-- sacrifice in its set, for the committed message of the run, makes the log bad in the
+-- product's class, or one of the eight events of two queries happened.
+assert_axioms PQZcash.Hinoki.Composition.ncard_ownSets
+assert_axioms PQZcash.Hinoki.Composition.own_breaks
+
+-- The check of the products in one batch, as what the exchange sampled
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasBatched.lean`). The check is its mix,
+-- the rounds of its sumcheck and its last product. Each coordinate of the mix is the challenge
+-- that the exchange sampled after the coordinates before it, the rounds are sound with the
+-- round that went wrong as one that the exchange ran, and the challenge of the last product's
+-- sacrifice is one that the exchange sampled. So the check is sound with its challenges as
+-- what the exchange sampled, each after the part of the check before it.
+-- `gate_claim_or_round_of_reduce` is the stage's lemma for `Pallas.reduce` with the challenges
+-- of the gate sumcheck's rounds, of the products' own sacrifices and of the check of the
+-- products in one batch as what the exchange ran, in place of witnesses.
+assert_axioms PQZcash.Hinoki.Composition.SampledAfter.mono
+assert_computable PQZcash.Hinoki.Composition.batchMix +choice
+assert_computable PQZcash.Hinoki.Composition.batchRound +choice
+assert_computable PQZcash.Hinoki.Composition.batchRoundsBefore +choice
+assert_computable PQZcash.Hinoki.Composition.batchLast +choice
+assert_computable PQZcash.Hinoki.Composition.batchRoundPrefix +choice
+assert_axioms PQZcash.Hinoki.Composition.checkBatchedProducts_eq
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchMix
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchRound
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchRoundsBefore
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchRoundPrefix
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchLast
+assert_axioms PQZcash.Hinoki.Composition.of_batchMix
+assert_axioms PQZcash.Hinoki.Composition.of_batchRound
+assert_axioms PQZcash.Hinoki.Composition.of_batchRoundsBefore
+assert_axioms PQZcash.Hinoki.Composition.batchRoundsBefore_sound
+assert_axioms PQZcash.Hinoki.Composition.of_batchLast
+assert_axioms PQZcash.Hinoki.Composition.card_batchRoundSetAt_le
+assert_axioms PQZcash.Hinoki.Composition.triplesAt_or_sampled_of_checkBatchedProducts
+assert_axioms PQZcash.Hinoki.Composition.finishPrefix_sound_of_finish
+assert_axioms PQZcash.Hinoki.Composition.gate_claim_or_round_of_reduce
+
+-- The ties of the check of the products in one batch
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasBatch.lean`): the exchange before a
+-- challenge of the check is recorded, so a state has one datum. The set of a coordinate of
+-- the mix has at most one element, the set of a round at most 2, and the set of the last
+-- product's sacrifice, which the pads fix, has one. A challenge of the check in its set, for
+-- the committed message of the run, makes the log bad in its class, or one of the eight
+-- events of two queries happened.
+assert_computable PQZcash.Hinoki.Composition.batchPrefix +choice
+assert_computable PQZcash.Hinoki.Composition.batchRoundPart +choice
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchPrefix
+assert_axioms PQZcash.Hinoki.Composition.recorded_batchRoundPart
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.result_batchPrefix
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.layout_afterProjection
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.grows_afterProjection
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.prefix_before
+assert_axioms PQZcash.Hinoki.Composition.PallasRan.mem_asked_batch
+assert_axioms PQZcash.Hinoki.Composition.ncard_batchMixSets_le
+assert_axioms PQZcash.Hinoki.Composition.ncard_batchRoundSets_le
+assert_axioms PQZcash.Hinoki.Composition.ncard_batchSacrificeSets
+assert_axioms PQZcash.Hinoki.Composition.batchRounds_of_batched
+assert_axioms PQZcash.Hinoki.Composition.batchMix_breaks
+assert_axioms PQZcash.Hinoki.Composition.batchRound_breaks
+assert_axioms PQZcash.Hinoki.Composition.batchSacrifice_breaks
+
+-- The ties of the third stage
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasTies.lean`): the ties of the stage's
+-- eight classes, put together. No hypothesis about a class is left, and no event of two
+-- queries is added. The verifier's theorem is restated with the ties of the third and of the
+-- fourth stage: the ties of the fifth, the sixth and the seventh stage stay hypotheses.
+assert_axioms PQZcash.Hinoki.Composition.pallasStageTies
+assert_axioms PQZcash.Hinoki.Composition.length_extra_pallasStageTies
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_pallas_prob_le

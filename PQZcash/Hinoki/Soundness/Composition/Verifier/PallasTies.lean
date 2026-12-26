@@ -1,0 +1,78 @@
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
+
+/-!
+# The ties of the third stage
+
+The third stage has eight classes of challenges: the point that batches the equations, the
+rounds of the gate sumcheck, the products' own sacrifices, the projection, the mix, the rounds
+and the sacrifice of the check of the products in one batch, and the batch of the forms. Each
+is tied in its own file. This file puts the ties together.
+
+* `pallasExchangeTies` is the `StageTies` of the seven classes of the exchange, from
+  `gateTies`, `ownTies`, `projectionTies`, `batchMixTies`, `batchRoundTies`,
+  `batchSacrificeTies` and `formsTies`.
+* `pallasStageTies` is the stage's `StageTies`: those and the point's (`pallasTies`). It adds
+  no event of two queries (`length_extra_pallasStageTies`).
+* `verify_soundness_tied_pallas_prob_le` is the verifier's theorem with the ties of the third
+  and of the fourth stage.
+
+## What is proved, and what is not
+
+Proved: the third stage's ties, for every key whose domain is shorter than `2 ^ 64` bytes,
+every adversary and all oracles, with no hypothesis about a class. Not proved here: the ties
+of the fifth, the sixth and the seventh stage, which stay hypotheses of the verifier's theorem,
+and a bound on the queries of the game.
+-/
+
+namespace PQZcash.Hinoki.Composition
+
+open CompElliptic.Fields.Pasta
+open PQZcash.Fields PQZcash.Fields.Fp64
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+
+variable {key : Key} {A : Adversary}
+
+/-- **The ties of the third stage's exchange**: the `StageTies` of its seven classes, for a
+key whose domain is shorter than `2 ^ 64` bytes. -/
+noncomputable def pallasExchangeTies (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64) :
+    StageTies key A (pallasRestClasses P.counts) (pallasRestWrongOf key A P) :=
+  pallasRestTies P (gateTies P hdomain) (ownTies P hdomain) (projectionTies P hdomain)
+    (batchTies P (batchMixTies P hdomain) (batchRoundTies P hdomain)
+      (batchSacrificeTies P hdomain))
+    (formsTies P hdomain)
+
+/-- **The ties of the third stage**: the `StageTies` of its eight classes, for a key whose
+domain is shorter than `2 ^ 64` bytes. No hypothesis about a class is left. -/
+noncomputable def pallasStageTies (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64) :
+    StageTies key A P.counts.pallas (pallasWrongOf key A P) :=
+  pallasTies P hdomain (pallasExchangeTies P hdomain)
+
+/-- The third stage's ties add no event of two queries. -/
+theorem length_extra_pallasStageTies (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64) :
+    (pallasStageTies (A := A) P hdomain).extra.length = 0 :=
+  rfl
+
+/-- **Soundness of Hinoki's verifier, with the ties of the third and of the fourth stage
+proved.** As `verify_soundness_prob_le`, for a key whose domain is shorter than `2 ^ 64`
+bytes. The hypotheses about the ties are those of the fifth, the sixth and the seventh
+stage. -/
+theorem verify_soundness_tied_pallas_prob_le (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
+    (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
+    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
+      ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key)
+        (pairs + (bitz.extra.length + ringSwitch.extra.length + opening.extra.length))) := by
+  have h := verify_soundness_tied_bits_prob_le P hdomain (pallasStageTies P hdomain) bitz
+    ringSwitch opening hkey hrange htest hq
+  rwa [length_extra_pallasStageTies, Nat.zero_add] at h
+
+end PQZcash.Hinoki.Composition

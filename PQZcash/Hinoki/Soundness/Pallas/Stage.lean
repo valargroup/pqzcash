@@ -15,7 +15,8 @@ facts that a lemma of the stage joins the steps with.
 * `formCount` is the number of the forms that `finish` batches, which bounds the set of the
   batch's challenge (`card_batchSet_le_of_size`).
 
-Not proved in this file: the stage as one lemma. No challenge is sampled here, and no
+Not proved in this file: the stage as one lemma, which is `Composition.equationsHold_or_pallasWrong`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Steps.lean`). No challenge is sampled here, and no
 probability is said. `ProductsHaveForms` is assumed, for the number of factors of a terminal
 product (`map_gateDegrees`).
 -/

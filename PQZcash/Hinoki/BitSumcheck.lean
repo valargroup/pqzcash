@@ -79,7 +79,9 @@ own arithmetic gives: the sum of the mixes, each times the value at the point of
 
 What the claim says of a committed message is proved in
 `PQZcash/Hinoki/Soundness/BitSumcheck.lean`: the sumcheck, with the masks of the columns and of
-the coefficients. The chance of a challenge that hides an error is not stated.
+the coefficients. The chance of a challenge that hides an error is the composition's
+(`Composition.bitSumcheckTies`, in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/BitSumcheck.lean`).
 
 ## What is checked
 
