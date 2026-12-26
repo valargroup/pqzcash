@@ -45,8 +45,9 @@ bits (`relationOf`).
 
 Named, and not proved here:
 
-* The five `StageTies`. A stage whose ties are proved gives its structure, and the others stay
-  hypotheses.
+* The five `StageTies`, which are hypotheses of the theorem here. Each is built in a file of its
+  own, and `verify_soundness_tied_prob_le` puts the five in
+  (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`).
 * `Bitz.TakesOnlyPrimes`, the test of primality.
 * `key.soundnessConditions = true`: three conditions on the key, which are computed for a key
   (`PQZcash/Hinoki/Soundness/KeyConditions.lean`). That the indices of the relation are in
@@ -565,9 +566,9 @@ message with probability at most `epsilon budget (terms key) (pairs + extra)`, w
 budget is `∑ i, q i + 2 * q .transcript` and `extra` counts the events of two queries that the
 ties of the five stages add to the eight of `pairs`.
 
-The hypotheses that are not proved: the ties of each of the five stages (`StageTies`), that
-the test of primality takes only primes, and the conditions on the key, which are computed for
-a key. -/
+The ties of each of the five stages (`StageTies`) are hypotheses here, and
+`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the test of
+primality takes only primes, and the conditions on the key, which are computed for a key. -/
 theorem verify_soundness_prob_le (P : KeyParts key)
     (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
     (bitSumcheck : StageTies key A P.counts.bitSumcheck (bitSumcheckWrongOf key A P))

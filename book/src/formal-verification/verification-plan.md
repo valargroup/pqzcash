@@ -391,7 +391,7 @@ of that order, or concurrently, where it makes sense.
     the clear. No chance of a challenge is bounded here: the sets are sets of challenges and their
     sizes are counts. That a challenge is read from an oracle's answer with the chance that the
     count gives, and the proofs of work, belong to the composition.
-- [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
+- [x] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
   The composition's formula and its game are stated (`PQZcash/Hinoki/Soundness/Composition.lean`).
   `Composition.epsilon` is a rational formula in the budget, the sizes of the sets and the bits of
   the proofs of work: the budget times the sum of a term for each class of challenges, and
@@ -521,14 +521,13 @@ of that order, or concurrently, where it makes sense.
   query, and three conditions on the policy's numbers are proved for every policy of a key. The
   stage's entry (`Composition.Opening.openingStageTies`) takes no hypothesis, and adds one event of
   two queries.
-  The ties that are built are put into the verifier's theorem
-  (`Composition.verify_soundness_tied_prob_le`,
-  `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`), so that its hypotheses are what is not
-  proved or not yet put in. Of the challenges it takes one thing: the tie of the positions of the
-  opening's queries, which is built (`Composition.Opening.untiedTies`) and which the theorem still
-  takes. Of the key and the game: three computations on the key, that the test of primality takes
-  only primes, and the bound on the queries. The formula has eleven events of two queries. The box
-  stays open until that tie is put in.
+  The ties are put into the verifier's theorem (`Composition.verify_soundness_tied_prob_le`,
+  `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`). Every stage's are built, so no
+  hypothesis of the theorem is about a challenge. What it takes is of the key and the game: three
+  computations on the key, that the test of primality takes only primes (`Bitz.TakesOnlyPrimes`),
+  and the bound on the queries. The test is Miller–Rabin on seven bases: that it takes only primes
+  below `2^64` is known from a search of the pseudoprimes to the base 2, which is not reproduced
+  here. The formula has eleven events of two queries.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge
@@ -572,12 +571,14 @@ of that order, or concurrently, where it makes sense.
   sets: each such round has `1 / 2^128` at most (`Recovery.error_batches`,
   `Recovery.error_challenges`). Without its proofs of work the opening's rounds would sum to between
   `1 / 2^109` and `1 / 2^108` (`Recovery.totalError_between`).
-  For the verifier the level is a probability (`Recovery.verify_soundness_prob_le_of_check`,
-  `PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): for a key that passes the comparison and a budget
-  of at most `2^bits`, the verifier accepts a statement that holds of no message with probability at
-  most `1 / 2^(119 - bits)`, under the hypotheses that the composition's theorem names, above. The
-  terms of the third and of the fourth stage count no proof of work: with the 10 bits in front of
-  each round of the fp64 bit sumcheck a unit's level would be 120.
+  For the verifier the level is a probability (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): for
+  a key that passes the comparison, the verifier accepts a statement that holds of no message with
+  probability at most `1 / 2^(119 - bits)` with a budget of at most `2^bits`
+  (`Recovery.verify_soundness_prob_le_of_check`), and `1 / 2^(118 - bits)` with at most `2^bits`
+  queries (`Recovery.verify_soundness_prob_le_of_queries`), under the hypotheses that the
+  composition's theorem names, above, none of them about a challenge. The terms of the third and of
+  the fourth stage count no proof of work: with the 10 bits in front of each round of the fp64 bit
+  sumcheck a unit's level would be 120.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

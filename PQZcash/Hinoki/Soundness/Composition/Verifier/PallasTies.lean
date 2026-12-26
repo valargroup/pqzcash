@@ -20,9 +20,11 @@ is tied in its own file. This file puts the ties together.
 ## What is proved, and what is not
 
 Proved: the third stage's ties, for every key whose domain is shorter than `2 ^ 64` bytes,
-every adversary and all oracles, with no hypothesis about a class. Not proved here: the ties
-of the fifth, the sixth and the seventh stage, which stay hypotheses of the verifier's theorem,
-and a bound on the queries of the game.
+every adversary and all oracles, with no hypothesis about a class. Not proved here: the ties of the
+fifth, the sixth and the seventh stage, which are hypotheses of
+`verify_soundness_tied_pallas_prob_le`, and a bound on the queries of the game.
+`verify_soundness_tied_prob_le` puts the three in
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition

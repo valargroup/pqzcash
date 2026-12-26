@@ -30,7 +30,8 @@ evaluations (`Beep.Join.messageOfLog`), *or* the log is bad (`OpeningBad`):
   the second level's root in a query of the opening's transcript;
 * in the class of the points of a fold (`pointsWay`), which are the tail of the block of the
   batch before them;
-* by a challenge that has no tie (`Untied`): the positions of a level's queries, in their set.
+* by the positions of a level's queries, in their set (`Untied`), which have no class in this
+  file.
 
 `tiedWay_le`, `pointsWay_le` and `bindingWay_le` bound the chance of each class by the number
 of queries times the term that `Counts.opening` has for the round, with its proof of work. The
@@ -64,10 +65,11 @@ level's at the place `offset`, for a round that comes after that root.
 ## What is proved, and what is not
 
 Proved: the lemma, under these hypotheses. Not proved here: the hypotheses, and a tie for the last
-way. The hypotheses are proved in other files, for a key's policy and the game that asks for the
-binding points first: `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean` lists them.
-The last way has no tie: the positions of a level's queries are sampled until enough are distinct,
-so they are not a block that the classes of the composition cover.
+way. Both are proved in other files, for a key's policy and the game that asks for the binding
+points first: `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Final.lean` lists them. The
+positions of a level's queries are sampled until enough are distinct, so they are not a block. Their
+class is the verifier's own sampling behind its proof of work, and their tie is `untiedTies`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Untied.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
@@ -148,7 +150,8 @@ def PairBad (offset : ℕ) (log : blake3.Log) : Prop :=
   (∃ B ∈ pairEvents, B log) ∨ DigestGuess (ownRootOf offset) log
 
 /-- **The positions of a level's queries are in their set**, all of them, for what the exchange
-read before them. This way of going wrong has no class here. -/
+read before them. This way of going wrong has no class in this file: its class is `queriesWay`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Positions.lean`). -/
 def Untied {p : Policy} (sets : Sets p)
     (second : Fin (Beep.Johnson.secondCode p).positions → List F128) (m : Messages) : Prop :=
   ∃ tier, ∀ opened ∈ m.rows tier,

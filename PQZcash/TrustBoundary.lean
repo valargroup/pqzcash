@@ -2623,11 +2623,12 @@ assert_axioms PQZcash.Hinoki.Composition.bitzHolds_or_wrong
 -- one bound for `Key.verify`, under named hypotheses. The chance that an adversary gets a
 -- statement accepted that holds of no message is at most the formula at the terms of the key,
 -- the eight events of two queries and those that the ties add, with the budget of the game and
--- two more queries for each of its queries to the transcript oracle. Not proved, and
--- hypotheses of the theorem: the ties of the challenges to the log, one structure for each of
--- the five stages (`StageTies`), and that the test of primality takes only primes. The
--- conditions on the key are a check that is computed for a key. That the dual basis is dual
--- and the round-by-round soundness of the opening are proved below this file.
+-- two more queries for each of its queries to the transcript oracle. Hypotheses of the theorem: the
+-- ties of the challenges to the log, one structure for each of the five stages (`StageTies`), which
+-- the sections below build and `verify_soundness_tied_prob_le` puts in, and that the test of
+-- primality takes only primes, which is not proved. The conditions on the key are a check that is
+-- computed for a key. That the dual basis is dual and the round-by-round soundness of the opening
+-- are proved below this file.
 assert_computable PQZcash.Hinoki.Composition.KeyParts.counts
 assert_computable PQZcash.Hinoki.Composition.sixthClasses
 assert_axioms PQZcash.Hinoki.Composition.KeyParts.ofKey?_eq
@@ -3661,14 +3662,12 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.openingTiesOf
 /-! ## Composition: the verifier, with the ties of the five stages -/
 
 -- The verifier's theorem with the ties that are built in the place of its hypotheses about
--- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): the third, the fourth,
--- the fifth and the sixth stage whole, and the opening from the tie of the positions of its
--- queries. That tie, the test of primality, the conditions on the key and the bound on the
--- queries are its hypotheses. The fifth stage, the sixth and the opening add one event of two
--- queries each to the eight of `pairs`.
+-- them (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`): every stage whole, so no
+-- hypothesis is about a challenge. The test of primality, the conditions on the key and the
+-- bound on the queries are its hypotheses. The fifth stage, the sixth and the opening add one
+-- event of two queries each to the eight of `pairs`.
 assert_axioms PQZcash.Hinoki.Composition.length_extra_bitzStageTies
 assert_axioms PQZcash.Hinoki.Composition.length_extra_sixthTies
-assert_axioms PQZcash.Hinoki.Composition.length_extra_openingTiesOf
 assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_prob_le
 
 /-! ## A concrete bound -/
@@ -3784,11 +3783,15 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq
 -- The verifier's error at the Recovery key's numbers
 -- (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): the verifier's theorem with the ties of
 -- the five stages, and the level of the formula. For a key that passes the comparison with the
--- numbers and a budget of at most `2 ^ bits` queries, for `bits` up to 119, the verifier
--- accepts a statement that holds of no message with probability at most
--- `1 / 2 ^ (119 - bits)`. Its hypotheses are those of `verify_soundness_tied_prob_le` and the
--- comparison.
+-- numbers and a budget of at most `2 ^ bits`, for `bits` up to 119, the verifier accepts a
+-- statement that holds of no message with probability at most `1 / 2 ^ (119 - bits)`. The
+-- budget is the number of queries with each query to the transcript counted three times, so
+-- 119 is the level for a unit of the budget: with at most `2 ^ bits` queries in all, for
+-- `bits` up to 118, the probability is at most `1 / 2 ^ (118 - bits)`
+-- (`verify_soundness_prob_le_of_queries`). The hypotheses are those of
+-- `verify_soundness_tied_prob_le` and the comparison: none is about a challenge.
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_queries
 
 /-! ## The completeness of the opening's claim (`PQZcash/Hinoki/Beep/Complete.lean`) -/
 
@@ -3911,8 +3914,7 @@ assert_axioms PQZcash.Hinoki.Composition.Opening.queries_bad
 -- and its proof of work, and `openingStageTies` is the `StageTies` of the opening from it.
 -- That one adds one event of two queries to the eight of `pairEvents`, the one that
 -- `openingTies` adds: the class of the positions adds none. The verifier's theorems of
--- `Tied.lean` and `Bound/Verifier.lean` are not restated with it: they still take an
--- `UntiedTies`.
+-- `Tied.lean` and `Bound/Verifier.lean` take `openingStageTies`.
 assert_axioms PQZcash.Hinoki.Composition.Opening.untied_bad
 assert_axioms PQZcash.Hinoki.Composition.Opening.untiedTies
 assert_axioms PQZcash.Hinoki.Composition.Opening.openingStageTies

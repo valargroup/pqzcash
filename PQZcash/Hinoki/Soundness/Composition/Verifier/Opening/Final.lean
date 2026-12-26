@@ -44,8 +44,9 @@ none.
 
 ## What is proved, and what is not
 
-Proved: the structure, with no hypothesis. The verifier's theorems that take an `UntiedTies`
-are stated in other files, and still take it.
+Proved: the structure, with no hypothesis. The verifier's theorem takes it
+(`verify_soundness_tied_prob_le`,
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Opening
