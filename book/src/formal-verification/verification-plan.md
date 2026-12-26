@@ -187,12 +187,13 @@ of that order, or concurrently, where it makes sense.
   together, so no theorem says that an honest prover is accepted. That a prover who is accepted
   holds a message with the claimed sum or was lucky with a challenge, is the analysis of BEEP, which
   is proved round by round in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`),
-  and of the chances only that of the Merkle part is bounded, in the composition below.
-  An accepted verifier is proved to have got to the opening, and to have opened there the claim
-  that its ring switch computed: a claim of the proof's own root, with a weight for each data
-  word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of the
-  proof is put together with this in the composition below: stage by stage in the joins, and in one
-  theorem for the verifier (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
+  and the chance of each round is bounded in the composition below, but for the points of a fold and
+  the positions of a level's queries. An accepted verifier is proved to have got to the opening, and
+  to have opened there the claim that its ring switch computed: a claim of the proof's own root,
+  with a weight for each data word of the key's policy (`Key.of_verify`). What the six stages before
+  the opening checked of the proof is put together with this in the composition below: stage by
+  stage in the joins, and in one theorem for the verifier (`Composition.verify_soundness_prob_le`),
+  from hypotheses that it names.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -478,6 +479,18 @@ of that order, or concurrently, where it makes sense.
   that are not proved here: that the state which a block is sampled from fixes its set, that the
   stage's transcript is valid, and that the committed message, the claim of the BitZ reduction and
   the weights of the bound bits are read from the log before a block.
+  The opening's ties are built as the verifier's theorem takes them
+  (`Composition.Opening.openingTies`). Each round of the opening has a class with the term of
+  `Counts.opening`, proof of work included. The binding points, the first batch, the challenge and
+  the batch of each fold, the points that bind the second level and the batch between the levels are
+  tied to the log: a challenge in its set makes the log bad in the round's class, or is one of the
+  events of two queries (`Composition.Opening.opening_or_bad`). Two events are added for the
+  opening's roots, read from the bytes of a transcript query, so that they are also read from the
+  query of a digest. What is still assumed here is named: that the transcript at a round fixes what
+  the exchange read before (`Composition.Opening.Reads`), the place of the second root
+  (`Composition.Opening.SecondRootAt`), that the binding points are asked before a query that
+  touches the opening's transcript (`Composition.Opening.PointsFirst`), and the ties of the points
+  of a fold and of the positions of a level's queries (`Composition.Opening.UntiedTies`).
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge

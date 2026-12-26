@@ -31,7 +31,9 @@ Proved: the statement, for every such pair of logs.
 
 Not proved here: the opening's step with the message of the whole log, and that the queries of
 the two Merkle checks are queries of the stage.
-`PQZcash/Hinoki/Soundness/Join/Opening/Queries.lean` proves the second.
+`PQZcash/Hinoki/Soundness/Join/Opening/Queries.lean` proves the second, and
+`Composition.Opening.opening_or_bad` has the first, under the hypotheses that it names
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening.lean`).
 
 Not proved: that the sets of the exchange are fixed before their challenges. They are sets for
 the binding points, and the opening's transcript does not absorb those. So a set of the
