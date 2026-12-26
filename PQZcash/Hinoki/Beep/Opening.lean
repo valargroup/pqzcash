@@ -120,9 +120,10 @@ and opens the claim (`Folded.opens`), and each row of the second level folds to 
 message's value at its position (`Read.dot_row`). The stream was used up.
 
 That is what the verifier checked, and not what it means. That a prover who passes holds a
-message with the claimed sum is the analysis of BEEP, which is not formalized: see
-`PQZcash/Hinoki/Beep/Claim.lean`. For the Merkle checks there is the binding of
-`PQZcash/Hinoki/Merkle.lean`, which is not applied to the opening here.
+message with the claimed sum is the analysis of BEEP, which is not formalized:
+`PQZcash/Hinoki/Soundness/Beep.lean` takes it as a named hypothesis. What the Merkle checks
+of the opening commit a prover to is proved in
+`PQZcash/Hinoki/Soundness/Beep/Committed.lean`.
 
 ## What it leaves
 

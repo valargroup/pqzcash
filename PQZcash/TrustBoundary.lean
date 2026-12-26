@@ -34,6 +34,11 @@ import PQZcash.Hinoki.RingSwitch
 import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
+import PQZcash.Hinoki.Soundness.Beep
+import PQZcash.Hinoki.Soundness.Beep.Batch
+import PQZcash.Hinoki.Soundness.Beep.Binding
+import PQZcash.Hinoki.Soundness.Beep.Committed
+import PQZcash.Hinoki.Soundness.Beep.Rounds
 import PQZcash.Hinoki.Soundness.BinaryGates
 import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
 import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
@@ -1570,3 +1575,76 @@ assert_axioms PQZcash.Hinoki.Beep.Johnson.encard_messages_le
 assert_axioms PQZcash.Hinoki.Beep.Johnson.basis_of_new?
 assert_axioms PQZcash.Hinoki.Beep.Johnson.basis_of_ofFrame?
 assert_axioms PQZcash.Hinoki.Beep.Johnson.encard_messages_first_le
+
+/-! ## The soundness of the BEEP opening (`PQZcash/Hinoki/Soundness/Beep/`) -/
+
+-- The rows that a Merkle root commits to, read from a log of queries with their answers
+-- (`PQZcash/Hinoki/Soundness/Beep/Committed.lean`). An accepted Merkle check opens the committed
+-- rows, or it computes a collision or a hit: a query that is not in the log, whose answer is the
+-- root or a half of a query to the node oracle in the log. No probability is said there.
+assert_computable PQZcash.Hinoki.Beep.Hit.mono
+assert_computable PQZcash.Hinoki.Beep.answersOf
+assert_axioms PQZcash.Hinoki.Beep.mem_answersOf
+assert_computable PQZcash.Hinoki.Beep.preimage
+assert_axioms PQZcash.Hinoki.Beep.mem_of_preimage
+assert_axioms PQZcash.Hinoki.Beep.preimage_isSome
+assert_computable PQZcash.Hinoki.Beep.breakOfPreimage +choice
+assert_axioms PQZcash.Hinoki.Beep.halves_bytes
+assert_axioms PQZcash.Hinoki.Beep.rowOfBytes_bytes
+assert_computable PQZcash.Hinoki.Beep.committedRow +choice
+assert_computable PQZcash.Hinoki.Beep.fixedDigests
+assert_axioms PQZcash.Hinoki.Beep.digestAt_mem_fixedDigests
+assert_axioms PQZcash.Hinoki.Beep.append_subset_append
+assert_axioms PQZcash.Hinoki.Beep.digestAt_succ
+assert_axioms PQZcash.Hinoki.Beep.committedRow_eq
+assert_axioms PQZcash.Hinoki.Beep.position_lt_of_verify
+assert_computable PQZcash.Hinoki.Beep.breakOfClimb +choice
+assert_computable PQZcash.Hinoki.Beep.breakOfOpening +choice
+
+-- The challenges of the opening, in the order of `Beep.exchange`, each with the round of the BEEP
+-- paper that it is and its error from the numbers of the policy
+-- (`PQZcash/Hinoki/Soundness/Beep/Rounds.lean`). The errors are rational numbers that evaluate:
+-- the kernel checks them at the two policies of the Rust's tests. That the opening has these
+-- errors is not proved.
+assert_computable PQZcash.Hinoki.Beep.rounds
+assert_computable PQZcash.Hinoki.Beep.Round.space
+assert_computable PQZcash.Hinoki.Beep.Round.setSize
+assert_computable PQZcash.Hinoki.Beep.Round.error +choice
+assert_computable PQZcash.Hinoki.Beep.Round.work
+assert_computable PQZcash.Hinoki.Beep.totalError +choice
+
+-- The opening, with the round-by-round soundness of the BEEP paper as the named hypothesis
+-- `RoundByRound` (`PQZcash/Hinoki/Soundness/Beep.lean`). An accepted Merkle check opens rows of
+-- the word that the root commits to, or there is a break. Outside the set of the binding points,
+-- one message at most of the word's list has the binding evaluations. In an accepted exchange the
+-- last claim holds of the final message. The hypothesis is not proved.
+assert_computable PQZcash.Hinoki.Beep.committedWord +choice
+assert_axioms PQZcash.Hinoki.Beep.length_committedWord
+assert_axioms PQZcash.Hinoki.Beep.opensWord_committedWord
+assert_axioms PQZcash.Hinoki.Beep.opensWord_or_break
+assert_axioms PQZcash.Hinoki.Beep.subsingleton_candidates
+assert_axioms PQZcash.Hinoki.Beep.committed_eq_some
+assert_axioms PQZcash.Hinoki.Beep.holdsOf_final
+
+-- The round of the binding points (`PQZcash/Hinoki/Soundness/Beep/Binding.lean`). From the zero
+-- evader's error, which is a field of the hypothesis, and the list bound of the first level, the
+-- set of the binding points of a word has no more pairs of points than the round's error allows.
+assert_axioms PQZcash.Hinoki.Beep.dot_zipWith_sub
+assert_axioms PQZcash.Hinoki.Beep.exists_ne_zero_of_ne
+assert_axioms PQZcash.Hinoki.Beep.encard_sameSums_le
+assert_axioms PQZcash.Hinoki.Beep.encard_bindingSet_le
+assert_axioms PQZcash.Hinoki.Beep.RoundByRound.encard_bindingSet_le
+
+-- A batch of claims about the messages of a list (`PQZcash/Hinoki/Soundness/Beep/Batch.lean`).
+-- Outside a set of challenges, a message of the list that satisfies the batched claim satisfies
+-- each claim, and for a list of at most `L` messages the set has `L / 2 ^ 128` of the challenges
+-- at most. The first batch of the opening is that, with the list of the committed word.
+assert_axioms PQZcash.Hinoki.Beep.encard_length_eq
+assert_axioms PQZcash.Hinoki.Beep.encard_dot_eq_zero_le
+assert_axioms PQZcash.Hinoki.Beep.holds_of_batch
+assert_axioms PQZcash.Hinoki.Beep.encard_batched_le
+assert_axioms PQZcash.Hinoki.Beep.encard_batchSet_le
+assert_axioms PQZcash.Hinoki.Beep.length_powersFrom
+assert_axioms PQZcash.Hinoki.Beep.length_interleavedWeights
+assert_axioms PQZcash.Hinoki.Beep.candidate_of_firstBatch
+assert_axioms PQZcash.Hinoki.Beep.candidate_of_firstClaim

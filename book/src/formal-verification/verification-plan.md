@@ -185,8 +185,8 @@ of that order, or concurrently, where it makes sense.
   between the levels are each proved to keep the claim the sum of the prover's message with the
   verifier's weights, if the prover's messages are an honest prover's. These are not put
   together, so no theorem says that an honest prover is accepted. That a prover who is accepted
-  holds a message with the claimed sum is the analysis of BEEP, which is not formalized, and no
-  chance is bounded.
+  holds a message with the claimed sum is the analysis of BEEP, which is a named hypothesis
+  (`Beep.RoundByRound`) of the soundness lemma below, and no chance is bounded.
   An accepted verifier is proved to have got to the opening, and to have opened there the claim
   that its ring switch computed: a claim of the proof's own root, with a weight for each data
   word of the key's policy (`Key.of_verify`). What the six stages before the opening checked of
@@ -329,11 +329,33 @@ of that order, or concurrently, where it makes sense.
     and is not proved: it is a named hypothesis of the lemma.
   - [ ] the [BEEP](https://opencryptology.org/2026/2930) opening.
 
-    **The formalization of BEEP's analysis is nontrivial.** Its pen-and-paper analysis dates
-    from November 2026 and rests on list decoding of the relevant code; for Reed–Solomon
-    codes this is formalized in Lean at [kz99/rs-ld-mca](https://github.com/kz99/rs-ld-mca).
-    A first version could take the round errors of the paper's Theorem 4.6 as a named
-    hypothesis, and prove only the Merkle part.
+    **A first version is written** (`PQZcash/Hinoki/Soundness/Beep.lean`), with the round errors of
+    the paper's Theorem 4.6 as a named hypothesis. The Merkle part is proved. The queries that a
+    prover has made when it fixes a root say which row the root commits to at each position
+    (`Beep.committedRow`). If the Merkle check then accepts another row, the run has a collision of
+    rows or of inner nodes, or a later query whose answer is a digest that was fixed by then
+    (`Beep.breakOfOpening`). The chance of that with random oracles is not bounded here. The
+    committed rows are a word of each level (`Beep.committedWord`).
+
+    The round-by-round soundness of the paper's Theorem 4.6 is the named hypothesis
+    `Beep.RoundByRound`, stated of the verifier's own exchange. For the word that the first root
+    commits to, an accepted exchange has a message of the word's list with the proof's binding
+    evaluations at the binding points, of which the packed claim holds, or a challenge is in a set
+    that is fixed before the challenge and has no more elements than its round's error allows. The
+    list is that of the Johnson threshold, with the bound that is proved. Outside the set of the
+    binding points there is one such message (`Beep.committed`): it is fixed by the word, the
+    binding points and the binding evaluations, before the circuit's challenges. The errors are
+    computed from the policy's numbers (`Beep.Round.setSize`, `Beep.Round.space`,
+    `Beep.Round.work`), and the kernel checks at two test policies that every round's is
+    `2 ^ work / 2 ^ 128` at most. Two rounds are proved: the binding points, with the zero evader's
+    error, a field of the hypothesis (`Beep.encard_bindingSet_le`), and the first batch, for any
+    bounded list (`Beep.encard_batchSet_le`).
+
+    The hypothesis is not proved. The opening is not the paper's construction in three places, which
+    the hypothesis covers: it starts with a switch of codes that has no queries, it samples distinct
+    positions, and its second level ends with the final message in the clear. The paper's conditions
+    on the threshold are not proved of the policy's numbers. No chance of a challenge is bounded,
+    and an accepted verifier is not yet joined to the hypothesis.
 - [ ] Composition: round-by-round errors, then Fiat–Shamir, then one formula for $\varepsilon$.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an

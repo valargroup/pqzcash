@@ -54,11 +54,11 @@ the product of the field:
   (`joinClaim_eq_dot`).
 
 These are the steps of the completeness of the opening, and they are not put together: no
-theorem says that an honest prover is accepted. Nothing is proved of soundness: that a prover
-who passes the final test held a message with the claimed sum is the analysis of BEEP
-(Bloemen–Garreta, [BEEP: IOPPs from List Decoding with Better Elimination of
-Pretenders](https://eprint.iacr.org/2026/2930)), which is not formalized, and no chance is
-bounded.
+theorem says that an honest prover is accepted. Of soundness, that a prover who passes the
+final test held a message with the claimed sum is the analysis of BEEP (Bloemen–Garreta,
+[BEEP: IOPPs from List Decoding with Better Elimination of
+Pretenders](https://eprint.iacr.org/2026/2930)), which is not formalized:
+`PQZcash/Hinoki/Soundness/Beep.lean` takes it as a named hypothesis. No chance is bounded here.
 
 The verifier computes with `F128.mulFast`, which is the product of the field
 (`Folded.opensOf_eq`).
