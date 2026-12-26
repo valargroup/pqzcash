@@ -110,8 +110,9 @@ of that order, or concurrently, where it makes sense.
   the recorded claim of the bit sumcheck is about. Its masking is proved to mean what it says: a
   product through a triple, a sacrifice and the one challenge that a wrong triple passes for,
   and the batch of the checks, so that an accepted end of the exchange leaves the value of the
-  form that the reduction ended with if the forms that it collected are zero. That its claim
-  holds only if the equations do is not proved.
+  form that the reduction ended with if the forms that it collected are zero. That its claim holds
+  only if the equations of the compiled circuit do is proved step by step in the soundness lemma of
+  the sumcheck, below, and not for the stage as a whole.
   `Key.bitSumcheck` is the fourth stage, the fp64 bit sumcheck, and `Key.bitSumcheckOfBytes` is
   the verifier through it: on the Recovery key it has the transcript and the whole claim of
   every recorded run that got past it, and it refuses the two runs that the Rust refused there.
@@ -213,10 +214,21 @@ of that order, or concurrently, where it makes sense.
     stage's other challenges, the sacrifice of a product (a set of one element), the batch of the
     forms (at most as many elements as forms) and the batch of the equations (at most one element
     for each coordinate) are proved in the same form.
-    The third stage as a whole is not: its rounds are not joined, and the projection onto the slots,
-    the batched check of the products and a definition of when the equations hold are missing. The
-    binary instance is not proved.
-  - [ ] split lookups.
+    The steps of the third stage are proved (`PQZcash/Hinoki/Soundness/Pallas/`).
+    `Pallas.EquationsHold` says when the equations of the compiled circuit hold of the slots' values
+    and the public inputs, and follows halo2's own check of a witness. The sum that the gate
+    sumcheck is for is the batch of the equations' values, less the batch's constant and the
+    weighted sum of the slots (`Pallas.gate_claim_eq_batch`). The check of the products in one batch
+    gives the triples of the products, or a coordinate of its mix, a round's challenge or its
+    sacrifice challenge is in its set (`Pallas.triplesAt_or_mem_of_checkBatchedProducts`). The
+    projection gives the values of the gate's tables at the point, or its challenge is in a set of
+    at most as many elements as the terminal products have factors (`Pallas.eq_or_mem_of_project`).
+    Two properties of a key are hypotheses, which halo2's compiler meets and `Relation.parse` does
+    not check: that every product has a form, and that the first equation of each query of a point
+    selection is even. The stage as a whole is not proved: the steps and the rounds of the gate
+    sumcheck are not put together. Which state of the transcript gives each challenge, and the
+    probability, are the composition's. The binary instance is not proved.
+  - [x] split lookups.
     A lookup into a table of 1024 points is lowered to a point selection, whose queries have a slot
     for the product of every subset of each of three groups of the index's bits. The algebra of the
     lowering is proved (`PQZcash/Hinoki/Soundness/Lookup.lean`): if the bits are bits and the
@@ -235,7 +247,10 @@ of that order, or concurrently, where it makes sense.
     Three properties of a compiled circuit are hypotheses, which halo2's compiler meets and
     `Relation.parse` does not check: that the subsets of a query are linked by its bits, that the
     first equation of each query is even, and that each query has its own two equations.
-    The lemma of the third stage, which is to use these statements, is not proved.
+    The third stage's lemmas use the second statement
+    (`PQZcash/Hinoki/Soundness/Pallas/Selections.lean`), with the even first equations as a
+    hypothesis, and the equations of the relation have for a selection the reading that the first
+    statement is about.
   - [ ] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints);
   - [ ] the GKR product tree;

@@ -18,10 +18,10 @@ a point, and an equation's weight is the point's weight at the equation's index
 * `equations_of_batch`: the weights that `Relation.batch` gives the equations are those of a
   point with a coordinate for each bit of an equation's index.
 
-The values of the equations are any function of the index here. Not proved: that the claim
-which the gate sumcheck takes is the batch of the equations' values at the slots, which needs
-what `Relation.batch` gives the slots and the constant, and the gate polynomial of the
-relation.
+The values of the equations are any function of the index here. Not proved in this file: that the
+claim which the gate sumcheck takes is the batch of the equations' values at the slots.
+`Pallas.gate_claim_eq_batch` proves it (`PQZcash/Hinoki/Soundness/Pallas/Gate.lean`), with what
+`Relation.batch` gives the slots and the constant, and the gate polynomial of the relation.
 -/
 
 namespace PQZcash.Hinoki.Pallas

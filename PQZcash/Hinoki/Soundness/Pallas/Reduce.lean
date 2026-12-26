@@ -14,11 +14,14 @@ stage leaves to hold. The lemmas of the steps are in `Hinoki/Soundness/Pallas.le
 * `Output.Holds` is what it means for the stage's claim to hold of the committed message: the
   sum of the slots' values with the weights of the batch is the value of the claim at the pads.
 
-Not proved: the stage itself. Missing are the projection (that the projected claim and the
+Not proved in this file: the stage itself. The projection (that the projected claim and the
 groups' values are those of the gate polynomial of the relation at the slots, with the set of
-its challenge), the check of the products in one batch, which every key with 4 products or more
-has, and that the sum over the cube is the batch of the equations' values, with a definition
-of when the equations of a relation hold of the slots.
+its challenge) is in `Project.lean`. The check of the products in one batch, which every key
+with 4 products or more has, is in `Products.lean`. That the sum over the cube is the batch of
+the equations' values, with a definition of when the equations of a relation hold of the
+slots, is in `Equations.lean` and `Gate.lean`. `Stage.lean` has the claim of the gate's tables
+after the challenges and the number of the forms. The stage as one lemma is not in these
+files.
 -/
 
 namespace PQZcash.Hinoki.Pallas

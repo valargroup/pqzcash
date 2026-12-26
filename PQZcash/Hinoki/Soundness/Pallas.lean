@@ -39,10 +39,11 @@ batch of its forms sound in that sense.
 The challenges are the field elements that the steps return or use. Only `of_sacrifice`,
 `of_batchChecks` and `of_finish` say which state of the transcript gives one.
 
-Not proved here: that the triples are right when the products are checked in one batch
-(`checkBatchedProducts`); that the groups' values are those of a gate polynomial of the
-relation, which needs the projection onto the slots; the batch of the equations; and the stage
-as a whole.
+Not proved in this file: the soundness of the rounds, that the triples are right when the
+products are checked in one batch (`checkBatchedProducts`), that the groups' values are those
+of a gate polynomial of the relation, the batch of the equations, and the stage as a whole.
+The triples, the groups' values and the batch are proved in
+`PQZcash/Hinoki/Soundness/Pallas/Products.lean`, `Project.lean` and `Equations.lean`.
 -/
 
 namespace PQZcash.Hinoki.Pallas

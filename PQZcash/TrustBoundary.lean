@@ -38,7 +38,13 @@ import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
 import PQZcash.Hinoki.Soundness.Pallas
 import PQZcash.Hinoki.Soundness.Pallas.Batch
+import PQZcash.Hinoki.Soundness.Pallas.Equations
+import PQZcash.Hinoki.Soundness.Pallas.Gate
+import PQZcash.Hinoki.Soundness.Pallas.Products
+import PQZcash.Hinoki.Soundness.Pallas.Project
 import PQZcash.Hinoki.Soundness.Pallas.Reduce
+import PQZcash.Hinoki.Soundness.Pallas.Selections
+import PQZcash.Hinoki.Soundness.Pallas.Stage
 import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
@@ -884,11 +890,11 @@ assert_axioms PQZcash.Hinoki.Pallas.runTables_forIn
 assert_axioms PQZcash.Hinoki.Pallas.equations_of_batch
 
 -- The masked Pallas reduction from its challenges' lemmas
--- (`PQZcash/Hinoki/Soundness/Pallas/Reduce.lean`). An accepted reduction of a key is `reduce`
--- from the exchange that the stage starts in. When `reduce` does not refuse, it reads the masked
--- sum of the slots, runs the gate sumcheck on what the batch of the equations leaves, samples the
--- challenge of the projection, and ends the exchange with the projected claim. The projection is
--- not proved.
+-- (`PQZcash/Hinoki/Soundness/Pallas/Reduce.lean`). An accepted reduction of a key is `reduce` from
+-- the exchange that the stage starts in. When `reduce` does not refuse, it reads the masked sum of
+-- the slots, runs the gate sumcheck on what the batch of the equations leaves, samples the
+-- challenge of the projection, and ends the exchange with the projected claim. These statements do
+-- not say what the projection computes: `Project.lean`, below, does.
 assert_axioms PQZcash.Hinoki.Pallas.of_reduce
 assert_axioms PQZcash.Hinoki.Pallas.reduce_of_pallasReduction
 
@@ -942,3 +948,118 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.of_inRange
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.added_of_own
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.plain_of_added
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.tagged_of_added
+
+/-! ## The soundness of the masked Pallas reduction (`Hinoki/Soundness/Pallas/`) -/
+
+-- The check of the products in one batch (`PQZcash/Hinoki/Soundness/Pallas/Products.lean`). A
+-- key with four products or more checks all their triples at once. For pads that the forms hold
+-- of after the check, the triples of all the products are right, or a coordinate of the mix is
+-- the one challenge at which a table of errors that is not zero folds to zero, or the challenge
+-- of a round of the batch's sumcheck is in its set, or the challenge of the last product's
+-- sacrifice is the one value in its set.
+assert_axioms PQZcash.Hinoki.Pallas.sum_range_two_mul_pairs
+assert_axioms PQZcash.Hinoki.Pallas.eval_foldPolynomial
+assert_axioms PQZcash.Hinoki.Pallas.natDegree_foldPolynomial_le
+assert_axioms PQZcash.Hinoki.Pallas.isSum_productSumcheck
+assert_axioms PQZcash.Hinoki.Pallas.claim_productSumcheck_nil
+assert_axioms PQZcash.Hinoki.Pallas.claim_productSumcheck_all
+assert_axioms PQZcash.Hinoki.Pallas.sum_triplePad
+assert_axioms PQZcash.Hinoki.Pallas.eval_batchClaim
+assert_axioms PQZcash.Hinoki.Pallas.eval_batchLeft
+assert_axioms PQZcash.Hinoki.Pallas.eval_batchRight
+assert_axioms PQZcash.Hinoki.Pallas.claimAfterBatchRounds_append
+assert_axioms PQZcash.Hinoki.Pallas.eval_claimAfterBatchRounds
+assert_axioms PQZcash.Hinoki.Pallas.reads_of_maskAt
+assert_axioms PQZcash.Hinoki.Pallas.of_checkBatchedProducts
+assert_axioms PQZcash.Hinoki.Pallas.triplesAt_or_mem_of_checkBatchedProducts
+
+-- What the relation says of the slots (`PQZcash/Hinoki/Soundness/Pallas/Equations.lean`). The
+-- equations of a relation hold of the slots' values and the public inputs when the value of
+-- every equation is zero, as the Rust's own check of a witness has it. The constant of the
+-- batch of the equations, plus the sum of the slots' values with its weights, is the sum over
+-- the equations of their constants and linear forms with the equations' weights, less the
+-- output slots of the bit products and the public cells.
+assert_axioms PQZcash.Hinoki.Pallas.wordsValue_modify
+assert_axioms PQZcash.Hinoki.Pallas.wordsValue_foldl_modify
+assert_axioms PQZcash.Hinoki.Pallas.runTables_forIn_yield
+assert_axioms PQZcash.Hinoki.Pallas.constant_add_wordsValue_of_batch
+assert_axioms PQZcash.Hinoki.Pallas.sum_getD_mul_filter
+assert_axioms PQZcash.Hinoki.Pallas.sum_zip_eq_sum_getD
+assert_axioms PQZcash.Hinoki.Pallas.sum_zip_equations
+
+-- The gate polynomial (`PQZcash/Hinoki/Soundness/Pallas/Gate.lean`). The gate sumcheck is
+-- honest for the sum over the groups of the products of the tables of a group's forms. The
+-- gate groups take the products of the relation in order, so the sum of the gate's tables over
+-- the cube is the products' part of the batch of the equations. With the constant and the
+-- weights of the batch it is the sum of the equations' values with the equations' weights. That
+-- every product has a form is a named hypothesis. What is taken of the tables of a point selection
+-- is named too (`SelectionTables.Fit`), and proved for the split lookup's tables below.
+assert_axioms PQZcash.Hinoki.Pallas.isSum_tablesSumcheck
+assert_axioms PQZcash.Hinoki.Pallas.claim_tablesSumcheck_nil
+assert_axioms PQZcash.Hinoki.Pallas.claim_tablesSumcheck_all
+assert_axioms PQZcash.Hinoki.Pallas.sum_runValue
+assert_axioms PQZcash.Hinoki.Pallas.sum_prod_groupTables
+assert_axioms PQZcash.Hinoki.Pallas.covers_gateGroups
+assert_axioms PQZcash.Hinoki.Pallas.splitBy_map
+assert_axioms PQZcash.Hinoki.Pallas.of_mem_gateGroups
+assert_axioms PQZcash.Hinoki.Pallas.sum_bitSum_gateGroups
+assert_axioms PQZcash.Hinoki.Pallas.degree_le_gateDegree
+assert_axioms PQZcash.Hinoki.Pallas.three_le_gateDegree
+assert_axioms PQZcash.Hinoki.Pallas.rows_le_two_pow_gateRounds
+assert_axioms PQZcash.Hinoki.Pallas.map_length_gateTables
+assert_axioms PQZcash.Hinoki.Pallas.length_le_gateDegree
+assert_axioms PQZcash.Hinoki.Pallas.sum_groupTablesFrom
+assert_axioms PQZcash.Hinoki.Pallas.sum_gateTables
+assert_axioms PQZcash.Hinoki.Pallas.gate_claim_eq_batch
+
+-- The tables of a point selection (`PQZcash/Hinoki/Soundness/Pallas/Selections.lean`). What a
+-- point selection adds to an equation is the reading of the split lookup, and its three tables
+-- are the split lookup's. Their products add up to what the selection adds to the batched
+-- equations, and `projectSelection` adds the weights of their values at the point. This takes
+-- of the relation that its indices are in range, which `Relation.parse` checks, and that the
+-- first equation of each query is even, which is a hypothesis.
+assert_axioms PQZcash.Hinoki.Pallas.tableAt_zero
+assert_axioms PQZcash.Hinoki.Pallas.fit_selectionTables
+assert_axioms PQZcash.Hinoki.Pallas.fit_of_batch
+
+-- The projection (`PQZcash/Hinoki/Soundness/Pallas/Project.lean`). `project` is two folds, over
+-- the gate groups and over the point selections. For values of the slots that are zero past the
+-- weights, its claim is the claim that it took plus the values that the gate sumcheck ended
+-- with, each with its power of the challenge, and the sum of the slots' values with its weights
+-- is that with the weights that it took plus the values of the gate's tables at the point, each
+-- with the same power. So if the projected claim has the value of the sum with the projected
+-- weights, the claim that it took has the value of the sum with the weights that it took and
+-- each value that was sent is the value of its table, or the challenge is in a set of at most
+-- as many elements as the terminal products have factors.
+assert_axioms PQZcash.Hinoki.Pallas.project_eq
+assert_axioms PQZcash.Hinoki.Pallas.eval_ofCoefficients_append
+assert_axioms PQZcash.Hinoki.Pallas.eval_ofCoefficients_map_range
+assert_axioms PQZcash.Hinoki.Pallas.ofCoefficients_injective
+assert_axioms PQZcash.Hinoki.Pallas.of_weigh
+assert_axioms PQZcash.Hinoki.Pallas.wordsValue_foldl
+assert_axioms PQZcash.Hinoki.Pallas.of_foldl_forms
+assert_axioms PQZcash.Hinoki.Pallas.of_addProduct
+assert_axioms PQZcash.Hinoki.Pallas.of_addRun
+assert_axioms PQZcash.Hinoki.Pallas.of_foldl_addRun
+assert_axioms PQZcash.Hinoki.Pallas.tableAt_groupTable
+assert_axioms PQZcash.Hinoki.Pallas.sum_deltas_eq
+assert_axioms PQZcash.Hinoki.Pallas.of_addGateGroup
+assert_axioms PQZcash.Hinoki.Pallas.of_foldl_addGateGroup
+assert_axioms PQZcash.Hinoki.Pallas.of_foldl_addSelection
+assert_axioms PQZcash.Hinoki.Pallas.length_tableValues
+assert_axioms PQZcash.Hinoki.Pallas.of_project
+assert_axioms PQZcash.Hinoki.Pallas.card_projectionSet_le
+assert_axioms PQZcash.Hinoki.Pallas.eq_or_mem_projectionSet
+assert_axioms PQZcash.Hinoki.Pallas.card_projectionSet_le_gateDegrees
+assert_axioms PQZcash.Hinoki.Pallas.eq_or_mem_of_project
+
+-- What joins the steps of the stage (`PQZcash/Hinoki/Soundness/Pallas/Stage.lean`). When each value
+-- that the gate sumcheck ended with is the value of its table at the point, the terminal products
+-- add up to the claim of the gate's tables after all the challenges. The forms that `finish`
+-- batches are counted, and their number bounds the set of the batch's challenge. That every product
+-- has a form is a hypothesis. The stage as one lemma is not there, no challenge is sampled, and no
+-- probability is said.
+assert_axioms PQZcash.Hinoki.Pallas.sentValues_size
+assert_axioms PQZcash.Hinoki.Pallas.map_gateDegrees
+assert_axioms PQZcash.Hinoki.Pallas.sum_prod_eq_claim
+assert_axioms PQZcash.Hinoki.Pallas.card_batchSet_le_of_size

@@ -109,8 +109,9 @@ coordinate of the batching point, which the lemma of the batch counts.
 
 Not proved: the lemma of the stage, which needs these identities for each selection in the loop
 of `Pallas.project`, the lemma of the gate sumcheck for the product of the three tables, and the
-equations of the relation at the slots, with `added` for the share of a selection. Nor that the
-first equation of a query is even, which is about halo2's compiler.
+equations of the relation at the slots, with `added` for the share of a selection, which are in
+`PQZcash/Hinoki/Soundness/Pallas/Equations.lean` and `Gate.lean` (`Pallas.gate_claim_eq_batch`). Nor
+that the first equation of a query is even, which is about halo2's compiler.
 -/
 
 namespace PQZcash.Hinoki.Pallas.Lookup

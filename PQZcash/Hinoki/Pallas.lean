@@ -61,8 +61,11 @@ The last of these is about the step that the stage runs. The others are about th
 steps `maskedProduct` and `sacrifice` add, and no lemma says of those two steps that these are
 the forms that they add.
 
-That the claim holds only if the equations do is not proved: the sumcheck, the batching of the
-forms by a challenge, and the chance of a challenge that hides an error are not stated.
+That the claim holds only if the equations do, or a challenge is in a small set, is not proved as
+one lemma. `PQZcash/Hinoki/Soundness/Pallas.lean` and the files under
+`PQZcash/Hinoki/Soundness/Pallas/` prove steps of it: the sacrifices and the batching of the forms
+by a challenge, the check of the products in one batch, the projection, and that the gate sumcheck's
+claim is the batch of the equations. The chance of a challenge that hides an error is not stated.
 
 ## What is checked
 
