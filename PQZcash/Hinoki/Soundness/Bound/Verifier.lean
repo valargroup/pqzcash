@@ -30,6 +30,9 @@ them, and one more. None is about a challenge: they are computations on the key,
 of primality takes only primes, and the bound on the queries. `hcheck` is a run of a program on
 the key, and not a theorem for the Recovery key, which is too large to commit. The ties add
 three events of two queries to the eight, and the eleven cost less than one term.
+
+`PQZcash/Hinoki/Soundness/Bound/Queries.lean` states the level in queries for a key that is read
+from its bytes, and for the verifier within any larger limits on its samples.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery

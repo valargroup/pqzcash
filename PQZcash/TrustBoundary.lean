@@ -12,10 +12,13 @@ import PQZcash.Hash.Blake3.Bytes
 import PQZcash.Hinoki.Beep.Basis
 import PQZcash.Hinoki.Beep.Claim
 import PQZcash.Hinoki.Beep.Complete
+import PQZcash.Hinoki.Beep.Limits
 import PQZcash.Hinoki.Beep.Mask
 import PQZcash.Hinoki.Beep.Opening
+import PQZcash.Hinoki.Beep.Scales
 import PQZcash.Hinoki.BitSumcheck
 import PQZcash.Hinoki.Bitz
+import PQZcash.Hinoki.Bitz.Candidates
 import PQZcash.Hinoki.Bitz.Claim
 import PQZcash.Hinoki.Bitz.Congruence
 import PQZcash.Hinoki.Bitz.Primality
@@ -59,7 +62,9 @@ import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
 import PQZcash.Hinoki.Soundness.BitSumcheck
 import PQZcash.Hinoki.Soundness.Bound
 import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+import PQZcash.Hinoki.Soundness.Bound.Limits
 import PQZcash.Hinoki.Soundness.Bound.Opening
+import PQZcash.Hinoki.Soundness.Bound.Queries
 import PQZcash.Hinoki.Soundness.Bound.Quotient
 import PQZcash.Hinoki.Soundness.Bound.ReadKey
 import PQZcash.Hinoki.Soundness.Bound.Recovery
@@ -77,9 +82,20 @@ import PQZcash.Hinoki.Soundness.Bridge.Weights
 import PQZcash.Hinoki.Soundness.Composition
 import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
+import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
+import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
+import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
+import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
+import PQZcash.Hinoki.Soundness.Composition.Limits.Opening
+import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
+import PQZcash.Hinoki.Soundness.Composition.Limits.Prime
+import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Positions
 import PQZcash.Hinoki.Soundness.Composition.Preamble
 import PQZcash.Hinoki.Soundness.Composition.Recorded
+import PQZcash.Hinoki.Soundness.Composition.Touched
+import PQZcash.Hinoki.Soundness.Composition.Unusable
 import PQZcash.Hinoki.Soundness.Composition.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
@@ -102,6 +118,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
@@ -157,6 +174,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.States
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
 import PQZcash.Hinoki.Soundness.Composition.Work
 import PQZcash.Hinoki.Soundness.Composition.WorkTest
 import PQZcash.Hinoki.Soundness.Johnson
@@ -218,6 +236,7 @@ import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
 import PQZcash.Meta.AxiomCheck
 import PQZcash.Oracle.Breaks
+import PQZcash.Oracle.Compare
 import PQZcash.Oracle.Guess
 import PQZcash.Oracle.Intercept
 import PQZcash.Oracle.Potential
@@ -4130,3 +4149,282 @@ assert_axioms PQZcash.Hinoki.RingSwitch.Gates.width_le_of_ringSwitchSetup?
 -- more, for which halo2's verifier refuses every proof and which `Circuit.read?` refuses.
 assert_axioms PQZcash.Hinoki.RingSwitch.Gates.start_add_bits_lt_of_read?
 assert_axioms PQZcash.Hinoki.RingSwitch.Gates.start_add_bits_lt_of_ringSwitchSetup?
+
+/-! ## The limits on the samples (`…/Composition/Touched.lean`, `Unusable.lean`, `Limits/`) -/
+
+-- Tests that the first query to touch them starts (`…/Composition/Touched.lean`). A family of
+-- tests, one for each start, where a query belongs to the test of one start at most. The test
+-- of a start is started by the first query of the log that belongs to it, whichever that is, so
+-- its chance is the chance against fresh answers, and a computation ends with a test that
+-- passes with that chance for each of its queries.
+assert_axioms PQZcash.Hinoki.Composition.passed_prob_le
+assert_axioms PQZcash.Hinoki.Composition.passed_logFrom
+assert_axioms PQZcash.Hinoki.Composition.PassedAmong.mono
+assert_axioms PQZcash.Hinoki.Composition.mem_touchStarts
+
+-- Samples in a row that will not do (`…/Composition/Unusable.lean`). The verifier samples
+-- again where the bytes will not do, and the model refuses after `n` such samples in a row. A
+-- state that is not one that such a sample leaves starts a run, and a query is a sample of the
+-- run of one valid start at most. Against fresh answers `n` samples in a row will not do with
+-- probability at most `p ^ n`, so a computation ends with such a run in its log with that
+-- chance for each of its queries.
+assert_axioms PQZcash.Hinoki.Composition.unusableRun_prob_le
+assert_axioms PQZcash.Hinoki.Composition.chance_unusableTest_le
+assert_axioms PQZcash.Hinoki.Composition.eq_of_inRun
+assert_axioms PQZcash.Hinoki.Composition.inRun_of_reaches
+assert_axioms PQZcash.Hinoki.Composition.runTables_unusableTest_succ
+assert_axioms PQZcash.Hinoki.Composition.queries_unusableTest_succ
+assert_axioms PQZcash.Hinoki.Composition.AfterUnusable.start_eq
+assert_axioms PQZcash.Hinoki.Composition.AfterUnusable.valid
+assert_axioms PQZcash.Hinoki.Composition.AfterUnusable.length_history
+assert_axioms PQZcash.Hinoki.Composition.startsRun_of_getLast?
+assert_axioms PQZcash.Hinoki.Composition.startsRun_withSampled
+assert_axioms PQZcash.Hinoki.Composition.sample_snd_eq_withSampled
+assert_axioms PQZcash.Hinoki.Composition.sample_eq_withSampled
+assert_axioms PQZcash.Hinoki.Composition.valid_withSampled
+assert_axioms PQZcash.Hinoki.Composition.withSampled_inj
+assert_computable PQZcash.Hinoki.Composition.withSampled
+assert_computable PQZcash.Hinoki.Composition.unusableTest
+
+-- The limit on the samples of a challenge of the bit sumcheck (`…/Limits/Challenge.lean`). 16
+-- bytes are no element of the extension of the fp64 field with probability at most
+-- `1 / 2 ^ 57`, so a computation ends with `n` such samples in a row in its log with
+-- probability at most `(1 / 2 ^ 57) ^ n` for each of its queries: `1 / 2 ^ 171` for the
+-- verifier's three samples.
+assert_axioms PQZcash.Hinoki.Composition.Limits.challengeLimit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.uniform_notElement_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.ncard_notElement_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.bound_pow
+
+-- The limit on the candidates of a prime of the BitZ reduction (`…/Limits/Prime.lean`, with
+-- `PQZcash/Hinoki/Bitz/Candidates.lean`). A candidate will not do if the test of primality
+-- does not take it, or if it is one of the last two integers that the transcript absorbed,
+-- which hold the primes before it. `Bitz.TakesManyCandidates` is a hypothesis: the test takes
+-- one candidate in 23 at least. It follows from a count of the primes between `2 ^ 63` and
+-- `2 ^ 64`, which is not reproduced. With it a candidate will not do with probability at most
+-- `primeMiss`, and a computation ends with `n` such candidates in a row in its log with
+-- probability at most `primeMiss ^ n` for each of its queries: less than `1 / 2 ^ 131` for the
+-- verifier's 2,048 candidates.
+assert_axioms PQZcash.Hinoki.Bitz.takesManyCandidates_of_primes
+assert_axioms PQZcash.Hinoki.Composition.Limits.primeLimit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.primeError_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.uniform_notNewPrime_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.card_notNew_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.card_candidates
+assert_axioms PQZcash.Hinoki.Composition.Limits.candidateOf_form
+assert_axioms PQZcash.Hinoki.Composition.Limits.length_lastAbsorbed_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.lastAbsorbed_withSampled
+assert_axioms PQZcash.Hinoki.Composition.Limits.lastAbsorbed_absorb
+assert_computable PQZcash.Hinoki.Composition.Limits.absorbedValue
+assert_computable PQZcash.Hinoki.Composition.Limits.lastAbsorbed
+assert_computable PQZcash.Hinoki.Composition.Limits.notNewPrime
+
+-- The limit on the samples of the positions of a level's queries (`…/Limits/Positions.lean`).
+-- The test is the verifier's sampling, and it passes if `n` samples leave fewer than `count`
+-- distinct positions. Then `n - (count - 1)` of the samples at least each gave one of at most
+-- `count - 1` positions that were found before, so against fresh answers the chance is at
+-- most `2 ^ n * ((count - 1) / modulus) ^ (n - (count - 1))`, and a computation ends with such
+-- samples in its log with that chance for each of its queries.
+assert_axioms PQZcash.Hinoki.Composition.Limits.positionsLimit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.positionsError_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.chance_shortTest_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.chance_shortTest_le_shortBound
+assert_axioms PQZcash.Hinoki.Composition.Limits.shortBound_step
+assert_axioms PQZcash.Hinoki.Composition.Limits.chance_shortTest_fresh
+assert_axioms PQZcash.Hinoki.Composition.Limits.inBlock_of_reaches_shortTest
+assert_axioms PQZcash.Hinoki.Composition.Limits.shortTest_of_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.shortTest_zero_of_lt
+assert_axioms PQZcash.Hinoki.Composition.Limits.shortTest_succ_of_lt
+assert_computable PQZcash.Hinoki.Composition.Limits.shortTest
+
+-- The bound on the reads of a scale of the compact mask (`PQZcash/Hinoki/Beep/Scales.lean`).
+-- A larger bound changes nothing, unless the smaller one was met: the weights extend to the
+-- same, or they are refused alike. `Beep.FindsScales` is a hypothesis about BLAKE3, whose key
+-- derivation gives the mixer its stream: for every seed, every scale of the layout is found
+-- within the bound. The stream is not one of the oracles, so it is not proved, and no chance
+-- is stated for it. With it the weights extend alike within any larger bound.
+assert_axioms PQZcash.Hinoki.Beep.extend_blake3Mixer_eq
+assert_axioms PQZcash.Hinoki.Beep.Mask.extend_eq_of_visit_ne_bound
+assert_axioms PQZcash.Hinoki.Beep.Mask.visit_eq_of_ne_bound
+assert_axioms PQZcash.Hinoki.Beep.Mask.lanesMixes_eq_of_ne_bound
+assert_axioms PQZcash.Hinoki.Beep.Mask.laneMixes_eq_of_ne_bound
+assert_axioms PQZcash.Hinoki.Beep.Mask.scale_eq_of_ne_none
+
+-- The verifier with its limits as a parameter (`PQZcash/Hinoki/Beep/Limits.lean`).
+-- `Key.verifyWithin limits` runs the seven stages as `Key.verify` does, where each stage that
+-- samples takes its limit from `limits`, and `Key.verify` is the verifier within the model's
+-- limits, by unfolding. `Key.FindsScales` is the hypothesis about BLAKE3 of
+-- `Beep.FindsScales`, for the layout of a key's mask, and it is not proved.
+assert_axioms PQZcash.Hinoki.Key.verify_eq_verifyWithin
+assert_computable PQZcash.Hinoki.SamplingLimits.verifier
+assert_computable PQZcash.Hinoki.Key.bitSumcheckOfBytesWithin +choice
+assert_computable PQZcash.Hinoki.Key.bitzOfBytesWithin +choice
+assert_computable PQZcash.Hinoki.Key.ringSwitchOfBytesWithin +choice
+assert_computable PQZcash.Hinoki.Key.beepOfBytesWithin +choice
+assert_computable PQZcash.Hinoki.Key.verifyWithin +choice
+
+-- Two runs that agree unless a limit is met (`…/Limits/Agree.lean`). Against fixed oracles,
+-- the second of two computations gives what the first gives, unless a property holds of the
+-- queries that the first asks. The relation passes through a sequence, for computations and
+-- for the steps of a stage. Nothing here is about a chance.
+assert_axioms PQZcash.Hinoki.Composition.Limits.AgreeUnless.refl
+assert_axioms PQZcash.Hinoki.Composition.Limits.AgreeUnless.of_hit_imp
+assert_axioms PQZcash.Hinoki.Composition.Limits.AgreeUnless.bind
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.refl
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.of_imp
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.of_hit_imp
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.bind
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.ite
+assert_axioms PQZcash.Hinoki.Composition.Limits.StepsAgree.run
+
+-- The fourth, the fifth and the seventh stage within larger limits (`…/Limits/BitSumcheck.lean`,
+-- `Bitz.lean`, `Opening.lean`). Each stage within more samples leaves what it leaves within
+-- fewer, against fixed oracles, unless its queries have the samples of the limit's test: a run
+-- of samples that will not do, from a valid state that starts a run, or samples that leave a
+-- level too few positions. The opening takes that the mixer finds every scale.
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_set_transcript
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_sampleOr_of_none
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_sampleOr_of_some
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_sampleOr_of_none
+assert_axioms PQZcash.Hinoki.Composition.Limits.challenge_eq_or_test
+assert_axioms PQZcash.Hinoki.Composition.Limits.starts_of_challenge
+assert_axioms PQZcash.Hinoki.Composition.Limits.challenge_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.keptByMore_unusableAmong
+assert_axioms PQZcash.Hinoki.Composition.Limits.challenges_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.starts_of_absorbAll
+assert_axioms PQZcash.Hinoki.Composition.Limits.starts_of_checkWork
+assert_axioms PQZcash.Hinoki.Composition.Limits.rounds_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.exchange_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.bitSumcheckWithin_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_get_exchange
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_sample8
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_sample8
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_set_exchange
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_prime_succ_of_new
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_prime_succ_of_old
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_prime_succ_of_old
+assert_axioms PQZcash.Hinoki.Composition.Limits.prime_eq_or_test
+assert_axioms PQZcash.Hinoki.Composition.Limits.starts_of_prime
+assert_axioms PQZcash.Hinoki.Composition.Limits.prime_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.keptByMore_primes
+assert_axioms PQZcash.Hinoki.Composition.Limits.primes_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.valid_of_integers
+assert_axioms PQZcash.Hinoki.Composition.Limits.starts_of_bridge
+assert_axioms PQZcash.Hinoki.Composition.Limits.bitzExchange_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.bitzReductionUsing_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_positions_of_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_sample16
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_sample16
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_get_opening
+assert_axioms PQZcash.Hinoki.Composition.Limits.result_positions_succ_of_lt
+assert_axioms PQZcash.Hinoki.Composition.Limits.asked_positions_succ_of_lt
+assert_axioms PQZcash.Hinoki.Composition.Limits.positions_eq_or_test
+assert_axioms PQZcash.Hinoki.Composition.Limits.positions_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.keptByMore_short
+assert_axioms PQZcash.Hinoki.Composition.Limits.queries_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.keptByMore_shortAmong
+assert_axioms PQZcash.Hinoki.Composition.Limits.openingExchange_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.runExchange_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.beepOpeningWithin_agrees
+
+-- A run that meets no limit is decided alike within any larger limits
+-- (`…/Limits/Verifier.lean`). `MeetsLimit key O asked` says that among the queries `asked`
+-- there are the samples of the test of one of the three limits on a sample from an oracle.
+-- For a key with a short domain whose mixer finds every scale, and against any oracles, the
+-- verifier within limits that are at least the model's decides as `Key.verify` does, unless a
+-- limit is met among the queries of `Key.verify`.
+assert_axioms PQZcash.Hinoki.Composition.Limits.verifyWithin_eq_verify_of_not_meetsLimit
+assert_axioms PQZcash.Hinoki.Composition.Limits.keptByMore_meetsLimit
+assert_axioms PQZcash.Hinoki.Composition.Limits.valid_of_pallasOfBytes
+assert_axioms PQZcash.Hinoki.Composition.Limits.bitSumcheckOfBytesWithin_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.bitzOfBytesWithin_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.ringSwitchOfBytesWithin_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.beepOfBytesWithin_agrees
+assert_axioms PQZcash.Hinoki.Composition.Limits.verifyWithin_agrees
+
+-- Soundness with the chance that a run meets a limit (`…/Limits/Soundness.lean`). `LimitMet key
+-- log` says that the log has the samples of a limit that is met, and a run of the verifier that
+-- meets a limit leaves such a log. A computation ends with it with probability at most
+-- `limitError key` for each query, if the test of primality takes one candidate in 23
+-- (`Bitz.TakesManyCandidates`), which is not proved. In the game of
+-- `verify_soundness_tied_prob_le`, the verifier accepts a false statement or a limit is met with
+-- probability at most that theorem's bound plus the budget times `limitError key`. The same
+-- bounds the chance that the verifier within any larger limits accepts a false statement, in
+-- the game in which that verifier decides, if the mixer finds every scale (`Key.FindsScales`),
+-- which is an assumption about BLAKE3 and is not proved. The two games are compared against
+-- the same functions (`PQZcash/Oracle/Compare.lean`): an event of one computation's result
+-- has at most the chance of an event of another's result and log that it implies against any
+-- fixed functions.
+assert_axioms PQZcash.Hinoki.Composition.Limits.verify_soundness_or_limit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.verifyWithin_soundness_prob_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_tables
+assert_axioms PQZcash.Hinoki.Composition.Limits.limitMet_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.limitMet_of_meetsLimit
+assert_axioms PQZcash.Hinoki.Composition.Limits.verifyWithin_iff_accepts_of_not_limitMet
+
+-- The same at the Recovery key's numbers (`PQZcash/Hinoki/Soundness/Bound/Limits.lean`). For a
+-- key that passes the check, the term of the limits is at most `1 / 2 ^ 130` for each unit of
+-- the budget, and the formula at most `263 / 2 ^ 128`, so the level stays: with a budget of
+-- `2 ^ bits`, the event with a limit met and the verifier within larger limits accepting a
+-- false statement each have probability at most `1 / 2 ^ (119 - bits)`.
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.epsilon_le_of_pairs
+assert_axioms PQZcash.Hinoki.Composition.Recovery.policy?_of_hasCounts
+assert_axioms PQZcash.Hinoki.Composition.Recovery.levels_eq
+assert_axioms PQZcash.Hinoki.Composition.Recovery.one_div_two_pow_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.challengeError_eq
+assert_axioms PQZcash.Hinoki.Composition.Recovery.levelsError_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.limitError_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.level_error_bound_with_limits
+
+-- The rule of the public inputs (`PQZcash/Hinoki/Soundness/Composition/Verifier/Instance.lean`).
+-- The relation of the verifier's theorem does not say that the key takes the public inputs. An
+-- accepted run is on public inputs that the key takes, against any functions, so the theorem
+-- holds with the same bound for the statement with both parts. The comparison of two events of
+-- one computation, run by run, is in `PQZcash/Oracle/Compare.lean`.
+assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_runs
+assert_axioms PQZcash.Hinoki.Composition.acceptsInstance_of_verify
+assert_axioms PQZcash.Hinoki.Composition.acceptsInstance_of_game
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_instance_prob_le
+
+-- The three together, with the rule of the public inputs
+-- (`PQZcash/Hinoki/Soundness/Bound/Queries.lean`): for a key that is read from its bytes and
+-- passes the check, with at most `2 ^ bits` queries in all, the event with a limit met and the
+-- verifier within larger limits accepting a false statement each have probability at most
+-- `1 / 2 ^ (118 - bits)`. A unit of the budget costs at most `264 / 2 ^ 128` and
+-- `1 / 2 ^ 130` for the limits, and a query at most three units.
+assert_axioms PQZcash.Hinoki.Composition.Recovery.epsilon_le_of_pairs_of_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.queries_error_bound_with_limits
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_read_prob_le_of_queries
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_read_prob_le_of_queries
+
+-- That the hypotheses of the verifier's theorem hold of a key, and that its event is not empty
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`). `smallKey` has every part of a
+-- compiled circuit, derives its three layouts, and passes the checks that the theorem takes of
+-- a key, each by evaluation in the kernel. `falseKey` passes them too, and its one equation is
+-- `1 = 0`, so for it the theorem bounds the chance that the verifier accepts at all. Every game
+-- has a bound on its queries. Neither key has the Recovery key's numbers.
+assert_axioms PQZcash.Oracle.MultiOracleComp.exists_queryBound
+assert_axioms PQZcash.Hinoki.Composition.exists_queryBound_game
+assert_computable PQZcash.Hinoki.Composition.Witness.smallRelation +choice
+assert_computable PQZcash.Hinoki.Composition.Witness.smallKey +choice
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_bitz
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_setup
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_policy
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_conditions
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_inRange
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_domain
+assert_computable PQZcash.Hinoki.Composition.Witness.smallParts +choice
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_soundness_prob_le
+assert_computable PQZcash.Hinoki.Composition.Witness.falseRelation +choice
+assert_computable PQZcash.Hinoki.Composition.Witness.falseKey +choice
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_bitz
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_setup
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_policy
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_conditions
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_inRange
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_domain
+assert_computable PQZcash.Hinoki.Composition.Witness.falseParts +choice
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_relation
+assert_axioms PQZcash.Hinoki.Composition.Witness.falseKey_accepts_prob_le

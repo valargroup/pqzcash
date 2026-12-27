@@ -52,8 +52,10 @@ here, where the Rust goes on.
 
 The bound only refuses. With any larger bound the stage accepts whatever it accepted, and leaves
 the same claim and the same transcript (`Key.bitSumcheckWithin_of_bitSumcheck`). Of the `2 ^ 128`
-strings of 16 bytes, all but fewer than `2 ^ 71` are an element (`card_not_element_lt`). What
-that makes the chance of a fourth sample is not stated.
+strings of 16 bytes, all but fewer than `2 ^ 71` are an element (`card_not_element_lt`). So a
+run takes a fourth sample with a chance of at most `1 / 2 ^ 171` for each query
+(`Composition.Limits.challengeLimit_prob_le` in
+`PQZcash/Hinoki/Soundness/Composition/Limits/Challenge.lean`).
 
 ## What it leaves
 

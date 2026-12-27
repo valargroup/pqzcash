@@ -63,8 +63,10 @@ The Rust samples candidates until one is a prime that differs from the earlier o
 computation here is finite, so `Bitz.prime` takes a bound on the candidates, and the stage is
 refused if none of them will do. The verifier's bound is `primeAttempts`. The bound only refuses:
 with a larger one the exchange accepts whatever it accepted, and leaves the same
-(`exchange_mono`, `runExchange_mono`). That the bound is not met but with a small chance is not
-a theorem here.
+(`exchange_mono`, `runExchange_mono`). A run meets the bound with a chance of at most
+`1 / 2 ^ 131` for each query, if the test takes one candidate in 23
+(`Composition.Limits.primeLimit_prob_le` in
+`PQZcash/Hinoki/Soundness/Composition/Limits/Prime.lean`).
 
 The Rust refuses a congruence with more leaves than two lanes of the product tree hold, after
 the quotients and before the root point. That is a count of what is computed with the messages,
@@ -231,8 +233,9 @@ def prime (earlier : List ℕ) : ℕ → Step ℕ
         else set { e with transcript := sampled } >>= fun _ => prime earlier attempts
 
 /-- The number of candidates that the verifier allows a prime. About one candidate in 22 is
-prime, so `2048` of them hold none with a chance near `2 ^ -137`, if the samples are uniform. That
-chance is not a theorem here. -/
+prime, so `2048` of them hold none with a chance near `2 ^ -137`, if the samples are uniform.
+`Composition.Limits.primeLimit_prob_le` bounds the chance by `1 / 2 ^ 131` for each query, if
+the test takes one candidate in 23 (`TakesManyCandidates`), which is not proved. -/
 def primeAttempts : ℕ := 2048
 
 /-- `count` primes, one after another, each new and each within `attempts` candidates. -/

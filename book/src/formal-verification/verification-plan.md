@@ -175,7 +175,9 @@ of that order, or concurrently, where it makes sense.
   byte that the sixth stage left, the opening is refused at a proof of work. The stage computes with
   the faster product of the binary field, as the BitZ reduction does. The Rust samples the positions
   of a level's queries until it has enough distinct ones, and reads the stream of the mask's mixer
-  until a scale is not zero: here both have a bound, and the bounds only refuse. The mixer's stream
+  until a scale is not zero: here both have a bound, and the bounds only refuse. The concrete bound,
+  below, has the chance that a run meets a bound on a sample of a challenge, of a prime or of a
+  level's positions, and takes as a hypothesis that the mixer finds every scale. The mixer's stream
   is BLAKE3's, which the oracles of the model do not have, so the stage takes it as a function.
   What an accepted stage read is proved: the folds of its two levels with a first challenge that
   is not zero, as many rows as each level has queries with their Merkle checks accepted, a final
@@ -582,6 +584,42 @@ of that order, or concurrently, where it makes sense.
   composition's theorem names, above, none of them about a challenge. The terms of the third and of
   the fourth stage count no proof of work: with the 10 bits in front of each round of the fp64 bit
   sumcheck a unit's level would be 120.
+  The verifier of these theorems refuses a proof whose run meets one of its four limits on a sample,
+  where the Rust samples on. The chance of such a run is bounded, and added
+  (`PQZcash/Hinoki/Soundness/Composition/Limits/Soundness.lean`,
+  `PQZcash/Hinoki/Soundness/Bound/Limits.lean`). A run that meets no limit is decided the same way
+  within any larger limits (`Limits.verifyWithin_eq_verify_of_not_meetsLimit`). A run meets the
+  limit on a challenge of the fp64 bit sumcheck with probability at most `1 / 2^171` for each unit
+  of the budget, the limit on a prime with at most `1 / 2^131`, and the limit on the positions of a
+  level with at most `1 / 2^20084`: `1 / 2^130` together (`Recovery.limitError_le_of_check`), where
+  the formula has `263 / 2^128` of the `512 / 2^128` that the level allows. So for a key that passes
+  the comparison and a budget of at most `2^bits`, the verifier accepts a statement that holds of no
+  message or its run meets a limit with probability at most `1 / 2^(119 - bits)`
+  (`Recovery.verify_soundness_or_limit_prob_le_of_check`), and the verifier within any larger limits
+  accepts such a statement with at most that probability, in its own game
+  (`Recovery.verifyWithin_soundness_prob_le_of_check`). Two hypotheses are added, by name, and
+  neither is proved. `Bitz.TakesManyCandidates` says that the test of primality takes one candidate
+  in 23, which is a count of the primes between `2^63` and `2^64`. `Key.FindsScales` says that the
+  mixer finds every scale of the mask within 4 reads, for every seed: the mixer's stream is not one
+  of the model's oracles, so this is an assumption about BLAKE3 and it has no chance. The limits are
+  finite. The Rust samples without a limit, and is not one of these verifiers: what is proved is the
+  same bound for every limit.
+  The three are stated together, with the rule of the public inputs
+  (`PQZcash/Hinoki/Soundness/Bound/Queries.lean`): for a key that is read from its bytes and passes
+  the comparison, with at most `2^bits` queries in all, the verifier within any larger limits
+  accepts public inputs that the key does not take, or for which the relation holds of no message,
+  with probability at most `1 / 2^(118 - bits)`
+  (`Recovery.verifyWithin_soundness_read_prob_le_of_queries`). The relation of the composition's
+  theorem does not say that the key takes the public inputs, which the verifier checks first: an
+  accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
+  the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). It
+  takes of the key that it is read, its layouts, the check of the slots and the comparison with the
+  numbers, and the three hypotheses that are not proved: `Bitz.TakesOnlyPrimes`,
+  `Bitz.TakesManyCandidates` and `Key.FindsScales`. That the hypotheses about a key hold together of
+  a key, and that the event is not empty, is checked in the build on two small keys
+  (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled
+  circuit, and one whose equation is `1 = 0`, for which the theorem bounds the chance that the
+  verifier accepts at all.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

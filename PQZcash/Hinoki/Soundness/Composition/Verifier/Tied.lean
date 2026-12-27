@@ -31,6 +31,18 @@ Nothing of the challenges. Of the key and the game:
   computation on a key.
 * `htest : Bitz.TakesOnlyPrimes`: the test of primality takes only primes.
 * `hq`: a bound on the queries of the game.
+
+## With the rule of the public inputs, for a key that is read, and within larger limits
+
+Three files state the theorem for more.
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Instance.lean` has the whole statement that a
+proof is for: the relation here does not say that the key takes the public inputs, which the
+verifier checks first.
+`PQZcash/Hinoki/Soundness/Composition/Verifier/ReadKey.lean` is for a key that is read from its
+bytes: reading gives `hdomain`, `hrange` and two of the three conditions of `hkey`.
+`PQZcash/Hinoki/Soundness/Composition/Limits/Soundness.lean` adds the chance that a run meets
+one of the verifier's limits on a sample, where `Key.verify` refuses and the Rust samples on,
+and states the theorem for the verifier within any larger limits.
 -/
 
 namespace PQZcash.Hinoki.Composition

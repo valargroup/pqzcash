@@ -93,8 +93,10 @@ run is compared with a recorded one in all of them.
   reads the mixer's stream until a scale is not zero. Here each takes a bound (`Bounds`), and an
   opening that meets one is refused, for the reason `Reason.bound`. The bounds only refuse: with
   larger ones the opening accepts whatever it accepted, and leaves the same
-  (`runExchange_mono`, `Key.beepOpeningWithin_mono`). That they are not met but with a small
-  chance is not a theorem here.
+  (`runExchange_mono`, `Key.beepOpeningWithin_mono`). The chance that the samples of a level
+  meet theirs is bounded (`Composition.Limits.positionsLimit_prob_le` in
+  `PQZcash/Hinoki/Soundness/Composition/Limits/Positions.lean`). That no scale meets its bound
+  is an assumption about BLAKE3, by name (`FindsScales`), and is not proved.
 * **The mixer's stream.** The oracles have none for it, so the opening takes it as a function
   (`PQZcash/Hinoki/Beep/Mask.lean`). The stage for a key takes BLAKE3's (`blake3Mixer`).
 * **The number of siblings.** The Rust refuses a multiproof with another number of siblings than
@@ -547,8 +549,10 @@ structure Bounds where
 
 /-- The verifier's bounds. A level of the Recovery key asks for at most 37 positions among
 `2 ^ 16` or more, so 2,048 samples hold too few distinct ones with a chance far below
-`2 ^ -128`, if the samples are uniform. A scale is zero with the chance `2 ^ -128`. Neither
-chance is a theorem here. -/
+`2 ^ -128` for each query (`Composition.Limits.positionsLimit_prob_le`,
+`Composition.Recovery.levelsError_le`). A scale is zero with the chance `2 ^ -128`, if the
+stream is uniform. The stream is no oracle here, so that 4 reads find every scale is assumed,
+by name (`FindsScales`), and is not proved. -/
 def bounds : Bounds := { samples := 2048, scales := 4 }
 
 /-- What an accepted opening leaves: the binding points with their transcript, what was read
