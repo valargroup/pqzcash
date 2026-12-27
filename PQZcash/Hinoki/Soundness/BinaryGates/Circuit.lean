@@ -153,8 +153,8 @@ theorem of_readPlacement {bytes : ByteArray} {bits position last : ℕ} {placeme
         refine ⟨hchecks.2.2, fun binding hbinding => ?_⟩
         -- What was checked of every binding that was found is checked of this one.
         have hbound := Array.all_eq_true_iff_forall_mem.mp hall binding hbinding
-        rw [Bool.and_eq_true, decide_eq_true_eq] at hbound
-        refine ⟨hbound.1, fun bit width hcell => ?_⟩
+        rw [Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hbound
+        refine ⟨hbound.1.1, fun bit width hcell => ?_⟩
         have hstop := hbound.2
         rw [hcell, decide_eq_true_eq] at hstop
         exact hstop

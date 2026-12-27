@@ -254,13 +254,16 @@ of that order, or concurrently, where it makes sense.
     form, the first equation of each query of a point selection is even, and every bit of every slot
     is a bit that the bit sumcheck counts. `Key.soundnessConditions` is `true` exactly when the
     three hold, in the form in which the lemmas take them (`Key.soundnessConditions_iff`), and it
-    reads the key once. The key check computes it for the Recovery key, which passes. That is a
-    computation and not a theorem: no key is proved to meet the conditions, and `Relation.parse`
-    returns compiled circuits that do not. One case is proved: a compiled circuit without factored
-    gates that `Relation.parse` returns has two forms in each product
-    (`Pallas.productsHaveForms_of_parse`). The Recovery key has factored gates, where the reader
-    takes the number of a product's forms from the bytes and does not refuse a number below 2, which
-    halo2 never writes.
+    reads the key once. The key check computes it for the Recovery key, which passes. A key that is
+    read from its bytes has the first two: `Relation.parse` refuses a product with fewer than two
+    forms and a query on an odd equation, which halo2 cannot build, so `Key.soundnessConditions` is
+    `Key.slotsCounted` for such a key (`Capture.KeyFile.soundnessConditions_eq_of_key`). The third
+    stays a computation, which the key check runs for the Recovery key: halo2 places the slots among
+    the counted bits and tests nothing of it. The verifier's theorems are stated for a key that is
+    read (`Composition.verify_soundness_read_prob_le`,
+    `Composition.Recovery.verify_soundness_read_prob_le_of_check`), and take of the key that check
+    alone, with the key's layouts. The degree of the gate sumcheck is the one that halo2's formula
+    gives, for a compiled circuit that is read (`Relation.gateDegree_eq_of_parse`).
   - [x] split lookups.
     A lookup into a table of 1024 points is lowered to a point selection, whose queries have a slot
     for the product of every subset of each of three groups of the index's bits. The algebra of the
@@ -597,8 +600,11 @@ of that order, or concurrently, where it makes sense.
     key check hashes the 292 MB of the generated key's compiled circuit with the Lean BLAKE3, and
     the result is the circuit digest of the key and of every capture (`Key.bindsCircuit`). Each
     capture's key digest is checked against the key that it records, in the kernel. What the
-    loader returns encodes to the bytes that were hashed (`Relation.encode_of_parse`). That two
-    compiled circuits have different bytes is not proved.
+    loader returns encodes to the bytes that were hashed (`Relation.encode_of_parse`). Two compiled
+    circuits that the loader returns have different bytes (`Relation.eq_of_encode_eq_of_parse`). Two
+    that it does not return can have the same: a number is written in 8 bytes whatever its size, and
+    the counts of the binary circuit are not written. The loader counts them a second time in the
+    bytes of the binary circuit read alone (`Relation.binary_of_parse`).
   - [x] The key loader reading the whole compiled circuit. `Relation.parse` reads all of a key's
     compiled circuit, and writing it again gives the same bytes. The key check, which CI runs on
     the generated key, derives the key's layouts and the shape of a proof from it. It compares
@@ -607,7 +613,10 @@ of that order, or concurrently, where it makes sense.
     Merkle checks, and the length of the opening stream. It decodes every recorded proof for the
     key, and checks that the key takes the public inputs of each run as the run did. The layouts
     follow halo2's key generation by reading it, so CI also has halo2's own functions, cut from
-    the pinned source, recompute them on a grid of parameters.
+    the pinned source, recompute them on a grid of parameters. The loader refuses the shapes that
+    halo2 cannot build and at which the two verifiers would differ: a product with fewer than two
+    forms, a query on an odd equation, a slot or a binding wider than 255 bits, a derived wire that
+    names itself or a later one, and a binary circuit whose bits do not end in a machine word.
   - [ ] The binary circuit as a structure. The key loader keeps it as the bytes that are hashed.
     It reads every wire and refuses one that names no bit and no derived wire of the circuit, and
     it does not keep the wires. The stage that checks the binary circuit reads them from the

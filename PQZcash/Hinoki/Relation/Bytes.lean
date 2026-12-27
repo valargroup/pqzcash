@@ -33,18 +33,75 @@ is there only if the circuit has what it holds.
 `parse` walks the binary circuit to find its end and to count its gates, and keeps its bytes. It
 does not keep the wires of its affine forms, which are most of a key. It reads each one, and
 refuses a circuit with a wire that names no bit of the circuit and none of its derived wires,
-which is the rule of `validate` in
-`halo2_proofs/src/plonk/hinoki/circuit/binary_circuit/mod.rs`. The other numbers of the binary
-circuit are not checked against each other: the outputs of its gates, its inputs, its word
-additions and its bindings.
+and one with a derived wire that names itself or a later derived wire. halo2's `validate`, in
+`halo2_proofs/src/plonk/hinoki/circuit/binary_circuit/mod.rs`, asks for an index below the
+numbers of bits and of derived wires that there are when a form is made: for a derived wire that
+is the second rule, and for a gate the reader asks less, an index below the numbers at the end.
+The other numbers of the binary circuit are not checked against each other: the outputs of its
+gates, its inputs, its word additions and its bindings.
+
+What `parse` keeps of the binary circuit is its first bit, its bytes, and eight numbers that it
+counts in the bytes (`Relation.BinarySection`). `encode` writes the first bit and the bytes, and
+not the eight numbers. So `parse` counts a second time, in the bytes of the section read alone,
+and refuses a circuit whose section is not what that gives (`Relation.binaryCounted`).
+
+## What is refused that halo2 does not write
+
+Beside bytes that are no encoding, `parse` refuses the shapes below, which no compiled circuit
+of halo2 has. That halo2 writes none of them is read from the Rust, at the lines below, and is
+not proved: the key check reads the Recovery key with `parse`. The paths are under
+`halo2_proofs/src/plonk/hinoki/`.
+
+* An index that names nothing that the circuit has (`Relation.inRange`).
+* A product with fewer than two forms (`Relation.productsHaveTwoForms`). halo2's type of a
+  product has a left form and a right form (`FactoredProduct`, `circuit/relation/mod.rs:127`).
+* A query of a point selection whose first equation is odd (`Relation.evenEquations`). halo2's
+  compiler gives each query an even equation and the next (`split_lookup`,
+  `circuit/relation/split_lookup.rs:147`).
+* A slot wider than 255 bits (`Relation.slotsWithinField`). Every place of halo2's compiler that
+  makes a slot gives it the width of a cell, which is a `u8`, of a binding or of a word, which it
+  tests, or a constant (`Compiler::view`, `circuit/relation/mod.rs:895`).
+* A derived wire of the binary circuit that names itself or a later derived wire
+  (`Relation.BinarySection.derivedInOrder`). halo2 checks the form of a derived wire against
+  the derived wires that there are before it adds the wire (`BinaryCircuitBuilder::derive`,
+  `circuit/binary_circuit/mod.rs:635`).
+* A binary circuit with the tag of one that has derived wires, and none of them. halo2 writes
+  the other tag for a circuit without derived wires (`BinaryCircuit::absorb`,
+  `circuit/binary_circuit/mod.rs:416`), so these would be other bytes for the same circuit.
+
+It does not compare a slot with the bits that the bit sumcheck counts. Each shape above is
+ruled out by a type of halo2, by a test, or by the one place of its compiler that makes it. The
+slots are placed in many places of the compiler, which together leave every slot among the
+counted bits, and no line tests that. So the condition stays one that is computed for a key
+(`Key.slotsCounted`, `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`).
 
 ## What is proved, and what is checked
 
 `parse` writes what it has read again, and refuses bytes that are not what `encode` gives for it.
 So a compiled circuit that `parse` returns encodes to the bytes that it was read from
-(`Relation.encode_of_parse`), and its digest is the hash of those bytes: the reader is not
-trusted to be right, and a wrong reading is refused. It is not proved that `parse` takes every
-encoding, or that two compiled circuits have different bytes.
+(`Relation.encode_of_parse`), and its digest is the hash of those bytes. For what `encode`
+writes, the reader is not trusted to be right: a wrong reading is refused.
+
+Writing again does not test the eight counts of the binary circuit, which `encode` does not
+write. The second count does: the section of a compiled circuit that `parse` returns is what
+the reader gives for the section's own first bit and bytes (`Relation.binary_of_parse`, in
+`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`), so the bytes fix the counts. That is not
+a test that the reader counts what halo2 counts. `RingSwitch.Circuit.read?` finds the parts of
+the section's bytes in its own way and compares the numbers of derived wires, of bits, of gates
+and of products (`PQZcash/Hinoki/RingSwitch/Circuit.lean`). Nothing but this reader gives the
+number of bits of the arithmetic witness, which the layout of the BitZ reduction is derived
+from, or the numbers of inputs and of bindings, which nothing reads.
+
+That a compiled circuit that `parse` returns has none of these shapes is proved, but for the
+last: `inRange_of_parse` in `PQZcash/Hinoki/Soundness/Lookup/Projection.lean` for the first, and
+`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean` for the next four. The last is refused
+while the binary circuit is read, and no theorem states it apart.
+
+Two compiled circuits that `parse` returns have different bytes
+(`Relation.eq_of_encode_eq_of_parse`). Two that it does not return can have the same: `encode`
+writes a number in 8 bytes, whatever its size, and does not write the counts of the binary
+circuit. It is not proved that `parse` takes every encoding of a circuit without the shapes
+that it refuses.
 
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` reads the Recovery key with `parse`, which has to take
 every byte, and compares `Relation.digest` with the circuit digest that the key and the fixtures
@@ -101,7 +158,12 @@ def putInstanceRule (out : ByteArray) : InstanceRule → ByteArray
 end Relation
 
 open PQZcash.Hinoki.Relation in
-/-- **The bytes of a compiled circuit**, which the circuit digest hashes (`relation_input`). -/
+/-- **The bytes of a compiled circuit**, which the circuit digest hashes (`relation_input`).
+
+Two compiled circuits can have the same bytes. A number is written in 8 bytes, a slot index or a
+cell in 4 and the bits of a declared cell in one, each modulo what the bytes hold, and the counts
+of the binary circuit are not written. Two that `Relation.parse` returns have different bytes
+(`Relation.eq_of_encode_eq_of_parse`). -/
 def Relation.encode (r : Relation) : ByteArray := Id.run do
   let mut out := ByteArray.empty
   for n in [r.bits, r.rows, r.adviceLength, r.slots.size, r.equations.size, r.products.size,
@@ -281,6 +343,18 @@ def wireNeeds (bytes : ByteArray) (hasDerived : Bool) : ℕ → ℕ → WireNeed
       wireNeeds bytes hasDerived count (position + 4)
         { needs with bits := max needs.bits (leAt bytes position 4 + 1) }
 
+/-- Whether each of the `count` derived wires from byte `position` on names only derived wires
+before itself, where the first of them is the derived wire `index`. A derived wire is an affine
+form: a byte, the number of its wires, and the wires in 5 bytes each. -/
+def derivedInOrder (bytes : ByteArray) : ℕ → ℕ → ℕ → Bool
+  | 0, _, _ => true
+  | count + 1, index, position =>
+    let wires := leAt bytes (position + 1) 8
+    match wireNeeds bytes true wires (position + 9) { bits := 0, derived := 0 } with
+    | some needs =>
+      needs.derived ≤ index && derivedInOrder bytes count (index + 1) (position + 9 + 5 * wires)
+    | none => false
+
 /-- Pass over an affine form of the binary circuit: its constant bit, the number of its wires,
 and the wires, which are 4 bytes each and 5 in a circuit with derived wires. `needs` is what the
 wires before it need of the circuit, and the result is what they and its own need
@@ -295,19 +369,22 @@ def affine (hasDerived : Bool) (needs : WireNeeds) : Reader WireNeeds := do
   | some needs => return needs
   | none => throw s!"a wire of the affine form at byte {start} is neither a bit nor derived"
 
-/-- Read the binary circuit's part: the first bit, then the circuit, and its placement if the
-binary witness is separated (`BinaryCircuit::absorb` and `SeparatedBinary::absorb`). The parts
-are counted and passed over, and their bytes are kept. Every wire is read, and a circuit with a
-wire that names a bit or a derived wire that it does not have is refused. Of a placement, the
-number of bits of the arithmetic witness is read, which is its first number. -/
-def binarySection : Reader BinarySection := do
-  let start ← u64
+/-- Read a binary circuit, and its placement if the binary witness is separated
+(`BinaryCircuit::absorb` and `SeparatedBinary::absorb`), into the section whose first bit is
+`start`. The parts are counted and passed over, and their bytes are kept. Every wire is read,
+and a circuit with a wire that names a bit or a derived wire that it does not have is refused.
+Of a placement, the number of bits of the arithmetic witness is read, which is its first number
+(`separated_binary.rs:184`). A circuit that has the tag of one with derived wires and no derived
+wire is refused: halo2 writes that tag only for a circuit that has some
+(`circuit/binary_circuit/mod.rs:416`, `:432-440`). -/
+def binaryCircuit (start : ℕ) : Reader BinarySection := do
   let first ← get
   let hasDerived ← tag? "bitz-binary-circuit-v2"
   let mut derived := 0
   let mut needs : WireNeeds := { bits := 0, derived := 0 }
   if hasDerived then
     derived ← u64
+    if derived = 0 then throw "a binary circuit without derived wires has the tag of one with them"
     for _ in [0:derived] do
       needs ← affine hasDerived needs
   else if !(← tag? "bitz-binary-circuit-v1") then
@@ -373,6 +450,10 @@ def binarySection : Reader BinarySection := do
     additions := additions
     bindings := bindings
     arithmeticBits := arithmeticBits }
+
+/-- Read the binary circuit's part: the first bit, then the circuit and its placement. -/
+def binarySection : Reader BinarySection := do
+  binaryCircuit (← u64)
 
 /-- Read a compiled circuit. -/
 def relation : Reader Relation := do
@@ -449,12 +530,96 @@ end Reader
 
 end Relation
 
+/-- Whether every product has two forms at least. In halo2 a product is a left form, a right form
+and a list of more (`FactoredProduct { left, right, extra }`, `circuit/relation/mod.rs:127-133`),
+and a key with factored gates carries their number, `2 + extra.len()` (`:136-138`, written at
+`proof/keygen.rs:180-182`). So halo2 writes no smaller number. -/
+def Relation.productsHaveTwoForms (r : Relation) : Bool :=
+  r.products.all fun product => 2 ≤ product.forms.length
+
+/-- Whether the first equation of each query of each point selection has an even index. The
+third stage gives a query's two equations one weight and mixes the two coordinates, which is
+right for the equations `2 * j` and `2 * j + 1` alone. halo2's compiler builds every query that
+way, in the one place that builds one: it brings the number of equations to an even one, and
+then gives each query the next two (`split_lookup`, `circuit/relation/split_lookup.rs:147-157`,
+and the comment on the field at `:21`). -/
+def Relation.evenEquations (r : Relation) : Bool :=
+  r.selections.all fun selection => selection.rows.all fun row => row.equation % 2 == 0
+
+/-- Whether every slot is at most 255 bits wide, the bits of an element of the Pallas base field
+(`Fp::NUM_BITS`). halo2 makes a slot in one place (`Compiler::view`,
+`circuit/relation/mod.rs:895-899`), and every caller gives a width that is 255 at most:
+
+* the width of a cell or of a column of a lookup, which is a `u8` (`:917`, `:1138`, `:1191`);
+* 1, or `Fp::NUM_BITS` (`:570`, `:890`, `:969`, `:1079`, `:1234`);
+* fewer bits than a slot that there is (`circuit/relation/split_lookup.rs:211-212`);
+* the bits of a binding, which `bind_range` and `Layout::bound` refuse outside
+  `1..=Fp::NUM_BITS` (`circuit/binary_circuit/mod.rs:481-483`, `circuit/layout.rs:650-652`);
+* a width of a word addition, which is 64 at most: `add_words` refuses another word than one of
+  32 or 64 bits and another number of words than 2 or 3
+  (`circuit/binary_circuit/word_additions.rs:112-114`, `:141-152`).
+
+halo2's `Slot::read` fills four words of 64 bits (`circuit/relation/mod.rs:281-287`), so it
+reads the first 256 bits of a slot, and its verifier admits a slot of up to 260
+(`proof/reductions/fp64_bit_sumcheck.rs:78`). -/
+def Relation.slotsWithinField (r : Relation) : Bool :=
+  r.slots.all fun slot => slot.width ≤ 255
+
+/-- Whether every derived wire of a binary circuit names only derived wires before itself. The
+derived wires start at byte 30 of the circuit's bytes, after a tag of 22 bytes and their number.
+A circuit without derived wires has another tag, and `derived` is 0.
+
+halo2 checks the form of a derived wire before it adds the wire, against the number of derived
+wires that there are then (`BinaryCircuitBuilder::derive`, `circuit/binary_circuit/mod.rs:635-647`,
+with `validate`, `:581-594`). Its verifier computes the derived wires in their order and indexes
+those that it has, so for a wire that names itself or a later one the index is out of range
+(`project_constants`, `:188-197`, and `BinaryEvaluation::evaluate` with `evaluate_affine`,
+`proof/reductions/binary_sumcheck.rs:383-396`). `RingSwitch.Circuit.derive` gives such a wire
+the value zero. -/
+def Relation.BinarySection.derivedInOrder (binary : Relation.BinarySection) : Bool :=
+  Relation.Reader.derivedInOrder binary.bytes binary.derived 0 30
+
+/-- The binary section that the reader gives for bytes that hold a binary circuit, its placement
+if it has one, and nothing else, with `start` as the first bit: those bytes, and what is counted
+in them. It is `none` if the bytes are not that, read from the first to the last. -/
+def Relation.BinarySection.ofBytes (start : ℕ) (bytes : ByteArray) :
+    Option Relation.BinarySection :=
+  match ((Relation.Reader.binaryCircuit start).run bytes).run 0 with
+  | .ok (binary, last) => if last = bytes.size then some binary else none
+  | .error _ => none
+
+/-- Whether the binary section of a compiled circuit is what the reader gives for the section's
+own first bit and bytes (`Relation.BinarySection.ofBytes`). `Relation.encode` writes those two
+and not the section's eight counts, so a compiled circuit with other counts has the same bytes
+and the same digest. One of the eight is the number of bits of the arithmetic witness, which
+the layout of the BitZ reduction is derived from. -/
+def Relation.binaryCounted (r : Relation) : Bool :=
+  r.binary.all fun binary =>
+    Relation.BinarySection.ofBytes binary.start binary.bytes == some binary
+
 /-- Read a compiled circuit from its bytes, all of them: bytes after the last part are refused.
-`Relation.parse` checks what this reads. -/
+So are shapes that no compiled circuit of halo2 has: a product with fewer than two forms
+(`Relation.productsHaveTwoForms`), a query of a point selection whose first equation is odd
+(`Relation.evenEquations`), a slot wider than 255 bits (`Relation.slotsWithinField`), and a
+derived wire of the binary circuit that names itself or a later derived wire
+(`Relation.BinarySection.derivedInOrder`). The binary circuit is counted a second time, in its
+own bytes, and a circuit whose section is not what that gives is refused
+(`Relation.binaryCounted`). `Relation.parse` checks what this reads. -/
 def Relation.read (bytes : ByteArray) : Except String Relation := do
   let (relation, last) ← (Relation.Reader.relation.run bytes).run 0
-  if last = bytes.size then return relation
-  else throw s!"the compiled circuit has {bytes.size - last} bytes after its last part"
+  if last ≠ bytes.size then
+    throw s!"the compiled circuit has {bytes.size - last} bytes after its last part"
+  if !relation.productsHaveTwoForms then
+    throw "a product of the compiled circuit has fewer than two forms"
+  if !relation.evenEquations then
+    throw "the first equation of a query of a point selection is odd"
+  if !relation.binaryCounted then
+    throw "the binary circuit, counted in its own bytes, is not what was read"
+  if !relation.slotsWithinField then
+    throw "a slot of the compiled circuit is wider than 255 bits"
+  if !relation.binary.all (·.derivedInOrder) then
+    throw "a derived wire of the binary circuit names itself or a later derived wire"
+  return relation
 
 /-- Whether every index of the Pallas side of a compiled circuit names something that the circuit
 has: the slot of every term, the equation of every product, public cell, bit product and query,
@@ -478,7 +643,8 @@ def Relation.inRange (r : Relation) : Bool :=
 
 /-- **Read a compiled circuit from its bytes.** What `Relation.read` reads is written again, and
 it is refused if that does not give the bytes back. It is also refused if an index of its Pallas
-side names nothing that the circuit has (`Relation.inRange`). -/
+side names nothing that the circuit has (`Relation.inRange`). `Relation.read` refuses the other
+shapes that halo2 cannot build, and counts the binary circuit a second time. -/
 def Relation.parse (bytes : ByteArray) : Except String Relation := do
   let relation ← Relation.read bytes
   if !relation.inRange then throw "an index of the compiled circuit is out of range"
@@ -506,6 +672,18 @@ theorem Relation.encode_of_parse {bytes : ByteArray} {r : Relation}
           (by simp [bind, Except.bind, hrange, hbytes, throw, throwThe, MonadExceptOf.throw])
     · exact absurd h
         (by simp [bind, Except.bind, hrange, throw, throwThe, MonadExceptOf.throw])
+
+/-- **The bytes fix a compiled circuit that `parse` returns.** Two compiled circuits that `parse`
+returns and that have the same bytes are equal: each was read from its bytes, so both were read
+from the same. Without `parse` it fails: `Relation.encode` gives two compiled circuits the same
+bytes if they differ by `2 ^ 64` in a number. -/
+theorem Relation.eq_of_encode_eq_of_parse {bytes₁ bytes₂ : ByteArray} {r₁ r₂ : Relation}
+    (h₁ : Relation.parse bytes₁ = .ok r₁) (h₂ : Relation.parse bytes₂ = .ok r₂)
+    (h : r₁.encode = r₂.encode) : r₁ = r₂ := by
+  have hbytes : bytes₁ = bytes₂ := by
+    rw [← Relation.encode_of_parse h₁, ← Relation.encode_of_parse h₂, h]
+  rw [hbytes, h₂] at h₁
+  exact (Except.ok.inj h₁).symm
 
 /-! ## The circuit digest -/
 
@@ -580,6 +758,11 @@ def testRelation : Relation where
 -- The small circuit is read back from its bytes.
 #guard Relation.parse testRelation.encode = .ok testRelation
 
+-- With `2 ^ 64` more witness bits it has the same bytes: the bytes fix a compiled circuit that
+-- is read, and not every compiled circuit.
+#guard ({ testRelation with bits := testRelation.bits + 2 ^ 64 } : Relation).encode
+  = testRelation.encode
+
 /-- The bytes of a binary circuit of two bits with a derived wire, which is the first bit, and
 one gate. The gate's output is the second bit, and its linear form has two wires: the bit
 `slot`, and the derived wire `index`. -/
@@ -607,6 +790,87 @@ def testWired (slot index : ℕ) (tag : UInt8 := 1) : Relation :=
 
 -- With wires that name the first bit and the derived wire, it is read back.
 #guard Relation.parse (testWired 0 0).encode = .ok (testWired 0 0)
+
+/-- The bytes of a binary circuit of one bit with two derived wires and no gate. The first
+derived wire has one wire, which is the bit `index` for the `kind` 0 and the derived wire `index`
+for the `kind` 1. The second is the first. -/
+def testDerivedBytes (kind : UInt8) (index : ℕ) : ByteArray :=
+  let first :=
+    putU32 ((putU64 ((putU64 "bitz-binary-circuit-v2".toUTF8 2).push 0) 1).push kind) index
+  let second := putU32 ((putU64 (first.push 0) 1).push 1) 0
+  putU64 (putU64 (putU64 (putU64 second 1) 0) 0) 0
+
+/-- The small circuit with that binary circuit. -/
+def testDerived (kind : UInt8) (index : ℕ) : Relation :=
+  { testRelation with
+    binary := some {
+      start := 11
+      bytes := testDerivedBytes kind index
+      bits := 1
+      derived := 2
+      inputs := 0
+      gates := 0
+      products := 0
+      additions := 0
+      bindings := 0
+      arithmeticBits := none } }
+
+-- With a first derived wire that is the bit, it is read back: the second names the first.
+#guard Relation.parse (testDerived 0 0).encode = .ok (testDerived 0 0)
+
+-- With a first derived wire that is itself, or that is the second, it is refused. Both name a
+-- derived wire that the circuit has.
+#guard (Relation.parse (testDerived 1 0).encode).toOption.isNone
+#guard (Relation.parse (testDerived 1 1).encode).toOption.isNone
+
+-- A binary circuit of one bit that has the tag of a circuit with derived wires and none of
+-- them is refused. With the other tag, and without the number of the derived wires, it is the
+-- binary circuit of the small circuit.
+#guard
+  let tagged := putU64 (putU64 (putU64 (putU64 (putU64 "bitz-binary-circuit-v2".toUTF8 0) 1) 0) 0) 0
+  (Relation.parse ({ testRelation with
+    binary := testRelation.binary.map ({ · with bytes := tagged }) } : Relation).encode
+      ).toOption.isNone
+
+/-- The bytes of a binary circuit of two bits that is placed apart: no gate, a word addition of
+two input bits, which are a constant and the first bit, a binding, and a placement with an
+arithmetic witness of 8 bits, an address, and two bindings, to a cell and to a constant. -/
+def testPlacedBytes : ByteArray :=
+  let circuit := putU64 (putU64 (putU64 "bitz-binary-circuit-v1".toUTF8 2) 0) 0
+  let addition := putU64 (putLE (putU64 (circuit ++ "bitz-word-additions-v1".toUTF8) 1) 32 0) 2
+  let bindings := putLE (putU64 (putU32 ((addition.push 1).push 2) 0) 1) 32 0
+  let placement := putLE (putU64 (bindings ++ "separated binary witness v1".toUTF8) 8) 16 0
+  let addresses := putU64 (putU32 (putU64 placement 1) 0) 2
+  let cell := putLE ((putLE addresses 16 0).push 0) 16 0
+  putLE ((putLE cell 16 0).push 1) 32 0
+
+/-- The small circuit with that binary circuit. -/
+def testPlaced : Relation :=
+  { testRelation with
+    binary := some {
+      start := 11
+      bytes := testPlacedBytes
+      bits := 2
+      derived := 0
+      inputs := 0
+      gates := 0
+      products := 0
+      additions := 1
+      bindings := 1
+      arithmeticBits := some 8 } }
+
+-- It is read back: the reader counts the word addition, the binding and the bits of the
+-- arithmetic witness, and counts the same in the section's bytes read alone.
+#guard Relation.parse testPlaced.encode = .ok testPlaced
+
+-- Without the number of bits of the arithmetic witness, with another one, or with another
+-- count of its bindings, it has the same bytes, and it is not what the reader counts in them.
+#guard
+  let counts (change : BinarySection → BinarySection) : Relation :=
+    { testPlaced with binary := testPlaced.binary.map change }
+  [counts ({ · with arithmeticBits := none }), counts ({ · with arithmeticBits := some 9 }),
+      counts ({ · with bindings := 2 })].all fun other =>
+    other.encode = testPlaced.encode && !other.binaryCounted
 
 -- With a wire that names a third bit, or a second derived wire, or with another tag than 0 and
 -- 1, it is refused.
@@ -641,6 +905,32 @@ def testWired (slot index : ℕ) (tag : UInt8 := 1) : Relation :=
 #guard (Relation.parse ({ testRelation with
   products := #[{ equation := 2, forms := [[], [], []], coefficient := 5 }] }
     : Relation).encode).toOption.isNone
+
+-- With a product of one form, or of none, it is refused: a product of halo2 has two at least.
+#guard (Relation.parse ({ testRelation with
+  products := #[{ equation := 0, forms := [[]], coefficient := 5 }] } : Relation).encode
+    ).toOption.isNone
+#guard (Relation.parse ({ testRelation with
+  products := #[{ equation := 0, forms := [], coefficient := 5 }] } : Relation).encode
+    ).toOption.isNone
+
+-- With a third equation and its query on the equations 1 and 2, it is refused: halo2 gives a
+-- query an even equation and the next. With the query on the equations 0 and 1 it is read back.
+#guard
+  let longer : Relation := { testRelation with
+    equations := testRelation.equations.push { constant := 0, linear := [] } }
+  let odd : Relation := { longer with
+    selections := longer.selections.map fun selection =>
+      { selection with rows := selection.rows.map fun row => { row with equation := 1 } } }
+  Relation.parse longer.encode = .ok longer && (Relation.parse odd.encode).toOption.isNone
+
+-- With a slot of 256 bits it is refused: halo2 builds none that is wider than the 255 bits of a
+-- field element. With one of 255 bits it is read back.
+#guard
+  let wide (width : ℕ) : Relation :=
+    { testRelation with slots := #[{ bit := 0, width := 4 }, { bit := 4, width := width }] }
+  Relation.parse (wide 255).encode = .ok (wide 255)
+    && (Relation.parse (wide 256).encode).toOption.isNone
 
 -- Without its last byte, it is refused.
 #guard (Relation.parse

@@ -38,6 +38,10 @@ that implementation.
   compares it with what the recorded proofs and keys have.
 * `PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes them from the Recovery key itself.
 
+One number has a theorem elsewhere. The degree of the gate sumcheck is the one that halo2's
+formula gives for the same groups, for every compiled circuit that `Relation.parse` returns
+(`Relation.gateDegree_eq_of_parse` in `PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`).
+
 The grid starts from the numbers of a masked Pallas reduction and of the bridge. What gives
 those from a compiled circuit, the gate sumcheck's groups and the limbs of the slots, is
 compared at the Recovery circuit only.
@@ -85,10 +89,29 @@ def gateGroups (r : Relation) : List GateGroup :=
     | [] => [{ terms := 0, degree := 2, bitGroups := bitGroups }]
 
 /-- The degree of the gate sumcheck: the largest number of forms, at least 2, and at least 3 with
-a point selection. -/
+a point selection. halo2 takes the largest number of forms as it is, and 2 without a group
+(`halo2GateDegree`), which is the same degree when no product has fewer than two forms. -/
 def gateDegree (r : Relation) : ℕ :=
   let degree := (r.gateGroups.map (·.degree)).foldl max 2
   if r.selections.isEmpty then degree else max degree 3
+
+/-- **The degree of the gate sumcheck, as halo2 computes it** (`Layout::new`,
+`proof/reductions/pallas_gate_sumcheck/mod.rs:119-138`), line for line:
+
+```text
+let selections = relation.selections.len();
+let degree = groups.iter().map(|g| g.degree).max().unwrap_or(2);
+degree: if selections == 0 { degree } else { degree.max(3) },
+```
+
+It differs from `gateDegree` only if there is a group and every group has fewer than two forms.
+halo2's type of a product has two forms at least, and a compiled circuit that `Relation.parse`
+returns has them (`Relation.gateDegree_eq_of_parse`,
+`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). -/
+def halo2GateDegree (r : Relation) : ℕ :=
+  let selections := r.selections.size
+  let degree := (r.gateGroups.map (·.degree)).max?.getD 2
+  if selections = 0 then degree else max degree 3
 
 /-- The number of rounds of the gate sumcheck: enough for the largest group, and for the queries
 of each point selection with the 6 bits of its two low groups. -/
@@ -485,6 +508,7 @@ def testRecovery : Relation where
 #guard testRecovery.gateGroups.map (fun g => [g.terms, g.degree, g.bitGroups])
   = [[18752, 2, 3409], [10764, 3, 0], [3104, 4, 0], [1048, 5, 0]]
 #guard testRecovery.gateDegree = 5 ∧ testRecovery.gateRounds = 15
+#guard testRecovery.halo2GateDegree = 5
 
 -- The masked Pallas reduction has 93 messages and 12 products, and a column of the bridge has 58
 -- bits.

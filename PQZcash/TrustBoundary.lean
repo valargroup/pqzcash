@@ -61,6 +61,7 @@ import PQZcash.Hinoki.Soundness.Bound
 import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
 import PQZcash.Hinoki.Soundness.Bound.Opening
 import PQZcash.Hinoki.Soundness.Bound.Quotient
+import PQZcash.Hinoki.Soundness.Bound.ReadKey
 import PQZcash.Hinoki.Soundness.Bound.Recovery
 import PQZcash.Hinoki.Soundness.Bound.Verifier
 import PQZcash.Hinoki.Soundness.Bridge
@@ -137,6 +138,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
+import PQZcash.Hinoki.Soundness.Composition.Verifier.ReadKey
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
@@ -176,7 +178,9 @@ import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
 import PQZcash.Hinoki.Soundness.KeyConditions
 import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+import PQZcash.Hinoki.Soundness.KeyConditions.Circuit
 import PQZcash.Hinoki.Soundness.KeyConditions.Parse
+import PQZcash.Hinoki.Soundness.KeyConditions.Read
 import PQZcash.Hinoki.Soundness.Lookup
 import PQZcash.Hinoki.Soundness.Lookup.Equations
 import PQZcash.Hinoki.Soundness.Lookup.Projection
@@ -1093,9 +1097,9 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.tagged_of_equations
 -- its three weights times the values, at the point of the gate sumcheck, of the selection's
 -- three tables. The sum over the cube of the product of the three tables is the sum, over the
 -- equations, of the batch's weight times what the selection adds to the equation, if the first
--- equation of each query is even (`EvenEquations`, a hypothesis that `Relation.parse` does not
--- check). The other hypotheses are what `Relation.parse` checks and what the rounds of the gate
--- sumcheck give.
+-- equation of each query is even (`EvenEquations`, a hypothesis here, which a compiled circuit
+-- that `Relation.parse` returns has). The other hypotheses are what `Relation.parse` checks
+-- and what the rounds of the gate sumcheck give.
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.projectSelection_eq
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.projectSelection_same
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.getD_eqTable_append_append
@@ -1115,7 +1119,8 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.of_inRange
 -- Where each query has its own pair of equations, an even one and the next, what the selection
 -- adds to the pair is what that query selects, so the two equations hold only for the table's
 -- point at the index. That the queries have such pairs is two hypotheses (`EvenEquations`,
--- `OwnEquations`) that `Relation.parse` does not check.
+-- `OwnEquations`). `Relation.parse` refuses a query on an odd equation, and does not check
+-- that each query has its own.
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.added_of_own
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.plain_of_added
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.tagged_of_added
@@ -2101,7 +2106,9 @@ assert_axioms PQZcash.Hinoki.Beep.Join.messageOfBytes_eq
 -- hypotheses, each as a function that reads the key once
 -- (`PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`): every product has a form, the first
 -- equation of each query of a point selection is even, and the slots are among the bits that
--- the bit sumcheck counts. A program runs them on a key.
+-- the bit sumcheck counts. A program runs them on a key. The second is defined with the reader
+-- of a compiled circuit, which refuses a circuit that fails it
+-- (`PQZcash/Hinoki/Relation/Bytes.lean`).
 assert_computable PQZcash.Hinoki.Relation.productsHaveForms
 assert_computable PQZcash.Hinoki.Relation.evenEquations
 assert_computable PQZcash.Hinoki.BitzLayout.countedBits
@@ -2110,8 +2117,10 @@ assert_computable PQZcash.Hinoki.Key.slotsCounted
 assert_computable PQZcash.Hinoki.Key.soundnessConditions
 
 -- Each check holds exactly when its hypothesis does, in the form in which the lemma of its
--- stage takes it (`PQZcash/Hinoki/Soundness/KeyConditions.lean`). That a key meets the
--- conditions is not proved: `Relation.parse` takes compiled circuits that do not.
+-- stage takes it (`PQZcash/Hinoki/Soundness/KeyConditions.lean`). A compiled circuit that
+-- `Relation.parse` returns meets the first two conditions, by the entries below and those of
+-- the last section of this file. That a key meets the third is computed for a key, and is not
+-- a theorem.
 assert_axioms PQZcash.Hinoki.Relation.productsHaveForms_iff
 assert_axioms PQZcash.Hinoki.Relation.evenEquations_iff
 assert_axioms PQZcash.Hinoki.BitzLayout.lt_countedBits_iff
@@ -2121,20 +2130,10 @@ assert_axioms PQZcash.Hinoki.Key.soundnessConditions_iff
 assert_axioms PQZcash.Hinoki.Key.of_soundnessConditions
 
 -- What `Relation.parse` gives of the conditions
--- (`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). A compiled circuit without factored
--- gates that it returns has two forms in each product, so every product has a form. With
--- factored gates the reader takes the number of forms from the bytes, and gives nothing.
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_of_forall
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_mono
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_pure
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_bind
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_bind_any
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_forIn
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_many
-assert_axioms PQZcash.Hinoki.Relation.Reader.gives_relation
-assert_axioms PQZcash.Hinoki.Relation.length_forms_of_read
+-- (`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). Every product of a compiled circuit
+-- that it returns has a form, with factored gates or without: the reader refuses a product
+-- with fewer than two forms. The last section of this file has what else it gives.
 assert_axioms PQZcash.Hinoki.Relation.read_of_parse
-assert_axioms PQZcash.Hinoki.Relation.length_forms_of_parse
 assert_axioms PQZcash.Hinoki.Pallas.productsHaveForms_of_parse
 
 /-! ## The verifier's dual basis is dual (`PQZcash/Hinoki/Soundness/RingSwitch/Dual/`) -/
@@ -4040,3 +4039,94 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedAt_eq
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_reaches_weightsFrom
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedAt
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsAsk
+
+/-! ## What reading a key from its bytes gives (`PQZcash/Hinoki/Soundness/KeyConditions/`) -/
+
+-- Shapes that the reader of a compiled circuit refuses, because no compiled circuit of halo2
+-- has them (`PQZcash/Hinoki/Relation/Bytes.lean`). Two of them are a product with fewer than
+-- two forms, and a query of a point selection whose first equation is odd. So a compiled
+-- circuit that `Relation.parse` returns has two forms at least in every product, and an even
+-- first equation in every query (`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`).
+assert_computable PQZcash.Hinoki.Relation.productsHaveTwoForms
+assert_axioms PQZcash.Hinoki.Relation.of_read
+assert_axioms PQZcash.Hinoki.Relation.two_le_length_forms_of_parse
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.evenEquations_of_parse
+
+-- The degree of the gate sumcheck. `Relation.halo2GateDegree` is halo2's formula, line for
+-- line: the greatest degree of a group, and 2 without a group. `Relation.gateDegree`, which
+-- the verifier reads its rounds with, starts its maximum from 2. The two are equal where every
+-- product has two forms at least, so for every compiled circuit that `Relation.parse` returns.
+-- The groups themselves are compared with halo2's at the Recovery circuit, and not proved.
+assert_computable PQZcash.Hinoki.Relation.halo2GateDegree
+assert_axioms PQZcash.Hinoki.Relation.foldl_max_two
+assert_axioms PQZcash.Hinoki.Relation.two_le_degree_of_mem_gateGroups
+assert_axioms PQZcash.Hinoki.Relation.gateDegree_eq_halo2GateDegree
+assert_axioms PQZcash.Hinoki.Relation.gateDegree_eq_of_parse
+
+-- What reading a key from the bytes of a key file gives
+-- (`PQZcash/Hinoki/Soundness/KeyConditions/Read.lean`): a domain shorter than `2 ^ 64` bytes,
+-- whose length is read from 8 bytes, a compiled circuit that `Relation.parse` returned, so
+-- with its indices in range, and the check of the conditions equal to the check of the slots.
+-- That the bit sumcheck counts every bit of every slot is not given: no reader checks it.
+assert_axioms PQZcash.Hinoki.Capture.foldr_digits_lt
+assert_axioms PQZcash.Hinoki.Capture.readU64_lt
+assert_axioms PQZcash.Hinoki.Capture.length_toList_loop
+assert_axioms PQZcash.Hinoki.Capture.length_toList
+assert_axioms PQZcash.Hinoki.Capture.KeyInput.size_domain_lt
+assert_axioms PQZcash.Hinoki.Capture.KeyInput.of_key?
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.of_key
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.parse_of_key
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.length_domain_of_key
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.inRange_of_key
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.soundnessConditions_eq_of_key
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.gateDegree_of_key
+
+-- The verifier's two theorems for a key that is read
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/ReadKey.lean` and
+-- `PQZcash/Hinoki/Soundness/Bound/ReadKey.lean`): those of `Tied.lean` and of
+-- `Bound/Verifier.lean` without the hypotheses on the domain and on the range of the indices,
+-- and with the check of the slots in the place of the check of the three conditions. What they
+-- take of the key is that it is read, that it derives its layouts, the check of the slots,
+-- and, for the second, the comparison with the Recovery key's numbers.
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_read_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_read_prob_le_of_check
+
+-- The counts of the binary circuit, which `Relation.encode` does not write. The reader counts
+-- them a second time, in the bytes of the section read alone, and refuses a compiled circuit
+-- whose section is not what that gives (`PQZcash/Hinoki/Relation/Bytes.lean`). So the bytes of
+-- a compiled circuit that is read, and of a key that is read, fix them.
+assert_computable PQZcash.Hinoki.Relation.BinarySection.ofBytes
+assert_computable PQZcash.Hinoki.Relation.binaryCounted
+assert_axioms PQZcash.Hinoki.Relation.binary_of_parse
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.binary_of_key
+
+-- The bytes fix a compiled circuit that `Relation.parse` returns. `Relation.encode` is not
+-- injective on all compiled circuits: it writes a number modulo `2 ^ 64`.
+assert_axioms PQZcash.Hinoki.Relation.eq_of_encode_eq_of_parse
+
+-- A slot wider than 255 bits, which halo2 cannot build and the reader refuses. So no slot of a
+-- compiled circuit that is read is wider. `KeyFile.checked_of_key` gives every check of the
+-- reader for the compiled circuit of a key that is read.
+assert_computable PQZcash.Hinoki.Relation.slotsWithinField
+assert_axioms PQZcash.Hinoki.Relation.width_le_of_parse
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.checked_of_key
+
+-- A derived wire of the binary circuit that names itself or a later derived wire, which halo2
+-- cannot build and the reader refuses. So the derived wires of a compiled circuit that is read
+-- name derived wires before them.
+assert_computable PQZcash.Hinoki.Relation.Reader.derivedInOrder
+assert_computable PQZcash.Hinoki.Relation.BinarySection.derivedInOrder
+assert_axioms PQZcash.Hinoki.Relation.derivedInOrder_of_parse
+
+-- A binding of the binary circuit that is wider than 255 bits, which halo2 cannot build and
+-- `Circuit.read?` refuses (`PQZcash/Hinoki/Soundness/KeyConditions/Circuit.lean`). So the
+-- circuit that the sixth stage takes from a key, which is one that `read?` returned, has none.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.width_le_of_readPlacement
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.width_le_of_read?
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.read?_of_ringSwitchSetup?
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.width_le_of_ringSwitchSetup?
+
+-- A first witness bit and a number of bits of the binary circuit that add up to `2 ^ 64` or
+-- more, for which halo2's verifier refuses every proof and which `Circuit.read?` refuses.
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.start_add_bits_lt_of_read?
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.start_add_bits_lt_of_ringSwitchSetup?

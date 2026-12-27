@@ -426,9 +426,13 @@ the fixture's header and with the pinned shape and declaration.
 records, in the kernel, and the key check compares that key with the file's. So the file is tied
 to both digests of a fixture. See [`PROVENANCE.md`](PROVENANCE.md).
 
-The reader of the compiled circuit is not trusted to be right: `Relation.parse` writes what it
-has read again and refuses another string of bytes, so what it returns encodes to the bytes that
-were hashed (`Relation.encode_of_parse`).
+For what `Relation.encode` writes, the reader of the compiled circuit is not trusted to be
+right: `Relation.parse` writes what it has read again and refuses another string of bytes, so
+what it returns encodes to the bytes that were hashed (`Relation.encode_of_parse`). The eight
+counts of the binary circuit are not written. The reader counts them a second time, in the bytes
+of the binary circuit read alone, and refuses a circuit whose counts differ
+(`Relation.binary_of_parse`), so the bytes fix the counts. That is not a test that the reader
+counts what halo2 counts.
 
 ### The layouts against halo2
 

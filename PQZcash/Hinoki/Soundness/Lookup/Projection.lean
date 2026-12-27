@@ -92,7 +92,9 @@ coordinate of the batching point, which the lemma of the batch counts.
 * Six coordinates and room for the queries: the gate sumcheck has `r.gateRounds` rounds, which are
   enough for each selection of the relation (`rounds_of_mem`).
 * `EvenEquations`: the first equation of each query is even. halo2's compiler makes it so, and
-  neither `Relation.parse` nor halo2's verifier checks it. It stays a hypothesis.
+  halo2's verifier does not check it. It stays a hypothesis here. `Relation.parse` refuses a
+  query on an odd equation, so a compiled circuit that it returns has it
+  (`evenEquations_of_parse` in `PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`).
 
 ## What is proved
 
@@ -960,8 +962,8 @@ the next. The stage gives the pair one weight, the sum of the two, and mixes the
 by the first coordinate of the batching point. For a pair `2 * j`, `2 * j + 1` that gives each
 coordinate the weight of its own equation, because the two weights differ in the first coordinate
 alone (`equations_pair`). For another pair it does not. halo2's compiler adds an empty equation
-where it must, to give each query such a pair (`split_lookup`). `Relation.parse` does not check
-it, and neither does halo2's verifier. -/
+where it must, to give each query such a pair (`split_lookup`). halo2's verifier does not check
+it. `Relation.parse` refuses a query on an odd equation. -/
 def EvenEquations (selection : Relation.Selection) : Prop :=
   ∀ row ∈ selection.rows, row.equation % 2 = 0
 

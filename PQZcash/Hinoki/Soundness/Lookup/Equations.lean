@@ -16,8 +16,10 @@ for the tagged table, the query is disabled with the index and both coordinates 
 
 * `EvenEquations` and `OwnEquations`: the first equation of each query is even, and no two
   queries have the same. halo2's compiler gives each query two new equations, after an even
-  number of them (`split_lookup`). `Relation.parse` checks neither, and neither does halo2's
-  verifier. Both can be computed for a given relation.
+  number of them (`split_lookup`). `Relation.parse` refuses a query on an odd equation
+  (`evenEquations_of_parse` in `PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`), and does
+  not check the second. halo2's verifier checks neither. Both can be computed for a given
+  relation.
 * `Lowered`: the bits of the index are bits and the subsets of each group are linked by them, as
   `Hinoki/Soundness/Lookup.lean` says, with the equations of the bit products that enforce the
   links (`group_of_bitProduct`).

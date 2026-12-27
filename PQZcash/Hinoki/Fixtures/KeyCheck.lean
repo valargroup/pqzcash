@@ -34,7 +34,8 @@ It reads the whole file, and it exits with 1 if a check fails. The checks are:
 
 * The file is a key file, and its key is the key of every Recovery fixture.
 * Its compiled circuit is read whole by `Relation.parse`, which refuses what `Relation.encode`
-  does not give back (`PQZcash/Hinoki/Relation/Bytes.lean`).
+  does not give back, shapes that no compiled circuit of halo2 has, and a binary circuit whose
+  counts are not those of its bytes read alone (`PQZcash/Hinoki/Relation/Bytes.lean`).
 * The compiled circuit hashes to the circuit digest that the key and every fixture carry
   (`Key.bindsCircuit`): the Lean BLAKE3 hashes all of it, which takes some minutes.
 * The key has the layouts of a key that key generation builds: its grid and its frame are what
@@ -44,14 +45,19 @@ It reads the whole file, and it exits with 1 if a check fails. The checks are:
 * The key meets the conditions that the soundness lemmas take of a key
   (`Key.soundnessConditions`, in `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`): every
   product has a form, the first equation of each query of a point selection is even, and
-  every bit of every slot is one that the bit sumcheck counts. `Relation.parse` checks none of
-  the three.
+  every bit of every slot is one that the bit sumcheck counts. The first two are theorems for
+  a key that is read, as this one is: `Relation.parse` refuses a key without them. So this
+  report is that of the third, `Key.slotsCounted`, which no reader checks
+  (`Capture.KeyFile.soundnessConditions_eq_of_key`, in
+  `PQZcash/Hinoki/Soundness/KeyConditions/Read.lean`).
 * The key has the numbers that the bound on the verifier's soundness error is evaluated at
   (`Composition.Recovery.hasCounts`, in `PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean`): its
   equations, the rounds and the degree of its gate sumcheck, the products that are left and the
   sum of the gate degrees, its grid, the gates and the products of its binary circuit, which is
   placed apart, and the policy of its opening. A key with these numbers has the counts of the
-  bound (`PQZcash/Hinoki/Soundness/Bound/Recovery.lean`).
+  bound (`PQZcash/Hinoki/Soundness/Bound/Recovery.lean`). This is a computation, and no
+  theorem for a key that is read. What is a theorem for one is that the degree of its gate
+  sumcheck is the one that halo2's formula gives (`Capture.KeyFile.gateDegree_of_key`).
 * The compiled circuit fits every fixture, and the key derives the numbers of words that the
   fixture's key records.
 * The proof of every fixture decodes for the key, as halo2's `from_bytes` decoded it.

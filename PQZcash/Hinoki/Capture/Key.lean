@@ -133,7 +133,9 @@ def KeyInput.key? (k : KeyInput) (relation : Relation) : Option Key :=
         frame := frame
         relation := relation }
 
-/-- **Read the key of a key file**, or say what does not parse. -/
+/-- **Read the key of a key file**, or say what does not parse. A key that this returns has a
+domain shorter than `2 ^ 64` bytes, and its compiled circuit is one that `Relation.parse`
+returned (`PQZcash/Hinoki/Soundness/KeyConditions/Read.lean`). -/
 def KeyFile.key (file : KeyFile) : Except String Key := do
   let some input := KeyInput.parse file.keyInput
     | throw "the key digest's input does not parse"

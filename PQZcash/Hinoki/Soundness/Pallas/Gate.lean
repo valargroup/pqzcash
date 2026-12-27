@@ -26,10 +26,11 @@ the products make.
 * `gate_claim_eq_batch` joins it with the constant and the weights of the batch: together they
   are the sum of the equations' values with the equations' weights.
 
-Two things are named. `ProductsHaveForms` says that every product of the relation has a form: it
-is assumed. `SelectionTables.Fit` says what the tables of a point selection are for the
-selection's equations and for `projectSelection`: the split lookup's result gives it for its
-tables (`fit_selectionTables` in `Selections.lean`).
+Two things are named. `ProductsHaveForms` says that every product of the relation has a form: a
+compiled circuit that is read has it (`productsHaveForms_of_parse` in
+`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). `SelectionTables.Fit` says what the tables
+of a point selection are for the selection's equations and for `projectSelection`: the split
+lookup's result gives it for its tables (`fit_selectionTables` in `Selections.lean`).
 -/
 
 namespace PQZcash.Hinoki.Pallas
@@ -400,8 +401,9 @@ theorem sum_prod_groupTables (r : Relation) (equations : Array Fp) (slots : ℕ 
 
 /-! ## The gate groups of a relation -/
 
-/-- **Every product of the relation has a form.** This is assumed of a key and not checked
-here. In the Rust a product has a left form, a right form and any more (`FactoredProduct` in
+/-- **Every product of the relation has a form.** A compiled circuit that `Relation.parse`
+returns has it (`productsHaveForms_of_parse`): the reader refuses a product with fewer than two
+forms. In the Rust a product has a left form, a right form and any more (`FactoredProduct` in
 `circuit/relation/mod.rs`), so it has two at least, while the list of forms of a product here
 can be empty. For a product without a form, `gateRounds` reads a value that `project` gives no
 weight, so the reduction would say nothing of it. -/

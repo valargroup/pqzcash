@@ -32,13 +32,14 @@ Proved: each check holds exactly when its hypothesis does (`Relation.productsHav
 `Relation.evenEquations_iff`, `Relation.slotsCounted_iff`, `Key.slotsCounted_iff`,
 `Key.soundnessConditions_iff`).
 
-Not proved: that a key meets the conditions. A compiled circuit that `Relation.parse` takes
-need not. The small cases of `Checks.lean` have one whose product has no form and one with a
-query on an odd equation, and `Relation.parse` compares no slot with a layout. What it does
-give is in `PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`: without factored gates, every
-product has a form. For a given key the checks are computed, as
-`PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes them for the Recovery key, and that is a
-computation and not a theorem.
+Proved elsewhere: a compiled circuit that `Relation.parse` returns meets the first two
+conditions (`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`), so for a key that is read
+from its bytes the check is the check of the slots
+(`PQZcash/Hinoki/Soundness/KeyConditions/Read.lean`).
+
+Not proved: that a key meets the third. `Relation.parse` compares no slot with a layout. For a
+given key the check is computed, as `PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes it for
+the Recovery key, and that is a computation and not a theorem.
 -/
 
 namespace PQZcash.Hinoki

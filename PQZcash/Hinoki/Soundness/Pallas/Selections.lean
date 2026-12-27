@@ -16,8 +16,8 @@ lookup, and proves that they fit.
 * `fit_of_batch` is the same for the point selections of a relation and the batch of its
   equations. What it takes of the relation is that its indices are in range, which
   `Relation.parse` checks, and that the first equation of each query is even
-  (`Lookup.EvenEquations`), which is assumed: neither `Relation.parse` nor the Rust verifier
-  checks it.
+  (`Lookup.EvenEquations`), which is a hypothesis here: the Rust verifier does not check it,
+  and a compiled circuit that `Relation.parse` returns has it.
 -/
 
 namespace PQZcash.Hinoki.Pallas

@@ -90,9 +90,17 @@ runs have the constant in a target and the value at two points.
 
 `Circuit.read?` finds the parts of a circuit in its bytes, and refuses bytes that do not end
 where their parts end. It checks that the outputs of the gates, the addresses and the bindings
-name bits that there are. It does not read the wires: `Relation.parse` has, for the circuit of a
-key that it returns. A wire that named no bit would count as zero here, where the Rust would
-stop.
+name bits that there are, that no binding is wider than 255 bits, and that the first witness
+bit and the number of bits add up to less than `2 ^ 64`.
+
+It does not read the wires: `Relation.parse` has, for the circuit of a key that it returns. A
+wire that named no bit would count as zero here, where the Rust would stop. So would a wire of
+a derived wire that named that derived wire or a later one (`Circuit.derive`). `Relation.parse`
+returns no circuit with either (`Relation.BinarySection.derivedInOrder`, in
+`PQZcash/Hinoki/Relation/Bytes.lean`).
+
+It takes a circuit that has the tag of one with derived wires and none of them, which halo2
+does not write. `Relation.parse` returns no such circuit either.
 -/
 
 namespace PQZcash.Hinoki.RingSwitch
@@ -288,7 +296,14 @@ def addressesBelow (bytes : ByteArray) (stop : ℕ) : ℕ → ℕ → Bool
 /-- Read the placement of a circuit of `bits` bits from `position`, if the bytes go on with one,
 and return it with the position after it. It is `none` if the bytes go on with a placement that
 is not one for this circuit: it has an address for each bit, every address is below its end, and
-a binding is of bits of the circuit, to a cell whose bits are below its end. -/
+a binding is of bits of the circuit, to a cell whose bits are below its end.
+
+It is `none` as well for a binding wider than 255 bits, which halo2 cannot build: `bind_range`
+refuses a binding outside `1..=Fp::NUM_BITS` (`circuit/binary_circuit/mod.rs:481-483`), and
+`Layout::bound` refuses the same again (`circuit/layout.rs:650-652`). halo2's verifier reads bit
+`i` of a constant from its 32 bytes, so it stops at bit 256 of a wider binding
+(`BindingWeights::apply`, `proof/reductions/binary_sumcheck.rs:507`), where `boundConstant` takes
+the bit for zero. -/
 def readPlacement (bytes : ByteArray) (bits position : ℕ) : Option (Option Placement × ℕ) :=
   if hasTag bytes position "separated binary witness v1" then
     let header := position + 27
@@ -301,7 +316,7 @@ def readPlacement (bytes : ByteArray) (bits position : ℕ) : Option (Option Pla
       (readBindings bytes count { found := Array.mkEmpty count, next := bindingsAt + 8 }).bind
         fun bindings =>
           if bindings.found.all fun binding =>
-              binding.start + binding.width ≤ bits
+              binding.start + binding.width ≤ bits && binding.width ≤ 255
                 && match binding.bits with
                   | .cell bit width => bit + min binding.width width ≤ stop
                   | .constant _ => true then
@@ -318,7 +333,15 @@ circuit that has them, the number of bits, the inputs, the gates, the word addit
 are any, the bindings, and the placement if the circuit is placed apart. It is `none` if the
 bytes are not those parts and nothing more, if they do not have the numbers of derived wires, of
 bits, of gates and of products that the section counts, or if the output of a gate, an address
-or a binding names a bit that there is not. The wires are not read. -/
+or a binding names a bit that there is not. The wires are not read.
+
+It is `none` as well if the first witness bit and the number of bits add up to `2 ^ 64` or more.
+halo2's verifier adds the two in a machine word before it looks at the placement, and refuses
+every proof if the sum does not fit (`project`, `proof/reductions/binary_sumcheck.rs:580`),
+where `reduce` compares the end of the placement alone. Key generation keeps the sum at most
+the number of witness bits: it is that number for a circuit that is not placed apart, from a
+checked sum (`circuit/relation/mod.rs:773-776`), and below an end that fits 32 bits for one that
+is (`circuit/relation/separated_binary.rs:263-276`). -/
 def read? (binary : Relation.BinarySection) : Option Circuit :=
   let bytes := binary.bytes
   let tagged := hasTag bytes 0 "bitz-binary-circuit-v2"
@@ -342,7 +365,8 @@ def read? (binary : Relation.BinarySection) : Option Circuit :=
         fun (placement, last) =>
           if derived = binary.derived ∧ wordAt bytes bitsAt = binary.bits
               ∧ wordAt bytes (gatesAt - 8) = binary.gates ∧ skipped.valid
-              ∧ skipped.products = binary.products ∧ last = bytes.size then
+              ∧ skipped.products = binary.products ∧ last = bytes.size
+              ∧ binary.start + binary.bits < 2 ^ 64 then
             some
               { bytes := bytes, tagged := tagged, start := binary.start
                 bits := binary.bits, derived := derived, derivedAt := derivedAt
@@ -512,7 +536,9 @@ structure Derived where
   next : ℕ
 
 /-- **The values of `count` more derived wires**: each is the value of its affine form, over the
-bits and the derived wires before it. -/
+bits and the derived wires before it. A wire of the form that names a derived wire that is not
+before it counts as zero. The Rust would stop there, and `Relation.parse` returns no circuit
+with such a wire. -/
 def derive (c : Circuit) (slots : Array F128) (unit : F128) : ℕ → Derived → Derived
   | 0, d => d
   | count + 1, d =>
@@ -1141,6 +1167,25 @@ def withByte (binary : Relation.BinarySection) (position : ℕ) (byte : UInt8) :
       { start := 1, width := 3, bits := .cell 22 2 },
       { start := 1, width := 2, bits := .cell 22 3 }].all fun binding =>
     (read? ({ testPlaced with bindings := [binding] }.section 0 true)).isSome
+
+-- A binding wider than 255 bits is refused, to a constant or to a cell: halo2 builds none. Of
+-- 255 bits it is read. The circuit has 300 bits here, so the binding is of bits that it has.
+#guard
+  let wide (width : ℕ) (bits : Bound) : TestCircuit :=
+    { testPlaced with
+      bits := 300
+      addresses := some (List.range 300)
+      bindings := [{ start := 0, width := width, bits := bits }] }
+  [Bound.constant 2, .cell 0 4].all fun bits =>
+    (read? ((wide 255 bits).section 0 true)).isSome
+      && (read? ((wide 256 bits).section 0 true)).isNone
+
+-- A circuit whose first witness bit and whose eight bits add up to `2 ^ 64` is refused, placed
+-- apart or not: halo2's verifier adds the two in a machine word. With one bit less it is read.
+#guard
+  [(testCircuit 3 2 5, false), (testPlaced, true)].all fun (t, addition) =>
+    (read? (t.section (2 ^ 64 - 9) addition)).isSome
+      && (read? (t.section (2 ^ 64 - 8) addition)).isNone
 
 -- A value that was taken before is taken again for the same question, and not for another.
 #guard

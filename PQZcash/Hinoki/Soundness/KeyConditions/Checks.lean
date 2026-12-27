@@ -4,9 +4,9 @@ import PQZcash.Hinoki.Key
 # The conditions on a key, as checks
 
 The soundness lemmas of the third and of the fourth stage take three properties of the key as
-hypotheses. A compiled circuit of halo2's compiler is meant to have them, and neither
-`Relation.parse` nor the verifier checks them. The functions here check them. Each reads the
-part of the key that it is about once, so it runs in time linear in that part.
+hypotheses. A compiled circuit of halo2's compiler is meant to have them, and the verifier
+checks none. The functions here check them. Each reads the part of the key that it is about
+once, so it runs in time linear in that part.
 
 | Here | Whether | The hypothesis |
 | --- | --- | --- |
@@ -15,6 +15,19 @@ part of the key that it is about once, so it runs in time linear in that part.
 | `Relation.slotsCounted` | the bit sumcheck counts every slot's bits | `Bitz.Bridge.SlotsCounted` |
 
 `Key.soundnessConditions` is the three together, with the key's own layout for the last.
+
+A compiled circuit that `Relation.parse` returns passes the first two: the reader refuses a
+product with fewer than two forms and a query on an odd equation
+(`PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`). `Relation.evenEquations` is defined with
+the reader, in `PQZcash/Hinoki/Relation/Bytes.lean`. The third is about the key's layout, and
+no reader checks it: halo2's compiler places every slot among the counted bits by the way it
+allots them, and no line of it tests that.
+
+Without the third the two verifiers differ as well. For a slot with a limb outside the witness
+grid, halo2's indexes its table of weights out of range (`evaluate_weights`,
+`proof/reductions/fp64_bit_sumcheck.rs:228`), and the Lean one counts the limb for nothing
+(`weightColumns`, in `PQZcash/Hinoki/BitWeights.lean`). A key that passes the check has no such
+slot.
 
 This file has the functions and no proof, so that a program which runs them imports none:
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` runs them on the Recovery key.
@@ -31,17 +44,10 @@ namespace PQZcash.Hinoki
 
 namespace Relation
 
-/-- Whether every product has a form. In halo2 a product has two forms at least, by its type.
-`Relation.parse` reads the number of a product's forms from a key with factored gates, and does
-not refuse zero. -/
+/-- Whether every product has a form. In halo2 a product has two forms at least, by its type,
+and `Relation.parse` refuses a product with fewer (`Relation.productsHaveTwoForms`). -/
 def productsHaveForms (r : Relation) : Bool :=
   r.products.all fun product => !product.forms.isEmpty
-
-/-- Whether the first equation of each query of each point selection has an even index. The
-third stage gives a query's two equations one weight and mixes the two coordinates, which is
-right for the equations `2 * j` and `2 * j + 1` alone. -/
-def evenEquations (r : Relation) : Bool :=
-  r.selections.all fun selection => selection.rows.all fun row => row.equation % 2 == 0
 
 end Relation
 
@@ -91,9 +97,8 @@ namespace Relation
 def testFormless : Relation :=
   { testRelation with products := #[{ equation := 0, forms := [], coefficient := 5 }] }
 
--- A product with no form is refused. `Relation.parse` takes it: the key has factored gates.
+-- A product with no form fails the check.
 #guard !testFormless.productsHaveForms
-#guard Relation.parse testFormless.encode = .ok testFormless
 
 /-- The small circuit with a third equation, and with its query on the equations 1 and 2. -/
 def testOdd : Relation :=
@@ -102,9 +107,8 @@ def testOdd : Relation :=
     selections := testRelation.selections.map fun selection =>
       { selection with rows := selection.rows.map fun row => { row with equation := 1 } } }
 
--- A query whose first equation is odd is refused. `Relation.parse` takes it.
+-- A query whose first equation is odd fails the check.
 #guard !testOdd.evenEquations
-#guard Relation.parse testOdd.encode = .ok testOdd
 
 /-- A layout on a grid of 8 columns of 128 bits. The witness ends at the bit 512, and the
 integer folds are over the first two columns, so the bit sumcheck counts the first 256 bits. -/
