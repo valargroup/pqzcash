@@ -160,6 +160,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
@@ -293,6 +294,7 @@ import PQZcash.Oracle.Charge
 import PQZcash.Oracle.Compare
 import PQZcash.Oracle.Guess
 import PQZcash.Oracle.Intercept
+import PQZcash.Oracle.Logged
 import PQZcash.Oracle.Potential
 import PQZcash.Oracle.Preamble
 import PQZcash.Oracle.Preimage
@@ -5332,3 +5334,50 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzStageTies_own
 assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_thrice
 assert_axioms PQZcash.Hinoki.Composition.Recovery.error_le_of_pairs
 assert_axioms PQZcash.Hinoki.Composition.Recovery.lt_error
+
+/-! ## Knowledge soundness: the message given by an extractor -/
+
+-- An event of a computation and its own log is bounded by an event of another, run by run
+-- (`PQZcash/Oracle/Logged.lean`).
+assert_computable PQZcash.Oracle.MultiOracleComp.logged
+assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_logged
+assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_logged
+assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_tables_log
+
+-- The extractor (`Beep.Join.messageOfBytes`): the word, the binding points and the data words
+-- are read from the log by functions; the choice of the committed message among its candidates
+-- (`Beep.committed`) is the one step that is not computed. `Beep.committedRow`,
+-- `Beep.committedWord` and `Beep.Join.pointsOf` are pinned as computed above, with their files.
+assert_computable PQZcash.Hinoki.Beep.Join.dataOf
+
+-- The extractor reads the same message from the log of the game and from the log of the game
+-- that asks for the binding points first, for an accepted run (`Verifier/Extract.lean`).
+assert_axioms PQZcash.Hinoki.Composition.answersOf_cons_of_ne
+assert_axioms PQZcash.Hinoki.Composition.answersOf_cons_self
+assert_axioms PQZcash.Hinoki.Composition.isSome_dlookup_iff
+assert_axioms PQZcash.Hinoki.Composition.answersOf_record_filter
+assert_axioms PQZcash.Hinoki.Composition.answersOf_record_eq
+assert_axioms PQZcash.Hinoki.Composition.answersOf_logOf_pointsFirst
+assert_axioms PQZcash.Hinoki.Composition.digestAt_congr
+assert_axioms PQZcash.Hinoki.Composition.committedWord_congr
+assert_axioms PQZcash.Hinoki.Composition.messageOfBytes_pointsFirst
+
+-- The top theorems with the extractor's message: each old statement follows from its new form
+-- by monotonicity of the event.
+assert_axioms PQZcash.Hinoki.Composition.ReductionsAsking.breaks_of_accepts_committed
+assert_axioms PQZcash.Hinoki.Composition.ReductionsAsking.committed_prob_le
+assert_axioms PQZcash.Hinoki.Composition.soundness_of_tied_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_bits_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_pallas_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_tied_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_instance_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.verify_soundness_read_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Limits.verify_soundness_or_limit_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_extract_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_extract_prob_le_of_queries
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_read_extract_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_extract_prob_le_of_check
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_read_extract_prob_le_of_queries
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_extract_prob_le
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_read_extract_prob_le_of_adversary

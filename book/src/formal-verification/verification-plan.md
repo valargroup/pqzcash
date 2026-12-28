@@ -681,7 +681,16 @@ of that order, or concurrently, where it makes sense.
   (`Recovery.verifyWithin_soundness_read_prob_le_of_adversary`). The relation of the composition's
   theorem does not say that the key takes the public inputs, which the verifier checks first: an
   accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
-  the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). It
+  the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). The
+  theorems of the model's verifier also name the message
+  (`Composition.verify_soundness_tied_extract_prob_le` and those above it, to
+  `Recovery.verify_soundness_or_limit_read_extract_prob_le_of_adversary`): it is
+  `Beep.Join.messageOfBytes`, read from the log of the game and the bytes of the proof, and the
+  verifier accepts while the relation does not hold of that message with the same probability at
+  most. The statements about some message follow from these. The committed word, the binding points
+  and the data words are read from the log by functions; the choice of the committed message among
+  the codewords near the word (`Beep.committed`) is by existence, and is not computed. The theorems
+  for the verifier within larger limits do not name the message yet. It
   takes of the key that it is read, its layouts, the check of the slots and the comparison with the
   numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event is for a
   proof whose seed finds every scale (`Key.FindsScalesOf`). That the hypotheses about a key hold
@@ -734,18 +743,29 @@ of that order, or concurrently, where it makes sense.
     circuit reads back from what `Relation.encode` writes (`Relation.parse_encode`,
     `PQZcash/Hinoki/Relation/WriteBytes.lean`), and no tag is read where none is written. The binary
     circuit is kept as its bytes, and its reader reads them among the circuit's bytes as it reads
-    them alone (`Relation.Reader.binaryFrames`), so no hypothesis about a reader is left. One small
+    them alone (`Relation.Reader.binaryFrames`), so no hypothesis about a reader is left. The binary
+    circuit has a structure beside the bytes, with a transcription of halo2's writer of it
+    (`Relation.Binary.Circuit`, `Circuit.write`, of `BinaryCircuit::absorb`): the reader takes what
+    the writer writes and counts what the structure has (`Relation.Binary.reads_write`), so a key
+    whose binary section is the writer's reads back with nothing taken of the section
+    (`Capture.key_of_exportKey_of_written`). The groups of the gate sumcheck are those of a
+    transcription of halo2's `Layout::new`, for every circuit (`Relation.gateGroups_eq_halo2`). One
+    small
     key is proved to meet the three conditions (`Composition.Witness.smallKey_exportKey`): its
     circuit has factored gates, a binary circuit, a bit product and a point selection, and no row
     limit, word addition, binding or placement. That halo2's keys meet the conditions is read from
     the Rust, and so is that halo2's writer is this transcription: on the Recovery key the readers
-    take halo2's own file, in the key check. There is no Lean writer of the binary circuit, so that
-    halo2 writes a section which its reader takes is part of `Relation.Compiled`.
+    take halo2's own file, in the key check. Two small binary circuits are proved to be a writer's,
+    one with a word addition, a binding and a placement.
   - [ ] The binary circuit as a structure. The key loader keeps it as the bytes that are hashed.
     It reads every wire and refuses one that names no bit and no derived wire of the circuit, and
-    it does not keep the wires. The stage that checks the binary circuit reads them from the
-    bytes again, in each of its passes (`RingSwitch.Circuit.pass`), and finds the parts of the
-    circuit there (`RingSwitch.Circuit.read?`).
+    it does not keep the wires. The stage that checks the binary circuit reads them from the bytes
+    again, in each of its passes (`RingSwitch.Circuit.pass`), and finds the parts of the circuit
+    there (`RingSwitch.Circuit.read?`). On the bytes that halo2's writer writes for a structure, the
+    stage finds the structure's parts: its bits, its derived wires, its gates and those with a
+    product, and the bindings of its placement (`RingSwitch.read?_section`). That the gates which a
+    pass evaluates are the structure's gates at the values of the bits is not proved, and the stage
+    does not use the structure.
   - [ ] The claims of each stage, compared with the Lean verifier. The captures carry them, down to
     the packed claim that BEEP opens, with each table of a sum claim by its multilinear fingerprint
     and the weights of each sum claim by their evaluation at the same point. The key check compares

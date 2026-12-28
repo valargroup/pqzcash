@@ -151,11 +151,38 @@ theorem limitMet_prob_le {α : Type} (key : Key)
 
 /-! ## The game -/
 
+/-- **Knowledge soundness: verify_soundness_or_limit_extract_prob_le**, the form of
+`verify_soundness_or_limit_prob_le` with the message given: the extractor's, read from the log of
+the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
+of `verify_soundness_or_limit_prob_le`. -/
+theorem verify_soundness_or_limit_extract_prob_le (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | (y.1.accepted = true
+            ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+          ∨ LimitMet key y.2}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)
+        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) := by
+  have hsound := verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq
+  have hlimit := (limitMet_prob_le key hq).trans
+    (bound_mono (mul_le_mul_of_nonneg_right
+      (Nat.cast_le.mpr (Nat.le_add_right _ (2 * q .transcript))) zero_le))
+  rw [bound_add]
+  exact (MeasureTheory.measure_union_le
+    {y : Outcome (List (List Fp)) (List UInt8) × blake3.Log |
+      y.1.accepted = true
+        ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+    {y | LimitMet key y.2}).trans (add_le_add hsound hlimit)
+
 /-- **Soundness of Hinoki's verifier, with the chance that a run meets a limit.** In the game of
 `verify_soundness_tied_prob_le` and under its hypotheses, the adversary gets the verifier to
 accept public inputs for which the statement holds of no message, *or* the log of the game has
 a limit met, with probability at most the bound of that theorem plus the budget times
-`limitError key`. -/
+`limitError key`. It follows from
+`verify_soundness_or_limit_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_or_limit_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
@@ -165,16 +192,12 @@ theorem verify_soundness_or_limit_prob_le (P : KeyParts key)
         {y | (y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message)
           ∨ LimitMet key y.2}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)
-        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) := by
-  have hsound := verify_soundness_tied_prob_le P hdomain hkey hrange htest hq
-  have hlimit := (limitMet_prob_le key hq).trans
-    (bound_mono (mul_le_mul_of_nonneg_right
-      (Nat.cast_le.mpr (Nat.le_add_right _ (2 * q .transcript))) zero_le))
-  rw [bound_add]
-  exact (MeasureTheory.measure_union_le
-    {y : Outcome (List (List Fp)) (List UInt8) × blake3.Log |
-      y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-    {y | LimitMet key y.2}).trans (add_le_add hsound hlimit)
+        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨h | h, -⟩
+    · exact .inl (And.intro h.1 fun hr => h.2 ⟨_, hr⟩)
+    · exact .inr h))
+    (verify_soundness_or_limit_extract_prob_le P hdomain hkey hrange htest hq)
 
 /-- **With no limit met in the log of the game, larger limits change no decision.** Against any
 oracles, for a key with a short domain: if the adversary outputs the bytes of a proof whose seed

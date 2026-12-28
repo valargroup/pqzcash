@@ -34,6 +34,21 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 variable {key : Key} {A : Adversary}
 
+/-- **Knowledge soundness: `verify_soundness_read_extract_prob_le`**, the form of
+`verify_soundness_read_prob_le` with the message given: the extractor's, read from the log of the
+game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those of
+`verify_soundness_read_prob_le`. -/
+theorem verify_soundness_read_extract_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
+    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
+          (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
+  verify_soundness_tied_extract_prob_le P (Capture.KeyFile.length_domain_of_key hread)
+    ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
+    (Capture.KeyFile.inRange_of_key hread) htest hq
+
 /-- **Soundness of Hinoki's verifier, for a key that is read from its bytes.** As
 `verify_soundness_tied_prob_le`, for a key that `Capture.KeyFile.key` returned: the adversary
 gets the verifier to accept public inputs for which the statement holds of no message with
@@ -42,15 +57,15 @@ two queries.
 
 Reading gives the length of the domain, the range of the indices, and the forms and the even
 equations of the conditions. Of the key, `hslots` is left: the check of the slots, which is
-computed. The module docstring names the other hypotheses. -/
+computed. The module docstring names the other hypotheses. It follows from
+`verify_soundness_read_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_read_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
-  verify_soundness_tied_prob_le P (Capture.KeyFile.length_domain_of_key hread)
-    ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
-    (Capture.KeyFile.inRange_of_key hread) htest hq
+  (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
+    (by apply verify_soundness_read_extract_prob_le <;> assumption)
 
 end PQZcash.Hinoki.Composition

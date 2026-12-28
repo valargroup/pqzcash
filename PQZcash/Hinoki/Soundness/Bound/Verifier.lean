@@ -42,6 +42,27 @@ namespace PQZcash.Hinoki.Composition.Recovery
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+/-- **Knowledge soundness: verify_soundness_extract_prob_le_of_check**, the form of
+`verify_soundness_prob_le_of_check` with the message given: the extractor's, read from the log of
+the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
+of `verify_soundness_prob_le_of_check`. -/
+theorem verify_soundness_extract_prob_le_of_check {key : Key} {A : Adversary}
+    (hcheck : hasCounts key = true) (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ 1 / 2 ^ (120 - bits) := by
+  rw [← bound_one_div_two_pow]
+  refine (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq).trans
+    (bound_mono ?_)
+  refine (verifierError_le_epsilon key (Nat.le_add_right _ _) _).trans ?_
+  rw [terms_eq (ofKey?_eq_of_hasCounts hcheck)]
+  exact level_error_bound_of_pairs hbits hbudget (by decide)
+
 /-- **Soundness of Hinoki's verifier for a key with the Recovery key's numbers.** With a budget
 of at most `2 ^ bits`, for `bits` up to 120, the adversary gets the verifier to accept public
 inputs for which the statement holds of no message with probability at most
@@ -50,7 +71,8 @@ counted three times: `verify_soundness_prob_le_of_queries` is the statement for 
 queries.
 
 The hypotheses are what is not proved: those of `verify_soundness_tied_prob_le`, and that the
-key passes the comparison with the numbers (`hcheck`). -/
+key passes the comparison with the numbers (`hcheck`). It follows from
+`verify_soundness_extract_prob_le_of_check`, whose event contains this one. -/
 theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
@@ -59,12 +81,33 @@ theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ 1 / 2 ^ (120 - bits) := by
+      ≤ 1 / 2 ^ (120 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    exact And.intro h1 fun h => h2 ⟨_, h⟩))
+    (verify_soundness_extract_prob_le_of_check hcheck P hdomain hkey hrange htest hq hbits hbudget)
+
+/-- **Knowledge soundness: verify_soundness_extract_prob_le_of_queries**, the form of
+`verify_soundness_prob_le_of_queries` with the message given: the extractor's, read from the log of
+the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
+of `verify_soundness_prob_le_of_queries`. -/
+theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
+    (hcheck : hasCounts key = true) (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ 1 / 2 ^ (119 - bits) := by
   rw [← bound_one_div_two_pow]
-  refine (verify_soundness_tied_prob_le P hdomain hkey hrange htest hq).trans (bound_mono ?_)
-  refine (verifierError_le_epsilon key (Nat.le_add_right _ _) _).trans ?_
-  rw [terms_eq (ofKey?_eq_of_hasCounts hcheck)]
-  exact level_error_bound_of_pairs hbits hbudget (by decide)
+  refine (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq).trans
+    (bound_mono ?_)
+  rw [verifierError_eq (ofKey?_eq_of_hasCounts hcheck)]
+  have hone : q .transcript ≤ ∑ i, q i :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
+  exact queries_error_bound_of_pairs hbits hqueries (by omega) (by decide)
 
 /-- **Soundness of Hinoki's verifier for a key with the Recovery key's numbers, in queries.**
 With at most `2 ^ bits` queries in all to the five oracles, the adversary's and the verifier's,
@@ -74,7 +117,8 @@ statement holds of no message with probability at most `1 / 2 ^ (119 - bits)`.
 The budget of `verify_soundness_prob_le_of_check` counts a query to the transcript three times,
 so it is at most three times the number of the queries. The classes of the fifth stage count
 the queries and not the budget, so that costs one bit and not two
-(`queries_error_bound_of_pairs`). The hypotheses are those of that theorem. -/
+(`queries_error_bound_of_pairs`). The hypotheses are those of that theorem. It follows from
+`verify_soundness_extract_prob_le_of_queries`, whose event contains this one. -/
 theorem verify_soundness_prob_le_of_queries {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
@@ -83,12 +127,11 @@ theorem verify_soundness_prob_le_of_queries {key : Key} {A : Adversary}
     {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ 1 / 2 ^ (119 - bits) := by
-  rw [← bound_one_div_two_pow]
-  refine (verify_soundness_tied_prob_le P hdomain hkey hrange htest hq).trans (bound_mono ?_)
-  rw [verifierError_eq (ofKey?_eq_of_hasCounts hcheck)]
-  have hone : q .transcript ≤ ∑ i, q i :=
-    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
-  exact queries_error_bound_of_pairs hbits hqueries (by omega) (by decide)
+      ≤ 1 / 2 ^ (119 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    exact And.intro h1 fun h => h2 ⟨_, h⟩))
+    (verify_soundness_extract_prob_le_of_queries hcheck P hdomain hkey hrange htest hq hbits
+      hqueries)
 
 end PQZcash.Hinoki.Composition.Recovery

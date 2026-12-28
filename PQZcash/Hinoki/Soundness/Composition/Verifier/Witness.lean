@@ -15,6 +15,8 @@ exhibits what the build can check of that.
   its indices are in range, each by evaluation in the kernel.
   `smallKey_soundness_prob_le` is the theorem at this key: what is left of its hypotheses is
   that the test of primality takes only primes, and the bound on the queries.
+  `smallKey_extract_prob_le` is the form of it with the message that the extractor reads from
+  the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`).
 * `falseKey`: such a key whose one equation is `1 = 0`. No message satisfies its relation
   (`falseKey_relation`), so for it the theorem bounds the chance that the verifier accepts at
   all (`falseKey_accepts_prob_le`).
@@ -116,6 +118,21 @@ theorem smallKey_soundness_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary
           ∧ ∃ message, relationOf smallKey smallParts y.1.statement message)}
       ≤ bound (verifierError smallKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   verify_soundness_instance_prob_le smallParts smallKey_domain smallKey_conditions
+    smallKey_inRange htest hq
+
+/-- **The verifier's knowledge soundness at the small key.** The form of
+`smallKey_soundness_prob_le` with the message given: the adversary gets the verifier to accept
+public inputs that the small key does not take, or that the relation does not hold of with the
+message that the extractor reads from the log of the game and the proof's bytes
+(`Beep.Join.messageOfBytes`), with the same bound. -/
+theorem smallKey_extract_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
+    {q : Blake3Oracle → ℕ} (hq : (game smallKey A).QueryBound q) :
+    ((game smallKey A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬(smallKey.relation.acceptsInstance y.1.statement = true
+          ∧ relationOf smallKey smallParts y.1.statement
+            (Beep.Join.messageOfBytes smallKey y.2 y.1.proof))}
+      ≤ bound (verifierError smallKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
+  verify_soundness_instance_extract_prob_le smallParts smallKey_domain smallKey_conditions
     smallKey_inRange htest hq
 
 /-! ## A key whose statement is false -/

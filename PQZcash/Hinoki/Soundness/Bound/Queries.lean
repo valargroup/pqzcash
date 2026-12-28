@@ -103,6 +103,36 @@ theorem queries_error_bound_with_limits {key : Key} (hcheck : hasCounts key = tr
 
 variable {key : Key} {A : Adversary}
 
+/-- **Knowledge soundness: verify_soundness_or_limit_read_extract_prob_le_of_queries**, the form of
+`verify_soundness_or_limit_read_prob_le_of_queries` with the message given: the extractor's, read
+from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the
+hypotheses are those of `verify_soundness_or_limit_read_prob_le_of_queries`. -/
+theorem verify_soundness_or_limit_read_extract_prob_le_of_queries {file : Capture.KeyFile}
+    (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
+    (hslots : key.slotsCounted = true)
+    (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)))
+          ∨ LimitMet key y.2}
+      ≤ 1 / 2 ^ (119 - bits) := by
+  have hone : q .transcript ≤ ∑ i, q i :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
+  rw [← bound_one_div_two_pow]
+  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
+    ((Limits.verify_soundness_or_limit_extract_prob_le P
+      (Capture.KeyFile.length_domain_of_key hread)
+      ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
+      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
+      (bound_mono (queries_error_bound_with_limits hcheck hbits hqueries (by omega))))
+  -- An accepted outcome is on public inputs that the key takes.
+  rcases hO with ⟨haccepted, hnot⟩ | hmet
+  · exact .inl ⟨haccepted, fun hmessage =>
+      hnot ⟨acceptsInstance_of_game haccepted, hmessage⟩⟩
+  · exact .inr hmet
+
 /-- **Soundness of Hinoki's verifier for a key that is read and has the Recovery key's numbers,
 in queries, with the chance that a run meets a limit.** With at most `2 ^ bits` queries in all
 to the five oracles, the adversary's and the verifier's, for `bits` up to 119, the adversary
@@ -112,7 +142,8 @@ holds of no message, *or* the log of the game has a limit met, with probability 
 
 Of the key it takes that it is read, the check of the slots (`hslots`) and the comparison with
 the numbers (`hcheck`). That the test of primality takes only primes (`htest`) is not
-proved. -/
+proved. It follows from
+`verify_soundness_or_limit_read_extract_prob_le_of_queries`, whose event contains this one. -/
 theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
@@ -122,20 +153,13 @@ theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFil
     ((game key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)) ∨ LimitMet key y.2}
-      ≤ 1 / 2 ^ (119 - bits) := by
-  have hone : q .transcript ≤ ∑ i, q i :=
-    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
-  rw [← bound_one_div_two_pow]
-  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
-    ((Limits.verify_soundness_or_limit_prob_le P (Capture.KeyFile.length_domain_of_key hread)
-      ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
-      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
-      (bound_mono (queries_error_bound_with_limits hcheck hbits hqueries (by omega))))
-  -- An accepted outcome is on public inputs that the key takes.
-  rcases hO with ⟨haccepted, hnot⟩ | hmet
-  · exact .inl ⟨haccepted, fun hmessage =>
-      hnot ⟨acceptsInstance_of_game haccepted, hmessage⟩⟩
-  · exact .inr hmet
+      ≤ 1 / 2 ^ (119 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨h | h, -⟩
+    · exact .inl (And.intro h.1 fun hr => h.2 ⟨hr.1, _, hr.2⟩)
+    · exact .inr h))
+    (verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest hq hbits
+      hqueries)
 
 /-- **Soundness of the verifier within any larger limits, for a key that is read and has the
 Recovery key's numbers, in queries.** Take limits that are at least the model's, and the game in

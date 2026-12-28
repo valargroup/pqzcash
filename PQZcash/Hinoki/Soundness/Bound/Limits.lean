@@ -152,13 +152,36 @@ theorem level_error_bound_with_limits {key : Key} (hcheck : hasCounts key = true
 
 /-! ## The verifier -/
 
+/-- **Knowledge soundness: verify_soundness_or_limit_extract_prob_le_of_check**, the form of
+`verify_soundness_or_limit_prob_le_of_check` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_or_limit_prob_le_of_check`. -/
+theorem verify_soundness_or_limit_extract_prob_le_of_check {key : Key} {A : Adversary}
+    (hcheck : hasCounts key = true) (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | (y.1.accepted = true
+            ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+          ∨ LimitMet key y.2}
+      ≤ 1 / 2 ^ (120 - bits) := by
+  rw [← bound_one_div_two_pow]
+  exact (Limits.verify_soundness_or_limit_extract_prob_le P hdomain hkey hrange htest
+    hq).trans (bound_mono ((add_le_add_left
+      (verifierError_le_epsilon key (Nat.le_add_right _ _) _) _).trans
+      (level_error_bound_with_limits hcheck hbits hbudget)))
+
 /-- **Soundness of Hinoki's verifier for a key with the Recovery key's numbers, with the chance
 that a run meets a limit.** With a budget of at most `2 ^ bits`, for `bits` up to 120, the
 adversary gets the verifier to accept public inputs for which the statement holds of no message,
 *or* the log of the game has a limit met, with probability at most `1 / 2 ^ (120 - bits)`. The
 budget counts a query to the transcript three times.
 
-The hypotheses are those of `verify_soundness_prob_le_of_check`. -/
+The hypotheses are those of `verify_soundness_prob_le_of_check`. It follows from
+`verify_soundness_or_limit_extract_prob_le_of_check`, whose event contains this one. -/
 theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
@@ -169,12 +192,13 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     ((game key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message)
           ∨ LimitMet key y.2}
-      ≤ 1 / 2 ^ (120 - bits) := by
-  rw [← bound_one_div_two_pow]
-  exact (Limits.verify_soundness_or_limit_prob_le P hdomain hkey hrange htest
-    hq).trans (bound_mono ((add_le_add_left
-      (verifierError_le_epsilon key (Nat.le_add_right _ _) _) _).trans
-      (level_error_bound_with_limits hcheck hbits hbudget)))
+      ≤ 1 / 2 ^ (120 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨h | h, -⟩
+    · exact .inl (And.intro h.1 fun hr => h.2 ⟨_, hr⟩)
+    · exact .inr h))
+    (verify_soundness_or_limit_extract_prob_le_of_check hcheck P hdomain hkey hrange htest hq hbits
+      hbudget)
 
 /-- **Soundness of the verifier within any larger limits, for a key with the Recovery key's
 numbers.** Take limits that are at least the model's, and the game in which the verifier within

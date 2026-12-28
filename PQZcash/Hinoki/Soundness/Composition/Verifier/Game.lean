@@ -39,7 +39,10 @@ This file bounds the chance in a game that asks for the points first.
   bad in one, and the events of two answers with their chances. Its lemmas are about the
   verifier's run in the game. `ReductionsAsking.soundness_prob_le` is the bound, for the game
   itself: the chance that the adversary gets a false statement accepted is at most `classError`
-  and `pairError budget` for each event of two answers.
+  and `pairError budget` for each event of two answers. It follows from
+  `ReductionsAsking.committed_prob_le`, the same bound in the game that asks more for the event
+  that the statement does not hold of the committed message, read by `committed` from the log
+  of the run (`ReductionsAsking.breaks_of_accepts_committed`).
 
 ## What is proved, and what is not
 
@@ -417,37 +420,44 @@ namespace ReductionsAsking
 variable {pre : blake3.Query → Blake3Comp Unit} {key : Key} {A : Adversary}
   {classError : ℚ≥0} {budget : ℕ} {Message : Type}
 
-/-- **The reductions together.** If the verifier accepts, against fixed oracles, a statement
-that holds of no message, the run of the game that asks more went wrong. -/
-theorem breaks_of_accepts (R : ReductionsAsking pre key A classError budget Message)
+/-- **The reductions together, for the committed message.** If the verifier accepts, against
+fixed oracles, a statement that does not hold of the committed message of the run, the run of
+the game that asks more went wrong. -/
+theorem breaks_of_accepts_committed (R : ReductionsAsking pre key A classError budget Message)
     {O : blake3.Tables} (haccepts : Accepts key A O)
-    (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
+    (hfalse : ¬R.relation (A.runTables O).1
+      (R.committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))) :
     Breaks R.classes R.pairs ((intercept pre (game key A)).logFrom O []) := by
   rcases R.opening O haccepts with hpacked | h
   · rcases R.ringSwitch O haccepts hpacked with hbitz | h
     · rcases R.bitz O haccepts hbitz with hbits | h
       · rcases R.bitSumcheck O haccepts hbits with hpallas | h
         · rcases R.pallas O haccepts hpallas with hrelation | h
-          · exact absurd ⟨_, hrelation⟩ hfalse
+          · exact absurd hrelation hfalse
           · exact h
         · exact h
       · exact h
     · exact h
   · exact h
 
-/-- **Soundness, from the lemmas of the reductions in a game that asks more.** Under the
-hypotheses of `ReductionsAsking`, the adversary gets the verifier of the key to accept public
-inputs for which the statement holds of no message with probability at most `classError` and
-`pairError budget` for each event of two answers. The chance is that of the game itself: asking
-more does not change the distribution of what the adversary outputs and of what the verifier
-decides. -/
-theorem soundness_prob_le (R : ReductionsAsking pre key A classError budget Message) :
-    ((game key A).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}
+/-- **The reductions together.** If the verifier accepts, against fixed oracles, a statement
+that holds of no message, the run of the game that asks more went wrong. -/
+theorem breaks_of_accepts (R : ReductionsAsking pre key A classError budget Message)
+    {O : blake3.Tables} (haccepts : Accepts key A O)
+    (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
+    Breaks R.classes R.pairs ((intercept pre (game key A)).logFrom O []) :=
+  R.breaks_of_accepts_committed haccepts fun h => hfalse ⟨_, h⟩
+
+/-- **Knowledge soundness, from the lemmas of the reductions in a game that asks more.** Under
+the hypotheses of `ReductionsAsking`, in the game that asks `pre` before each query, the
+verifier accepts a statement that does not hold of the committed message, read by `committed`
+from the log of the run and from what the adversary output, with probability at most
+`classError` and `pairError budget` for each event of two answers. -/
+theorem committed_prob_le (R : ReductionsAsking pre key A classError budget Message) :
+    ((intercept pre (game key A)).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬R.relation y.1.statement (R.committed y.2 (y.1.statement, y.1.proof))}
       ≤ bound (classError + R.pairs.length * pairError budget) := by
-  have hsame := intercept_prob_eq pre (game key A)
-    {r : Outcome (List (List Fp)) (List UInt8) |
-      r.accepted = true ∧ ¬∃ message, R.relation r.statement message}
   have hpairs := toOuterMeasure_exists_mem_le ((intercept pre (game key A)).runRandom [])
     R.pairs (fun B => {y | B y.2}) (fun _ => bound (pairError budget)) R.pairs_le
   have h := event_prob_le_of_breaks (A := intercept pre (game key A))
@@ -459,14 +469,30 @@ theorem soundness_prob_le (R : ReductionsAsking pre key A classError budget Mess
       cases k
       · exact hpairs
       · exact R.classes_le)
-    (E := {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}) fun O hO => by
+    (E := {y | y.1.accepted = true
+      ∧ ¬R.relation y.1.statement (R.committed y.2 (y.1.statement, y.1.proof))}) fun O hO => by
       rw [runTables_intercept, game, runTables_soundnessGame] at hO
-      rcases R.breaks_of_accepts hO.1 hO.2 with h | h
+      rcases R.breaks_of_accepts_committed hO.1 hO.2 with h | h
       · exact ⟨true, Finset.mem_univ _, h⟩
       · exact ⟨false, Finset.mem_univ _, h⟩
-  refine (le_of_eq hsame.symm).trans (h.trans_eq ?_)
+  refine h.trans_eq ?_
   rw [bound_add, bound_mul, bound_natCast, Fintype.sum_bool]
   simp only [↓reduceIte, Bool.false_eq_true, List.map_const', List.sum_replicate, nsmul_eq_mul]
+
+/-- **Soundness, from the lemmas of the reductions in a game that asks more.** Under the
+hypotheses of `ReductionsAsking`, the adversary gets the verifier of the key to accept public
+inputs for which the statement holds of no message with probability at most `classError` and
+`pairError budget` for each event of two answers. The chance is that of the game itself: asking
+more does not change the distribution of what the adversary outputs and of what the verifier
+decides. It follows from `committed_prob_le`, whose event contains this one. -/
+theorem soundness_prob_le (R : ReductionsAsking pre key A classError budget Message) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}
+      ≤ bound (classError + R.pairs.length * pairError budget) :=
+  (intercept_prob_eq pre (game key A) {r : Outcome (List (List Fp)) (List UInt8) |
+      r.accepted = true ∧ ¬∃ message, R.relation r.statement message}).symm.trans_le
+    ((PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
+      R.committed_prob_le)
 
 end ReductionsAsking
 

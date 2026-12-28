@@ -1,3 +1,4 @@
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
@@ -595,22 +596,82 @@ noncomputable def reductions (P : KeyParts key) (T : Tied key A P)
       by_contra hwrong
       exact hbreaks (T.opening O s hrun hwrong)
 
+/-- **Knowledge soundness of Hinoki's verifier, from the ties of the verifier.** As
+`soundness_of_tied_prob_le`, with the message given: the adversary gets the verifier to accept
+public inputs for which the statement does not hold of the message that the extractor reads from
+the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`), with the same bound. -/
+theorem soundness_of_tied_extract_prob_le (P : KeyParts key) (T : Tied key A P)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
+        (pairs + T.extra.length)) := by
+  have h := (reductions P T hkey hrange htest hq).committed_prob_le
+  have hpairs : (reductions P T hkey hrange htest hq).pairs.length
+      = pairs + T.extra.length := by
+    change (pairEvents ++ T.extra).length = _
+    rw [List.length_append, length_pairEvents]
+    rfl
+  rw [hpairs, verifierError_zero_add] at h
+  refine (event_prob_le_of_tables_log (pointsFirst key A) (game key A) fun O hO => ?_).trans h
+  have hrun : (pointsFirst key A).runTables O = (game key A).runTables O :=
+    runTables_intercept _ _ _
+  rw [game, runTables_soundnessGame] at hO
+  have haccepts : Accepts key A O := hO.1
+  rw [hrun, game, runTables_soundnessGame]
+  refine ⟨hO.1, ?_⟩
+  change ¬relationOf key P (A.runTables O).1
+    (Beep.Join.messageOfBytes key ((pointsFirst key A).logFrom O []) (A.runTables O).2)
+  rw [← messageOfBytes_pointsFirst haccepts]
+  exact hO.2
+
 /-- **Soundness of Hinoki's verifier, from the ties of the verifier.** As
-`verify_soundness_prob_le`, for the ties of the five stages given together. -/
+`verify_soundness_prob_le`, for the ties of the five stages given together. It follows from
+`soundness_of_tied_extract_prob_le`, whose event contains this one. -/
 theorem soundness_of_tied_prob_le (P : KeyParts key) (T : Tied key A P)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
-        (pairs + T.extra.length)) := by
-  have h := (reductions P T hkey hrange htest hq).soundness_prob_le
-  have hpairs : (reductions P T hkey hrange htest hq).pairs.length
-      = pairs + T.extra.length := by
-    change (pairEvents ++ T.extra).length = _
-    rw [List.length_append, length_pairEvents]
-    rfl
-  rwa [hpairs, verifierError_zero_add] at h
+        (pairs + T.extra.length)) :=
+  (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
+    (soundness_of_tied_extract_prob_le P T hkey hrange htest hq)
+
+/-- **Knowledge soundness of Hinoki's verifier, under the named hypotheses.** As
+`verify_soundness_prob_le`, with the message that the extractor reads from the log of the game
+and the proof's bytes (`Beep.Join.messageOfBytes`), and the same bound.
+
+The statement of `verify_soundness_prob_le`: Let the game of an
+adversary and the verifier of a key ask at most `q i` queries to each oracle `i`. Then the
+adversary gets the verifier to accept public inputs for which the statement holds of no
+message with probability at most `verifierError key queries budget (pairs + extra)`, where
+the queries are `∑ i, q i`, the budget is `∑ i, q i + 2 * q .transcript`, and `extra` counts
+the events of two queries that the ties of the five stages add to the eight of `pairs`.
+
+The ties of each of the five stages (`StageTies`) are hypotheses here, with the count of the
+fifth stage's ways (`hbitz`), and
+`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the test of
+primality takes only primes, and the conditions on the key, which are computed for a key. -/
+theorem verify_soundness_extract_prob_le (P : KeyParts key)
+    (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
+    (bitSumcheck : StageTies key A P.counts.bitSumcheck (bitSumcheckWrongOf key A P))
+    (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
+    (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
+    (opening : StageTies key A P.counts.opening (openingWrongOf key A)) (hbitz : bitz.Own)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
+        (pairs + (pallas.extra.length + bitSumcheck.extra.length + bitz.extra.length
+          + ringSwitch.extra.length + opening.extra.length))) := by
+  have h := soundness_of_tied_extract_prob_le P
+    (Tied.ofStages P pallas bitSumcheck bitz ringSwitch opening hbitz) hkey hrange htest hq
+  rwa [Tied.length_extra_ofStages] at h
 
 /-- **Soundness of Hinoki's verifier, under the named hypotheses.** Let the game of an
 adversary and the verifier of a key ask at most `q i` queries to each oracle `i`. Then the
@@ -622,7 +683,8 @@ the events of two queries that the ties of the five stages add to the eight of `
 The ties of each of the five stages (`StageTies`) are hypotheses here, with the count of the
 fifth stage's ways (`hbitz`), and
 `verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the test of
-primality takes only primes, and the conditions on the key, which are computed for a key. -/
+primality takes only primes, and the conditions on the key, which are computed for a key. It
+follows from `verify_soundness_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_prob_le (P : KeyParts key)
     (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
     (bitSumcheck : StageTies key A P.counts.bitSumcheck (bitSumcheckWrongOf key A P))
@@ -635,9 +697,9 @@ theorem verify_soundness_prob_le (P : KeyParts key)
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
         (pairs + (pallas.extra.length + bitSumcheck.extra.length + bitz.extra.length
-          + ringSwitch.extra.length + opening.extra.length))) := by
-  have h := soundness_of_tied_prob_le P
-    (Tied.ofStages P pallas bitSumcheck bitz ringSwitch opening hbitz) hkey hrange htest hq
-  rwa [Tied.length_extra_ofStages] at h
+          + ringSwitch.extra.length + opening.extra.length))) :=
+  (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
+    (verify_soundness_extract_prob_le P pallas bitSumcheck bitz ringSwitch opening hbitz hkey
+      hrange htest hq)
 
 end PQZcash.Hinoki.Composition

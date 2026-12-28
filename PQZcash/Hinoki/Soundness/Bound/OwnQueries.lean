@@ -111,4 +111,29 @@ theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Advers
   rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]
   exact hqueries
 
+/-- **Knowledge soundness of the model's verifier, for a key that is read and has the Recovery
+key's numbers, in the adversary's queries.** The statement of
+`verify_soundness_or_limit_read_extract_prob_le_of_queries`, for an adversary that makes at most
+`qA i` queries to the oracle `i`, with `(∑ i, qA i) + 37238 ≤ 2 ^ bits`: the adversary gets the
+verifier to accept public inputs that the key does not take, or that the relation does not hold
+of with the message that the extractor reads from the log of the game and the proof's bytes
+(`Beep.Join.messageOfBytes`), *or* the log has a limit met, with probability at most
+`1 / 2 ^ (119 - bits)`. -/
+theorem verify_soundness_or_limit_read_extract_prob_le_of_adversary {key : Key} {A : Adversary}
+    {file : Capture.KeyFile}
+    (hread : file.key = .ok key) (hcheck : hasCounts key = true)
+    (hbound : hasBoundBits key = true) (P : KeyParts key)
+    (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)))
+          ∨ Limits.LimitMet key y.2}
+      ≤ 1 / 2 ^ (119 - bits) := by
+  refine verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest
+    (queryBound_game hA) hbits ?_
+  rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]
+  exact hqueries
+
 end PQZcash.Hinoki.Composition.Recovery

@@ -218,7 +218,13 @@ open Classical in
 /-- **The committed message**: a message of the word's list that has the given evaluations at
 the given points, if there is one. For points outside the set of the binding points it is the
 only one (`committed_eq_some`). It is a function of the word, the points and the evaluations,
-and of nothing that is sampled after them. -/
+and of nothing that is sampled after them.
+
+It is the one step of the extractor (`Join.messageOfBytes`) that is not computed: it is chosen
+among the candidates, which the argument shows to be at most one, by existence. A decoder would
+have to list decode the word at the first level's threshold, and keep the message of the list
+with the binding evaluations at the points. The word itself, the points and the data words are
+read from the log by functions (`committedWord`, `Join.pointsOf`, `Join.dataOf`). -/
 noncomputable def committed (p : Policy)
     (word : Fin (Johnson.firstCode p).positions → List F128) (points values : List F128) :
     Option (List F128) :=

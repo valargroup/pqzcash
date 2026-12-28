@@ -52,13 +52,30 @@ theorem acceptsInstance_of_game {O : blake3.Tables}
   rw [game, runTables_soundnessGame] at h ⊢
   exact acceptsInstance_of_verify h
 
+/-- **Knowledge soundness: `verify_soundness_instance_extract_prob_le`**, the form of
+`verify_soundness_instance_prob_le` with the message given: the extractor's, read from the log of
+the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
+of `verify_soundness_instance_prob_le`. -/
+theorem verify_soundness_instance_extract_prob_le (P : KeyParts key)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((game key A).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
+  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
+    (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq)
+  exact ⟨hO.1, fun hmessage => hO.2 ⟨acceptsInstance_of_game hO.1, hmessage⟩⟩
+
 /-- **Soundness of Hinoki's verifier, with the rule of the public inputs.** As
 `verify_soundness_tied_prob_le`, for the whole statement that a proof is for: the adversary gets
 the verifier to accept public inputs that the key does not take, or for which the relation holds
 of no message, with probability at most the verifier's error for the key (`verifierError`),
 with eleven events of two queries.
 
-The hypotheses are those of `verify_soundness_tied_prob_le`. -/
+The hypotheses are those of `verify_soundness_tied_prob_le`. It follows from
+`verify_soundness_instance_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_instance_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
@@ -66,9 +83,12 @@ theorem verify_soundness_instance_prob_le (P : KeyParts key)
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
-  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
-    (verify_soundness_tied_prob_le P hdomain hkey hrange htest hq)
-  exact ⟨hO.1, fun hmessage => hO.2 ⟨acceptsInstance_of_game hO.1, hmessage⟩⟩
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    refine And.intro h1 ?_
+    rintro ⟨hacc, hrel⟩
+    exact h2 ⟨hacc, _, hrel⟩))
+    (verify_soundness_instance_extract_prob_le P hdomain hkey hrange htest hq)
 
 end PQZcash.Hinoki.Composition
