@@ -357,6 +357,21 @@ theorem honest_positions (O : blake3.Tables) (modulus count : ℕ) :
       dsimp only
       exact h
 
+/-- A position of the list with one put in is that one or one of the list. -/
+theorem mem_insertPosition {x y : ℕ} {l : List ℕ} (h : y ∈ insertPosition x l) : y = x ∨ y ∈ l := by
+  induction l with
+  | nil => simpa [insertPosition] using h
+  | cons first rest ih =>
+    unfold insertPosition at h
+    split_ifs at h
+    · simpa using h
+    · exact Or.inr h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr List.mem_cons_self
+      · rcases ih h with rfl | h
+        · exact Or.inl rfl
+        · exact Or.inr (List.mem_cons_of_mem _ h)
+
 /-- Putting a position among increasing positions keeps them increasing. -/
 theorem pairwise_insertPosition (x : ℕ) :
     ∀ l : List ℕ, l.Pairwise (· < ·) → (insertPosition x l).Pairwise (· < ·)
@@ -374,21 +389,6 @@ theorem pairwise_insertPosition (x : ℕ) :
       rcases mem_insertPosition hy with rfl | hy
       · omega
       · exact hrest.1 y hy
-where
-  /-- A position of the list with one put in is that one or one of the list. -/
-  mem_insertPosition {x y : ℕ} {l : List ℕ} (h : y ∈ insertPosition x l) : y = x ∨ y ∈ l := by
-    induction l with
-    | nil => simpa [insertPosition] using h
-    | cons first rest ih =>
-      unfold insertPosition at h
-      split_ifs at h
-      · simpa using h
-      · exact Or.inr h
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact Or.inr List.mem_cons_self
-        · rcases ih h with rfl | h
-          · exact Or.inl rfl
-          · exact Or.inr (List.mem_cons_of_mem _ h)
 
 /-- **What the positions of a level are**, for an honest prover: they increase, they are below
 the modulus, and under the condition of the run there are as many as the level asks for. -/
@@ -407,7 +407,7 @@ theorem value_positions (O : blake3.Tables) {modulus : ℕ} (hmodulus : 0 < modu
       exact ⟨hinc, hlt, fun _ => hc⟩
     · refine value_positions O hmodulus count attempts _ _ (pairwise_insertPosition _ _ hinc) ?_
       intro x hx
-      rcases pairwise_insertPosition.mem_insertPosition hx with hx | hx
+      rcases mem_insertPosition hx with hx | hx
       · rw [hx]
         exact Nat.mod_lt _ hmodulus
       · exact hlt x hx

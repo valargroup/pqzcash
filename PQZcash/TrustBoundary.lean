@@ -5323,8 +5323,8 @@ assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_points
 assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.positions
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.bytes_positions
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_positions
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.mem_insertPosition
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.pairwise_insertPosition
-assert_axioms PQZcash.Hinoki.Complete.BeepStream.pairwise_insertPosition.mem_insertPosition
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.value_positions
 assert_axioms PQZcash.Hinoki.Complete.Opening.length_levelSiblings
 assert_axioms PQZcash.Hinoki.Complete.Opening.parentsOf_eq

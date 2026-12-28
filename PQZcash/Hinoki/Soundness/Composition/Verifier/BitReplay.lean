@@ -70,8 +70,7 @@ theorem bitReplays_sampleOr {otherwise : BitSumcheck.Step Fq2} (hother : BitRepl
     have hctx' : OrdinaryContext t.context := hctx
     rw [result_sampleOr] at h ⊢
     obtain ⟨⟨bytes, sampled⟩, hs⟩ : ∃ q, (t.sample 16).runTables O = q := ⟨_, rfl⟩
-    rw [hs] at h
-    dsimp only at h
+    simp only [hs] at h
     generalize hdec : (decode? bytes.toList : Option (Fq2 × List UInt8)) = r at h
     have hsampled : sampled.history <+: hist := by
       rcases r with _ | ⟨element, rest⟩
