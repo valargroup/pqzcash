@@ -29,6 +29,8 @@ namespace PQZcash.Hinoki.Composition.Recovery
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 /-- **Knowledge soundness: verify_soundness_read_extract_prob_le_of_check**, the form of
 `verify_soundness_read_prob_le_of_check` with the message given: the extractor's, read from the log
 of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
@@ -36,11 +38,11 @@ those of `verify_soundness_read_prob_le_of_check`. -/
 theorem verify_soundness_read_extract_prob_le_of_check {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
-          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
       ≤ 1 / 2 ^ (120 - bits) :=
   verify_soundness_extract_prob_le_of_check hcheck P (Capture.KeyFile.length_domain_of_key hread)
     ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
@@ -58,9 +60,9 @@ the numbers (`hcheck`). It follows from
 theorem verify_soundness_read_prob_le_of_check {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by

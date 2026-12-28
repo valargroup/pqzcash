@@ -50,18 +50,20 @@ namespace PQZcash.Hinoki.Composition
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-- The fifth stage's ties add one event of two queries. -/
 theorem length_extra_bitzStageTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    (BitzTie.bitzStageTies (A := A) P hdomain).extra.length = 1 :=
+    (BitzTie.bitzStageTies (scales := scales) (A := A) P hdomain).extra.length = 1 :=
   rfl
 
 /-- The sixth stage's ties add one event of two queries. -/
 theorem length_extra_sixthTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    (RingSwitchTie.sixthTies (A := A) P hdomain).extra.length = 1 :=
+    (RingSwitchTie.sixthTies (scales := scales) (A := A) P hdomain).extra.length = 1 :=
   rfl
 
 /-- **Knowledge soundness: `verify_soundness_tied_extract_prob_le`**, the form of
@@ -71,10 +73,10 @@ game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypot
 theorem verify_soundness_tied_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
-          (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+          (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   have h := verify_soundness_tied_pallas_extract_prob_le P hdomain (BitzTie.bitzStageTies P hdomain)
     (RingSwitchTie.sixthTies P hdomain) (Opening.openingStageTies P)
@@ -99,8 +101,8 @@ from `verify_soundness_tied_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_tied_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans

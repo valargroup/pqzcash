@@ -52,6 +52,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Pallas (eqTable foldSet tableAt ZeroBelow)
 
+variable {scales : ℕ}
+
 /-! ## Samples of 64 bytes in turn -/
 
 /-- The transcript after a sample of 64 bytes whose query got the answer `block`. -/
@@ -330,8 +332,9 @@ values that `table` gives from the log of `G` before the coordinate's query. The
 `G` is bad in the class of the coordinate. -/
 theorem pointWay_bad {α : Type} {key : Key} (G : Blake3Comp α) {O : blake3.Tables}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hdomain : key.header.domain.length < 2 ^ 64) (hrun : s.Run O key publicInputs bytes)
-    (hqueries : ∀ x ∈ (key.verify publicInputs bytes).queries O, x ∈ G.queries O)
+    (hdomain : key.header.domain.length < 2 ^ 64) (hrun : s.Run O key scales publicInputs bytes)
+    (hqueries : ∀ x ∈ (key.verifyWithin (SamplingLimits.reading scales) publicInputs
+        bytes).queries O, x ∈ G.queries O)
     (table : blake3.Log → Transcript → List (List Fp) → ℕ → Fp) {i : ℕ}
     (hi : i < arity key.relation.equations.size)
     (hmem : ∀ after before : blake3.Log,
@@ -372,10 +375,10 @@ theorem pointWay_bad {α : Type} {key : Key} (G : Blake3Comp α) {O : blake3.Tab
 accepted run. -/
 theorem mem_queries_verify_of_point {key : Key} {O : blake3.Tables}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key publicInputs bytes) {i : ℕ}
+    (hrun : s.Run O key scales publicInputs bytes) {i : ℕ}
     (hi : i < arity key.relation.equations.size) :
     (⟨.transcript, (pointState O s.start i).sampleQuery 64⟩ : blake3.Query)
-      ∈ (key.verify publicInputs bytes).queries O := by
+      ∈ (key.verifyWithin (SamplingLimits.reading scales) publicInputs bytes).queries O := by
   have hbatch := (batch_of_challengeBlocks O key.relation publicInputs s.start).2 _
     (mem_challengeQueries O _ s.start i hi)
   have hreduction : (⟨.transcript, (pointState O s.start i).sampleQuery 64⟩ : blake3.Query)
@@ -429,8 +432,9 @@ theorem zero_or_mem_of_sampled_batch (O : blake3.Tables) (r : Relation)
 
 /-- The verifier's queries are queries of the game. -/
 theorem mem_queries_game (key : Key) (A : Adversary) (O : blake3.Tables) {x : blake3.Query}
-    (hx : x ∈ (key.verify (A.runTables O).1 (A.runTables O).2).queries O) :
-    x ∈ (game key A).queries O := by
+    (hx : x ∈ (key.verifyWithin (SamplingLimits.reading scales) (A.runTables O).1 (A.runTables
+        O).2).queries O) :
+    x ∈ (game scales key A).queries O := by
   rw [game, queries_soundnessGame]
   exact List.mem_append_right _ hx
 

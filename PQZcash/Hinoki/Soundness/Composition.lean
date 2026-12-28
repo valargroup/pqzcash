@@ -1,4 +1,4 @@
-import PQZcash.Hinoki.Beep.Opening
+import PQZcash.Hinoki.Beep.Limits
 import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Oracle.Soundness
 
@@ -30,7 +30,7 @@ ways for a run to go wrong.
 
 ## The game and the ways for a run to go wrong
 
-`game key A` is the game of soundness for a key: the adversary outputs public inputs and the
+`game scales key A` is the game of soundness for a key: the adversary outputs public inputs and the
 bytes of a proof, and the verifier of the key decides. `Accepts` says that the verifier accepts
 what the adversary outputs, against fixed oracles.
 
@@ -64,6 +64,8 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open scoped ENNReal NNReal NNRat
+
+variable {scales : ℕ}
 
 /-! ## The formula -/
 
@@ -143,14 +145,20 @@ theorem bound_error (t : Term) (h : t.space ≠ 0) :
 /-- An adversary outputs the public inputs and the bytes of a proof. -/
 abbrev Adversary : Type := Blake3Comp (List (List Fp) × List UInt8)
 
-/-- **The game of soundness for a key.** The adversary outputs public inputs and the bytes of a
-proof, and the verifier of the key decides. -/
-def game (key : Key) (A : Adversary) : Blake3Comp (Outcome (List (List Fp)) (List UInt8)) :=
-  soundnessGame A key.verify
+/-- **The game of soundness for a key**, with `scales` reads for a scale of the mask. The
+adversary outputs public inputs and the bytes of a proof, and the verifier of the key decides,
+with the model's limits on its other samples and `scales` reads for a scale
+(`SamplingLimits.reading`). At the model's limit, `Beep.bounds.scales`, the verifier is
+`Key.verify`. -/
+def game (scales : ℕ) (key : Key) (A : Adversary) :
+    Blake3Comp (Outcome (List (List Fp)) (List UInt8)) :=
+  soundnessGame A (key.verifyWithin (SamplingLimits.reading scales))
 
-/-- The verifier accepts what the adversary outputs, against fixed oracles. -/
-def Accepts (key : Key) (A : Adversary) (O : blake3.Tables) : Prop :=
-  (key.verify (A.runTables O).1 (A.runTables O).2).runTables O = true
+/-- The verifier with `scales` reads for a scale accepts what the adversary outputs, against
+fixed oracles. -/
+def Accepts (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables) : Prop :=
+  (key.verifyWithin (SamplingLimits.reading scales) (A.runTables O).1
+    (A.runTables O).2).runTables O = true
 
 /-- **A way for a run to go wrong**: a property of the log of the game, with its term of the
 error. -/

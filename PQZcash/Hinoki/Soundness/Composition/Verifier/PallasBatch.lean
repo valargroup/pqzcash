@@ -38,6 +38,8 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange Affine)
 
+variable {scales : ℕ}
+
 /-! ## The exchange before a challenge of the check -/
 
 /-- **The exchange before the check of the products in one batch, and then a part of the
@@ -214,18 +216,19 @@ theorem ncard_batchSacrificeSets (key : Key) (layout : BitzLayout) (bits : ℕ �
 variable {key : Key} {A : Adversary}
 
 /-- **The class of coordinate `i` of the mix of the batch.** -/
-noncomputable def batchMixWay (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+noncomputable def batchMixWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
   pallasWay key (batchPrefix key.relation (batchMix i)) 0 (batchMixSets key P.layout)
-    (bitsAt key P) 1
+    (bitsAt scales key P) 1
 
 /-- **The class of the challenge of round `i` of the batch's sumcheck.** -/
-noncomputable def batchRoundWay (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+noncomputable def batchRoundWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
   pallasWay key (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0
-    (batchRoundSets key P.layout) (bitsAt key P) 2
+    (batchRoundSets key P.layout) (bitsAt scales key P) 2
 
 /-- **The class of the challenge of the sacrifice of the batch's last product.** -/
-noncomputable def batchSacrificeWay (key : Key) (P : KeyParts key) : Way :=
-  Way.ofPallasStates (fun log state => batchSacrificeSets key P.layout (bitsAt key P log state))
+noncomputable def batchSacrificeWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
+  Way.ofPallasStates (fun log state => batchSacrificeSets key P.layout (bitsAt scales key P log
+      state))
     1
 
 /-! ## The ties -/
@@ -247,10 +250,10 @@ asks for the binding points first is bad in the class of the coordinate, *or* on
 events of two queries happened. -/
 theorem batchMix_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : batchMixWrongOf key A P O s) :
-    (∃ i < P.counts.batchRounds, (batchMixWay key P i).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : batchMixWrongOf scales key A P O s) :
+    (∃ i < P.counts.batchRounds, (batchMixWay scales key P i).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨n, hran, hbatched, i, hi, before, x,
     ⟨mid, after, hpart, hchallenge, hafter, hasked⟩, hsize, hmem⟩ := hwrong
   obtain ⟨hx, hto, hquery⟩ := pallasChallenge_state O hchallenge
@@ -272,10 +275,10 @@ for the binding points first is bad in the class of the round, *or* one of the e
 two queries happened. -/
 theorem batchRound_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : batchRoundWrongOf key A P O s) :
-    (∃ i < P.counts.batchRounds, (batchRoundWay key P i).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : batchRoundWrongOf scales key A P O s) :
+    (∃ i < P.counts.batchRounds, (batchRoundWay scales key P i).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨n, hran, hbatched, mix, mixed, hmix, hmixSize, i, hi, data, x,
     ⟨mid, after, hpart, hchallenge, hafter, hasked⟩, hdata, hmem⟩ := hwrong
   obtain ⟨hx, hto, hquery⟩ := pallasChallenge_state O hchallenge
@@ -306,10 +309,10 @@ the log of the game that asks for the binding points first is bad in the class o
 sacrifice, *or* one of the eight events of two queries happened. -/
 theorem batchSacrifice_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : batchSacrificeWrongOf key A P O s) :
-    (P.counts.batched = true ∧ (batchSacrificeWay key P).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : batchSacrificeWrongOf scales key A P O s) :
+    (P.counts.batched = true ∧ (batchSacrificeWay scales key P).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨n, hran, hbatched, tau, ⟨t, hcontext, hfrom, hto, hasked, hx⟩, hmem⟩ := hwrong
   obtain ⟨hstartContext, hstartGrows⟩ := grows_startOf key O (A.runTables O).1 s.proof s.start
   obtain ⟨hprojectionContext, hprojectionGrows⟩ := hran.grows_afterProjection
@@ -325,8 +328,8 @@ theorem batchSacrifice_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages
 for a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def batchMixTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (batchMixClasses P.counts) (batchMixWrongOf key A P) where
-  ways := (List.range P.counts.batchRounds).map (batchMixWay key P)
+    StageTies scales key A (batchMixClasses P.counts) (batchMixWrongOf scales key A P) where
+  ways := (List.range P.counts.batchRounds).map (batchMixWay scales key P)
   terms_eq := by
     rw [List.map_map]
     change (List.range P.counts.batchRounds).map (fun _ => Term.pallas 1) = _
@@ -336,7 +339,7 @@ noncomputable def batchMixTies (P : KeyParts key)
     obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
     exact pallasWay_le
       (fun batch => recorded_batchPrefix key.relation (recorded_batchMix i) batch)
-      (fun bits _ d _ => ncard_batchMixSets_le key P.layout bits d) (bitsAt key P) hq
+      (fun bits _ d _ => ncard_batchMixSets_le key P.layout bits d) (bitsAt scales key P) hq
   extra := []
   extra_le B hB := absurd hB (by simp)
   bad O s hrun hwrong := by
@@ -348,8 +351,8 @@ noncomputable def batchMixTies (P : KeyParts key)
 key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def batchRoundTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (batchRoundClasses P.counts) (batchRoundWrongOf key A P) where
-  ways := (List.range P.counts.batchRounds).map (batchRoundWay key P)
+    StageTies scales key A (batchRoundClasses P.counts) (batchRoundWrongOf scales key A P) where
+  ways := (List.range P.counts.batchRounds).map (batchRoundWay scales key P)
   terms_eq := by
     rw [List.map_map]
     change (List.range P.counts.batchRounds).map (fun _ => Term.pallas 2) = _
@@ -360,7 +363,7 @@ noncomputable def batchRoundTies (P : KeyParts key)
     exact pallasWay_le
       (fun batch => recorded_batchPrefix key.relation
         (recorded_batchRoundPart key.relation.pallasLayout i) batch)
-      (fun bits _ d _ => ncard_batchRoundSets_le key P.layout bits d) (bitsAt key P) hq
+      (fun bits _ d _ => ncard_batchRoundSets_le key P.layout bits d) (bitsAt scales key P) hq
   extra := []
   extra_le B hB := absurd hB (by simp)
   bad O s hrun hwrong := by
@@ -372,8 +375,10 @@ noncomputable def batchRoundTies (P : KeyParts key)
 for a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def batchSacrificeTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (batchSacrificeClasses P.counts) (batchSacrificeWrongOf key A P) where
-  ways := (List.range (if P.counts.batched then 1 else 0)).map fun _ => batchSacrificeWay key P
+    StageTies scales key A (batchSacrificeClasses P.counts) (batchSacrificeWrongOf scales key A P)
+        where
+  ways := (List.range (if P.counts.batched then 1 else 0)).map fun _ => batchSacrificeWay scales
+      key P
   terms_eq := by
     rw [List.map_map]
     change (List.range (if P.counts.batched then 1 else 0)).map (fun _ => Term.pallas 1) = _

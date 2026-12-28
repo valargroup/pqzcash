@@ -33,6 +33,8 @@ namespace PQZcash.Hinoki
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.OwnQueries
 
+variable {scales : ℕ}
+
 /-- **The verifier's own queries, within limits on its samples**: the counts of its stages, the
 start and the masked Pallas reduction, the bit sumcheck, the BitZ reduction and the ring switch,
 and the opening. -/
@@ -93,16 +95,26 @@ theorem Key.queryBound_verify (key : Key)
   rw [Key.verify_eq_verifyWithin]
   exact key.queryBound_verifyWithin _ _ _
 
+/-- **The verifier's own count does not depend on the limit on the reads of a scale**: the
+mixer of the mask asks no oracle. -/
+theorem Key.ownQueriesWithin_reading (key : Key) (scales : ℕ) :
+    key.ownQueriesWithin (SamplingLimits.reading scales) = key.ownQueries :=
+  rfl
+
 namespace Composition
 
+variable {scales : ℕ}
+
 /-- **The game's budget from the adversary's**: an adversary within `qA` makes the game of
-soundness for a key within `qA` and the verifier's own count. -/
+soundness for a key, with any limit on the reads of a scale, within `qA` and the verifier's own
+count. The mixer asks no oracle, so the count does not depend on that limit. -/
 theorem queryBound_game {key : Key} {A : Adversary} {qA : Blake3Oracle → ℕ}
-    (hA : A.QueryBound qA) : (game key A).QueryBound fun i => qA i + key.ownQueries i := by
+    (hA : A.QueryBound qA) : (game scales key A).QueryBound fun i => qA i + key.ownQueries i := by
   unfold game soundnessGame
   refine queryBound_mono (queryBound_bind hA fun out => queryBound_bind
-    (key.queryBound_verify out.1 out.2) fun _ => queryBound_pure _) fun j => ?_
-  simp
+    (key.queryBound_verifyWithin (SamplingLimits.reading scales) out.1 out.2) fun _ =>
+      queryBound_pure _) fun j => ?_
+  simp [Key.ownQueriesWithin_reading]
 
 end Composition
 

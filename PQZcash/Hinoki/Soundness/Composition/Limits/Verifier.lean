@@ -25,16 +25,16 @@ oracles `O`. It has a part for each loop whose samples come from an oracle:
   distinct positions than the level has queries.
 
 The fourth loop reads a scale of the mask from the mixer's stream, which is not an oracle. It
-has no part in the event. The lemma takes that the loop does not meet its limit on the seed of
-the proof (`Key.FindsScalesOf`), which is a statement about BLAKE3 at that seed.
+has no part in the event: the verifier within larger limits is compared with the model at its
+own limit on the reads of a scale (`SamplingLimits.reading`), and the two read the mask alike.
 
 ## The lemma
 
-`verifyWithin_eq_verify_of_not_meetsLimit`: take any oracles `O`, a key with a short domain,
-the bytes of a proof whose seed finds every scale, and limits that are at least the model's. If
-no limit is met among the queries of `Key.verify`, the verifier within those limits decides as
-`Key.verify` does. The Rust's verifier is the one within limits that its run does not meet, so
-on such a run it decides as the model does.
+`verifyWithin_eq_verify_of_not_meetsLimit`: take any oracles `O`, a key with a short domain, and
+limits that are at least the model's on the three samples from an oracle. If no limit is met among
+the queries of the model at the same limit on the reads of a scale, the verifier within those limits
+decides as that model does, and asks the same queries. The Rust's verifier is the one within limits
+that its run does not meet, so on such a run it decides as the model does.
 
 Nothing here is about a chance. The chance of the event in the game is in
 `PQZcash/Hinoki/Soundness/Composition/Limits/Soundness.lean`.
@@ -92,7 +92,7 @@ theorem bitSumcheckOfBytesWithin_agrees (hdomain : key.header.domain.length < 2 
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
     (bytes : List UInt8) :
     AgreeUnless O (MeetsLimit key O)
-      (key.bitSumcheckOfBytesWithin .verifier publicInputs bytes)
+      (key.bitSumcheckOfBytesWithin (.reading limits.opening.scales) publicInputs bytes)
       (key.bitSumcheckOfBytesWithin limits publicInputs bytes) := by
   unfold Key.bitSumcheckOfBytesWithin
   refine AgreeUnless.bind (keptByMore_meetsLimit key O) (AgreeUnless.refl _ _ _) ?_
@@ -113,12 +113,14 @@ limit is met. -/
 theorem bitzOfBytesWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
     (bytes : List UInt8) :
-    AgreeUnless O (MeetsLimit key O) (key.bitzOfBytesWithin .verifier publicInputs bytes)
+    AgreeUnless O (MeetsLimit key O) (key.bitzOfBytesWithin (.reading limits.opening.scales)
+        publicInputs bytes)
       (key.bitzOfBytesWithin limits publicInputs bytes) := by
   unfold Key.bitzOfBytesWithin
   refine AgreeUnless.bind (keptByMore_meetsLimit key O)
     (bitSumcheckOfBytesWithin_agrees hdomain hle publicInputs bytes) ?_
-  cases (key.bitSumcheckOfBytesWithin .verifier publicInputs bytes).runTables O with
+  cases (key.bitSumcheckOfBytesWithin (.reading limits.opening.scales) publicInputs
+      bytes).runTables O with
   | none => exact AgreeUnless.refl _ _ _
   | some result =>
     cases result with
@@ -138,23 +140,26 @@ limit is met. -/
 theorem ringSwitchOfBytesWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
     (bytes : List UInt8) :
-    AgreeUnless O (MeetsLimit key O) (key.ringSwitchOfBytesWithin .verifier publicInputs bytes)
+    AgreeUnless O (MeetsLimit key O) (key.ringSwitchOfBytesWithin (.reading limits.opening.scales)
+        publicInputs bytes)
       (key.ringSwitchOfBytesWithin limits publicInputs bytes) := by
   unfold Key.ringSwitchOfBytesWithin
   exact AgreeUnless.bind (keptByMore_meetsLimit key O)
     (bitzOfBytesWithin_agrees hdomain hle publicInputs bytes) (AgreeUnless.refl _ _ _)
 
 /-- The verifier through the opening agrees with the one within larger limits, unless a limit
-is met, if the seed of the proof finds every scale of the key's mask. -/
+is met. -/
 theorem beepOfBytesWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
-    (bytes : List UInt8) (hfinds : key.FindsScalesOf bytes) :
-    AgreeUnless O (MeetsLimit key O) (key.beepOfBytesWithin .verifier publicInputs bytes)
+    (bytes : List UInt8) :
+    AgreeUnless O (MeetsLimit key O) (key.beepOfBytesWithin (.reading limits.opening.scales)
+        publicInputs bytes)
       (key.beepOfBytesWithin limits publicInputs bytes) := by
   unfold Key.beepOfBytesWithin
   refine AgreeUnless.bind (keptByMore_meetsLimit key O)
     (ringSwitchOfBytesWithin_agrees hdomain hle publicInputs bytes) ?_
-  cases hrun : (key.ringSwitchOfBytesWithin .verifier publicInputs bytes).runTables O with
+  cases hrun : (key.ringSwitchOfBytesWithin (.reading limits.opening.scales) publicInputs
+      bytes).runTables O with
   | none => exact AgreeUnless.refl _ _ _
   | some result =>
     cases result with
@@ -173,46 +178,45 @@ theorem beepOfBytesWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
             rw [hpolicy]
             exact AgreeUnless.refl _ _ _
           | some policy =>
-            -- The claim that the ring switch left has the seed of the proof.
-            obtain ⟨hdecode, -, reduction, hstage⟩ := Key.of_ringSwitchOfBytes hrun hswitch
-            obtain ⟨-, hseed, -⟩ := Key.packed_of_ringSwitchUsing hstage
             exact AgreeUnless.bind (keptByMore_meetsLimit key O)
-              ((beepOpeningWithin_agrees O key hpolicy (by decide) hle.2.2.1 hle.2.2.2 _
-                (by rw [hseed]; exact hfinds policy _ hpolicy hdecode) _).of_hit_imp
+              ((beepOpeningWithin_agrees O key hpolicy
+                (few := (SamplingLimits.reading limits.opening.scales).opening)
+                (show 0 < Beep.bounds.samples by decide) hle.2.2 rfl _ _).of_hit_imp
                 fun _ hhit => .inr (.inr ⟨policy, hpolicy, hhit⟩))
               (AgreeUnless.refl _ _ _)
 
 /-- **The verifier agrees with the verifier within larger limits, unless a limit is met.**
-Against fixed oracles, for a key with a short domain and the bytes of a proof whose seed finds
-every scale, the verifier within limits that are at least the model's decides as `Key.verify`
-does, unless a limit is met among the queries of `Key.verify`. -/
+Against fixed oracles, for a key with a short domain, the verifier within limits that are at
+least the model's on the three samples from an oracle decides as the model at the same limit on
+the reads of a scale (`SamplingLimits.reading`) does, and asks the same queries, unless a limit
+is met among the queries of the model. -/
 theorem verifyWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
-    (bytes : List UInt8) (hfinds : key.FindsScalesOf bytes) :
-    AgreeUnless O (MeetsLimit key O) (key.verify publicInputs bytes)
+    (bytes : List UInt8) :
+    AgreeUnless O (MeetsLimit key O)
+      (key.verifyWithin (.reading limits.opening.scales) publicInputs bytes)
       (key.verifyWithin limits publicInputs bytes) := by
-  rw [Key.verify_eq_verifyWithin]
   unfold Key.verifyWithin
   exact AgreeUnless.bind (keptByMore_meetsLimit key O)
-    (beepOfBytesWithin_agrees hdomain hle publicInputs bytes hfinds) (AgreeUnless.refl _ _ _)
+    (beepOfBytesWithin_agrees hdomain hle publicInputs bytes) (AgreeUnless.refl _ _ _)
 
 /-- **A run that meets no limit is decided alike within any larger limits.** Take any oracles,
-a key with a short domain, the bytes of a proof whose seed finds every scale, and limits that
-are at least the model's. If no limit is met among the queries that `Key.verify` asks, then the
-verifier within those limits gives the decision of `Key.verify`, and asks the same queries in
-the same order.
+a key with a short domain, and limits that are at least the model's on the three samples from an
+oracle. If no limit is met among the queries that the model asks at the same limit on the reads
+of a scale, then the verifier within those limits gives the model's decision, and asks the same
+queries in the same order.
 
 The limits are all that the model adds to the Rust's verifier, so this covers what the Rust can
-do differently: a run on which they differ meets a limit, or is on a proof whose seed has a
-scale that the mixer does not find within the model's reads. -/
+do differently: a run on which they differ meets a limit on a sample from an oracle. -/
 theorem verifyWithin_eq_verify_of_not_meetsLimit (hdomain : key.header.domain.length < 2 ^ 64)
     (hle : SamplingLimits.verifier.Within limits) (publicInputs : List (List Fp))
-    (bytes : List UInt8) (hfinds : key.FindsScalesOf bytes)
-    (hnone : ¬MeetsLimit key O ((key.verify publicInputs bytes).queries O)) :
+    (bytes : List UInt8)
+    (hnone : ¬MeetsLimit key O
+      ((key.verifyWithin (.reading limits.opening.scales) publicInputs bytes).queries O)) :
     (key.verifyWithin limits publicInputs bytes).runTables O
-        = (key.verify publicInputs bytes).runTables O
+        = (key.verifyWithin (.reading limits.opening.scales) publicInputs bytes).runTables O
       ∧ (key.verifyWithin limits publicInputs bytes).queries O
-        = (key.verify publicInputs bytes).queries O :=
-  (verifyWithin_agrees hdomain hle publicInputs bytes hfinds).resolve_right hnone
+        = (key.verifyWithin (.reading limits.opening.scales) publicInputs bytes).queries O :=
+  (verifyWithin_agrees hdomain hle publicInputs bytes).resolve_right hnone
 
 end PQZcash.Hinoki.Composition.Limits

@@ -9,7 +9,7 @@ challenge is sampled. So the message is read from the log before the challenge's
 composition's message is read from the whole log of a run (`Beep.Join.messageOfBytes`). This
 file relates the two, in the game that asks for the binding points first.
 
-* `messageAt key before s` is the reading: the message of the opening
+* `messageAt scales key before s` is the reading: the message of the opening
   (`Beep.Join.messageOfLog`) for the key's policy, by the log `before`, for the root, the seed
   and the binding evaluations that the state `s` holds (`commitment?`). It is a function of the
   log before a query and of the state that the query samples from, which is what the set of a
@@ -51,15 +51,18 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 /-! ## The reading -/
 
 /-- **The committed message, read before a challenge**: the message of the opening for the
 key's policy, by the log `before`, for the root, the seed and the binding evaluations that the
 state `s` holds. It is the empty list for a key with no policy and for a state that holds no
 commitment. -/
-noncomputable def messageAt (key : Key) (before : blake3.Log) (s : Transcript) : List F128 :=
+noncomputable def messageAt (scales : ℕ) (key : Key) (before : blake3.Log) (s : Transcript) : List
+    F128 :=
   match key.policy?, commitment? s with
-  | some policy, some c => Beep.Join.messageOfLog policy before c.1 c.2.1 c.2.2
+  | some policy, some c => Beep.Join.messageOfLog scales policy before c.1 c.2.1 c.2.2
   | _, _ => []
 
 /-- The state `s` holds the commitment of the proof: its root, its seed and its binding
@@ -71,8 +74,9 @@ def HoldsProof (proof : Proof) (s : Transcript) : Prop :=
 the log. -/
 theorem messageAt_eq {key : Key} {policy : Beep.Policy} (hpolicy : key.policy? = some policy)
     {proof : Proof} {s : Transcript} (hholds : HoldsProof proof s) (before : blake3.Log) :
-    messageAt key before s
-      = Beep.Join.messageOfLog policy before proof.root proof.mixerSeed proof.bindingValues := by
+    messageAt scales key before s
+      = Beep.Join.messageOfLog scales policy before proof.root proof.mixerSeed proof.bindingValues
+          := by
   rw [messageAt, hpolicy, hholds]
 
 /-! ## The states of three transcripts -/
@@ -111,13 +115,14 @@ theorem messageAt_eq_or_unstable_of_points {key : Key} {A : Adversary} {O : blak
     {proof : Proof} (hdecode : key.decodeProof? bytes = some proof) {s : Transcript}
     (hholds : HoldsProof proof s) {after before : blake3.Log}
     {e : Σ x : blake3.Query, blake3.range x.1}
-    (hlog : (pointsFirst key A).logFrom O [] = after ++ e :: before)
+    (hlog : (pointsFirst scales key A).logFrom O [] = after ++ e :: before)
     (hpoints : ∀ z ∈ (Beep.bindingPoints policy
         (Beep.Join.seededClaim proof.root proof.mixerSeed)).queries O, z ∈ before.keys) :
-    messageAt key before s
-        = Beep.Join.messageOfBytes key ((pointsFirst key A).logFrom O []) bytes
+    messageAt scales key before s
+        = Beep.Join.messageOfBytes scales key ((pointsFirst scales key A).logFrom O []) bytes
       ∨ Beep.Join.Unstable O before (after ++ [e]) proof.root := by
-  have hanswers := ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
+  have hanswers := ((pointsFirst scales key A).logFrom_spec O (log := []) fun _ he => by cases
+      he).2.2
   rw [hlog] at hanswers
   have hold : ∀ e' ∈ before, O e'.1.1 e'.1.2 = e'.2 := fun e' he =>
     hanswers e' (List.mem_append_right _ (List.mem_cons_of_mem _ he))
@@ -156,13 +161,13 @@ theorem messageAt_eq_or_unstable {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {bytes : List UInt8}
     {proof : Proof} (hdecode : key.decodeProof? bytes = some proof) {s : Transcript}
     (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64) (hholds : HoldsProof proof s)
-    (hx : (⟨.transcript, s.sampleQuery len⟩ : blake3.Query) ∈ (game key A).queries O)
+    (hx : (⟨.transcript, s.sampleQuery len⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {after before : blake3.Log}
-    (hlog : (pointsFirst key A).logFrom O []
+    (hlog : (pointsFirst scales key A).logFrom O []
       = after ++ ⟨⟨.transcript, s.sampleQuery len⟩, O .transcript (s.sampleQuery len)⟩
         :: before) :
-    messageAt key before s
-        = Beep.Join.messageOfBytes key ((pointsFirst key A).logFrom O []) bytes
+    messageAt scales key before s
+        = Beep.Join.messageOfBytes scales key ((pointsFirst scales key A).logFrom O []) bytes
       ∨ Beep.Join.Unstable O before
         (after ++ [⟨⟨.transcript, s.sampleQuery len⟩, O .transcript (s.sampleQuery len)⟩])
         proof.root :=
@@ -179,9 +184,10 @@ theorem messageAt_eq_or_unstable_entry {key : Key} {A : Adversary} {O : blake3.T
     (hs : s.Valid) (hholds : HoldsProof proof s) {input : Context × List UInt8}
     (hinput : (∃ len, len < 2 ^ 64 ∧ input = s.sampleQuery len) ∨ input = s.digestQuery)
     {after before : blake3.Log} {r : Block}
-    (hlog : (pointsFirst key A).logFrom O [] = after ++ ⟨⟨.transcript, input⟩, r⟩ :: before) :
-    messageAt key before s
-        = Beep.Join.messageOfBytes key ((pointsFirst key A).logFrom O []) bytes
+    (hlog : (pointsFirst scales key A).logFrom O [] = after ++ ⟨⟨.transcript, input⟩, r⟩ ::
+        before) :
+    messageAt scales key before s
+        = Beep.Join.messageOfBytes scales key ((pointsFirst scales key A).logFrom O []) bytes
       ∨ Beep.Join.Unstable O before (after ++ [⟨⟨.transcript, input⟩, r⟩]) proof.root :=
   messageAt_eq_or_unstable_of_points hpolicy hdecode hholds hlog
     (bindingPoints_before_entry hpolicy hs hholds hinput hlog)

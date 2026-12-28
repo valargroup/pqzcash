@@ -36,6 +36,8 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
+variable {scales : ℕ}
+
 /-! ## The parts of the exchange before the two challenges -/
 
 /-- **The exchange before the challenge of the projection**: the masked sum of the slots'
@@ -211,13 +213,13 @@ theorem ncard_formsSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Boo
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of the projection.** -/
-noncomputable def projectionWay (key : Key) (P : KeyParts key) : Way :=
+noncomputable def projectionWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
   pallasWay key (projectionPrefix key.relation) 2 (projectionSets key P.layout)
-    (bitsAt key P) P.counts.factors
+    (bitsAt scales key P) P.counts.factors
 
 /-- **The class of the challenge of the batch of the forms.** -/
-noncomputable def formsWay (key : Key) (P : KeyParts key) : Way :=
-  pallasWay key (formsPrefix key.relation) 2 (formsSets key P.layout) (bitsAt key P)
+noncomputable def formsWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
+  pallasWay key (formsPrefix key.relation) 2 (formsSets key P.layout) (bitsAt scales key P)
     P.counts.forms
 
 /-! ## The ties -/
@@ -229,9 +231,10 @@ is bad in the class of the projection, *or* one of the eight events of two queri
 happened. -/
 theorem projection_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : etaWrongOf key A P O s) :
-    (projectionWay key P).Bad (logOf key A O) ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : etaWrongOf scales key A P O s) :
+    (projectionWay scales key P).Bad (logOf scales key A O) ∨ ∃ B ∈ pairEvents, B (logOf scales
+        key A O) := by
   obtain ⟨n, hran, hmem⟩ := hwrong
   obtain ⟨entries, t, hlength, ht, hx, hto, hquery⟩ := pallasGrind_state hran.projection
   have h := pallas_breaks P hdomain hrun (recorded_projectionPrefix key.relation)
@@ -248,9 +251,10 @@ is bad in the class of that challenge, *or* one of the eight events of two queri
 happened. -/
 theorem forms_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : formsWrongOf key A P O s) :
-    (formsWay key P).Bad (logOf key A O) ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : formsWrongOf scales key A P O s) :
+    (formsWay scales key P).Bad (logOf scales key A O) ∨ ∃ B ∈ pairEvents, B (logOf scales key A
+        O) := by
   obtain ⟨n, hran, hmem⟩ := hwrong
   obtain ⟨entries, t, hlength, ht, hx, hto, hquery⟩ := pallasGrind_state hran.final
   have hend : t.history <+: s.pallas.transcript.history := by
@@ -272,13 +276,13 @@ theorem forms_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def projectionTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (projectionClasses P.counts) (etaWrongOf key A P) where
-  ways := [projectionWay key P]
+    StageTies scales key A (projectionClasses P.counts) (etaWrongOf scales key A P) where
+  ways := [projectionWay scales key P]
   terms_eq := rfl
   le w hw q hq := by
     rw [List.mem_singleton.mp hw]
     exact pallasWay_le (recorded_projectionPrefix key.relation)
-      (fun bits _ d _ => ncard_projectionSets_le key P.layout bits d) (bitsAt key P) hq
+      (fun bits _ d _ => ncard_projectionSets_le key P.layout bits d) (bitsAt scales key P) hq
   extra := []
   extra_le B hB := absurd hB (by simp)
   bad O s hrun hwrong := by
@@ -289,13 +293,13 @@ noncomputable def projectionTies (P : KeyParts key)
 /-- **The ties of the challenge of the batch of the forms**: the `StageTies` of its class, for
 a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def formsTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (formsClasses P.counts) (formsWrongOf key A P) where
-  ways := [formsWay key P]
+    StageTies scales key A (formsClasses P.counts) (formsWrongOf scales key A P) where
+  ways := [formsWay scales key P]
   terms_eq := rfl
   le w hw q hq := by
     rw [List.mem_singleton.mp hw]
     refine pallasWay_le (recorded_formsPrefix key.relation) (fun bits _ d _ => ?_)
-      (bitsAt key P) hq
+      (bitsAt scales key P) hq
     rw [Counts.forms_eq_formCount P.ofKey?_eq]
     exact ncard_formsSets_le key P.layout bits d
   extra := []

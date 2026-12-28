@@ -32,6 +32,8 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
+variable {scales : ℕ}
+
 /-! ## The sets and the class -/
 
 /-- **The set of the challenge of the sacrifice of product `j`**, for the bits of the message:
@@ -51,8 +53,8 @@ theorem ncard_ownSets (key : Key) (layout : BitzLayout) (j : ℕ) (bits : ℕ �
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of the sacrifice of product `j`.** -/
-noncomputable def ownWay (key : Key) (P : KeyParts key) (j : ℕ) : Way :=
-  Way.ofPallasStates (fun log state => ownSets key P.layout j (bitsAt key P log state)) 1
+noncomputable def ownWay (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) : Way :=
+  Way.ofPallasStates (fun log state => ownSets key P.layout j (bitsAt scales key P log state)) 1
 
 /-! ## The ties -/
 
@@ -63,10 +65,10 @@ asks for the binding points first is bad in the class of the product's sacrifice
 the eight events of two queries happened. -/
 theorem own_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : ownWrongOf key A P O s) :
-    (∃ j < P.counts.ownSacrifices, (ownWay key P j).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : ownWrongOf scales key A P O s) :
+    (∃ j < P.counts.ownSacrifices, (ownWay scales key P j).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨n, hran, hbatched, j, hj, tau, ⟨t, hcontext, hfrom, hto, hasked, hx⟩, hmem⟩ := hwrong
   obtain ⟨hstartContext, hstartGrows⟩ := grows_startOf key O (A.runTables O).1 s.proof s.start
   obtain ⟨hmessageContext, hmessageGrows⟩ :=
@@ -86,8 +88,8 @@ theorem own_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 /-- **The ties of the products' own sacrifices**: the `StageTies` of their class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def ownTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (ownClasses P.counts) (ownWrongOf key A P) where
-  ways := (List.range P.counts.ownSacrifices).map (ownWay key P)
+    StageTies scales key A (ownClasses P.counts) (ownWrongOf scales key A P) where
+  ways := (List.range P.counts.ownSacrifices).map (ownWay scales key P)
   terms_eq := by
     rw [List.map_map]
     change (List.range P.counts.ownSacrifices).map (fun _ => Term.pallas 1) = _

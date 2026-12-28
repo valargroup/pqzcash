@@ -48,6 +48,8 @@ open RingSwitch (PackedClaim)
 open Beep (Policy Round Tier Messages RoundByRound bindingPoints committedWord header)
 open Beep.Join (setsOf pointsOf pointsOf_eq extendedOf extendedOf_eq)
 
+variable {scales : ℕ}
+
 /-- **The positions of a level's queries, for an accepted stage and the log of a computation.**
 Take a key whose policy has the round-by-round soundness, an accepted run of its opening on a
 claim, and a computation `G` that asks the queries of the stage, in whose log the binding
@@ -62,12 +64,14 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
     (hreads : ∀ tier, Reads policy (.queries tier) (parse (.queries tier))) {offset : ℕ}
     (hoffset : SecondRootAt policy offset) (G : Blake3Comp α) (O : blake3.Tables)
     {claim : PackedClaim} {stream : List UInt8} {output : Beep.Output}
-    (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
-    (hqueries : ∀ x ∈ (key.beepOpening claim stream).queries O, x ∈ G.queries O)
-    (hfirst : PointsFirst O policy claim (G.logFrom O []))
+    (hrun : (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim stream).runTables
+        O = some (.ok output))
+    (hqueries : ∀ x ∈ (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim
+        stream).queries O, x ∈ G.queries O)
+    (hfirst : PointsFirst scales O policy claim (G.logFrom O []))
     (huntied : Untied
       (setsOf hyp (committedWord (G.logFrom O []) claim.root (Beep.Johnson.firstCode policy))
-        claim.root claim.bindingValues claim.target (extendedOf policy claim)
+        claim.root claim.bindingValues claim.target (extendedOf scales policy claim)
         output.binding.points)
       (committedWord (G.logFrom O []) output.messages.folded.root
         (Beep.Johnson.secondCode policy)) output.messages) :
@@ -77,10 +81,13 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
       ∨ PairBad offset (G.logFrom O []) := by
   have hL : ∀ e ∈ G.logFrom O [], O e.1.1 e.1.2 = e.2 :=
     (G.logFrom_spec O (log := []) fun _ he => by cases he).2.2
-  have hkeys : ∀ x ∈ (key.beepOpening claim stream).queries O, x ∈ (G.logFrom O []).keys :=
+  have hkeys : ∀ x ∈ (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim
+      stream).queries O, x ∈ (G.logFrom O []).keys :=
     fun x hx => List.mem_keys_of_mem (G.mem_logFrom O (hqueries x hx))
   obtain ⟨extended, hextend, hbinding, hexchange⟩ :=
-    Beep.Join.exchange_of_beepOpeningWithin (bounds := Beep.bounds) hpolicy hrun
+    Beep.Join.exchange_of_beepOpeningWithin (bounds := (SamplingLimits.reading scales).opening)
+        hpolicy hrun
+  rw [SamplingLimits.reading_scales] at hextend
   have hbp : output.binding.points = ((bindingPoints policy claim).runTables O).points := by
     rw [hbinding]
   have hpointsLength : output.binding.points.length = 2 := by
@@ -172,7 +179,7 @@ no hypothesis. The class of a level is `queriesWay`, for the reading of the open
 the verifier's bound on the samples. Its term is the round's, with the proof of work of the
 queries. -/
 noncomputable def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
-    UntiedTies key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
+    UntiedTies scales key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
       (secondRootOffset P.policy) where
   way tier := queriesWay (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
     (Reading.ofLog P.policy) tier
@@ -183,7 +190,7 @@ noncomputable def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
   bad O s hrun huntied :=
     untied_bad (Beep.Analysis.roundByRound_of_policy? P.policy_eq) P.policy_eq
       (fun tier => reads_parseOf P.policy (.queries tier)) (secondRootAt P.policy)
-      (pointsFirst key A) O hrun.opened
+      (pointsFirst scales key A) O hrun.opened
       (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O (by
         rw [hrun.queries_verify]
         exact List.mem_append_right _ hx)))

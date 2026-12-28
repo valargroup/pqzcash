@@ -34,13 +34,12 @@ the chance of `SeedGuess`, which the bound counts apart.
 
 ## The set of the stage
 
-`weightsAccept key setup c`: the weights are on the hyperplane of the differences of the bound
-bits, for the message that the log before gives the state (`messageAt`), with the target that
-the messages of the sumcheck over the products give. Those messages are spelled by the history
-of the state (`spelled_seedLead`), so the state fixes one hyperplane (`plane_weightsAccept`).
-`bad_of_weightsHit` is the tie: weights of an accepted run on their hyperplane, for the
-committed message of the run, make the log of the game bad in the class, or one of the eight
-events happened.
+`weightsAccept scales key setup c`: the weights are on the hyperplane of the differences of the
+bound bits, for the message that the log before gives the state (`messageAt`), with the target that
+the messages of the sumcheck over the products give. Those messages are spelled by the history of
+the state (`spelled_seedLead`), so the state fixes one hyperplane (`plane_weightsAccept`).
+`bad_of_weightsHit` is the tie: weights of an accepted run on their hyperplane, for the committed
+message of the run, make the log of the game bad in the class, or one of the eight events happened.
 
 ## The reading
 
@@ -65,6 +64,8 @@ open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
 open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries stepQueries_bind)
 open scoped ENNReal NNReal NNRat
+
+variable {scales : ℕ}
 
 variable {α : Type} {key : Key} {A : Adversary} {O : blake3.Tables} {Q : List blake3.Query}
 
@@ -547,30 +548,31 @@ open Classical in
 state that it is sampled from: the weights on the hyperplane of the differences of the bound
 bits, for the message that the log gives the state, with the target of a run that leads to the
 state. -/
-noncomputable def weightsAccept (key : Key) (setup : Setup) (c : Circuit) (before : blake3.Log)
-    (u : Transcript) (w : Array F128) : Bool :=
+noncomputable def weightsAccept (scales : ℕ) (key : Key) (setup : Setup) (c : Circuit)
+    (before : blake3.Log) (u : Transcript) (w : Array F128) : Bool :=
   decide (∃ i : Lead (seedLead c), i.exchange.transcript = u
     ∧ (fun t : Fin (boundList c).length => w.getD t 0)
       ∈ hyperplane
-        (differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt key before u))))
-        (weightsTarget setup c (messageAt key before u) i.data))
+        (differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt scales key before u))))
+        (weightsTarget setup c (messageAt scales key before u) i.data))
 
 open Classical in
 /-- The weights are in the set if a run leads to the state and they are on its hyperplane. -/
 theorem weightsAccept_iff {setup : Setup} {c : Circuit} {before : blake3.Log} {u : Transcript}
     {w : Array F128} :
-    weightsAccept key setup c before u w = true
+    weightsAccept scales key setup c before u w = true
       ↔ ∃ i : Lead (seedLead c), i.exchange.transcript = u
         ∧ (fun t : Fin (boundList c).length => w.getD t 0)
           ∈ hyperplane
-            (differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt key before u))))
-            (weightsTarget setup c (messageAt key before u) i.data) :=
+            (differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt scales key before
+                u))))
+            (weightsTarget setup c (messageAt scales key before u) i.data) :=
   decide_eq_true_iff
 
 /-- A state with a weight in its set is in the context of the ring switch: a run leads to
 it. -/
 theorem stage_weightsAccept {setup : Setup} {c : Circuit} {before : blake3.Log}
-    {u : Transcript} {w : Array F128} (h : weightsAccept key setup c before u w = true) :
+    {u : Transcript} {w : Array F128} (h : weightsAccept scales key setup c before u w = true) :
     u.context = .ringSwitch := by
   obtain ⟨i, hi, -⟩ := weightsAccept_iff.mp h
   exact (congrArg Transcript.context hi).symm.trans i.stage
@@ -580,12 +582,13 @@ runs that lead to the state read the same messages, so they have the same target
 theorem plane_weightsAccept (key : Key) (setup : Setup) (c : Circuit) (before : blake3.Log)
     (u : Transcript) :
     ∃ (d : Fin (boundList c).length → F128) (target : F128),
-      ∀ w, weightsAccept key setup c before u w = true →
+      ∀ w, weightsAccept scales key setup c before u w = true →
         d ≠ 0 ∧ ∑ i, w.getD i.val 0 * d i = target := by
   by_cases hex : ∃ i : Lead (seedLead c), i.exchange.transcript = u
   · obtain ⟨i₀, hi₀⟩ := hex
-    refine ⟨differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt key before u))),
-      weightsTarget setup c (messageAt key before u) i₀.data, fun w hw => ?_⟩
+    refine ⟨differences c (bitsOf setup.masks.witnessWords (wordOf (messageAt scales key before
+        u))),
+      weightsTarget setup c (messageAt scales key before u) i₀.data, fun w hw => ?_⟩
     obtain ⟨i, hi, hmem⟩ := weightsAccept_iff.mp hw
     have hdata : i.data = i₀.data :=
       data_eq_of_spelled (spelled_seedLead c) i.reaches i₀.reaches (hi.trans hi₀.symm)
@@ -604,17 +607,18 @@ theorem message_or_pair_of_seed {policy : Beep.Policy} (hpolicy : key.policy? = 
     {proof : Proof} (hdecode : key.decodeProof? (A.runTables O).2 = some proof)
     {u : Transcript} (hu : u.Valid) (hholds : HoldsProof proof u) {after before : blake3.Log}
     {block : Block}
-    (hlog : logOf key A O = after
+    (hlog : logOf scales key A O = after
       ++ (⟨⟨.transcript, u.sampleQuery 32⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
         :: before) :
-    messageAt key before u = messageOfRun key A O ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    messageAt scales key before u = messageOfRun scales key A O ∨ ∃ B ∈ pairEvents, B (logOf
+        scales key A O) := by
   have hinput : (∃ len, len < 2 ^ 64 ∧ u.sampleQuery 32 = u.sampleQuery len)
       ∨ u.sampleQuery 32 = u.digestQuery := Or.inl ⟨32, by norm_num, rfl⟩
   rcases messageAt_eq_or_unstable_entry hpolicy hdecode hu hholds hinput hlog with
     hmessage | hunstable
   · exact Or.inl hmessage
-  · have hanswers : ∀ e ∈ logOf key A O, O e.1.1 e.1.2 = e.2 :=
-      ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
+  · have hanswers : ∀ e ∈ logOf scales key A O, O e.1.1 e.1.2 = e.2 :=
+      ((pointsFirst scales key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
     rw [hlog] at hanswers ⊢
     exact Or.inr (events_of_unstable_entry hu hholds hinput hanswers hunstable)
 
@@ -624,24 +628,24 @@ that asks for the binding points first. If the weights of the bound bits are on 
 of the committed message of the run, the circuit is placed apart and the log is bad in the
 class of the weights, or one of the eight events of two queries happened. -/
 theorem bad_of_weightsHit (P : KeyParts key) {s : Stages}
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2) {steps : Steps}
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2) {steps : Steps}
     (hasks : Asks O Q P.setup s.reduction.claim
       (start s.reduction.exchange.context s.proof P.setup.grid key.frame
         key.relation.compactWork) s.switched steps)
-    (hQ : ∀ x ∈ Q, x ∈ (pointsFirst key A).queries O) {b : BinarySteps}
+    (hQ : ∀ x ∈ Q, x ∈ (pointsFirst scales key A).queries O) {b : BinarySteps}
     (hb : steps.binary = some b)
     (hmem : (fun t : Fin (boundList b.circuit).length => b.weights.getD t 0)
       ∈ hyperplane
         (differences b.circuit
-          (bitsOf P.setup.masks.witnessWords (wordOf (messageOfRun key A O))))
-        (weightsTarget P.setup b.circuit (messageOfRun key A O) b.messages)) :
+          (bitsOf P.setup.masks.witnessWords (wordOf (messageOfRun scales key A O))))
+        (weightsTarget P.setup b.circuit (messageOfRun scales key A O) b.messages)) :
     (b.circuit.placement.isSome
-        ∧ (weightsWay (weightsAccept key P.setup b.circuit)
-          (boundList b.circuit).length).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+        ∧ (weightsWay (weightsAccept scales key P.setup b.circuit)
+          (boundList b.circuit).length).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   have hbin := hasks.ran.binaryRan hb
   have hd : differences b.circuit
-      (bitsOf P.setup.masks.witnessWords (wordOf (messageOfRun key A O))) ≠ 0 := by
+      (bitsOf P.setup.masks.witnessWords (wordOf (messageOfRun scales key A O))) ≠ 0 := by
     rw [hyperplane, Finset.mem_filter] at hmem
     exact hmem.2.1
   rcases of_bindingStep hbin.bindings with ⟨hnone, -, -⟩
@@ -653,7 +657,7 @@ theorem bad_of_weightsHit (P : KeyParts key) {s : Stages}
       rw [length_boundList, Circuit.boundBits, Circuit.bindings, hnone]
       rfl
     exact absurd (lt_of_lt_of_eq t.isLt hlength) (Nat.not_lt_zero _)
-  by_cases hevent : ∃ B ∈ pairEvents, B (logOf key A O)
+  by_cases hevent : ∃ B ∈ pairEvents, B (logOf scales key A O)
   · exact Or.inr hevent
   refine Or.inl ⟨hplaced, ?_⟩
   obtain ⟨hw, -, hasked⟩ := of_bindingExchange hexchange
@@ -664,29 +668,29 @@ theorem bad_of_weightsHit (P : KeyParts key) {s : Stages}
   have hvalid : (b.summed.transcript.absorb bindingTag).Valid :=
     hkept.valid (valid_start_of_run hrun _ _ _ _)
   have hgame : ∀ x ∈ stepQueries (bindingExchange (boundList b.circuit).length) O b.summed,
-      x ∈ (pointsFirst key A).queries O := by
+      x ∈ (pointsFirst scales key A).queries O := by
     intro x hx
     rw [length_boundList] at hx
     exact hQ x (hasks.weights b hb x (mem_stepQueries_bindingStep hplaced hx))
   -- The log before the sample gives the committed message of the run.
   have hacc : ∀ after before : blake3.Log,
-      logOf key A O = after
+      logOf scales key A O = after
         ++ (⟨⟨.transcript, (b.summed.transcript.absorb bindingTag).sampleQuery 32⟩,
             O .transcript ((b.summed.transcript.absorb bindingTag).sampleQuery 32)⟩
           : Σ x : blake3.Query, blake3.range x.1) :: before →
-      weightsAccept key P.setup b.circuit before (b.summed.transcript.absorb bindingTag)
+      weightsAccept scales key P.setup b.circuit before (b.summed.transcript.absorb bindingTag)
         b.weights = true := by
     intro after before hlog
-    have hmessage : messageAt key before (b.summed.transcript.absorb bindingTag)
-        = messageOfRun key A O :=
+    have hmessage : messageAt scales key before (b.summed.transcript.absorb bindingTag)
+        = messageOfRun scales key A O :=
       (message_or_pair_of_seed P.policy_eq hrun.decodes hvalid
         (holdsProof_of_start hkept.context hkept.history) hlog).resolve_right hevent
     refine weightsAccept_iff.mpr ⟨⟨O, (), _, b.messages, _, hlead, hkept.context⟩, rfl, ?_⟩
     rw [hmessage]
     exact hmem
   rw [hweights, hw] at hacc
-  rcases weightsHit_logFrom (accept := weightsAccept key P.setup b.circuit)
-      (count := (boundList b.circuit).length) (pointsFirst key A) O hvalid
+  rcases weightsHit_logFrom (accept := weightsAccept scales key P.setup b.circuit)
+      (count := (boundList b.circuit).length) (pointsFirst scales key A) O hvalid
       (hgame _ (hasked _ (Or.inl rfl))) (fun x hx => hgame x (hasked x (Or.inr hx)))
       hacc with hhit | hguess
   · exact hhit

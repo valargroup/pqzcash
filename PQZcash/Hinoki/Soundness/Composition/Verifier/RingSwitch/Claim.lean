@@ -61,6 +61,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-! ## The start of the fifth stage, in a state of the sixth -/
@@ -167,7 +169,7 @@ The log before has the circuit transcript's sample of the context, with the orac
 and no two answers that agree in their first 32 bytes. -/
 theorem answers_claimAsk (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
     {O : blake3.Tables} {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key publicInputs bytes) {before : blake3.Log}
+    (hrun : s.Run O key scales publicInputs bytes) {before : blake3.Log}
     (hsample : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
       O .transcript (s.bits.transcript.sampleQuery 32)⟩
         : Σ x : blake3.Query, blake3.range x.1) ∈ before)
@@ -233,10 +235,10 @@ game that asks for the binding points first is cut at an entry that is no query 
 transcript, such that the entry or one before it holds the context of the reduction. -/
 theorem sample_before_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hguess : ¬BitzTie.ContextGuess (logOf key A O))
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hguess : ¬BitzTie.ContextGuess (logOf scales key A O))
     {later before : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
-    (hlog : logOf key A O = later ++ x :: before)
+    (hlog : logOf scales key A O = later ++ x :: before)
     (hx : ∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
       input.1 ≠ .circuitProof)
     {q : Σ x : blake3.Query, blake3.range x.1} (hq : q ∈ x :: before)
@@ -247,12 +249,12 @@ theorem sample_before_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
   obtain ⟨-, hcircuit, -, -⟩ := BitzTie.circuit_of_run hdomain hrun
   obtain ⟨hsampled, hfirst⟩ := BitzTie.context_of_bitzReduction P.layout_eq hrun.reduction
   have hgame : (⟨.transcript, s.bits.transcript.sampleQuery 32⟩ : blake3.Query)
-      ∈ (game key A).queries O :=
+      ∈ (game scales key A).queries O :=
     mem_queries_game key A O (BitzTie.mem_queries_verify_of_bitz hrun hfirst)
   have hentry : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
       O .transcript (s.bits.transcript.sampleQuery 32)⟩
-        : Σ x : blake3.Query, blake3.range x.1) ∈ logOf key A O :=
-    (pointsFirst key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
+        : Σ x : blake3.Query, blake3.range x.1) ∈ logOf scales key A O :=
+    (pointsFirst scales key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
   rw [hlog] at hentry
   rcases List.mem_append.mp hentry with hl | hr
   · exfalso
@@ -275,23 +277,23 @@ bytes, and a transcript `from` of the ring switch that extends the start of the 
 Then `claimAsk` returns the claim of the run's reduction, and asks only queries of the game,
 for the log before the first touch of a block of any valid transcript that extends `from`. -/
 theorem reads_claim (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
-    {O : blake3.Tables} {s : Stages} (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
+    {O : blake3.Tables} {s : Stages} (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
     {from' : Transcript} (hcontext : from'.context = .ringSwitch)
     (hprefix : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
       key.relation.compactWork).transcript.history <+: from'.history) :
-    Reads (pointsFirst key A) O (claimAsk key P) from' s.reduction.claim
-      ∨ ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf key A O) := by
-  by_cases hevent : ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf key A O)
+    Reads (pointsFirst scales key A) O (claimAsk key P) from' s.reduction.claim
+      ∨ ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf scales key A O) := by
+  by_cases hevent : ∃ B ∈ pairEvents ++ [BitzTie.ContextGuess], B (logOf scales key A O)
   · exact Or.inr hevent
-  have hguess : ¬BitzTie.ContextGuess (logOf key A O) := fun h =>
+  have hguess : ¬BitzTie.ContextGuess (logOf scales key A O) := fun h =>
     hevent ⟨_, List.mem_append_right _ (List.mem_singleton_self _), h⟩
   have hgame : ∀ z ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
-      s.bits.transcript).queries O, z ∈ (pointsFirst key A).queries O := fun z hz =>
+      s.bits.transcript).queries O, z ∈ (pointsFirst scales key A).queries O := fun z hz =>
     mem_queries_pointsFirst key A O
       (mem_queries_game key A O (BitzTie.mem_queries_verify_of_bitz hrun hz))
   -- A cut at an entry that is not the circuit's, with the context held at it or before it.
   have hcut : ∀ {after : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
-      {before : blake3.Log}, logOf key A O = after ++ x :: before →
+      {before : blake3.Log}, logOf scales key A O = after ++ x :: before →
       (∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
         input.1 ≠ .circuitProof) →
       ∀ {q : Σ x : blake3.Query, blake3.range x.1}, q ∈ x :: before →
@@ -299,7 +301,7 @@ theorem reads_claim (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^
       ∀ {t : Transcript}, t.context = .ringSwitch →
       (start s.reduction.exchange.context s.proof P.setup.grid key.frame
         key.relation.compactWork).transcript.history <+: t.history →
-      Answers (pointsFirst key A) O (claimAsk key P before t) s.reduction.claim := by
+      Answers (pointsFirst scales key A) O (claimAsk key P before t) s.reduction.claim := by
     intro after x before hlog hx q hq hholds t ht htprefix
     have hsample := sample_before_cut P hdomain hrun hguess hlog hx hq hholds
     have hcollision : ¬before.HasProjCollision .transcript Transcript.half := by

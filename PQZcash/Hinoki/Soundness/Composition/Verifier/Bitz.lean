@@ -41,6 +41,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Bitz.ProductTree
 
+variable {scales : ℕ}
+
 /-- **What the classes of the fifth stage take, for the stages of a run and a committed
 message**: the bits of the message, the words of the masks of the product tree, and the inputs
 of the reduction, from the claim of the masked Pallas reduction, the terminal of the bit
@@ -54,10 +56,10 @@ def readingOf (layout : BitzLayout) (s : Stages) (bit : ℕ → Bool) (masks : �
 /-- The queries of the fifth stage of an accepted verifier are queries of the verifier. -/
 theorem mem_queries_verify_of_bitz {O : blake3.Tables} {key : Key}
     {publicInputs : List (List PallasBaseField)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key publicInputs bytes) {x : blake3.Query}
+    (hrun : s.Run O key scales publicInputs bytes) {x : blake3.Query}
     (hx : x ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
       s.bits.transcript).queries O) :
-    x ∈ (key.verify publicInputs bytes).queries O := by
+    x ∈ (key.verifyWithin (SamplingLimits.reading scales) publicInputs bytes).queries O := by
   rw [hrun.queries_verify]
   simp only [List.mem_append]
   exact Or.inl (Or.inl (Or.inr hx))

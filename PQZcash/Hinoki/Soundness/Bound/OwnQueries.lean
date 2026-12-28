@@ -33,6 +33,8 @@ namespace PQZcash.Hinoki.Composition.Recovery
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.OwnQueries
 
+variable {scales : ℕ}
+
 /-- **The verifier's own queries at the Recovery key's numbers**, in all. -/
 def ownQueries : ℕ := 37238
 
@@ -100,9 +102,10 @@ theorem verifyWithin_soundness_read_extract_prob_le_of_adversary {key : Key} {A 
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+        {y | y.1.accepted = true
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
-            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes limits.opening.scales key
+                y.2 y.1.proof))}
       ≤ 1 / 2 ^ (120 - bits) := by
   refine verifyWithin_soundness_read_extract_prob_le_of_queries hread hcheck P hle hslots htest
     (queryBound_game hA) hbits ?_
@@ -125,15 +128,15 @@ theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Advers
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+        {y | y.1.accepted = true
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
       ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
-    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
-    refine And.intro h1 (And.intro h2 ?_)
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    refine And.intro h1 ?_
     rintro ⟨hacc, hrel⟩
-    exact h3 ⟨hacc, _, hrel⟩))
+    exact h2 ⟨hacc, _, hrel⟩))
     (verifyWithin_soundness_read_extract_prob_le_of_adversary hread hcheck hbound P hle hslots
       htest hA hbits hqueries)
 
@@ -152,9 +155,9 @@ theorem verify_soundness_or_limit_read_extract_prob_le_of_adversary {key : Key} 
     (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
-          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)))
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)))
           ∨ Limits.LimitMet key y.2}
       ≤ 1 / 2 ^ (120 - bits) := by
   refine verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest

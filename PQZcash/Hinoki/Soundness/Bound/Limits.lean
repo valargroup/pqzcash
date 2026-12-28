@@ -32,12 +32,11 @@ parts.
   false statement, *or* the log of the game has a limit met, with probability at most
   `1 / 2 ^ (120 - bits)`.
 * `verifyWithin_soundness_prob_le_of_check`: the same level for the game in which the verifier
-  within any limits that are at least the model's decides, on the proofs whose seed finds every
-  scale of the key's mask (`Key.FindsScalesOf`).
+  within any limits that are at least the model's on the three samples from an oracle decides,
+  for the budget of the game at the same limit on the reads of a scale.
 
-The hypotheses are those of `verify_soundness_prob_le_of_check`, and no other. The second
-theorem says nothing of a proof whose seed has a scale that the model's 4 reads do not find, and
-no chance is stated for one.
+The hypotheses are those of `verify_soundness_prob_le_of_check`, and no other. Nothing is taken
+of the seed of the proof: the model's chain holds for every limit on the reads of a scale.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -46,6 +45,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Limits (LimitMet limitError levelsError positionsError challengeError primeError)
 open scoped ENNReal NNRat
+
+variable {scales : ℕ}
 
 /-! ## The formula, before it is rounded -/
 
@@ -161,11 +162,11 @@ theorem verify_soundness_or_limit_extract_prob_le_of_check {key : Key} {A : Adve
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true
-            ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+            ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof))
           ∨ LimitMet key y.2}
       ≤ 1 / 2 ^ (120 - bits) := by
   rw [← bound_one_div_two_pow]
@@ -187,9 +188,9 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message)
           ∨ LimitMet key y.2}
       ≤ 1 / 2 ^ (120 - bits) :=
@@ -210,11 +211,12 @@ theorem verifyWithin_soundness_extract_prob_le_of_check {key : Key} {A : Adversa
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
-          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+        {y | y.1.accepted = true
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes limits.opening.scales key
+              y.2 y.1.proof)}
       ≤ 1 / 2 ^ (120 - bits) := by
   rw [← bound_one_div_two_pow]
   exact (Limits.verifyWithin_soundness_extract_prob_le P hle hdomain hkey hrange htest
@@ -223,17 +225,15 @@ theorem verifyWithin_soundness_extract_prob_le_of_check {key : Key} {A : Adversa
       (level_error_bound_with_limits hcheck hbits hbudget)))
 
 /-- **Soundness of the verifier within any larger limits, for a key with the Recovery key's
-numbers.** Take limits that are at least the model's, and the game in which the verifier within
-those limits decides. With a budget of at most `2 ^ bits`, for `bits` up to 120, the adversary
-gets that verifier to accept public inputs for which the statement holds of no message, on a
-proof whose seed finds every scale of the key's mask (`Key.FindsScalesOf`), with probability at
-most `1 / 2 ^ (120 - bits)`. The budget is that of the game with the model's verifier, and
+numbers.** Take limits that are at least the model's on the three samples from an oracle, and
+the game in which the verifier within those limits decides. With a budget of at most `2 ^ bits`,
+for `bits` up to 120, the adversary gets that verifier to accept public inputs for which the
+statement holds of no message with probability at most `1 / 2 ^ (120 - bits)`. The budget is
+that of the game with the model's verifier at the same limit on the reads of a scale, and
 counts a query to the transcript three times.
 
-The hypotheses are those of `verify_soundness_or_limit_prob_le_of_check`. The event leaves out
-the runs on a proof whose seed has a scale that the model's 4 reads of the mixer's stream do
-not find: that BLAKE3 has no such seed is not proved, and no chance is stated for such a
-proof. It follows from
+The hypotheses are those of `verify_soundness_or_limit_prob_le_of_check`, for that game. It
+follows from
 `verifyWithin_soundness_extract_prob_le_of_check`, whose event contains this one. -/
 theorem verifyWithin_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key) {limits : SamplingLimits}
@@ -241,15 +241,15 @@ theorem verifyWithin_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+        {y | y.1.accepted = true
           ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
-    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
-    exact And.intro h1 (And.intro h2 fun h => h3 ⟨_, h⟩)))
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    exact And.intro h1 fun h => h2 ⟨_, h⟩))
     (verifyWithin_soundness_extract_prob_le_of_check hcheck P hle hdomain hkey hrange htest hq
       hbits hbudget)
 

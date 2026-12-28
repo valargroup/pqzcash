@@ -6,7 +6,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
 
 A tie of the sixth stage takes that the reading of the committed message is right at the log
 before the first entry that touches a block (`Reads`). This file proves it, for the reading
-`messageAt key`, which asks nothing of the oracles, and the game that asks for the binding
+`messageAt scales key`, which asks nothing of the oracles, and the game that asks for the binding
 points first, up to the eight events of two queries.
 
 A block behind a proof of work is first touched in one of two ways.
@@ -26,10 +26,9 @@ A block behind a proof of work is first touched in one of two ways.
 ## What is proved
 
 `reads_message`: for a proof that the key's decoder returned, and a transcript that extends the
-start of the sixth stage for that proof, the reading `messageAt key` gives the committed message
-of the run wherever a block of a valid later transcript is first touched, *or* one of the eight
-events of two queries happened. It has no hypothesis about the run.
--/
+start of the sixth stage for that proof, the reading `messageAt scales key` gives the committed
+message of the run wherever a block of a valid later transcript is first touched, *or* one of the
+eight events of two queries happened. It has no hypothesis about the run. -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
 
@@ -37,6 +36,8 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+
+variable {scales : ℕ}
 
 variable {key : Key} {A : Adversary} {O : blake3.Tables}
 
@@ -185,15 +186,17 @@ theorem message_or_pair_of_inBlock {policy : Beep.Policy} (hpolicy : key.policy?
     {s : Transcript} (hs : s.Valid)
     (hholds : ∀ blocks : List Block, HoldsProof proof (afterSamples s blocks)) {count : ℕ}
     {after : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1} {before : blake3.Log}
-    (hlog : logOf key A O = after ++ x :: before) (hx : InBlock count s x.1) :
-    messageAt key before s = messageOfRun key A O ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hlog : logOf scales key A O = after ++ x :: before) (hx : InBlock count s x.1) :
+    messageAt scales key before s = messageOfRun scales key A O ∨ ∃ B ∈ pairEvents, B (logOf
+        scales key A O) := by
   obtain ⟨blocks, -, hquery⟩ := hx
   obtain ⟨z, r⟩ := x
   dsimp only at hquery
   subst hquery
   have hvalid := valid_afterSamples hs blocks
   have hself : HoldsProof proof s := hholds []
-  have hsame : messageAt key before s = messageAt key before (afterSamples s blocks) := by
+  have hsame : messageAt scales key before s = messageAt scales key before (afterSamples s blocks)
+      := by
     rw [messageAt_eq hpolicy hself, messageAt_eq hpolicy (hholds blocks)]
   have hinput : (∃ len, len < 2 ^ 64
       ∧ (afterSamples s blocks).sampleQuery 16 = (afterSamples s blocks).sampleQuery len)
@@ -202,8 +205,8 @@ theorem message_or_pair_of_inBlock {policy : Beep.Policy} (hpolicy : key.policy?
   rcases messageAt_eq_or_unstable_entry hpolicy hdecode hvalid (hholds blocks) hinput hlog with
     hmessage | hunstable
   · exact Or.inl (hsame.trans hmessage)
-  · have hanswers : ∀ e ∈ logOf key A O, O e.1.1 e.1.2 = e.2 :=
-      ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
+  · have hanswers : ∀ e ∈ logOf scales key A O, O e.1.1 e.1.2 = e.2 :=
+      ((pointsFirst scales key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
     rw [hlog] at hanswers ⊢
     exact Or.inr (events_of_unstable_entry hvalid (hholds blocks) hinput hanswers hunstable)
 
@@ -218,10 +221,10 @@ theorem message_or_pair_of_touchesWork {policy : Beep.Policy}
       HoldsProof proof (afterSamples (afterWork t nonce) blocks))
     {bits count : ℕ} {nonce : UInt64} {after : blake3.Log}
     {x : Σ x : blake3.Query, blake3.range x.1} {before : blake3.Log}
-    (hlog : logOf key A O = after ++ x :: before)
+    (hlog : logOf scales key A O = after ++ x :: before)
     (htouch : TouchesWork bits count before (t, nonce) x.1) :
-    messageAt key before (afterWork t nonce) = messageOfRun key A O
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    messageAt scales key before (afterWork t nonce) = messageOfRun scales key A O
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   rcases htouch with hblock | ⟨digest, hdigest, hwork⟩
   · exact message_or_pair_of_inBlock hpolicy hdecode (valid_afterWork ht nonce) (hlater nonce)
       hlog hblock
@@ -230,7 +233,7 @@ theorem message_or_pair_of_touchesWork {policy : Beep.Policy}
     dsimp only at hwork
     subst hwork
     obtain ⟨newer, older, hsplit⟩ := List.append_of_mem hdigest
-    have hwhole : (pointsFirst key A).logFrom O []
+    have hwhole : (pointsFirst scales key A).logFrom O []
         = (after ++ (⟨⟨.transcript, Transcript.workQuery digest bits nonce⟩, r⟩
             : Σ x : blake3.Query, blake3.range x.1) :: newer)
           ++ (⟨⟨.transcript, t.digestQuery⟩, digest⟩ : Σ x : blake3.Query, blake3.range x.1)
@@ -248,29 +251,28 @@ theorem message_or_pair_of_touchesWork {policy : Beep.Policy}
     rcases messageAt_eq_or_unstable_of_points hpolicy hdecode (hlater nonce []) hlog hpoints
       with hmessage | hunstable
     · exact Or.inl hmessage
-    · have hanswers : ∀ e ∈ logOf key A O, O e.1.1 e.1.2 = e.2 :=
-        ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
+    · have hanswers : ∀ e ∈ logOf scales key A O, O e.1.1 e.1.2 = e.2 :=
+        ((pointsFirst scales key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
       rw [hlog] at hanswers ⊢
       exact Or.inr (events_of_unstable_of_held hdigest (rootOf_digestQuery ht hholds) hanswers
         hunstable)
 
-/-- **The reading of the message is right where a block of the stage is first touched**, or one
-of the eight events of two queries happened. Take a proof that the key's decoder returned for
-the bytes of the run, and a transcript `from` of the ring switch that extends the start of the
-sixth stage for that proof. Then the reading `messageAt key` gives the committed message of the
-run for the log before the first touch of a block of any valid transcript that extends
-`from`. -/
+/-- **The reading of the message is right where a block of the stage is first touched**, or one of
+the eight events of two queries happened. Take a proof that the key's decoder returned for the bytes
+of the run, and a transcript `from` of the ring switch that extends the start of the sixth stage for
+that proof. Then the reading `messageAt scales key` gives the committed message of the run for the
+log before the first touch of a block of any valid transcript that extends `from`. -/
 theorem reads_message {policy : Beep.Policy} (hpolicy : key.policy? = some policy)
     {proof : Proof} (hdecode : key.decodeProof? (A.runTables O).2 = some proof)
     (context : Vector UInt8 32) (grid : Grid) (frame : Vector UInt8 6) (compactWork : Bool)
     {from' : Transcript} (hcontext : from'.context = .ringSwitch)
     (hprefix : (start context proof grid frame compactWork).transcript.history
       <+: from'.history) :
-    Reads (pointsFirst key A) O
-        (fun before t => (Pure.pure (messageAt key before t) : Blake3Comp (List F128))) from'
-        (messageOfRun key A O)
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
-  by_cases hevent : ∃ B ∈ pairEvents, B (logOf key A O)
+    Reads (pointsFirst scales key A) O
+        (fun before t => (Pure.pure (messageAt scales key before t) : Blake3Comp (List F128))) from'
+        (messageOfRun scales key A O)
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
+  by_cases hevent : ∃ B ∈ pairEvents, B (logOf scales key A O)
   · exact Or.inr hevent
   refine Or.inl ⟨fun t nonce count ht htcontext htprefix after x before hlog htouch => ?_,
     fun s count hs hscontext hsprefix after x before hlog hx => ?_⟩

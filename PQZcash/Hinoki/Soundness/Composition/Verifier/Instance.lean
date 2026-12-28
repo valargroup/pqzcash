@@ -33,13 +33,16 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open CompElliptic.Fields.Pasta (Fp)
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-- **An accepted run is on public inputs that the key takes.** Against any functions, if the
 verifier accepts, the public inputs pass the check of the key's rule: the first stage refuses
 the others, and an accepted run ran every stage (`stages_of_verify`). -/
 theorem acceptsInstance_of_verify {O : blake3.Tables} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} (h : (key.verify publicInputs bytes).runTables O = true) :
+    {bytes : List UInt8} (h : (key.verifyWithin (SamplingLimits.reading scales) publicInputs
+        bytes).runTables O = true) :
     key.relation.acceptsInstance publicInputs = true := by
   obtain ⟨s, policy, extended, hrun, -⟩ := stages_of_verify h
   exact hrun.takes
@@ -47,8 +50,8 @@ theorem acceptsInstance_of_verify {O : blake3.Tables} {publicInputs : List (List
 /-- In the game, against any functions, an outcome that the verifier accepted has public inputs
 that the key takes. -/
 theorem acceptsInstance_of_game {O : blake3.Tables}
-    (h : ((game key A).runTables O).accepted = true) :
-    key.relation.acceptsInstance ((game key A).runTables O).statement = true := by
+    (h : ((game scales key A).runTables O).accepted = true) :
+    key.relation.acceptsInstance ((game scales key A).runTables O).statement = true := by
   rw [game, runTables_soundnessGame] at h ⊢
   exact acceptsInstance_of_verify h
 
@@ -59,12 +62,12 @@ of `verify_soundness_instance_prob_le`. -/
 theorem verify_soundness_instance_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
-          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof))}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
-  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
+  refine (event_prob_le_of_runs (game scales key A) fun O hO => ?_).trans
     (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq)
   exact ⟨hO.1, fun hmessage => hO.2 ⟨acceptsInstance_of_game hO.1, hmessage⟩⟩
 
@@ -79,8 +82,8 @@ The hypotheses are those of `verify_soundness_tied_prob_le`. It follows from
 theorem verify_soundness_instance_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=

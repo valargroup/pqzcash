@@ -25,19 +25,22 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 /-- **The queries of an accepted verifier are those of its stages**, in the order of the
 stages, each on what the stage before it left. -/
 theorem Stages.Run.queries_verify {O : blake3.Tables} {key : Key}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (h : s.Run O key publicInputs bytes) :
-    (key.verify publicInputs bytes).queries O
+    (h : s.Run O key scales publicInputs bytes) :
+    (key.verifyWithin (SamplingLimits.reading scales) publicInputs bytes).queries O
       = (Verifier.start key.header publicInputs s.proof).queries O
         ++ (key.pallasReduction publicInputs s.proof s.start).queries O
         ++ (key.bitSumcheck s.pallas.batch.words s.proof s.pallas.transcript).queries O
         ++ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
           s.bits.transcript).queries O
         ++ (key.ringSwitch s.reduction s.proof).queries O
-        ++ (key.beepOpening s.switched.packed s.switched.rest).queries O := by
+        ++ (key.beepOpeningWithin (SamplingLimits.reading scales).opening s.switched.packed
+          s.switched.rest).queries O := by
   -- The run on bytes through each stage, and its queries, from the start on.
   have hstart : (key.startOfBytes publicInputs bytes).runTables O = some (s.proof, s.start) := by
     rw [Key.runTables_startOfBytes, h.decodes, Option.bind_some]
@@ -115,9 +118,9 @@ theorem Stages.Run.queries_verify {O : blake3.Tables} {key : Key}
     dsimp only
     rw [queries_bind, queries_pure, List.append_nil]
     rfl
-  unfold Key.verify Key.beepOfBytes Key.beepOfBytesUsing
-  have hsame : (key.ringSwitchOfBytesUsing Bitz.claimOf RingSwitch.Circuit.answer publicInputs
-      bytes) = key.ringSwitchOfBytes publicInputs bytes := rfl
+  unfold Key.verifyWithin Key.beepOfBytesWithin
+  have hsame : key.ringSwitchOfBytesWithin (SamplingLimits.reading scales) publicInputs bytes
+      = key.ringSwitchOfBytes publicInputs bytes := rfl
   rw [queries_bind, queries_pure, List.append_nil, queries_bind, hsame, hswitch, hswitchQueries]
   dsimp only
   rw [queries_bind, queries_pure, List.append_nil]

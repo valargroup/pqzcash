@@ -51,15 +51,17 @@ Proved: the structure, with no hypothesis. The verifier's theorem takes it
 
 namespace PQZcash.Hinoki.Composition.Opening
 
+variable {scales : ℕ}
+
 /-- **The ties of the opening, for a key's parts and an adversary**, from the tie of the
 positions of a level's queries alone. The round-by-round soundness of the key's policy, the
 two conditions on its numbers, that the binding points come first in the game's log, that the
 transcript at a round fixes what was read before, and the place of the second root are
 proved. -/
 noncomputable def openingTiesOf {key : Key} {A : Adversary} (P : KeyParts key)
-    (untied : UntiedTies key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
+    (untied : UntiedTies scales key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
       (secondRootOffset P.policy)) :
-    StageTies key A P.counts.opening (openingWrongOf key A) :=
+    StageTies scales key A P.counts.opening (openingWrongOf scales key A) :=
   openingTies P (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
     (fun round _ => work_le_of_policy? P.policy_eq round) (pin_pos_of_policy? P.policy_eq)
     (reads_parseOf P.policy) (secondRootAt P.policy)
@@ -69,13 +71,13 @@ noncomputable def openingTiesOf {key : Key} {A : Adversary} (P : KeyParts key)
 round of the opening has its class, with the round's term, and the positions of each level's
 queries have the class and the tie of `untiedTies`. -/
 noncomputable def openingStageTies {key : Key} {A : Adversary} (P : KeyParts key) :
-    StageTies key A P.counts.opening (openingWrongOf key A) :=
+    StageTies scales key A P.counts.opening (openingWrongOf scales key A) :=
   openingTiesOf P (untiedTies P)
 
 /-- The opening's ties add one event of two queries to the eight of `pairEvents`: a Merkle
 hash that is a root of the opening's own transcripts. -/
 theorem length_extra_openingStageTies {key : Key} {A : Adversary} (P : KeyParts key) :
-    (openingStageTies (A := A) P).extra.length = 1 :=
+    (openingStageTies (scales := scales) (A := A) P).extra.length = 1 :=
   rfl
 
 end PQZcash.Hinoki.Composition.Opening

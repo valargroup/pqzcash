@@ -96,8 +96,7 @@ run is compared with a recorded one in all of them.
   (`runExchange_mono`, `Key.beepOpeningWithin_mono`). The chance that the samples of a level
   meet theirs is bounded (`Composition.Limits.positionsLimit_prob_le` in
   `PQZcash/Hinoki/Soundness/Composition/Limits/Positions.lean`). That no scale meets its bound
-  is not proved: the theorems about larger bounds are about the proofs whose seed meets none
-  (`Key.FindsScalesOf`).
+  is not proved, and not needed: the soundness theorems hold for every bound on a scale.
 * **The mixer's stream.** The oracles have none for it, so the opening takes it as a function
   (`PQZcash/Hinoki/Beep/Mask.lean`). The stage for a key takes BLAKE3's (`blake3Mixer`).
 * **The number of siblings.** The Rust refuses a multiproof with another number of siblings than
@@ -143,13 +142,12 @@ read, and the opening takes those two and nothing else of the stages before it. 
 `from_bytes` does: the verifier through the ring switch (`Key.ringSwitchOfBytes`), and then
 this stage. `Key.verify` is its decision.
 
-The verifier accepts exactly if it gets to the opening and the opening accepts
-(`Key.verify_iff`). The claim that an accepted verifier opened is the one that the ring switch
-computed, which is of the proof's commitment and has a weight for each data word of the key's
-policy, so that the mask of the opening extends exactly those weights (`Key.of_verify`, with
-`Key.Accepted`). What the stages before the opening checked of the proof is in their own
-files, and the files of `PQZcash/Hinoki/Soundness/Join/` put it together with this, stage by
-stage.
+The claim that the opening opens is the one that the ring switch computed, which is of the proof's
+commitment and has a weight for each data word of the key's policy (`Key.packed_of_ringSwitchUsing`,
+`Key.dataWords?_of_ringSwitchUsing`). That an accepted verifier, with any limit on the reads of a
+scale, opened that claim is `Key.of_verifyWithin` (`PQZcash/Hinoki/Beep/Limits.lean`). What the
+stages before the opening checked of the proof is in their own files, and the files of
+`PQZcash/Hinoki/Soundness/Join/` put it together with this, stage by stage.
 
 ## What is checked
 
@@ -553,8 +551,8 @@ structure Bounds where
 `2 ^ -128` for each query (`Composition.Limits.positionsLimit_prob_le`,
 `Composition.Recovery.levelsError_le`). A scale is zero with the chance `2 ^ -128`, if the
 stream is uniform. The stream is no oracle here, so no chance is stated for 4 reads that find
-no scale: what compares two bounds is about the proofs whose seed has no such scale
-(`Key.FindsScalesOf`). -/
+no scale. The soundness theorems hold for every bound on the reads of a scale, and a verifier
+within larger limits is compared with the model at its own bound (`SamplingLimits.reading`). -/
 def bounds : Bounds := { samples := 2048, scales := 4 }
 
 /-- What an accepted opening leaves: the binding points with their transcript, what was read
@@ -1951,39 +1949,6 @@ theorem Key.runTables_verify (O : blake3.Tables) (key : Key)
   unfold Key.verify
   rw [runTables_bind, runTables_pure]
 
-/-- **The verifier accepts exactly if it gets to the opening and the opening accepts.** The
-verifier through the ring switch leaves a packed claim and bytes of the opening stream, and the
-opening for the key accepts that claim on those bytes (`Key.beepAccepts`). -/
-theorem Key.verify_iff (O : blake3.Tables) (key : Key)
-    (publicInputs : List (List CompElliptic.Fields.Pasta.Fp)) (bytes : List UInt8) :
-    (key.verify publicInputs bytes).runTables O = true
-      ↔ ∃ through switched,
-        (key.ringSwitchOfBytes publicInputs bytes).runTables O = some (.ok through)
-          ∧ through.switch = some (.ok switched)
-          ∧ (key.beepAccepts switched.packed switched.rest).runTables O = true := by
-  rw [Key.runTables_verify, Key.runTables_beepOfBytes]
-  cases (key.ringSwitchOfBytes publicInputs bytes).runTables O with
-  | none => simp [Beep.accepted]
-  | some result =>
-    cases result with
-    | error exchange => simp [Beep.accepted, Except.map]
-    | ok through =>
-      cases hswitched : through.switch with
-      | none => simp [Beep.accepted, Except.map, hswitched]
-      | some switched =>
-        cases switched with
-        | error refusal => simp [Beep.accepted, Except.map, hswitched]
-        | ok switched =>
-          simp only [Beep.accepted, Except.map, Option.map_some, hswitched, Option.some.injEq,
-            Except.ok.injEq, exists_and_left, exists_eq_left']
-          rw [Key.runTables_beepAccepts]
-          cases (key.beepOpening switched.packed switched.rest).runTables O with
-          | none => simp
-          | some opened =>
-            cases opened with
-            | error refusal => simp
-            | ok output => simp
-
 /-! ## What an accepted verifier opened
 
 The claim that the opening opens is the one that the ring switch computed from the proof, and
@@ -2080,79 +2045,6 @@ theorem Key.of_ringSwitchOfBytes {O : blake3.Tables} {key : Key}
         · rename_i reduction hreduction
           exact ⟨reduction, hswitched⟩
         · exact absurd hswitched (by simp)
-
-/-- **What an accepted verifier opened**, against the oracles `O`, for a key, the public inputs
-and the bytes of a proof: the proof that the bytes decode to, what the ring switch left, the
-key's policy, the weights that the opening extended, and what the opening left. -/
-structure Key.Accepted (O : blake3.Tables) (key : Key)
-    (publicInputs : List (List CompElliptic.Fields.Pasta.Fp)) (bytes : List UInt8)
-    (proof : Proof) (switched : RingSwitch.Output) (policy : Beep.Policy)
-    (extended : Array Fields.F128) (output : Beep.Output) : Prop where
-  /-- The bytes decode for the key to the proof. -/
-  decodes : key.decodeProof? bytes = some proof
-  /-- The key takes the public inputs. -/
-  takes : key.relation.acceptsInstance publicInputs = true
-  /-- The verifier got to the ring switch, which accepted and left `switched`. -/
-  switches : ∃ through,
-    (key.ringSwitchOfBytes publicInputs bytes).runTables O = some (.ok through)
-      ∧ through.switch = some (.ok switched)
-  /-- The packed claim has the root of the proof's commitment. -/
-  root : switched.packed.root = proof.root
-  /-- It has the seed of the proof's mixer. -/
-  mixerSeed : switched.packed.mixerSeed = proof.mixerSeed
-  /-- It has the proof's binding evaluations. -/
-  bindingValues : switched.packed.bindingValues = proof.bindingValues
-  /-- The key has the policy. -/
-  policy_eq : key.policy? = some policy
-  /-- The packed claim has a weight for each data word of the policy, no more and no fewer. -/
-  weights_size : switched.packed.weights.size = policy.dataWords
-  /-- Those weights extended to the committed message, with the product of the field. -/
-  extend_eq : Beep.Mask.extend (· * ·) policy.maskLayout
-    (Beep.blake3Mixer switched.packed.mixerSeed) Beep.bounds.scales switched.packed.weights
-      = .ok extended
-  /-- The opening read what `Beep.Read` says of the packed claim, with the extended weights. -/
-  read : Beep.Read (· * ·) O policy policy.firstSecurity policy.secondSecurity switched.packed
-    extended.toList output.binding.points output.messages
-  /-- The opening used up the bytes that the ring switch left. -/
-  used : output.exchange.bytes = []
-
-/-- **What an accepted verifier opened.** If the verifier accepts the bytes of a proof, the bytes
-decode for the key and the key takes the public inputs. The ring switch left a packed claim of
-that proof's commitment, with a weight for each data word of the key's policy. The opening
-extended those weights and read what `Beep.Read` says with them, to the end of the bytes that
-the ring switch left. -/
-theorem Key.of_verify {O : blake3.Tables} {key : Key}
-    {publicInputs : List (List CompElliptic.Fields.Pasta.Fp)} {bytes : List UInt8}
-    (h : (key.verify publicInputs bytes).runTables O = true) :
-    ∃ proof switched policy extended output,
-      key.Accepted O publicInputs bytes proof switched policy extended output := by
-  obtain ⟨through, switched, hrun, hswitched, haccepts⟩ :=
-    (Key.verify_iff O key publicInputs bytes).mp h
-  obtain ⟨output, hopening⟩ :=
-    (Key.runTables_beepAccepts O key switched.packed switched.rest).mp haccepts
-  obtain ⟨hdecode, htakes, reduction, hstage⟩ := Key.of_ringSwitchOfBytes hrun hswitched
-  obtain ⟨hroot, hseed, hvalues⟩ := Key.packed_of_ringSwitchUsing hstage
-  have hwords := Key.dataWords?_of_ringSwitchUsing hstage
-  cases hpolicy : key.policy? with
-  | none =>
-    unfold Key.beepOpening Key.beepOpeningWithin at hopening
-    rw [hpolicy] at hopening
-    exact absurd hopening (by simp [runTables_pure])
-  | some policy =>
-    obtain ⟨extended, hextended, hread, hbytes⟩ := Key.of_beepOpeningWithin hpolicy hopening
-    rw [Key.dataWords?_of_policy? hpolicy, Option.some.injEq] at hwords
-    exact ⟨through.through.through.proof, switched, policy, extended, output,
-      { decodes := hdecode
-        takes := htakes
-        switches := ⟨through, hrun, hswitched⟩
-        root := hroot
-        mixerSeed := hseed
-        bindingValues := hvalues
-        policy_eq := hpolicy
-        weights_size := hwords.symm
-        extend_eq := hextended
-        read := hread
-        used := hbytes }⟩
 
 /-! ## The stage for a key
 

@@ -74,6 +74,8 @@ class is the verifier's own sampling behind its proof of work, and their tie is 
 
 namespace PQZcash.Hinoki.Composition.Opening
 
+variable {scales : ℕ}
+
 open CompPoly PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
@@ -87,10 +89,10 @@ open Beep.Join (setsOf messageOfLog pointsOf pointsOf_eq extendedOf extendedOf_e
 /-- **The binding points come first**: at every cut of the log at a query that touches the
 opening's transcript for the claim, the log before has the queries of the claim's binding
 points. -/
-def PointsFirst (O : blake3.Tables) (p : Policy) (claim : PackedClaim) (log : blake3.Log) :
-    Prop :=
+def PointsFirst (scales : ℕ) (O : blake3.Tables) (p : Policy) (claim : PackedClaim)
+    (log : blake3.Log) : Prop :=
   ∀ after entry before, log = after ++ entry :: before →
-    Touches p claim (extendedOf p claim) before entry.1 →
+    Touches p claim (extendedOf scales p claim) before entry.1 →
     ∀ x ∈ (bindingPoints p claim).queries O, x ∈ before.keys
 
 /-- **The rounds whose class is `tiedWay`**: those behind a proof of work, and the points that
@@ -161,7 +163,7 @@ def Untied {p : Policy} (sets : Sets p)
 points or of a round that has a tie, or it has an event of two queries, or it is bad in the
 class of the points of a fold, or the positions of a level's queries are in their set, for the
 words that the log gives the two roots. -/
-def OpeningBad {p : Policy} (hyp : RoundByRound p)
+def OpeningBad {p : Policy} (scales : ℕ) (hyp : RoundByRound p)
     (parse : Round → List Transcript.Entry → Messages) (offset : ℕ) (claim : PackedClaim)
     (m : Messages) (points : List F128) (log : blake3.Log) : Prop :=
   (bindingWay p (Reading.ofLog p)).Bad log
@@ -170,7 +172,7 @@ def OpeningBad {p : Policy} (hyp : RoundByRound p)
     ∨ (∃ tier index, Round.fold tier index .points ∈ rounds p
       ∧ (pointsWay hyp (Reading.ofLog p) parse tier index).Bad log)
     ∨ Untied (setsOf hyp (committedWord log claim.root (Beep.Johnson.firstCode p)) claim.root
-        claim.bindingValues claim.target (extendedOf p claim) points)
+        claim.bindingValues claim.target (extendedOf scales p claim) points)
       (committedWord log m.folded.root (Beep.Johnson.secondCode p)) m
 
 /-! ## The word of a root, at a cut of the log -/
@@ -331,19 +333,24 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
     (hreads : ∀ round, Reads policy round (parse round)) {offset : ℕ}
     (hoffset : SecondRootAt policy offset) (G : Blake3Comp α) (O : blake3.Tables)
     {claim : PackedClaim} {stream : List UInt8} {output : Beep.Output}
-    (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
-    (hqueries : ∀ x ∈ (key.beepOpening claim stream).queries O, x ∈ G.queries O)
-    (hfirst : PointsFirst O policy claim (G.logFrom O [])) :
+    (hrun : (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim stream).runTables
+        O = some (.ok output))
+    (hqueries : ∀ x ∈ (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim
+        stream).queries O, x ∈ G.queries O)
+    (hfirst : PointsFirst scales O policy claim (G.logFrom O [])) :
     PackedHolds claim.weights claim.target
-        (messageOfLog policy (G.logFrom O []) claim.root claim.mixerSeed claim.bindingValues)
-      ∨ OpeningBad hyp parse offset claim output.messages output.binding.points
+        (messageOfLog scales policy (G.logFrom O []) claim.root claim.mixerSeed claim.bindingValues)
+      ∨ OpeningBad scales hyp parse offset claim output.messages output.binding.points
         (G.logFrom O []) := by
   have hL : ∀ e ∈ G.logFrom O [], O e.1.1 e.1.2 = e.2 :=
     (G.logFrom_spec O (log := []) fun _ he => by cases he).2.2
-  have hkeys : ∀ x ∈ (key.beepOpening claim stream).queries O, x ∈ (G.logFrom O []).keys :=
+  have hkeys : ∀ x ∈ (key.beepOpeningWithin (SamplingLimits.reading scales).opening claim
+      stream).queries O, x ∈ (G.logFrom O []).keys :=
     fun x hx => List.mem_keys_of_mem (G.mem_logFrom O (hqueries x hx))
   obtain ⟨extended, hextend, hbinding, hexchange⟩ :=
-    Beep.Join.exchange_of_beepOpeningWithin (bounds := Beep.bounds) hpolicy hrun
+    Beep.Join.exchange_of_beepOpeningWithin (bounds := (SamplingLimits.reading scales).opening)
+        hpolicy hrun
+  rw [SamplingLimits.reading_scales] at hextend
   have hbp : output.binding.points = ((bindingPoints policy claim).runTables O).points := by
     rw [hbinding]
   have hpointsLength : output.binding.points.length = 2 := by
@@ -366,7 +373,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
   unfold OpeningBad
   rw [extendedOf_eq hextend] at hfirst ⊢
   have hstep := Beep.Join.packedHolds_or_wrong hyp hpolicy hrun hL hL
-  rw [extendedOf_eq hextend] at hstep
+  rw [SamplingLimits.reading_scales, extendedOf_eq hextend] at hstep
   rcases hstep with h | h | h | h | h
   · -- The packed claim holds: the message is that of the whole log.
     refine .inl ?_

@@ -6,13 +6,13 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
 # The ties of the fifth stage, for the verifier's theorem
 
 The composition's theorem for `Key.verify` takes the ties of each stage as a structure
-(`StageTies`). This file fills the one of the fifth stage, `StageTies key A P.counts.bitz
-(bitzWrongOf key A P)`, from the classes of `bitzWays`, under one named hypothesis about the
+(`StageTies`). This file fills the one of the fifth stage, `StageTies scales key A P.counts.bitz
+(bitzWrongOf scales key A P)`, from the classes of `bitzWays`, under one named hypothesis about the
 reading.
 
 * `map_term_bitzWays`: the terms of the classes of the stage are the terms of `Counts.bitz`,
   for counts with the layout's grid.
-* `BitzReads key A P reading extra` is the hypothesis: for every accepted run, the reading
+* `BitzReads scales key A P reading extra` is the hypothesis: for every accepted run, the reading
   gives the bits and the masks of the committed message of the run, and the inputs of the
   reduction, wherever a block of the stage or its primes are first touched, *or* one of the
   events of two queries holds of the log.
@@ -39,6 +39,8 @@ open CompElliptic.Fields.Pasta (PallasBaseField)
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Bitz.ProductTree
+
+variable {scales : ℕ}
 
 variable {compact : Bool} {layout : BitzLayout} {reading : blake3.Log → Transcript → Reading}
 
@@ -92,11 +94,11 @@ variable {key : Key} {A : Adversary}
 
 /-- **What the classes of the fifth stage take, for the stages of a run of the game**: the bits
 and the masks of the committed message of the run, and the inputs of the reduction. -/
-noncomputable def runReading (key : Key) (A : Adversary) (P : KeyParts key) (O : blake3.Tables)
-    (s : Stages) : Reading :=
-  readingOf P.layout s (bitsOfMessage P (messageOfRun key A O))
+noncomputable def runReading (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+    (O : blake3.Tables) (s : Stages) : Reading :=
+  readingOf P.layout s (bitsOfMessage P (messageOfRun scales key A O))
     (RingSwitch.Packing.masksOf P.layout.endWord
-      (RingSwitch.Packing.wordOf (messageOfRun key A O)))
+      (RingSwitch.Packing.wordOf (messageOfRun scales key A O)))
 
 /-- **The reading of the fifth stage is right, or an event of two queries happened.** For the
 stages of every accepted run of the game that asks for the binding points first: *either* the
@@ -104,22 +106,22 @@ reading gives the bits and the masks of the committed message of the run and the
 reduction, wherever a block of the stage that the run sampled is first touched (`ReadsAt`),
 *or* one of the events holds of the log. The same where the primes of the stage are first
 touched (`ReadsPrimesAt`). The events are the eight of `pairEvents` and those of `extra`. -/
-structure BitzReads (key : Key) (A : Adversary) (P : KeyParts key)
+structure BitzReads (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (reading : blake3.Log → Transcript → Reading) (extra : List (blake3.Log → Prop)) : Prop where
   /-- The reading where a block behind a proof of work is first touched. -/
   blocks : ∀ (O : blake3.Tables) (s : Stages),
-    s.Run O key (A.runTables O).1 (A.runTables O).2 →
-    ReadsAt (pointsFirst key A) O reading
+    s.Run O key scales (A.runTables O).1 (A.runTables O).2 →
+    ReadsAt (pointsFirst scales key A) O reading
         (startOf key P.layout s.proof s.reduction.exchange.context).transcript
-        (runReading key A P O s)
-      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+        (runReading scales key A P O s)
+      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf scales key A O)
   /-- The reading where the primes are first touched. -/
   primes : ∀ (O : blake3.Tables) (s : Stages),
-    s.Run O key (A.runTables O).1 (A.runTables O).2 →
-    ReadsPrimesAt (pointsFirst key A) O reading
+    s.Run O key scales (A.runTables O).1 (A.runTables O).2 →
+    ReadsPrimesAt (pointsFirst scales key A) O reading
         (startOf key P.layout s.proof s.reduction.exchange.context).transcript
-        (runReading key A P O s)
-      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+        (runReading scales key A P O s)
+      ∨ ∃ B ∈ pairEvents ++ extra, B (logOf scales key A O)
 
 /-- The grid of the counts of a key is the grid of the layout of its BitZ reduction. -/
 theorem grid_counts (P : KeyParts key) : P.counts.grid = P.layout.grid := by
@@ -136,11 +138,11 @@ challenge of the stage in its set, for the committed message of an accepted run,
 bad in a class, or one of the events of two queries holds of it. -/
 noncomputable def bitzTies (P : KeyParts key) (reading : blake3.Log → Transcript → Reading)
     (extra : List (blake3.Log → Prop))
-    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
-      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
+      ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | B y.2}
         ≤ bound (pairError (∑ i, q i)))
-    (hreads : BitzReads key A P reading extra) :
-    StageTies key A P.counts.bitz (bitzWrongOf key A P) where
+    (hreads : BitzReads scales key A P reading extra) :
+    StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P) where
   ways := bitzWays key.relation.compactWork P.layout reading
   terms_eq := map_term_bitzWays _ reading (grid_counts P)
   le := fun w hw _ hq =>
@@ -148,22 +150,22 @@ noncomputable def bitzTies (P : KeyParts key) (reading : blake3.Log → Transcri
   extra := extra
   extra_le := hextra
   bad := fun O s hrun hwrong => by
-    by_cases hevent : ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+    by_cases hevent : ∃ B ∈ pairEvents ++ extra, B (logOf scales key A O)
     · exact Or.inr hevent
     have hqueries : ∀ x ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
-        s.bits.transcript).queries O, x ∈ (pointsFirst key A).queries O := fun x hx =>
+        s.bits.transcript).queries O, x ∈ (pointsFirst scales key A).queries O := fun x hx =>
       mem_queries_pointsFirst key A O
         (mem_queries_game key A O (mem_queries_verify_of_bitz hrun hx))
     rcases hwrong with hhit | hprimes
     · obtain ⟨w, hw, hbad | hguess | hcollision⟩ := tree_bad_of_bitzReduction P.layout_eq
-        hrun.reduction (pointsFirst key A) hqueries
+        hrun.reduction (pointsFirst scales key A) hqueries
         ((hreads.blocks O s hrun).resolve_right hevent) hhit
       · exact Or.inl ⟨w, List.mem_cons_of_mem _ hw, hbad⟩
       · exact Or.inr ⟨WorkGuess, List.mem_append_left _
           (List.mem_cons_of_mem _ List.mem_cons_self), hguess⟩
       · exact Or.inr ⟨_, List.mem_append_left _ List.mem_cons_self, hcollision⟩
     · exact Or.inl ⟨_, List.mem_cons_self, primes_bad_of_bitzReduction P.layout_eq
-        hrun.reduction (pointsFirst key A) hqueries
+        hrun.reduction (pointsFirst scales key A) hqueries
         ((hreads.primes O s hrun).resolve_right hevent) hprimes⟩
 
 /-- **The ways of the fifth stage charge only the queries of the stage.** A challenge of the
@@ -171,10 +173,10 @@ stage is sampled in the context of the fp64 reduction, so each way charges a que
 stage its term, and any other query nothing. -/
 theorem bitzTies_stage (P : KeyParts key) (reading : blake3.Log → Transcript → Reading)
     (extra : List (blake3.Log → Prop))
-    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
-      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
+      ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | B y.2}
         ≤ bound (pairError (∑ i, q i)))
-    (hreads : BitzReads key A P reading extra) :
+    (hreads : BitzReads scales key A P reading extra) :
     (bitzTies P reading extra hextra hreads).OfStage .fp64Reduction :=
   bitzWays_stage _ reading (Bitz.Bridge.keyLayout_of_bitz? P.layout_eq).valid
 

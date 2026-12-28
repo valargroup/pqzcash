@@ -177,7 +177,8 @@ of that order, or concurrently, where it makes sense.
   of a level's queries until it has enough distinct ones, and reads the stream of the mask's mixer
   until a scale is not zero: here both have a bound, and the bounds only refuse. The concrete bound,
   below, has the chance that a run meets a bound on a sample of a challenge, of a prime or of a
-  level's positions, and is stated for the proofs whose seed finds every scale within the bound.
+  level's positions, and holds for every bound on the reads of a scale, whatever the seed of the
+  proof.
   The mixer's stream is BLAKE3's, which the oracles of the model do not have, so the stage takes it
   as a function.
   What an accepted stage read is proved: the folds of its two levels with a first challenge that
@@ -247,7 +248,8 @@ of that order, or concurrently, where it makes sense.
   in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`), and the chance of each
   round is bounded in the composition below. An accepted verifier is proved to have got to the
   opening, and to have opened there the claim that its ring switch computed: a claim of the proof's
-  own root, with a weight for each data word of the key's policy (`Key.of_verify`). What the six
+  own root, with a weight for each data word of the key's policy (`Key.of_verifyWithin`), at any
+  limit on the reads of a scale. What the six
   stages before the opening checked of the proof is put together with this in the composition below:
   stage by stage in the joins, and in one theorem for the verifier
   (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
@@ -543,7 +545,7 @@ of that order, or concurrently, where it makes sense.
   (`TreeData.eq_of_history`), so its set is one set, of at most two elements. The three primes are
   an event of several answers: each is the first of at most 4,500 candidates that is prime and new,
   four strings of 8 bytes give a candidate, and the chance that all three are among four primes is
-  at most the error of the term of the primes for each query (`primesWay_le`). The reading is
+  at most the error of the term of the primes for each query (`primesWay_stage`). The reading is
   proved, so the fifth stage is tied end to end (`bitzStageTies`,
   `PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`): its part of the verifier's
   theorem takes no hypothesis but that the key's domain is shorter than `2 ^ 64` bytes. The
@@ -679,14 +681,15 @@ of that order, or concurrently, where it makes sense.
   the comparison and a budget of at most `2^bits`, the verifier accepts a statement that holds of no
   message or its run meets a limit with probability at most `1 / 2^(120 - bits)`
   (`Recovery.verify_soundness_or_limit_prob_le_of_check`), and the verifier within any larger limits
-  accepts such a statement with at most that probability, in its own game, on a proof whose seed
-  finds every scale of the mask (`Recovery.verifyWithin_soundness_prob_le_of_check`). No hypothesis
-  is added. The limit on the reads of a scale is in the event: the theorems for the verifier within
-  larger limits are about the runs on a proof whose seed finds every scale within 4 reads
-  (`Key.FindsScalesOf`), and say nothing of a proof with another seed, which the model's verifier
-  refuses. The prover chooses the seed and no transcript samples it, and the mixer's stream is not
-  one of the model's oracles, so such a proof has no chance here, and that BLAKE3 has no such seed
-  is not proved. That a prime is found within its limit takes no hypothesis. At
+  accepts such a statement with at most that probability, in its own game
+  (`Recovery.verifyWithin_soundness_prob_le_of_check`). No hypothesis is added. The limit on the
+  reads of a scale has no chance, since the mixer's stream is not one of the model's oracles and the
+  prover chooses the seed, and it needs none: the game, the extractor and every lemma of the chain
+  take that limit as a parameter (`game scales key A`, the verifier within
+  `SamplingLimits.reading scales`, which at 4 is `Key.verify`), and the verifier within larger
+  limits is compared with the model at its own limit on the scales, which reads the mask alike. So
+  the events take nothing of the seed, and the verifier's own count of 37,238 queries holds for
+  every such limit. That a prime is found within its limit takes no hypothesis. At
   least one candidate in 49 is prime (`Bitz.card_primes_ge`): the central binomial coefficient of
   `2^63` is more than `4^(2^63) / 2^63`, the primes up to two thirds of `2^63` give at most
   `(2^64)^(2^32) * 4^(2^64 / 3)` of it, and each prime between `2^63` and `2^64` at most `2^64`,
@@ -727,8 +730,8 @@ of that order, or concurrently, where it makes sense.
   (`Limits.logFrom_verifyWithin_of_not_limitMet`). The extractor reads the whole log, and not the
   adversary's part alone: the two binding points are queries of the verifier. The theorem takes of
   the key that it is read, its layouts, the check of the slots and the comparison with the
-  numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event is for a
-  proof whose seed finds every scale (`Key.FindsScalesOf`). That the hypotheses about a key hold
+  numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event takes
+  nothing of the seed of the proof. That the hypotheses about a key hold
   together of
   a key, and that the event is not empty, is checked in the build on two small keys
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled

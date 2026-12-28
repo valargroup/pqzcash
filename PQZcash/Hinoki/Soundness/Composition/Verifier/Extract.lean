@@ -8,7 +8,7 @@ import PQZcash.Oracle.Logged
 points first
 
 The composition reads the committed message of a run from the log of the game that asks for the
-binding points first (`pointsFirst key A`), with `Beep.Join.messageOfBytes`. The knowledge
+binding points first (`pointsFirst scales key A`), with `Beep.Join.messageOfBytes`. The knowledge
 soundness statement wants it from the log of the game itself. This file shows that the two logs
 give the same message, for a run that the verifier accepts.
 
@@ -35,6 +35,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (messageOfBytes)
 open Beep (answersOf preimage mem_answersOf)
+
+variable {scales : ℕ}
 
 /-! ## What a log records of one oracle -/
 
@@ -111,10 +113,11 @@ but the transcript oracle.** The queries that it adds are those of the binding p
 are queries to the transcript oracle. -/
 theorem answersOf_logOf_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tables)
     {i : Blake3Oracle} (hi : i ≠ .transcript) :
-    answersOf ((pointsFirst key A).logFrom O []) i = answersOf ((game key A).logFrom O []) i := by
+    answersOf ((pointsFirst scales key A).logFrom O []) i = answersOf ((game scales key A).logFrom
+        O []) i := by
   rw [pointsFirst, logFrom_eq_record, logFrom_eq_record, queries_intercept]
   refine answersOf_record_eq O i ?_
-  generalize (game key A).queries O = xs
+  generalize (game scales key A).queries O = xs
   induction xs with
   | nil => rfl
   | cons x xs ih =>
@@ -149,35 +152,38 @@ verifier accepts what the adversary output, against fixed oracles, the message o
 bytes by the log of the game is the message by the log of the game with the binding points
 first. -/
 theorem messageOfBytes_pointsFirst {key : Key} {A : Adversary} {O : blake3.Tables}
-    (haccepts : Accepts key A O) :
-    messageOfBytes key ((game key A).logFrom O []) (A.runTables O).2
-      = messageOfBytes key ((pointsFirst key A).logFrom O []) (A.runTables O).2 := by
+    (haccepts : Accepts scales key A O) :
+    messageOfBytes scales key ((game scales key A).logFrom O []) (A.runTables O).2
+      = messageOfBytes scales key ((pointsFirst scales key A).logFrom O []) (A.runTables O).2 := by
   obtain ⟨s, policy, extended, hrun, haccepted⟩ := stages_of_verify haccepts
   rw [Beep.Join.messageOfBytes_eq haccepted.policy_eq hrun.decodes,
     Beep.Join.messageOfBytes_eq haccepted.policy_eq hrun.decodes]
   -- The binding points of the run are asked by the verifier, so both logs hold them.
   have hgame : ∀ x ∈ (Beep.bindingPoints policy s.switched.packed).queries O,
-      x ∈ ((game key A).logFrom O []).keys := by
+      x ∈ ((game scales key A).logFrom O []).keys := by
     intro x hx
-    have hverify : x ∈ (key.verify (A.runTables O).1 (A.runTables O).2).queries O := by
+    have hverify : x ∈ (key.verifyWithin (SamplingLimits.reading scales) (A.runTables O).1
+        (A.runTables O).2).queries O := by
       rw [hrun.queries_verify]
       exact List.mem_append_right _
         (Beep.Join.mem_queries_beepOpening haccepted.policy_eq hrun.opened hx)
-    have hmem : x ∈ (game key A).queries O := by
+    have hmem : x ∈ (game scales key A).queries O := by
       rw [game, queries_soundnessGame]
       exact List.mem_append_right _ hverify
-    exact List.mem_keys.mpr ⟨_, ((game key A).logFrom_spec O (log := []) (by simp)).2.1 x hmem⟩
+    exact List.mem_keys.mpr ⟨_, ((game scales key A).logFrom_spec O (log := []) (by simp)).2.1 x
+        hmem⟩
   have hfirst : ∀ x ∈ (Beep.bindingPoints policy s.switched.packed).queries O,
-      x ∈ ((pointsFirst key A).logFrom O []).keys := by
+      x ∈ ((pointsFirst scales key A).logFrom O []).keys := by
     intro x hx
     obtain ⟨r, hr⟩ := List.mem_keys.mp (hgame x hx)
-    have hq : x ∈ (game key A).queries O := by
+    have hq : x ∈ (game scales key A).queries O := by
       rw [logFrom_eq_record] at hr
       exact (mem_of_mem_record O hr).elim id fun h => absurd h List.not_mem_nil
-    exact List.mem_keys.mpr ⟨_, ((pointsFirst key A).logFrom_spec O (log := []) (by simp)).2.1 x
+    exact List.mem_keys.mpr ⟨_, ((pointsFirst scales key A).logFrom_spec O (log := []) (by
+        simp)).2.1 x
       (mem_queries_pointsFirst key A O hq)⟩
-  have hlogGame := ((game key A).logFrom_spec O (log := []) (by simp)).2.2
-  have hlogFirst := ((pointsFirst key A).logFrom_spec O (log := []) (by simp)).2.2
+  have hlogGame := ((game scales key A).logFrom_spec O (log := []) (by simp)).2.2
+  have hlogFirst := ((pointsFirst scales key A).logFrom_spec O (log := []) (by simp)).2.2
   have hp1 := Beep.Join.pointsOf_eq hlogGame policy s.switched.packed hgame
   have hp2 := Beep.Join.pointsOf_eq hlogFirst policy s.switched.packed hfirst
   rw [haccepted.root, haccepted.mixerSeed] at hp1 hp2

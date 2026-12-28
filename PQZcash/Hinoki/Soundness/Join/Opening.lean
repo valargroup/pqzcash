@@ -178,39 +178,39 @@ theorem holds_or_hit {p : Policy} (hyp : RoundByRound p)
 
 /-! ## The message -/
 
-/-- **The message of an opening**: the data words of the committed message, for a log of
-queries with their answers, the root and the seed of the proof, the two binding points and the
-proof's two binding evaluations. The committed message is the message near the word that the
-root commits to, by the log, with those evaluations at those points (`Beep.committed`). The
-list is empty if there is none. -/
-noncomputable def messageOf (p : Policy) (log : blake3.Log) (root seed : Digest)
+/-- **The message of an opening**: the data words of the committed message, with the mask read
+within `scales` reads for a scale, for a log of queries with their answers, the root and the seed of
+the proof, the two binding points and the proof's two binding evaluations. The committed message is
+the message near the word that the root commits to, by the log, with those evaluations at those
+points (`Beep.committed`). The list is empty if there is none. -/
+noncomputable def messageOf (scales : ℕ) (p : Policy) (log : blake3.Log) (root seed : Digest)
     (points : List F128) (values : Vector UInt8 32) : List F128 :=
   match committed p (committedWord log root (Johnson.firstCode p)) points
       (bindingClaims values) with
-  | some full => dataOf p seed full
+  | some full => dataAt scales p seed full
   | none => []
 
 /-! ## The opening of an accepted stage -/
 
 /-- **The opening, for an accepted stage.** Take a key whose policy has the round-by-round
-soundness, an accepted run of its opening on a claim, and two logs that the oracles answered as
-they say. Then *either* the packed claim holds of the message of the opening, by the first log,
-*or* the run went wrong: the binding points are in the set of the first word, or a challenge of
-the exchange is in its set, or the Merkle extraction is broken at the first level, by the first
-log, or at the second, by the second log. -/
-theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {policy : Policy}
+soundness, an accepted run of its opening within any bounds on a claim, and two logs that the
+oracles answered as they say. Then *either* the packed claim holds of the message of the opening, by
+the first log, *or* the run went wrong: the binding points are in the set of the first word, or a
+challenge of the exchange is in its set, or the Merkle extraction is broken at the first level, by
+the first log, or at the second, by the second log. -/
+theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {b : Bounds} {policy : Policy}
     (hyp : RoundByRound policy) (hpolicy : key.policy? = some policy) {claim : PackedClaim}
     {stream : List UInt8} {output : Output}
-    (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
+    (hrun : (key.beepOpeningWithin b claim stream).runTables O = some (.ok output))
     {first second : blake3.Log} (hfirst : ∀ e ∈ first, O e.1.1 e.1.2 = e.2)
     (hsecond : ∀ e ∈ second, O e.1.1 e.1.2 = e.2) :
     PackedHolds claim.weights claim.target
-        (messageOf policy first claim.root claim.mixerSeed output.binding.points
+        (messageOf b.scales policy first claim.root claim.mixerSeed output.binding.points
           claim.bindingValues)
       ∨ output.binding.points
           ∈ bindingSet policy (committedWord first claim.root (Johnson.firstCode policy))
       ∨ (setsOf hyp (committedWord first claim.root (Johnson.firstCode policy)) claim.root
-            claim.bindingValues claim.target (extendedOf policy claim)
+            claim.bindingValues claim.target (extendedOf b.scales policy claim)
             output.binding.points).Hit
           (committedWord second output.messages.folded.root (Johnson.secondCode policy))
           output.messages
@@ -218,7 +218,7 @@ theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {policy : Policy}
       ∨ Broken O second output.messages.folded.root (Johnson.secondCode policy)
           output.messages.opening := by
   obtain ⟨extended, hextend, hbinding, hexchange⟩ :=
-    exchange_of_beepOpeningWithin (bounds := bounds) hpolicy hrun
+    exchange_of_beepOpeningWithin (bounds := b) hpolicy hrun
   have hpoints : output.binding.points.length = 2 := by
     rw [hbinding]
     exact length_points_bindingPoints O policy claim
@@ -232,7 +232,7 @@ theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {policy : Policy}
       · exact Or.inr (Or.inl hset)
       · refine Or.inl ?_
         rw [messageOf, committed_eq_some hpoints hset hmessage]
-        exact (packedHolds_iff_holdsOf hextend hmessage.1.1).mpr hholds
+        exact (packedHolds_iff_holdsOfAt hextend hmessage.1.1).mpr hholds
     · exact Or.inr (Or.inr (Or.inl hhit))
   · exact Or.inr (Or.inr (Or.inr (Or.inl hbroken)))
   · exact Or.inr (Or.inr (Or.inr (Or.inr hbroken)))

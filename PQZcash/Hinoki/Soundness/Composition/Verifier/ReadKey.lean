@@ -32,6 +32,8 @@ namespace PQZcash.Hinoki.Composition
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-- **Knowledge soundness: `verify_soundness_read_extract_prob_le`**, the form of
@@ -40,10 +42,10 @@ game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypot
 `verify_soundness_read_prob_le`. -/
 theorem verify_soundness_read_extract_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
-          (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+          (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   verify_soundness_tied_extract_prob_le P (Capture.KeyFile.length_domain_of_key hread)
     ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
@@ -61,8 +63,8 @@ computed. The module docstring names the other hypotheses. It follows from
 `verify_soundness_read_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_read_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans

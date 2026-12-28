@@ -33,13 +33,15 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-- **The ties of the third stage's exchange**: the `StageTies` of its seven classes, for a
 key whose domain is shorter than `2 ^ 64` bytes. -/
 noncomputable def pallasExchangeTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (pallasRestClasses P.counts) (pallasRestWrongOf key A P) :=
+    StageTies scales key A (pallasRestClasses P.counts) (pallasRestWrongOf scales key A P) :=
   pallasRestTies P (gateTies P hdomain) (ownTies P hdomain) (projectionTies P hdomain)
     (batchTies P (batchMixTies P hdomain) (batchRoundTies P hdomain)
       (batchSacrificeTies P hdomain))
@@ -49,13 +51,13 @@ noncomputable def pallasExchangeTies (P : KeyParts key)
 domain is shorter than `2 ^ 64` bytes. No hypothesis about a class is left. -/
 noncomputable def pallasStageTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A P.counts.pallas (pallasWrongOf key A P) :=
+    StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P) :=
   pallasTies P hdomain (pallasExchangeTies P hdomain)
 
 /-- The third stage's ties add no event of two queries. -/
 theorem length_extra_pallasStageTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    (pallasStageTies (A := A) P hdomain).extra.length = 0 :=
+    (pallasStageTies (scales := scales) (A := A) P hdomain).extra.length = 0 :=
   rfl
 
 /-- **Knowledge soundness: `verify_soundness_tied_pallas_extract_prob_le`**, the form of
@@ -64,15 +66,15 @@ the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the h
 of `verify_soundness_tied_pallas_prob_le`. -/
 theorem verify_soundness_tied_pallas_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
-    (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
-    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
+    (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
+    (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
     (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
-          (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+          (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
         (pairs + (bitz.extra.length + ringSwitch.extra.length + opening.extra.length))) := by
   have h := verify_soundness_tied_bits_extract_prob_le P hdomain (pallasStageTies P hdomain) bitz
@@ -86,13 +88,13 @@ stage, with the charges of the fifth and the sixth stage's ways. It follows from
 `verify_soundness_tied_pallas_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_tied_pallas_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
-    (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
-    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
+    (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
+    (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
     (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
-    ((game key A).runRandom []).toOuterMeasure
+    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
         (pairs + (bitz.extra.length + ringSwitch.extra.length + opening.extra.length))) :=

@@ -213,19 +213,19 @@ theorem mem_asked_exchange_second {O : blake3.Tables} {attempts : ℕ} {p : Poli
 /-! ## The queries of the stage -/
 
 /-- A query of the exchange is a query of the stage that runs it. -/
-theorem mem_queries_beepOpening_of_asked {O : blake3.Tables} {key : Key} {policy : Policy}
-    (hpolicy : key.policy? = some policy) {claim : PackedClaim} {stream : List UInt8}
+theorem mem_queries_beepOpening_of_asked {O : blake3.Tables} {key : Key} {b : Bounds}
+    {policy : Policy} (hpolicy : key.policy? = some policy) {claim : PackedClaim} {stream : List UInt8}
     {extended : Array F128}
-    (hextend : Mask.extend (· * ·) policy.maskLayout (blake3Mixer claim.mixerSeed) bounds.scales
+    (hextend : Mask.extend (· * ·) policy.maskLayout (blake3Mixer claim.mixerSeed) b.scales
       claim.weights = .ok extended)
     {x : blake3.Query}
     (hx : x ∈ asked
-      (exchange (· * ·) bounds.samples policy policy.firstSecurity policy.secondSecurity claim
+      (exchange (· * ·) b.samples policy policy.firstSecurity policy.secondSecurity claim
         extended.toList ((bindingPoints policy claim).runTables O).points) O
       { start stream with
         transcript := (Transcript.new .opening).absorbAll (header policy claim extended.toList) }) :
-    x ∈ (key.beepOpening claim stream).queries O := by
-  unfold Key.beepOpening Key.beepOpeningWithin
+    x ∈ (key.beepOpeningWithin b claim stream).queries O := by
+  unfold Key.beepOpeningWithin
   simp only [hpolicy, queries_bind, queries_pure, List.append_nil]
   rw [F128.mulFast_eq_mul]
   unfold runExchange
@@ -233,28 +233,30 @@ theorem mem_queries_beepOpening_of_asked {O : blake3.Tables} {key : Key} {policy
   exact List.mem_append_right _ hx
 
 /-- **An accepted stage asks the queries of the first level's Merkle check.** -/
-theorem mem_queries_of_firstCheck {O : blake3.Tables} {key : Key} {policy : Policy}
+theorem mem_queries_of_firstCheck {O : blake3.Tables} {key : Key} {b : Bounds} {policy : Policy}
     (hpolicy : key.policy? = some policy) {claim : PackedClaim} {stream : List UInt8}
-    {output : Output} (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
+    {output : Output} (hrun : (key.beepOpeningWithin b claim stream).runTables O = some (.ok
+        output))
     {x : blake3.Query}
     (hx : x ∈ (output.messages.folded.opening.verify claim.root
       (Johnson.firstCode policy).positions.log2).queries O) :
-    x ∈ (key.beepOpening claim stream).queries O := by
+    x ∈ (key.beepOpeningWithin b claim stream).queries O := by
   obtain ⟨extended, hextend, hbinding, hexchange⟩ :=
-    exchange_of_beepOpeningWithin (bounds := bounds) hpolicy hrun
+    exchange_of_beepOpeningWithin (bounds := b) hpolicy hrun
   rw [hbinding] at hexchange
   exact mem_queries_beepOpening_of_asked hpolicy hextend (mem_asked_exchange_first hexchange hx)
 
 /-- **An accepted stage asks the queries of the second level's Merkle check.** -/
-theorem mem_queries_of_secondCheck {O : blake3.Tables} {key : Key} {policy : Policy}
+theorem mem_queries_of_secondCheck {O : blake3.Tables} {key : Key} {b : Bounds} {policy : Policy}
     (hpolicy : key.policy? = some policy) {claim : PackedClaim} {stream : List UInt8}
-    {output : Output} (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
+    {output : Output} (hrun : (key.beepOpeningWithin b claim stream).runTables O = some (.ok
+        output))
     {x : blake3.Query}
     (hx : x ∈ (output.messages.opening.verify output.messages.folded.root
       (Johnson.secondCode policy).positions.log2).queries O) :
-    x ∈ (key.beepOpening claim stream).queries O := by
+    x ∈ (key.beepOpeningWithin b claim stream).queries O := by
   obtain ⟨extended, hextend, hbinding, hexchange⟩ :=
-    exchange_of_beepOpeningWithin (bounds := bounds) hpolicy hrun
+    exchange_of_beepOpeningWithin (bounds := b) hpolicy hrun
   rw [hbinding] at hexchange
   exact mem_queries_beepOpening_of_asked hpolicy hextend (mem_asked_exchange_second hexchange hx)
 

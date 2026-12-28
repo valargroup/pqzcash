@@ -35,6 +35,8 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
+variable {scales : ℕ}
+
 /-! ## The part of the exchange before the challenge of a round -/
 
 /-- **The exchange before the challenge of round `i` of the gate sumcheck**: the masked sum of
@@ -128,8 +130,8 @@ theorem ncard_gateSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Bool
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of round `i` of the gate sumcheck.** -/
-noncomputable def gateWay (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
-  pallasWay key (gatePrefix key.relation i) 2 (gateSets key P.layout) (bitsAt key P)
+noncomputable def gateWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+  pallasWay key (gatePrefix key.relation i) 2 (gateSets key P.layout) (bitsAt scales key P)
     P.counts.gateDegree
 
 /-! ## The ties -/
@@ -141,10 +143,10 @@ the binding points first is bad in the class of the round, *or* one of the eight
 queries happened. -/
 theorem gate_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hwrong : gateWrongOf key A P O s) :
-    (∃ i < key.relation.gateRounds, (gateWay key P i).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hwrong : gateWrongOf scales key A P O s) :
+    (∃ i < key.relation.gateRounds, (gateWay scales key P i).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨n, hran, i, hi, state, masked, x,
     ⟨mid, after, hprefix, hgrind, hafter, hasked, hsize, hmasked⟩, hmem⟩ := hwrong
   obtain ⟨entries, t, hlength, ht, hx, hto, hquery⟩ := pallasGrind_state hgrind
@@ -162,8 +164,8 @@ theorem gate_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 /-- **The ties of the rounds of the gate sumcheck**: the `StageTies` of their class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
 noncomputable def gateTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A (gateClasses P.counts) (gateWrongOf key A P) where
-  ways := (List.range key.relation.gateRounds).map (gateWay key P)
+    StageTies scales key A (gateClasses P.counts) (gateWrongOf scales key A P) where
+  ways := (List.range key.relation.gateRounds).map (gateWay scales key P)
   terms_eq := by
     rw [List.map_map]
     change (List.range key.relation.gateRounds).map (fun _ => Term.pallas P.counts.gateDegree)
@@ -173,7 +175,7 @@ noncomputable def gateTies (P : KeyParts key) (hdomain : key.header.domain.lengt
   le w hw q hq := by
     obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
     exact pallasWay_le (recorded_gatePrefix key.relation i)
-      (fun bits _ d _ => ncard_gateSets_le key P.layout bits d) (bitsAt key P) hq
+      (fun bits _ d _ => ncard_gateSets_le key P.layout bits d) (bitsAt scales key P) hq
   extra := []
   extra_le B hB := absurd hB (by simp)
   bad O s hrun hwrong := by

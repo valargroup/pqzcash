@@ -23,13 +23,12 @@ takes the public inputs, and that the relation holds of them and some message
 ## The statement
 
 Take a key that `Capture.KeyFile.key` read, that passes the comparison with the Recovery key's
-numbers, and limits that are at least the model's. With at most `2 ^ bits` queries in all to the
-five oracles, the adversary's and the verifier's, for `bits` up to 120, the adversary gets the
-verifier within those limits to accept public inputs that the key does not take, or for which
-the relation holds of no message, on a proof whose seed finds every scale of the key's mask
-(`Key.FindsScalesOf`), with probability at most `1 / 2 ^ (120 - bits)`
-(`verifyWithin_soundness_read_prob_le_of_queries`). The queries are those of the game with the
-model's verifier.
+numbers, and limits that are at least the model's on the three samples from an oracle. With at
+most `2 ^ bits` queries in all to the five oracles, the adversary's and the verifier's, for
+`bits` up to 120, the adversary gets the verifier within those limits to accept public inputs
+that the key does not take, or for which the relation holds of no message, with probability at
+most `1 / 2 ^ (120 - bits)` (`verifyWithin_soundness_read_prob_le_of_queries`). The queries are
+those of the game with the model's verifier at the same limit on the reads of a scale.
 
 ## The numbers
 
@@ -50,13 +49,12 @@ counts every bit of every slot (`hslots`), and that it passes the comparison wit
 proved: that the test of primality takes only primes (`htest`). The rest is the bound on the
 queries (`hq`, `hqueries`).
 
-## What it leaves out
+## The reads of a scale
 
-The event of the theorem for larger limits has `Key.FindsScalesOf` of the proof's bytes: the
-seed of the proof has no scale of the key's mask that the model's 4 reads of the mixer's stream
-do not find. The theorem says nothing of a run on another proof. The prover chose the seed and
-the stream is not one of the oracles, so no chance is stated for such a proof, and that BLAKE3
-has no such seed is not proved.
+The theorem for larger limits takes nothing of the seed of the proof. The model's chain holds
+for every limit on the reads of a scale, and the verifier within larger limits is compared with
+the model at its own limit on the scales, so a run on a seed that the model's 4 reads do not
+serve is covered too.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -65,6 +63,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Limits (LimitMet limitError)
 open scoped ENNReal NNRat
+
+variable {scales : ℕ}
 
 /-! ## The error for a query -/
 
@@ -112,17 +112,17 @@ theorem verify_soundness_or_limit_read_extract_prob_le_of_queries {file : Captur
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
-          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)))
+          ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)))
           ∨ LimitMet key y.2}
       ≤ 1 / 2 ^ (120 - bits) := by
   have hone : q .transcript ≤ ∑ i, q i :=
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
   rw [← bound_one_div_two_pow]
-  refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
+  refine (event_prob_le_of_runs (game scales key A) fun O hO => ?_).trans
     ((Limits.verify_soundness_or_limit_extract_prob_le P
       (Capture.KeyFile.length_domain_of_key hread)
       ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
@@ -149,9 +149,9 @@ theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFil
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
-    ((game key A).runRandom []).toOuterMeasure
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)) ∨ LimitMet key y.2}
       ≤ 1 / 2 ^ (120 - bits) :=
@@ -171,70 +171,71 @@ theorem verifyWithin_soundness_read_extract_prob_le_of_queries {file : Capture.K
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+        {y | y.1.accepted = true
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
-            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes limits.opening.scales key
+                y.2 y.1.proof))}
       ≤ 1 / 2 ^ (120 - bits) := by
   have hone : q .transcript ≤ ∑ i, q i :=
     Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
   have hdomain := Capture.KeyFile.length_domain_of_key hread
   rw [← bound_one_div_two_pow]
-  refine (event_prob_le_of_tables_log (game key A) (soundnessGame A (key.verifyWithin limits))
+  refine (event_prob_le_of_tables_log (game limits.opening.scales key A) (soundnessGame A
+      (key.verifyWithin limits))
     (F := {y | (y.1.accepted = true
-        ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+        ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes limits.opening.scales key y.2
+            y.1.proof))
       ∨ LimitMet key y.2}) fun O hO => ?_).trans
     ((Limits.verify_soundness_or_limit_extract_prob_le P hdomain
       ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
       (Capture.KeyFile.inRange_of_key hread) htest hq).trans
       (bound_mono (queries_error_bound_with_limits hcheck hbits hqueries (by omega))))
-  obtain ⟨haccepted, hfinds, hnot⟩ := hO
-  rw [runTables_soundnessGame] at haccepted hfinds hnot
-  by_cases hmet : LimitMet key ((game key A).logFrom O [])
+  obtain ⟨haccepted, hnot⟩ := hO
+  rw [runTables_soundnessGame] at haccepted hnot
+  by_cases hmet : LimitMet key ((game limits.opening.scales key A).logFrom O [])
   · exact .inr hmet
   · -- With no limit met the model's verifier decides the same, with the same log, and it takes
     -- the public inputs.
-    have haccepts : Accepts key A O :=
-      (Limits.verifyWithin_iff_accepts_of_not_limitMet hdomain hle hfinds hmet).mp haccepted
-    rw [Limits.logFrom_verifyWithin_of_not_limitMet hdomain hle hfinds hmet] at hnot
+    have haccepts : Accepts limits.opening.scales key A O :=
+      (Limits.verifyWithin_iff_accepts_of_not_limitMet hdomain hle hmet).mp haccepted
+    rw [Limits.logFrom_verifyWithin_of_not_limitMet hdomain hle hmet] at hnot
     refine .inl ?_
     rw [game, runTables_soundnessGame]
     exact ⟨haccepts, fun hmessage => hnot ⟨acceptsInstance_of_verify haccepts, hmessage⟩⟩
 
 /-- **Soundness of the verifier within any larger limits, for a key that is read and has the
-Recovery key's numbers, in queries.** Take limits that are at least the model's, and the game in
-which the verifier within those limits decides. With at most `2 ^ bits` queries in all to the
-five oracles, for `bits` up to 120, the adversary gets that verifier to accept public inputs
-that the key does not take or for which the relation holds of no message, on a proof whose seed
-finds every scale of the key's mask (`Key.FindsScalesOf`), with probability at most
-`1 / 2 ^ (120 - bits)`. The queries are those of the game with the model's verifier: a
-verifier within larger limits asks more only in a run that meets a limit, and the bound has the
-chance of such a run.
+Recovery key's numbers, in queries.** Take limits that are at least the model's on the three
+samples from an oracle, and the game in which the verifier within those limits decides. With at
+most `2 ^ bits` queries in all to the five oracles, for `bits` up to 120, the adversary gets
+that verifier to accept public inputs that the key does not take or for which the relation
+holds of no message, with probability at most `1 / 2 ^ (120 - bits)`. The queries are those of
+the game with the model's verifier at the same limit on the reads of a scale: a verifier within
+larger limits asks more only in a run that meets a limit, and the bound has the chance of such
+a run.
 
-The hypotheses are those of `verify_soundness_or_limit_read_prob_le_of_queries`. The event
-leaves out the runs on a proof whose seed has a scale that the model's 4 reads of the mixer's
-stream do not find: that BLAKE3 has no such seed is not proved, and no chance is stated for
-such a proof. It follows from
+The hypotheses are those of `verify_soundness_or_limit_read_prob_le_of_queries`, for that game.
+It follows from
 `verifyWithin_soundness_read_extract_prob_le_of_queries`, whose event contains this one. -/
 theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true)
     (htest : Bitz.TakesOnlyPrimes)
-    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+        {y | y.1.accepted = true
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
       ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
-    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
-    refine And.intro h1 (And.intro h2 ?_)
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    refine And.intro h1 ?_
     rintro ⟨hacc, hrel⟩
-    exact h3 ⟨hacc, _, hrel⟩))
+    exact h2 ⟨hacc, _, hrel⟩))
     (verifyWithin_soundness_read_extract_prob_le_of_queries hread hcheck P hle hslots htest hq
       hbits hqueries)
 

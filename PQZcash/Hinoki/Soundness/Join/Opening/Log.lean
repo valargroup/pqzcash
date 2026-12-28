@@ -122,14 +122,15 @@ theorem pointsOf_eq {O : blake3.Tables} {log : blake3.Log}
   rw [pointsOf, bindingPoints_seededClaim, runTables_answersFrom _ O zeroTables hlog hqueries]
 
 /-- **An accepted stage asks the queries of the binding points.** -/
-theorem mem_queries_beepOpening {O : blake3.Tables} {key : Key} {policy : Policy}
+theorem mem_queries_beepOpening {O : blake3.Tables} {key : Key} {b : Bounds} {policy : Policy}
     (hpolicy : key.policy? = some policy) {claim : PackedClaim} {stream : List UInt8}
-    {output : Output} (hrun : (key.beepOpening claim stream).runTables O = some (.ok output))
+    {output : Output} (hrun : (key.beepOpeningWithin b claim stream).runTables O = some (.ok
+        output))
     {x : blake3.Query} (hx : x ∈ (bindingPoints policy claim).queries O) :
-    x ∈ (key.beepOpening claim stream).queries O := by
+    x ∈ (key.beepOpeningWithin b claim stream).queries O := by
   obtain ⟨extended, hextend, -, -⟩ :=
-    exchange_of_beepOpeningWithin (bounds := bounds) hpolicy hrun
-  unfold Key.beepOpening Key.beepOpeningWithin
+    exchange_of_beepOpeningWithin (bounds := b) hpolicy hrun
+  unfold Key.beepOpeningWithin
   simp only [hpolicy, queries_bind, queries_pure, List.append_nil]
   rw [F128.mulFast_eq_mul]
   unfold runExchange
@@ -138,19 +139,20 @@ theorem mem_queries_beepOpening {O : blake3.Tables} {key : Key} {policy : Policy
 
 /-! ## The message, by a log -/
 
-/-- **The message of an opening, by a log alone**: `messageOf` at the binding points that the
-log holds. It is a function of the log and of the root, the seed and the two binding
-evaluations of the proof. -/
-noncomputable def messageOfLog (p : Policy) (log : blake3.Log) (root seed : Digest)
+/-- **The message of an opening, by a log alone**: `messageOf` at the binding points that the log
+holds, with the mask read within `scales` reads for a scale. It is a function of the log and of the
+root, the seed and the two binding evaluations of the proof. -/
+noncomputable def messageOfLog (scales : ℕ) (p : Policy) (log : blake3.Log) (root seed : Digest)
     (values : Vector UInt8 32) : List F128 :=
-  messageOf p log root seed (pointsOf p log root seed) values
+  messageOf scales p log root seed (pointsOf p log root seed) values
 
 /-- **The message, by a log and by a longer one**: *either* the longer log gives the message
 that the log gives, at the same binding points, *or* the extraction is unstable. -/
-theorem messageOf_append_or_unstable (O : blake3.Tables) {old new : blake3.Log}
+theorem messageOf_append_or_unstable (O : blake3.Tables) {scales : ℕ} {old new : blake3.Log}
     (hold : ∀ e ∈ old, O e.1.1 e.1.2 = e.2) (hnew : ∀ e ∈ new, O e.1.1 e.1.2 = e.2)
     (p : Policy) (root seed : Digest) (points : List F128) (values : Vector UInt8 32) :
-    messageOf p (new ++ old) root seed points values = messageOf p old root seed points values
+    messageOf scales p (new ++ old) root seed points values
+        = messageOf scales p old root seed points values
       ∨ Unstable O old new root := by
   rcases committedWord_append_or_unstable O hold hnew root (Johnson.firstCode p) with
     hword | hunstable

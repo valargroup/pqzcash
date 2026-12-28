@@ -11,7 +11,7 @@ the bits and the masks of the committed message, and the inputs of the reduction
 (`BitzReads`). This file gives the reading and proves that it is right, so that the ties of the
 stage take no hypothesis about it.
 
-* `bitzReading key P before s` reads the bits and the masks from the message of the log
+* `bitzReading scales key P before s` reads the bits and the masks from the message of the log
   (`messageAt`), and the inputs from the circuit state that the log has the sample of the
   state's context from (`inputsAt`).
 * `message_of_sample_before`: cut the log of the game that asks for the binding points first
@@ -44,6 +44,8 @@ open CompElliptic.Fields.Pasta (PallasBaseField)
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-! ## The message before a cut -/
@@ -57,26 +59,27 @@ theorem message_of_sample_before {O : blake3.Tables} {policy : Beep.Policy}
     (hpolicy : key.policy? = some policy) {bytes : List UInt8} {proof : Proof}
     (hdecode : key.decodeProof? bytes = some proof) {c : Transcript} (hc : c.Valid) {len : ℕ}
     (hlen : len < 2 ^ 64) (hholds : HoldsProof proof c)
-    (hx : (⟨.transcript, c.sampleQuery len⟩ : blake3.Query) ∈ (game key A).queries O)
+    (hx : (⟨.transcript, c.sampleQuery len⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {later before : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
-    (hlog : (pointsFirst key A).logFrom O [] = later ++ x :: before)
+    (hlog : (pointsFirst scales key A).logFrom O [] = later ++ x :: before)
     (hmem : (⟨⟨.transcript, c.sampleQuery len⟩, O .transcript (c.sampleQuery len)⟩
       : Σ x : blake3.Query, blake3.range x.1) ∈ before)
     {s : Transcript} (hs : HoldsProof proof s) :
-    messageAt key before s
-        = Beep.Join.messageOfBytes key ((pointsFirst key A).logFrom O []) bytes
-      ∨ ∃ B ∈ pairEvents, B ((pointsFirst key A).logFrom O []) := by
+    messageAt scales key before s
+        = Beep.Join.messageOfBytes scales key ((pointsFirst scales key A).logFrom O []) bytes
+      ∨ ∃ B ∈ pairEvents, B ((pointsFirst scales key A).logFrom O []) := by
   obtain ⟨mid, older, hbefore⟩ := List.append_of_mem hmem
-  have hlog' : (pointsFirst key A).logFrom O []
+  have hlog' : (pointsFirst scales key A).logFrom O []
       = (later ++ x :: mid)
         ++ ⟨⟨.transcript, c.sampleQuery len⟩, O .transcript (c.sampleQuery len)⟩ :: older := by
     rw [hlog, hbefore, List.append_assoc, List.cons_append]
-  have hanswers := ((pointsFirst key A).logFrom_spec O (log := []) fun _ he => by cases he).2.2
+  have hanswers := ((pointsFirst scales key A).logFrom_spec O (log := []) fun _ he => by cases
+      he).2.2
   rw [hlog'] at hanswers
   have hevents : Beep.Join.Unstable O older ((later ++ x :: mid)
       ++ [(⟨⟨.transcript, c.sampleQuery len⟩, O .transcript (c.sampleQuery len)⟩
         : Σ x : blake3.Query, blake3.range x.1)]) proof.root →
-      ∃ B ∈ pairEvents, B ((pointsFirst key A).logFrom O []) := fun hunstable => by
+      ∃ B ∈ pairEvents, B ((pointsFirst scales key A).logFrom O []) := fun hunstable => by
     rw [hlog']
     exact events_of_unstable hc hlen hholds hanswers hunstable
   rcases messageAt_eq_or_unstable hpolicy hdecode hc hlen hholds hx hlog' with
@@ -111,7 +114,7 @@ theorem message_of_sample_before {O : blake3.Tables} {policy : Beep.Policy}
       ++ [(⟨⟨.transcript, c.sampleQuery len⟩, O .transcript (c.sampleQuery len)⟩
         : Σ x : blake3.Query, blake3.range x.1)]) ++ older := by
     rw [hbefore, List.append_assoc, List.singleton_append]
-  have hstep : messageAt key before s = messageAt key older c
+  have hstep : messageAt scales key before s = messageAt scales key older c
       ∨ Beep.Join.Unstable O older (mid
         ++ [(⟨⟨.transcript, c.sampleQuery len⟩, O .transcript (c.sampleQuery len)⟩
           : Σ x : blake3.Query, blake3.range x.1)]) proof.root := by
@@ -192,11 +195,11 @@ theorem not_circuit {x : blake3.Query} {input₀ : Context × List UInt8}
 reduction's transcript: the bits and the masks of the message that the log gives the state's
 commitment, and the inputs of the reduction for the circuit state that the log has the sample
 of the state's context from. -/
-noncomputable def bitzReading (key : Key) (P : KeyParts key) (before : blake3.Log)
+noncomputable def bitzReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (s : Transcript) : Reading where
-  bit := bitsOfMessage P (messageAt key before s)
+  bit := bitsOfMessage P (messageAt scales key before s)
   masks := RingSwitch.Packing.masksOf P.layout.endWord
-    (RingSwitch.Packing.wordOf (messageAt key before s))
+    (RingSwitch.Packing.wordOf (messageAt scales key before s))
   inputs := inputsAt key P.layout before s
 
 /-- **The reading at a cut is that of the run.** Take the stages of an accepted run of the
@@ -209,10 +212,10 @@ the sample of the context is before the cut, so the message is that of the whole
 inputs are those of the run. -/
 theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
-    (hevent : ¬∃ B ∈ pairEvents ++ [ContextGuess], B ((pointsFirst key A).logFrom O []))
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+    (hevent : ¬∃ B ∈ pairEvents ++ [ContextGuess], B ((pointsFirst scales key A).logFrom O []))
     {later before : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
-    (hlog : (pointsFirst key A).logFrom O [] = later ++ x :: before)
+    (hlog : (pointsFirst scales key A).logFrom O [] = later ++ x :: before)
     (hx : ∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
       input.1 ≠ .circuitProof)
     {q : Σ x : blake3.Query, blake3.range x.1} (hq : q ∈ x :: before)
@@ -220,13 +223,13 @@ theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     (hcontext : state.context = .fp64Reduction)
     (hprefix : (startOf key P.layout s.proof s.reduction.exchange.context).transcript.history
       <+: state.history) :
-    bitzReading key P before state = runReading key A P O s := by
+    bitzReading scales key P before state = runReading scales key A P O s := by
   obtain ⟨hvalid, hcircuit, hstart, hleaves⟩ := circuit_of_run hdomain hrun
   obtain ⟨hsampled, hfirst⟩ := context_of_bitzReduction P.layout_eq hrun.reduction
   have hgame : (⟨.transcript, s.bits.transcript.sampleQuery 32⟩ : blake3.Query)
-      ∈ (game key A).queries O :=
+      ∈ (game scales key A).queries O :=
     mem_queries_game key A O (mem_queries_verify_of_bitz hrun hfirst)
-  have hentry := (pointsFirst key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
+  have hentry := (pointsFirst scales key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
   -- The sample of the context is before the cut, or the context was used before it.
   have hbefore : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
       O .transcript (s.bits.transcript.sampleQuery 32)⟩
@@ -261,7 +264,7 @@ theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     have h := holdsProof_circuit hrun.starts more
     rwa [show (⟨.circuitProof, s.start.history ++ more⟩ : Transcript) = s.bits.transcript from
       transcript_eq hcircuit.symm hmore] at h
-  have hmessage : messageAt key before state = messageOfRun key A O :=
+  have hmessage : messageAt scales key before state = messageOfRun scales key A O :=
     (message_of_sample_before P.policy_eq hrun.decodes hvalid (by norm_num) hholdsCircuit hgame
       hlog hbefore hs).resolve_right fun ⟨B, hB, hbad⟩ =>
         hevent ⟨B, List.mem_append_left _ hB, hbad⟩
@@ -297,9 +300,9 @@ the one event `ContextGuess` beyond the eight. A block that is first touched by 
 samples, a block that is first touched by the work for its digest, and the primes are each a
 cut whose query, or the digest before it, holds the context of the reduction. -/
 theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    BitzReads key A P (bitzReading key P) [ContextGuess] where
+    BitzReads scales key A P (bitzReading scales key P) [ContextGuess] where
   blocks := fun O s hrun => by
-    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf key A O)
+    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf scales key A O)
     · exact Or.inr hevent
     refine Or.inl fun t k count hcontext hprefix _ later x before hlog htouch => ?_
     have hstate : (startOf key P.layout s.proof s.reduction.exchange.context).transcript.history
@@ -322,7 +325,7 @@ theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 6
         (not_circuit hquery (by decide : Context.openingWork ≠ Context.circuitProof))
         (List.mem_cons_of_mem _ hdigest) (contextIn_digestQuery htail) hcontext hstate
   primes := fun O s hrun => by
-    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf key A O)
+    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf scales key A O)
     · exact Or.inr hevent
     refine Or.inl fun t hcontext hprefix _ _ later x before hlog hx _ => ?_
     obtain ⟨more, -, hquery⟩ := hx
@@ -340,8 +343,8 @@ context that is used before it is sampled. Every class of the stage is tied, and
 is proved. -/
 noncomputable def bitzStageTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies key A P.counts.bitz (bitzWrongOf key A P) :=
-  bitzTies P (bitzReading key P) [ContextGuess]
+    StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P) :=
+  bitzTies P (bitzReading scales key P) [ContextGuess]
     (fun B hB _ hq => by
       rw [List.mem_singleton.mp hB]
       exact contextGuess_le hq)
@@ -349,7 +352,7 @@ noncomputable def bitzStageTies (P : KeyParts key)
 
 /-- The ways of the fifth stage's ties charge only the queries of the stage. -/
 theorem bitzStageTies_stage (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitzStageTies (A := A) P hdomain).OfStage .fp64Reduction :=
-  bitzTies_stage P (bitzReading key P) [ContextGuess] _ (bitzReads P hdomain)
+    (bitzStageTies (scales := scales) (A := A) P hdomain).OfStage .fp64Reduction :=
+  bitzTies_stage P (bitzReading scales key P) [ContextGuess] _ (bitzReads P hdomain)
 
 end PQZcash.Hinoki.Composition.BitzTie

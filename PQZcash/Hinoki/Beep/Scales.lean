@@ -9,17 +9,18 @@ the weights of a claim do not extend if a scale meets that bound (`Mask.Failure.
 
 `Mask.extend_mono` says that a larger bound changes no weights that extended. This file has the
 rest: a larger bound changes nothing at all, unless the smaller one was met
-(`Mask.extend_eq_of_visit_ne_bound`). So a verifier with a larger bound, or with none, differs
-from the model only on a seed whose stream has a scale that the model does not find.
+(`Mask.extend_eq_of_visit_ne_bound`). So a verifier with a larger bound, or with none, reads the
+mask as the model does on a seed whose stream has every scale within the model's bound.
 
 ## The seed of a proof
 
-What compares two bounds is about one seed, that of the proof, which the prover chose and the
-proof carries: `prepare_message` takes it at random (`pcs/beep/mod.rs`), and no transcript
-samples it. `Key.FindsScalesOf` (`PQZcash/Hinoki/Beep/Limits.lean`) says of the bytes of a proof
-that the stream of the verifier's mixer (`blake3Mixer`) has no scale of the key's layout past
-the model's bound, for the proof's seed. The theorems about a verifier within larger limits are
-about the runs on such proofs.
+The seed is that of the proof, which the prover chose and the proof carries:
+`prepare_message` takes it at random (`pcs/beep/mod.rs`), and no transcript samples it.
+`Key.FindsScalesOf` (`PQZcash/Hinoki/Beep/Limits.lean`) says of the bytes of a proof that the
+stream of the verifier's mixer (`blake3Mixer`) has no scale of the key's layout past the model's
+bound, for the proof's seed. The honest prover's lemmas take it of the honest proof
+(`PQZcash/Hinoki/Complete/`). No soundness theorem takes it: they hold for every bound on a
+scale, and a verifier within larger limits is compared with the model at its own bound.
 
 That BLAKE3 has no seed with such a scale is not proved, and no chance is stated for a proof
 with one. The mixer's stream is not one of the oracles of `PQZcash/Hinoki/Blake3.lean`. A scale

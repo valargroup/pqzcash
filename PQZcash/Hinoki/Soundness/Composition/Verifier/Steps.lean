@@ -47,6 +47,8 @@ open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (asked)
 
+variable {scales : ℕ}
+
 /-! ## The third stage -/
 
 open Pallas in
@@ -304,7 +306,7 @@ establishes about the bit sumcheck holds of the bits of the message, then *eithe
 that the masked Pallas reduction left holds of them, *or* a challenge of the stage is in its
 set. The slots are taken to be among the bits that the sumcheck counts. -/
 theorem pallasClaim_or_wrong {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} {s : Stages} (hrun : s.Run O key publicInputs bytes)
+    {bytes : List UInt8} {s : Stages} (hrun : s.Run O key scales publicInputs bytes)
     {layout : BitzLayout} (hlayout : key.bitz? = some layout)
     (hslots : Bridge.SlotsCounted key.relation layout.grid.logBits fun a =>
       a < layout.firstBit ∧ a / layout.grid.rows < layout.activeColumns)
@@ -343,7 +345,7 @@ sumcheck holds of the message's bits, *or* a challenge of the stage is in its se
 primality is taken to take only primes. -/
 theorem bitSumcheckClaim_or_wrong (htest : TakesOnlyPrimes) {O : blake3.Tables} {key : Key}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key publicInputs bytes) {layout : BitzLayout}
+    (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {message : List F128}
     (hclaim : BitzHolds layout s.reduction.claim message) :
     BitSumcheckClaim layout s.pallas.claim s.bits.terminal s.proof.bits.columns.toList
@@ -381,7 +383,7 @@ binary circuit hold of its bits, *or* a challenge of the stage is in its set. Th
 taken to be dual. -/
 theorem bitzHolds_or_wrong (hdual : IsDual (dualBasis (· * ·))) {O : blake3.Tables} {key : Key}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key publicInputs bytes) {layout : BitzLayout}
+    (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {setup : Setup}
     (hsetup : key.ringSwitchSetup? = some setup) {message : List F128}
     (hpacked : PackedHolds s.switched.packed.weights s.switched.packed.target message) :

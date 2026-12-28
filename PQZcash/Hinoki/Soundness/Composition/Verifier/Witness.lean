@@ -56,9 +56,11 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open CompElliptic.Fields.Pasta (Fp)
 
+variable {scales : ℕ}
+
 /-- For every key and every adversary, the game has a bound on its queries. -/
 theorem exists_queryBound_game (key : Key) (A : Adversary) :
-    ∃ q : Blake3Oracle → ℕ, (game key A).QueryBound q :=
+    ∃ q : Blake3Oracle → ℕ, (game scales key A).QueryBound q :=
   exists_queryBound _
 
 namespace Witness
@@ -112,8 +114,8 @@ def smallParts : KeyParts smallKey where
 /-- **The verifier's theorem at the small key.** Every hypothesis about the key holds of it, so
 what is left is that the test of primality takes only primes and the bound on the queries. -/
 theorem smallKey_soundness_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
-    {q : Blake3Oracle → ℕ} (hq : (game smallKey A).QueryBound q) :
-    ((game smallKey A).runRandom []).toOuterMeasure
+    {q : Blake3Oracle → ℕ} (hq : (game scales smallKey A).QueryBound q) :
+    ((game scales smallKey A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(smallKey.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf smallKey smallParts y.1.statement message)}
       ≤ bound (verifierError smallKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
@@ -126,11 +128,11 @@ public inputs that the small key does not take, or that the relation does not ho
 message that the extractor reads from the log of the game and the proof's bytes
 (`Beep.Join.messageOfBytes`), with the same bound. -/
 theorem smallKey_extract_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
-    {q : Blake3Oracle → ℕ} (hq : (game smallKey A).QueryBound q) :
-    ((game smallKey A).runRandom []).toOuterMeasure
+    {q : Blake3Oracle → ℕ} (hq : (game scales smallKey A).QueryBound q) :
+    ((game scales smallKey A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(smallKey.relation.acceptsInstance y.1.statement = true
           ∧ relationOf smallKey smallParts y.1.statement
-            (Beep.Join.messageOfBytes smallKey y.2 y.1.proof))}
+            (Beep.Join.messageOfBytes scales smallKey y.2 y.1.proof))}
       ≤ bound (verifierError smallKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   verify_soundness_instance_extract_prob_le smallParts smallKey_domain smallKey_conditions
     smallKey_inRange htest hq
@@ -194,8 +196,8 @@ theorem falseKey_relation (publicInputs : List (List Fp)) :
 the theorem is that the verifier accepts, as the statement is false of every public inputs. So
 the event is not one that cannot happen by its second part. -/
 theorem falseKey_accepts_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
-    {q : Blake3Oracle → ℕ} (hq : (game falseKey A).QueryBound q) :
-    ((game falseKey A).runRandom []).toOuterMeasure {y | y.1.accepted = true}
+    {q : Blake3Oracle → ℕ} (hq : (game scales falseKey A).QueryBound q) :
+    ((game scales falseKey A).runRandom []).toOuterMeasure {y | y.1.accepted = true}
       ≤ bound (verifierError falseKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   have h := verify_soundness_tied_prob_le falseParts falseKey_domain falseKey_conditions
     falseKey_inRange htest hq

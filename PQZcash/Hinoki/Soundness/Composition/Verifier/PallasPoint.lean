@@ -30,15 +30,17 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
+variable {scales : ℕ}
+
 variable {key : Key} {A : Adversary}
 
 /-- The reading of the values of the equations, from the log before a query, the state that
 the query samples from, and the public inputs: the values at the slots that the bits of the
 message give. -/
-noncomputable def equationsAt (key : Key) (P : KeyParts key) (before : blake3.Log)
+noncomputable def equationsAt (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (s : Transcript) (publicInputs : List (List Fp)) : ℕ → Fp :=
   Pallas.equationValue key.relation publicInputs
-    (Bitz.Join.slotValues key.relation (bitsAt key P before s))
+    (Bitz.Join.slotValues key.relation (bitsAt scales key P before s))
 
 /-- **A coordinate of the point in its set makes the run go wrong.** In an accepted run, if a
 coordinate of the point that batches the equations is in its set for the committed message of
@@ -46,12 +48,12 @@ the run, then *either* the log of the game that asks for the binding points firs
 the class of a coordinate, *or* one of the eight events of two queries happened. -/
 theorem point_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key (A.runTables O).1 (A.runTables O).2)
+    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
     (hwrong : PointWrong key O (A.runTables O).1 s.start
-      (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun key A O)))) :
+      (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))) :
     (∃ i < arity key.relation.equations.size,
-        (pointWay key (equationsAt key P) i).Bad (logOf key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf key A O) := by
+        (pointWay key (equationsAt scales key P) i).Bad (logOf scales key A O))
+      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
   obtain ⟨i, hi, hmem⟩ := hwrong
   have hvalid : (pointState O s.start i).Valid :=
     valid_afterChallenges (Verifier.valid_of_start hdomain hrun.starts) _
@@ -69,12 +71,12 @@ theorem point_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
   have hquery := mem_queries_game key A O (mem_queries_verify_of_point hrun hi)
   rcases reading_or_pair P.policy_eq hrun.decodes hvalid (len := 64) (by norm_num) hholds
     hquery with hread | hpair
-  · refine .inl ⟨i, hi, pointWay_bad (pointsFirst key A) hdomain hrun
+  · refine .inl ⟨i, hi, pointWay_bad (pointsFirst scales key A) hdomain hrun
       (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O hx))
-      (equationsAt key P) hi fun after before hlog => ?_⟩
+      (equationsAt scales key P) hi fun after before hlog => ?_⟩
     change _ ∈ Pallas.foldSet _ (Pallas.tableAt _ (Pallas.equationValue key.relation _
       (Bitz.Join.slotValues key.relation
-        (bitsOfMessage P (messageAt key before (pointState O s.start i))))))
+        (bitsOfMessage P (messageAt scales key before (pointState O s.start i))))))
     rw [hread after before hlog]
     exact hmem
   · exact .inr hpair
@@ -83,10 +85,11 @@ theorem point_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 of the point that batches the equations, which are proved, come first, and then those of the
 stage's other classes, which are taken. -/
 noncomputable def pallasTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64)
-    (rest : StageTies key A (pallasRestClasses P.counts) (pallasRestWrongOf key A P)) :
-    StageTies key A P.counts.pallas (pallasWrongOf key A P) where
+    (rest : StageTies scales key A (pallasRestClasses P.counts) (pallasRestWrongOf scales key A
+        P)) :
+    StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P) where
   ways := (List.range (arity key.relation.equations.size)).map
-      (pointWay key (equationsAt key P))
+      (pointWay key (equationsAt scales key P))
     ++ rest.ways
   terms_eq := by
     rw [List.map_append, List.map_map, rest.terms_eq]
@@ -97,7 +100,7 @@ noncomputable def pallasTies (P : KeyParts key) (hdomain : key.header.domain.len
   le w hw q hq := by
     rcases List.mem_append.mp hw with hw | hw
     · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
-      exact pointWay_le key (equationsAt key P) i hq
+      exact pointWay_le key (equationsAt scales key P) i hq
     · exact rest.le w hw hq
   extra := rest.extra
   extra_le := rest.extra_le

@@ -1,4 +1,4 @@
-import PQZcash.Hinoki.Beep.Opening
+import PQZcash.Hinoki.Beep.Limits
 
 /-!
 # The stages of an accepted verifier
@@ -10,7 +10,7 @@ those hypotheses.
 
 * `Stages` is what the stages left: the decoded proof, the circuit transcript after the first
   proof of work, and the output of each of the five stages from the masked Pallas reduction on.
-* `Stages.Run O key publicInputs bytes s` says that each stage accepted and left its part of
+* `Stages.Run O key scales publicInputs bytes s` says that each stage accepted and left its part of
   `s`, each in the form that the stage's lemma takes, and on what the stage before it left: the
   bit sumcheck on the weights and from the transcript of the Pallas reduction, the BitZ
   reduction on the claim of the first and the terminal of the second and from the transcript of
@@ -30,6 +30,8 @@ namespace PQZcash.Hinoki.Composition
 open CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+
+variable {scales : ℕ}
 
 /-- **What the stages of a run of the verifier left.** -/
 structure Stages where
@@ -53,7 +55,7 @@ structure Stages where
 
 /-- **The stages of an accepted run**, against the oracles `O`: each stage accepted, on what
 the stage before it left, and left its part of `s`. -/
-structure Stages.Run (O : blake3.Tables) (key : Key) (publicInputs : List (List Fp))
+structure Stages.Run (O : blake3.Tables) (key : Key) (scales : ℕ) (publicInputs : List (List Fp))
     (bytes : List UInt8) (s : Stages) : Prop where
   /-- The bytes decode for the key to the proof. -/
   decodes : key.decodeProof? bytes = some s.proof
@@ -73,23 +75,26 @@ structure Stages.Run (O : blake3.Tables) (key : Key) (publicInputs : List (List 
     s.bits.transcript).runTables O = some (.ok s.reduction)
   /-- The binary circuit and the ring switch accepted, on what the BitZ reduction left. -/
   switched : (key.ringSwitch s.reduction s.proof).runTables O = some (.ok s.switched)
-  /-- The opening accepted, on the packed claim and the bytes that the ring switch left. -/
-  opened : (key.beepOpening s.switched.packed s.switched.rest).runTables O
-    = some (.ok s.opened)
+  /-- The opening accepted, within `scales` reads for a scale, on the packed claim and the bytes
+  that the ring switch left. -/
+  opened : (key.beepOpeningWithin (SamplingLimits.reading scales).opening s.switched.packed
+    s.switched.rest).runTables O = some (.ok s.opened)
 
-/-- **The stages of an accepted verifier.** If the verifier accepts the bytes of a proof, then
+/-- **The stages of an accepted verifier.** If the verifier with `scales` reads for a scale
+accepts the bytes of a proof, then
 each of its stages accepted on what the stage before it left (`Stages.Run`), and the proof, the
 output of the ring switch and the output of the opening are those of `Key.Accepted`, for the
 key's policy and the weights that the opening extended. -/
 theorem stages_of_verify {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} (h : (key.verify publicInputs bytes).runTables O = true) :
+    {bytes : List UInt8}
+    (h : (key.verifyWithin (SamplingLimits.reading scales) publicInputs bytes).runTables O
+      = true) :
     ∃ (s : Stages) (policy : Beep.Policy) (extended : Array F128),
-      s.Run O key publicInputs bytes
-        ∧ key.Accepted O publicInputs bytes s.proof s.switched policy extended s.opened := by
-  obtain ⟨through, switched, hrun, hswitched, haccepts⟩ :=
-    (Key.verify_iff O key publicInputs bytes).mp h
-  obtain ⟨opened, hopening⟩ :=
-    (Key.runTables_beepAccepts O key switched.packed switched.rest).mp haccepts
+      s.Run O key scales publicInputs bytes
+        ∧ key.Accepted O scales publicInputs bytes s.proof s.switched policy extended
+          s.opened := by
+  obtain ⟨through, switched, opened, hrun, hswitched, hopening⟩ :=
+    (Key.verifyWithin_reading_iff O key scales publicInputs bytes).mp h
   have hthrough := hrun
   -- Each stage's run on bytes is the run of the stage before it, with its own part added. So
   -- the run is taken apart stage by stage, down to the start, which decodes the proof.
@@ -157,7 +162,7 @@ theorem stages_of_verify {O : blake3.Tables} {key : Key} {publicInputs : List (L
                 have hwords := Key.dataWords?_of_ringSwitchUsing hswitched
                 cases hpolicy : key.policy? with
                 | none =>
-                  unfold Key.beepOpening Key.beepOpeningWithin at hopening
+                  unfold Key.beepOpeningWithin at hopening
                   rw [hpolicy] at hopening
                   exact absurd hopening (by simp [runTables_pure])
                 | some policy =>

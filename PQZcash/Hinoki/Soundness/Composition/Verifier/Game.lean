@@ -21,7 +21,7 @@ This file bounds the chance in a game that asks for the points first.
   policy. Before any other query, nothing. The digest is there because a block behind a proof
   of work can be first touched by the work's query, which holds the digest and no header: the
   query for the digest is then the first that holds the state.
-* `pointsFirst key A` is the game of soundness with those queries
+* `pointsFirst scales key A` is the game of soundness with those queries
   (`MultiOracleComp.intercept`). Against fixed oracles it has the result of the game
   (`MultiOracleComp.runTables_intercept`) and the game's queries (`mem_queries_pointsFirst`). It
   asks at most three times as many queries to the transcript oracle, and as many to the others
@@ -32,17 +32,16 @@ This file bounds the chance in a game that asks for the points first.
   its log, the two queries of the binding points come before the entry of a sample from a
   state that holds their root and seed, and before the entry of the query for that state's
   digest.
-* `ReductionsAsking pre key A classError budget Message` is what the composition takes from the
-  lemmas of the reductions, with the log and the chances of the game that asks `pre` before
-  each query, for any `pre`: the committed message as a function of the log, the lemmas of the
-  four reductions and of the opening, the classes with the chance `classError` that the log is
-  bad in one, and the events of two answers with their chances. Its lemmas are about the
-  verifier's run in the game. `ReductionsAsking.soundness_prob_le` is the bound, for the game
-  itself: the chance that the adversary gets a false statement accepted is at most `classError`
-  and `pairError budget` for each event of two answers. It follows from
-  `ReductionsAsking.committed_prob_le`, the same bound in the game that asks more for the event
-  that the statement does not hold of the committed message, read by `committed` from the log
-  of the run (`ReductionsAsking.breaks_of_accepts_committed`).
+* `ReductionsAsking pre scales key A classError budget Message` is what the composition takes from
+  the lemmas of the reductions, with the log and the chances of the game that asks `pre` before each
+  query, for any `pre`: the committed message as a function of the log, the lemmas of the four
+  reductions and of the opening, the classes with the chance `classError` that the log is bad in
+  one, and the events of two answers with their chances. Its lemmas are about the verifier's run in
+  the game. `ReductionsAsking.soundness_prob_le` is the bound, for the game itself: the chance that
+  the adversary gets a false statement accepted is at most `classError` and `pairError budget` for
+  each event of two answers. It follows from `ReductionsAsking.committed_prob_le`, the same bound in
+  the game that asks more for the event that the statement does not hold of the committed message,
+  read by `committed` from the log of the run (`ReductionsAsking.breaks_of_accepts_committed`).
 
 ## What is proved, and what is not
 
@@ -60,6 +59,8 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open scoped ENNReal NNReal NNRat
+
+variable {scales : ℕ}
 
 /-! ## The queries of the binding points -/
 
@@ -189,22 +190,23 @@ theorem witnessBinding_of_mem_queries_bindingPre (key : Key) (O : blake3.Tables)
 
 /-- **The game of soundness that asks for the binding points first**: the game for the key, in
 which each query comes after the queries of `bindingPre` of it. -/
-noncomputable def pointsFirst (key : Key) (A : Adversary) :
+noncomputable def pointsFirst (scales : ℕ) (key : Key) (A : Adversary) :
     Blake3Comp (Outcome (List (List Fp)) (List UInt8)) :=
-  intercept (bindingPre key) (game key A)
+  intercept (bindingPre key) (game scales key A)
 
 /-- A query of the game is a query of the game that asks for the binding points first. -/
 theorem mem_queries_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tables)
-    {x : blake3.Query} (hx : x ∈ (game key A).queries O) :
-    x ∈ (pointsFirst key A).queries O := by
+    {x : blake3.Query} (hx : x ∈ (game scales key A).queries O) :
+    x ∈ (pointsFirst scales key A).queries O := by
   rw [pointsFirst, queries_intercept]
   exact List.mem_flatMap.mpr ⟨x, hx, List.mem_append_right _ List.mem_cons_self⟩
 
 /-- **The budget of the game that asks for the binding points first**: three times the game's
 queries to the transcript oracle, and the game's queries to each other oracle. -/
 theorem queryBound_pointsFirst {key : Key} {A : Adversary} {q : Blake3Oracle → ℕ}
-    (hq : (game key A).QueryBound q) :
-    (pointsFirst key A).QueryBound fun j => if j = .transcript then 3 * q .transcript else q j := by
+    (hq : (game scales key A).QueryBound q) :
+    (pointsFirst scales key A).QueryBound fun j => if j = .transcript then 3 * q .transcript else
+        q j := by
   refine (QueryBound.intercept (p := fun i j => if i = .transcript ∧ j = .transcript then 2 else 0)
     (queryBound_bindingPre key) hq).mono fun j => le_of_eq ?_
   rcases eq_or_ne j .transcript with rfl | hj
@@ -259,7 +261,8 @@ theorem chargeBound_bindingPre (key : Key) (x : blake3.Query) :
 queries of the game itself: the binding points are asked in the context of the witness binding,
 and such a query is not counted. -/
 theorem chargeBound_pointsFirst {key : Key} {A : Adversary} {q : Blake3Oracle → ℕ}
-    (hq : (game key A).QueryBound q) : (pointsFirst key A).ChargeBound Counted (∑ i, q i) :=
+    (hq : (game scales key A).QueryBound q) : (pointsFirst scales key A).ChargeBound Counted (∑ i,
+        q i) :=
   ChargeBound.intercept (chargeBound_bindingPre key) hq
 
 /-- **The binding points come first.** Take a sample of the game from a valid state that holds
@@ -270,14 +273,14 @@ theorem bindingPoints_before {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {s : Transcript}
     (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64) {c : Digest × Digest × Digest}
     (hc : commitment? s = some c)
-    (hx : (⟨.transcript, s.sampleQuery len⟩ : blake3.Query) ∈ (game key A).queries O)
+    (hx : (⟨.transcript, s.sampleQuery len⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {after before : blake3.Log} {r : Block}
-    (hlog : (pointsFirst key A).logFrom O []
+    (hlog : (pointsFirst scales key A).logFrom O []
       = after ++ ⟨⟨.transcript, s.sampleQuery len⟩, r⟩ :: before) :
     ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
       z ∈ before.keys := by
   intro z hz
-  refine pre_mem_keys_of_intercept (bindingPre key) (game key A) O hx ?_ hlog z ?_
+  refine pre_mem_keys_of_intercept (bindingPre key) (game scales key A) O hx ?_ hlog z ?_
   · intro y _ hmem
     obtain ⟨input, hinput, hcontext⟩ := witnessBinding_of_mem_queries_bindingPre key O y hmem
     have hquery : s.sampleQuery len = input := eq_of_heq (Sigma.mk.inj hinput).2
@@ -296,14 +299,14 @@ have their entries before the entry of the digest's query. -/
 theorem bindingPoints_before_digest {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {t : Transcript}
     (ht : t.Valid) {c : Digest × Digest × Digest} (hc : commitment? t = some c)
-    (hx : (⟨.transcript, t.digestQuery⟩ : blake3.Query) ∈ (game key A).queries O)
+    (hx : (⟨.transcript, t.digestQuery⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {after before : blake3.Log} {r : Block}
-    (hlog : (pointsFirst key A).logFrom O []
+    (hlog : (pointsFirst scales key A).logFrom O []
       = after ++ ⟨⟨.transcript, t.digestQuery⟩, r⟩ :: before) :
     ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
       z ∈ before.keys := by
   intro z hz
-  refine pre_mem_keys_of_intercept (bindingPre key) (game key A) O hx ?_ hlog z ?_
+  refine pre_mem_keys_of_intercept (bindingPre key) (game scales key A) O hx ?_ hlog z ?_
   · intro y _ hmem
     obtain ⟨input, hinput, hcontext⟩ := witnessBinding_of_mem_queries_bindingPre key O y hmem
     have hquery : t.digestQuery = input := eq_of_heq (Sigma.mk.inj hinput).2
@@ -327,18 +330,19 @@ theorem bindingPoints_before_entry {key : Key} {A : Adversary} {O : blake3.Table
     {input : Context × List UInt8}
     (hinput : (∃ len, len < 2 ^ 64 ∧ input = t.sampleQuery len) ∨ input = t.digestQuery)
     {after before : blake3.Log} {r : Block}
-    (hlog : (pointsFirst key A).logFrom O [] = after ++ ⟨⟨.transcript, input⟩, r⟩ :: before) :
+    (hlog : (pointsFirst scales key A).logFrom O [] = after ++ ⟨⟨.transcript, input⟩, r⟩ ::
+        before) :
     ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
       z ∈ before.keys := by
   have hcontext : input.1 = t.context := by
     rcases hinput with ⟨len, -, rfl⟩ | rfl <;> rfl
   -- The entry is of a query of the game: a query of the binding points holds no commitment.
-  have hgame : (⟨.transcript, input⟩ : blake3.Query) ∈ (game key A).queries O := by
+  have hgame : (⟨.transcript, input⟩ : blake3.Query) ∈ (game scales key A).queries O := by
     have hmem : (⟨⟨.transcript, input⟩, r⟩ : Σ x : blake3.Query, blake3.range x.1)
-        ∈ (pointsFirst key A).logFrom O [] := by
+        ∈ (pointsFirst scales key A).logFrom O [] := by
       rw [hlog]
       exact List.mem_append_right _ List.mem_cons_self
-    rcases mem_queries_of_mem_logFrom_intercept (bindingPre key) (game key A) O hmem with
+    rcases mem_queries_of_mem_logFrom_intercept (bindingPre key) (game scales key A) O hmem with
       h | ⟨y, -, h⟩
     · exact h
     · obtain ⟨input', hinput', hwitness⟩ := witnessBinding_of_mem_queries_bindingPre key O y h
@@ -358,7 +362,8 @@ chances of the game in which each query comes after the queries of `pre`. The me
 `committed`, a function of that game's log and of what the adversary output. The claims and the
 lemmas are about the verifier's run against fixed oracles, which the queries of `pre` do not
 change. -/
-structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (key : Key) (A : Adversary)
+structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (scales : ℕ) (key : Key)
+    (A : Adversary)
     (classError : ℚ≥0) (budget : ℕ) (Message : Type) where
   /-- **The committed message** of a run, read from the log of the game that asks more and from
   the public inputs and the bytes of the proof. -/
@@ -380,40 +385,42 @@ structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (key : Key) 
   /-- The chance that the log is bad in a class, in the game that asks more, is at most
   `classError`. -/
   classes_le :
-    ((intercept pre (game key A)).runRandom []).toOuterMeasure {y | ∃ w ∈ classes, w.Bad y.2}
+    ((intercept pre (game scales key A)).runRandom []).toOuterMeasure {y | ∃ w ∈ classes, w.Bad y.2}
       ≤ bound classError
   /-- The chance of an event of two answers, in the game that asks more, is at most
   `C(budget, 2) / 2 ^ 256`. -/
   pairs_le : ∀ B ∈ pairs,
-    ((intercept pre (game key A)).runRandom []).toOuterMeasure {y | B y.2}
+    ((intercept pre (game scales key A)).runRandom []).toOuterMeasure {y | B y.2}
       ≤ bound (pairError budget)
   /-- The lemma of the masked Pallas reduction: its claim holds of the message only if the
   statement does, or the run went wrong. -/
-  pallas : ∀ O, Accepts key A O →
-    pallasClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O)) →
+  pallas : ∀ O, Accepts scales key A O →
+    pallasClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O)) →
     relation (A.runTables O).1
-        (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))
-      ∨ Breaks classes pairs ((intercept pre (game key A)).logFrom O [])
+        (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O))
+      ∨ Breaks classes pairs ((intercept pre (game scales key A)).logFrom O [])
   /-- The lemma of the fp64 bit sumcheck. -/
-  bitSumcheck : ∀ O, Accepts key A O →
-    bitSumcheckClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O)) →
-    pallasClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))
-      ∨ Breaks classes pairs ((intercept pre (game key A)).logFrom O [])
+  bitSumcheck : ∀ O, Accepts scales key A O →
+    bitSumcheckClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables
+        O)) →
+    pallasClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O))
+      ∨ Breaks classes pairs ((intercept pre (game scales key A)).logFrom O [])
   /-- The lemma of the BitZ reduction. -/
-  bitz : ∀ O, Accepts key A O →
-    bitzClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O)) →
-    bitSumcheckClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))
-      ∨ Breaks classes pairs ((intercept pre (game key A)).logFrom O [])
+  bitz : ∀ O, Accepts scales key A O →
+    bitzClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O)) →
+    bitSumcheckClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables
+        O))
+      ∨ Breaks classes pairs ((intercept pre (game scales key A)).logFrom O [])
   /-- The lemma of the ring switch. -/
-  ringSwitch : ∀ O, Accepts key A O →
-    packedClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O)) →
-    bitzClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))
-      ∨ Breaks classes pairs ((intercept pre (game key A)).logFrom O [])
+  ringSwitch : ∀ O, Accepts scales key A O →
+    packedClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O)) →
+    bitzClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O))
+      ∨ Breaks classes pairs ((intercept pre (game scales key A)).logFrom O [])
   /-- The lemma of the opening: when the verifier accepts, the packed claim holds of the
   message, or the run went wrong. -/
-  opening : ∀ O, Accepts key A O →
-    packedClaim O (committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))
-      ∨ Breaks classes pairs ((intercept pre (game key A)).logFrom O [])
+  opening : ∀ O, Accepts scales key A O →
+    packedClaim O (committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O))
+      ∨ Breaks classes pairs ((intercept pre (game scales key A)).logFrom O [])
 
 namespace ReductionsAsking
 
@@ -423,11 +430,12 @@ variable {pre : blake3.Query → Blake3Comp Unit} {key : Key} {A : Adversary}
 /-- **The reductions together, for the committed message.** If the verifier accepts, against
 fixed oracles, a statement that does not hold of the committed message of the run, the run of
 the game that asks more went wrong. -/
-theorem breaks_of_accepts_committed (R : ReductionsAsking pre key A classError budget Message)
-    {O : blake3.Tables} (haccepts : Accepts key A O)
+theorem breaks_of_accepts_committed (R : ReductionsAsking pre scales key A classError budget
+    Message)
+    {O : blake3.Tables} (haccepts : Accepts scales key A O)
     (hfalse : ¬R.relation (A.runTables O).1
-      (R.committed ((intercept pre (game key A)).logFrom O []) (A.runTables O))) :
-    Breaks R.classes R.pairs ((intercept pre (game key A)).logFrom O []) := by
+      (R.committed ((intercept pre (game scales key A)).logFrom O []) (A.runTables O))) :
+    Breaks R.classes R.pairs ((intercept pre (game scales key A)).logFrom O []) := by
   rcases R.opening O haccepts with hpacked | h
   · rcases R.ringSwitch O haccepts hpacked with hbitz | h
     · rcases R.bitz O haccepts hbitz with hbits | h
@@ -442,10 +450,10 @@ theorem breaks_of_accepts_committed (R : ReductionsAsking pre key A classError b
 
 /-- **The reductions together.** If the verifier accepts, against fixed oracles, a statement
 that holds of no message, the run of the game that asks more went wrong. -/
-theorem breaks_of_accepts (R : ReductionsAsking pre key A classError budget Message)
-    {O : blake3.Tables} (haccepts : Accepts key A O)
+theorem breaks_of_accepts (R : ReductionsAsking pre scales key A classError budget Message)
+    {O : blake3.Tables} (haccepts : Accepts scales key A O)
     (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
-    Breaks R.classes R.pairs ((intercept pre (game key A)).logFrom O []) :=
+    Breaks R.classes R.pairs ((intercept pre (game scales key A)).logFrom O []) :=
   R.breaks_of_accepts_committed haccepts fun h => hfalse ⟨_, h⟩
 
 /-- **Knowledge soundness, from the lemmas of the reductions in a game that asks more.** Under
@@ -453,14 +461,14 @@ the hypotheses of `ReductionsAsking`, in the game that asks `pre` before each qu
 verifier accepts a statement that does not hold of the committed message, read by `committed`
 from the log of the run and from what the adversary output, with probability at most
 `classError` and `pairError budget` for each event of two answers. -/
-theorem committed_prob_le (R : ReductionsAsking pre key A classError budget Message) :
-    ((intercept pre (game key A)).runRandom []).toOuterMeasure
+theorem committed_prob_le (R : ReductionsAsking pre scales key A classError budget Message) :
+    ((intercept pre (game scales key A)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬R.relation y.1.statement (R.committed y.2 (y.1.statement, y.1.proof))}
       ≤ bound (classError + R.pairs.length * pairError budget) := by
-  have hpairs := toOuterMeasure_exists_mem_le ((intercept pre (game key A)).runRandom [])
+  have hpairs := toOuterMeasure_exists_mem_le ((intercept pre (game scales key A)).runRandom [])
     R.pairs (fun B => {y | B y.2}) (fun _ => bound (pairError budget)) R.pairs_le
-  have h := event_prob_le_of_breaks (A := intercept pre (game key A))
+  have h := event_prob_le_of_breaks (A := intercept pre (game scales key A))
     (Finset.univ : Finset Bool)
     (Bad := fun k log => if k then ∃ w ∈ R.classes, w.Bad log else ∃ B ∈ R.pairs, B log)
     (δ := fun k => if k then bound classError
@@ -485,11 +493,11 @@ inputs for which the statement holds of no message with probability at most `cla
 `pairError budget` for each event of two answers. The chance is that of the game itself: asking
 more does not change the distribution of what the adversary outputs and of what the verifier
 decides. It follows from `committed_prob_le`, whose event contains this one. -/
-theorem soundness_prob_le (R : ReductionsAsking pre key A classError budget Message) :
-    ((game key A).runRandom []).toOuterMeasure
+theorem soundness_prob_le (R : ReductionsAsking pre scales key A classError budget Message) :
+    ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}
       ≤ bound (classError + R.pairs.length * pairError budget) :=
-  (intercept_prob_eq pre (game key A) {r : Outcome (List (List Fp)) (List UInt8) |
+  (intercept_prob_eq pre (game scales key A) {r : Outcome (List (List Fp)) (List UInt8) |
       r.accepted = true ∧ ¬∃ message, R.relation r.statement message}).symm.trans_le
     ((PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
       R.committed_prob_le)

@@ -6,8 +6,8 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
 # The ties of the opening, as the verifier's theorem takes them
 
 The composition's theorem for `Key.verify` takes the ties of each stage as a `StageTies`
-(`PQZcash/Hinoki/Soundness/Composition/Verifier.lean`). This file builds the opening's,
-`StageTies key A P.counts.opening (openingWrongOf key A)`, from the opening's lemma for the log
+(`PQZcash/Hinoki/Soundness/Composition/Verifier.lean`). This file builds the opening's, `StageTies
+scales key A P.counts.opening (openingWrongOf scales key A)`, from the opening's lemma for the log
 of a run (`opening_or_bad`), under the hypotheses that are named below.
 
 ## What is built
@@ -57,6 +57,8 @@ open RingSwitch (PackedClaim)
 open Beep (Policy Round Tier Part Messages RoundByRound rounds committedWord)
 open Beep.Join (setsOf extendedOf)
 
+variable {scales : ℕ}
+
 /-- The terms of the opening's classes are the terms of its rounds, in order. -/
 theorem terms_opening (c : Counts) :
     Class.terms c.opening = (rounds c.policy).map (roundTerm c.policy) := by
@@ -77,25 +79,26 @@ level's queries, a class with the round's term, the bound on its chance in the g
 for the binding points first, and the tie. The tie says that the positions of a level's
 queries in their set, for the words that the log of that game gives the two roots, make the log
 bad in the class of a level's queries, or are an event of two queries. -/
-structure UntiedTies (key : Key) (A : Adversary) (p : Policy) (hyp : RoundByRound p)
+structure UntiedTies (scales : ℕ) (key : Key) (A : Adversary) (p : Policy) (hyp : RoundByRound p)
     (offset : ℕ) where
   /-- The class of the positions of a level's queries. -/
   way : Tier → Way
   /-- The class has the round's term. -/
   term_eq : ∀ tier, (way tier).term = roundTerm p (.queries tier)
   /-- The chance of the class is at most the number of queries times its term. -/
-  le : ∀ tier, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
-    ((pointsFirst key A).runRandom []).toOuterMeasure {y | (way tier).Bad y.2}
+  le : ∀ tier, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
+    ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | (way tier).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (way tier).term.error)
   /-- The positions of a level's queries in their set make the run go wrong. -/
-  bad : ∀ (O : blake3.Tables) (s : Stages), s.Run O key (A.runTables O).1 (A.runTables O).2 →
+  bad : ∀ (O : blake3.Tables) (s : Stages), s.Run O key scales (A.runTables O).1 (A.runTables O).2 →
     Untied (setsOf hyp
-        (committedWord (logOf key A O) s.switched.packed.root (Beep.Johnson.firstCode p))
+        (committedWord (logOf scales key A O) s.switched.packed.root (Beep.Johnson.firstCode p))
         s.switched.packed.root s.switched.packed.bindingValues s.switched.packed.target
-        (extendedOf p s.switched.packed) s.opened.binding.points)
-      (committedWord (logOf key A O) s.opened.messages.folded.root (Beep.Johnson.secondCode p))
+        (extendedOf scales p s.switched.packed) s.opened.binding.points)
+      (committedWord (logOf scales key A O) s.opened.messages.folded.root (Beep.Johnson.secondCode
+          p))
       s.opened.messages →
-    (∃ tier, (way tier).Bad (logOf key A O)) ∨ PairBad offset (logOf key A O)
+    (∃ tier, (way tier).Bad (logOf scales key A O)) ∨ PairBad offset (logOf scales key A O)
 
 /-- **The class of a round of the opening**: that of the binding points, that of the points of
 a fold, the one that is given for the positions of a level's queries, or that of a round with
@@ -135,9 +138,9 @@ noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
     {parse : Round → List Transcript.Entry → Messages}
     (hreads : ∀ round, Reads P.policy round (parse round)) {offset : ℕ}
     (hoffset : SecondRootAt P.policy offset)
-    (hfirst : ∀ O claim, PointsFirst O P.policy claim (logOf key A O))
-    (untied : UntiedTies key A P.policy hyp offset) :
-    StageTies key A P.counts.opening (openingWrongOf key A) where
+    (hfirst : ∀ O claim, PointsFirst scales O P.policy claim (logOf scales key A O))
+    (untied : UntiedTies scales key A P.policy hyp offset) :
+    StageTies scales key A P.counts.opening (openingWrongOf scales key A) where
   ways := (rounds P.policy).map (wayOf hyp parse untied.way)
   terms_eq := by
     rw [List.map_map, terms_opening]
@@ -158,7 +161,7 @@ noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
     intro w hw q hq
     obtain ⟨round, hround, rfl⟩ := List.mem_map.mp hw
     have htied : ∀ {round : Round}, round ∈ rounds P.policy → HasTie round →
-        ((pointsFirst key A).runRandom []).toOuterMeasure
+        ((pointsFirst scales key A).runRandom []).toOuterMeasure
             {y | (wayOf hyp parse untied.way round).Bad y.2}
           ≤ bound ((∑ i, q i : ℕ) * (wayOf hyp parse untied.way round).term.error) := by
       intro round hround htied
@@ -182,14 +185,15 @@ noncomputable def openingTies {key : Key} {A : Adversary} (P : KeyParts key)
     exact ownRoot_prob_le offset hq (le_refl _)
   bad := by
     intro O s hrun hwrong
-    have hbad : PairBad offset (logOf key A O) → Breaks
+    have hbad : PairBad offset (logOf scales key A O) → Breaks
         ((rounds P.policy).map (wayOf hyp parse untied.way))
-        (pairEvents ++ [DigestGuess (ownRootOf offset)]) (logOf key A O) := by
+        (pairEvents ++ [DigestGuess (ownRootOf offset)]) (logOf scales key A O) := by
       rintro (⟨B, hB, h⟩ | h)
       · exact .inr ⟨B, List.mem_append_left _ hB, h⟩
       · exact .inr ⟨_, List.mem_append_right _ List.mem_cons_self, h⟩
     obtain ⟨hroot, hseed, hvalues⟩ := Key.packed_of_ringSwitchUsing hrun.switched
-    rcases opening_or_bad hyp P.policy_eq hpin hreads hoffset (pointsFirst key A) O hrun.opened
+    rcases opening_or_bad hyp P.policy_eq hpin hreads hoffset (pointsFirst scales key A) O
+        hrun.opened
         (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O (by
           rw [hrun.queries_verify]
           exact List.mem_append_right _ hx)))
