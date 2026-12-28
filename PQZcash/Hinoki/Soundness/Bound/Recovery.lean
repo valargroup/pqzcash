@@ -311,17 +311,36 @@ theorem sum_opening :
   exact ⟨Class.lt_sumError (classes := counts.opening) (a := 13) (k := 128) h.1 h.2.1,
     Class.sumError_lt (classes := counts.opening) (a := 14) (k := 128) h.1 h.2.2⟩
 
-/-- **The classes that count the queries of the binding points**, all but those of the fifth
-stage: their 165 terms sum to between `63 / 2 ^ 128` and `64 / 2 ^ 128`. -/
+/-- **The classes that count the budget**, with the queries of the binding points: those of
+the third stage and of the opening. Their 68 terms sum to between `13 / 2 ^ 128` and
+`14 / 2 ^ 128`. -/
 theorem sum_thrice :
-    63 / 2 ^ 128 < Class.sumError counts.thrice
-      ∧ Class.sumError counts.thrice < 64 / 2 ^ 128 := by
+    13 / 2 ^ 128 < Class.sumError counts.thrice
+      ∧ Class.sumError counts.thrice < 14 / 2 ^ 128 := by
   have h : Class.Proper counts.thrice
-      ∧ 63 * (Class.quotient counts.thrice).2 < (Class.quotient counts.thrice).1 * 2 ^ 128
-      ∧ (Class.quotient counts.thrice).1 * 2 ^ 128 < 64 * (Class.quotient counts.thrice).2 := by
+      ∧ 13 * (Class.quotient counts.thrice).2 < (Class.quotient counts.thrice).1 * 2 ^ 128
+      ∧ (Class.quotient counts.thrice).1 * 2 ^ 128 < 14 * (Class.quotient counts.thrice).2 := by
     decide +kernel
-  exact ⟨Class.lt_sumError (classes := counts.thrice) (a := 63) (k := 128) h.1 h.2.1,
-    Class.sumError_lt (classes := counts.thrice) (a := 64) (k := 128) h.1 h.2.2⟩
+  exact ⟨Class.lt_sumError (classes := counts.thrice) (a := 13) (k := 128) h.1 h.2.1,
+    Class.sumError_lt (classes := counts.thrice) (a := 14) (k := 128) h.1 h.2.2⟩
+
+/-- **The largest of the three stages' sums is the fifth stage's**: `Counts.stageError` is
+between `154 / 2 ^ 128` and `155 / 2 ^ 128`. The fourth stage has `6433 / 2 ^ 136` and the
+sixth `841 / 2 ^ 134 + 23 / 2 ^ 129`, each less than `26 / 2 ^ 128`. -/
+theorem stageError_between :
+    154 / 2 ^ 128 < counts.stageError ∧ counts.stageError < 155 / 2 ^ 128 := by
+  have hfourth : Class.sumError counts.bitSumcheck < 155 / 2 ^ 128 := by
+    rw [sum_bitSumcheck, div_lt_div_iff₀ (by positivity) (by positivity)]
+    norm_num
+  have hsixth : Class.sumError (counts.binaryClasses ++ counts.ringSwitch)
+      < 155 / 2 ^ 128 := by
+    rw [Class.sumError_append, sum_binary, sum_ringSwitch,
+      div_add_div _ _ (by positivity) (by positivity),
+      div_lt_div_iff₀ (by positivity) (by positivity)]
+    norm_num
+  unfold Counts.stageError
+  exact ⟨lt_max_of_lt_left (lt_max_of_lt_right sum_bitz.1),
+    max_lt (max_lt hfourth sum_bitz.2) hsixth⟩
 
 /-! ## The largest term -/
 

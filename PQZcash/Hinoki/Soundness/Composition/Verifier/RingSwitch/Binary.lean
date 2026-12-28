@@ -354,16 +354,17 @@ theorem startsBlock_absorb (t : Transcript) (message : List UInt8) :
 
 /-- **A challenge of the sumcheck over the products in its set makes the log bad.** Take the
 steps of an accepted stage for a key with a binary circuit, whose queries are queries of a
-computation `G`, from a transcript that is valid, and a reading of the message that is right
-where a block of the stage is first touched. If a challenge of the sumcheck over the products
-is in its set (`Gates.Hit`), then *either* the log of `G` is bad in the class of the point that
-batches the gates, which then has a coordinate, of a round, of the sacrifice, of the join or of
-the block of four, *or* the weights of the bound bits are in their hyperplane, *or* a work in
-the log was asked before its digest, *or* two digests in it agree in their first 32 bytes. -/
+computation `G`, from a transcript that is valid and in the context of the ring switch, and a
+reading of the message that is right where a block of the stage is first touched. If a challenge
+of the sumcheck over the products is in its set (`Gates.Hit`), then *either* the log of `G` is
+bad in the class of the point that batches the gates, which then has a coordinate, of a round,
+of the sacrifice, of the join or of the block of four, *or* the weights of the bound bits are in
+their hyperplane, *or* a work in the log was asked before its digest, *or* two digests in it
+agree in their first 32 bytes. -/
 theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.SumClaim}
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
-    (hvalid : first.transcript.Valid) (hcontext : first.transcript.context ≠ .openingWork)
+    (hvalid : first.transcript.Valid) (hcontext : first.transcript.context = .ringSwitch)
     (reading : blake3.Log → Transcript → Blake3Comp (List F128)) {message : List F128}
     (hreads : Reads G O reading first.transcript message) {b : BinarySteps}
     (hb : steps.binary = some b)
@@ -523,13 +524,15 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
 
 /-- **The scalar of the batch in its set makes the log bad.** Take the steps of an accepted
 stage for a key with a binary circuit, whose queries are queries of a computation `G`, from a
-transcript that is valid, and a reading that is right before the first query of a block after
-the weights of the bound bits. If the scalar that batches the two claims is in its
-`Packing.batchSet`, the log of `G` is bad in the class of the scalar. -/
+transcript that is valid and in the context of the ring switch, and a reading that is right
+before the first query of a block after the weights of the bound bits. If the scalar that
+batches the two claims is in its `Packing.batchSet`, the log of `G` is bad in the class of the
+scalar. -/
 theorem bad_of_batchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.SumClaim}
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
-    (hvalid : first.transcript.Valid) (reading : blake3.Log → Transcript → Blake3Comp Reading)
+    (hvalid : first.transcript.Valid) (hcontext : first.transcript.context = .ringSwitch)
+    (reading : blake3.Log → Transcript → Blake3Comp Reading)
     {message : List F128} {b : BinarySteps} (hb : steps.binary = some b)
     (hreads : Reads G O reading b.weighed.transcript ⟨message, arithmetic, b.weights⟩)
     (hhit : b.beta ∈ batchSet setup arithmetic (b.claim setup.masks.gkr.words)
@@ -572,7 +575,7 @@ theorem bad_of_batchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     exact hhit
   exact bad_of_fields (m := 1) one_ne_zero (betaLead setup b.circuit)
     (BetaMem setup b.circuit) reading G hreach (fun x hx => hQ x (hqueries x hx))
-    (hkept.valid hvalid) hstarts hmem
+    (hkept.valid hvalid) (by rw [hkept.context]; exact hcontext) hstarts hmem
     (fun after x before hlog hx => hreads.plain e₂.transcript 1 (hkept.valid hvalid)
       hsince.context hsince.history after x before hlog hx)
 

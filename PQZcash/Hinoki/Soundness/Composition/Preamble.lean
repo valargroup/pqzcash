@@ -20,13 +20,14 @@ the block, and decides by the set.
   query of the block. The answers that `ask` gets do not matter: the block is fresh after them.
 * `AskedHit ask accept count log`: for some state that starts a block, the log has the answers
   to the queries of `ask before s` and of the block, and the block is in the set that those
-  answers give. `askedHit_prob_le` and `Way.ofAskedBlocks_le` bound its chance: for sets of
-  density at most `m / 2 ^ 128`, that much for each query, the term `Term.bytes16 m`.
+  answers give. `askedHit_charged` and `Way.ofAskedBlocks_stage` give its charge: for sets of
+  density at most `m / 2 ^ 128`, that much for a query of a block that has a set which is not
+  empty, the term `Term.bytes16 m`, and so nothing for a query of another stage.
 * `workGate asked bits t nonce tail`: a test `tail` behind a proof of work, as `workTest` has
   the test of a block. `chance_workGate_le`: its chance is `2 ^ -bits` times that of `tail`.
-* `AskedWorkHit`, `askedWorkHit_prob_le` and `Way.ofAskedWorkBlocks_le`: the same behind a proof
-  of work, with the term of `Way.ofWorkBlocks`. The test asks after the work has passed, so that
-  what it asks cannot be the work.
+* `AskedWorkHit`, `askedWorkHit_charged` and `Way.ofAskedWorkBlocks_stage`: the same behind a
+  proof of work, with the term of `Way.ofWorkBlocks`. The test asks after the work has passed,
+  so that what it asks cannot be the work.
 * `askedHit_logFrom` and `askedWorkHit_logFrom`: a run that asks the queries of a block, and of
   `ask` for the log before the block was first touched, with the block in the set, has the event
   in its log.
@@ -107,45 +108,55 @@ def AskedHit (ask : blake3.Log → Transcript → Blake3Comp ρ)
       ∧ (∀ x ∈ blockQueries O s count, x ∈ log.keys)
       ∧ accept ((ask before s).runTables O) s (blockOf O s count) = true
 
-/-- **The chance of a block in the set that is asked for.** Suppose that every set has density
-at most `m / 2 ^ 128`, and that `ask before s` makes no query of the block from `s`. Then a
-computation ends with such a block in its set with probability at most `m / 2 ^ 128` for each of
-its queries. -/
-theorem askedHit_prob_le {α : Type} {ask : blake3.Log → Transcript → Blake3Comp ρ}
+/-- **A block in the set that is asked for, as a charge for each query.** Suppose that every
+set has density at most `m / 2 ^ 128`, and that `ask before s` makes no query of the block from
+`s`. Take a charge that is at least `m / 2 ^ 128` for a query of a block from a valid state
+that has a set which is not empty. Then the event that such a block is in its set has that
+charge. -/
+theorem askedHit_charged {ask : blake3.Log → Transcript → Blake3Comp ρ}
     {accept : ρ → Transcript → List F128 → Bool} {count m : ℕ}
     (hdensity : ∀ r s,
       {p : Fin count → F128 | accept r s (List.ofFn p) = true}.ncard * 2 ^ 128
         ≤ m * (2 ^ 128) ^ count)
     (hapart : ∀ before s x, (ask before s).Reaches x → ¬InBlock count s x)
-    {A : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
-    (A.runRandom []).toOuterMeasure {y | AskedHit ask accept count y.2}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ)) := by
-  refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le
-      (fun p : blake3.Log × Transcript =>
-        askedTest (ask p.1 p.2) (fun r => accept r p.2) count p.2)
-      (blockStarts count) (δ := fun _ => (m : ℝ≥0∞) / (2 ^ 128 : ℕ)) (Excl := fun _ => False)
-      (fun _ _ h => h) ?_ hq).trans_eq ?_)
-  · rintro y ⟨s, O, after, e, before, hs, hstart, hlog, hx, hbefore, hagrees, hasked, hqueries,
+    {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before s x, s.Valid → InBlock count s x → (∃ r block, accept r s block = true) →
+      (m : ℝ≥0∞) / (2 ^ 128 : ℕ) ≤ c before x) :
+    Charged (AskedHit ask accept count) c := by
+  refine (tests_charged
+    (fun p : blake3.Log × Transcript =>
+      askedTest (ask p.1 p.2) (fun r => accept r p.2) count p.2)
+    (blockStarts count) (Excl := fun _ => False) (c := c) (fun _ _ h => h) ?_).mono ?_
+      fun _ _ _ _ => le_rfl
+  · intro log x _ _ _
+    unfold blockStarts
+    split
+    · next h =>
+      obtain ⟨hs, -, hx, huntouched⟩ := Classical.choose_spec h
+      generalize Classical.choose h = s at hs hx huntouched ⊢
+      rw [List.map_singleton, List.sum_singleton]
+      change chance (askedTest (ask log s) (fun r => accept r s) count s) log ≤ c log x
+      by_cases hset : ∃ r block, accept r s block = true
+      · exact (chance_askedTest_le hs (fun r => hdensity r _) (hapart _ _) huntouched).trans
+          (hc log s x hs hx hset)
+      · -- No set of the state has a block, so the test passes with density 0.
+        refine (chance_askedTest_le hs (m := 0) (fun r => ?_) (hapart _ _) huntouched).trans ?_
+        · have hempty : {p : Fin count → F128 | accept r s (List.ofFn p) = true} = ∅ :=
+            Set.eq_empty_of_forall_notMem fun p hp => hset ⟨r, List.ofFn p, hp⟩
+          rw [hempty, Set.ncard_empty, Nat.zero_mul, Nat.zero_mul]
+        · simp
+    · exact zero_le
+  · rintro log ⟨s, O, after, e, before, hs, hstart, hlog, hx, hbefore, hagrees, hasked, hqueries,
       hacc⟩
     refine ⟨not_false, (before, s), ?_, ?_⟩
     · rw [hlog]
       exact mem_startedBy_append _ after e before (mem_blockStarts hs hstart hx hbefore)
-    · change chance (askedTest (ask before s) (fun r => accept r s) count s) y.2 = 1
+    · change chance (askedTest (ask before s) (fun r => accept r s) count s) log = 1
       rw [chance_of_agrees _ O hagrees (by
           rw [queries_askedTest]
           exact fun x hx => (List.mem_append.mp hx).elim (hasked x) (hqueries x)),
         runTables_askedTest, hacc]
       rfl
-  · intro log x _ _ _
-    unfold blockStarts
-    split
-    · next h =>
-      obtain ⟨hs, -, -, huntouched⟩ := Classical.choose_spec h
-      rw [List.map_singleton, List.sum_singleton]
-      exact chance_askedTest_le hs (fun r => hdensity r _) (hapart _ _) huntouched
-    · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
 
 /-- The class of the blocks of `count` elements whose sets are asked for: `ask` gives the
 computation for the log before the block and the state that it is sampled from, and `accept`
@@ -154,24 +165,30 @@ def Way.ofAskedBlocks (ask : blake3.Log → Transcript → Blake3Comp ρ)
     (accept : ρ → Transcript → List F128 → Bool) (count m : ℕ) : Way :=
   ⟨AskedHit ask accept count, Term.bytes16 m⟩
 
-/-- **The chance of a class of blocks whose sets are asked for.** Suppose that every set has
-density at most `m / 2 ^ 128`, and that `ask before s` makes no query of the block from `s`.
-Then a computation with `q i` queries to each oracle `i` ends with a block in its set with
-probability at most the number of its queries times the term of the class, `m / 2 ^ 128`. The
-term has no proof of work. -/
-theorem Way.ofAskedBlocks_le {α : Type} {ask : blake3.Log → Transcript → Blake3Comp ρ}
+/-- **A class of blocks whose sets are asked for charges the queries of one stage.** Suppose
+that every set has density at most `m / 2 ^ 128`, that `ask before s` makes no query of the
+block from `s`, and that the sets of a state are empty unless the state has the context `k`,
+which is not a context of proofs of work. Then the class charges a query of the stage with that
+context its term, `m / 2 ^ 128`, and any other query nothing. The term has no proof of work. -/
+theorem Way.ofAskedBlocks_stage {ask : blake3.Log → Transcript → Blake3Comp ρ}
     {accept : ρ → Transcript → List F128 → Bool} {count m : ℕ}
     (hdensity : ∀ r s,
       {p : Fin count → F128 | accept r s (List.ofFn p) = true}.ncard * 2 ^ 128
         ≤ m * (2 ^ 128) ^ count)
     (hapart : ∀ before s x, (ask before s).Reaches x → ¬InBlock count s x)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (Way.ofAskedBlocks ask accept count m).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 m).error) := by
-  refine (askedHit_prob_le hdensity hapart hq).trans_eq ?_
-  rw [bound_mul, bound_natCast, bound_error _ (by norm_num [Term.bytes16])]
-  change _ = _ * ((m : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 0 : ℕ) : ℝ≥0∞))
-  rw [pow_zero, mul_one]
+    {k : Context} (hwork : k ≠ .openingWork) (hcircuit : k ≠ .circuitWork)
+    (hstage : ∀ r s block, accept r s block = true → s.context = k) :
+    (Way.ofAskedBlocks ask accept count m).OfStage k := by
+  refine askedHit_charged hdensity hapart fun before s x _ hx ⟨r, block, hblock⟩ => ?_
+  have hk : s.context = k := hstage r s block hblock
+  obtain ⟨blocks, -, rfl⟩ := hx
+  have hcontext : (afterSamples s blocks).context = k := (context_afterSamples s blocks).trans hk
+  have hstageOf : stageOf before ⟨.transcript, (afterSamples s blocks).sampleQuery 16⟩
+      = some k :=
+    (stageOf_sampleQuery (hcontext ▸ hwork) (hcontext ▸ hcircuit) before 16).trans
+      (congrArg some hcontext)
+  rw [stageCharge_of_stageOf hstageOf]
+  exact (bound_bytes16_error m 0).symm.le.trans' (by simp)
 
 /-- **A block of a run in the set that is asked for.** Suppose that a computation, run against
 the functions `O`, asks the queries that sample a block of `count` elements from a valid state
@@ -358,37 +375,82 @@ def AskedWorkHit (ask : blake3.Log → Transcript → Blake3Comp ρ)
       ∧ accept ((ask before (afterWork t nonce)).runTables O) (afterWork t nonce)
         (blockOf O (afterWork t nonce) count) = true
 
-/-- **The product for a proof of work, with a set that is asked for.** Suppose that every set
-has density at most `m / 2 ^ 128`, that the work has at most 64 bits, and that `ask before s`
-makes no query of the block from `s`. Then a computation ends with a block behind a passed proof
-of work in its set, and no two digests that agree in their first 32 bytes, with probability at
-most `2 ^ -bits * m / 2 ^ 128` for each of its queries. -/
-theorem askedWorkHit_prob_le {α : Type} {ask : blake3.Log → Transcript → Blake3Comp ρ}
+/-- **The product for a proof of work, with a set that is asked for, as a charge for each
+query.** Suppose that every set has density at most `m / 2 ^ 128`, that the work has at most 64
+bits, and that `ask before s` makes no query of the block from `s`. Take a charge that is at
+least `2 ^ -bits * m / 2 ^ 128` for a query that touches a block whose state has a set which is
+not empty, after a log in which no two digests agree in their first 32 bytes. Then the event
+that a block behind a passed proof of work is in its set, and no two digests agree in their
+first 32 bytes, has that charge. -/
+theorem askedWorkHit_charged {ask : blake3.Log → Transcript → Blake3Comp ρ}
     {accept : ρ → Transcript → List F128 → Bool} {bits count m : ℕ} (hbits : bits ≤ 64)
     (hdensity : ∀ r s,
       {p : Fin count → F128 | accept r s (List.ofFn p) = true}.ncard * 2 ^ 128
         ≤ m * (2 ^ 128) ^ count)
     (hapart : ∀ before s x, (ask before s).Reaches x → ¬InBlock count s x)
-    {A : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
-    (A.runRandom []).toOuterMeasure
-        {y | AskedWorkHit ask accept bits count y.2
-          ∧ ¬y.2.HasProjCollision .transcript Transcript.half}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((2 ^ bits : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ))) := by
-  refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le
-      (fun p : blake3.Log × Transcript × UInt64 =>
-        workGate p.1.keys bits p.2.1 p.2.2
-          (askedTest (ask p.1 (afterWork p.2.1 p.2.2))
-            (fun r => accept r (afterWork p.2.1 p.2.2)) count (afterWork p.2.1 p.2.2)))
-      (workStarts bits count)
-      (δ := fun _ => (2 ^ bits : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ)))
-      (Excl := fun log => log.HasProjCollision .transcript Transcript.half)
-      ?_ ?_ hq).trans_eq ?_)
-  · rintro y ⟨⟨t, nonce, O, after, e, before, ht, hcontext, hlog, htouches, huntouched, hagrees,
-      hdigest, hwork, hasked, hread, hblock, hpass, hacc⟩, hcollision⟩
+    {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before t nonce x, t.context ≠ .openingWork →
+      TouchesWork bits count before (t, nonce) x →
+      ¬before.HasProjCollision .transcript Transcript.half →
+      (∃ r block, accept r (afterWork t nonce) block = true) →
+      (2 ^ bits : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ)) ≤ c before x) :
+    Charged (fun log => AskedWorkHit ask accept bits count log
+      ∧ ¬log.HasProjCollision .transcript Transcript.half) c := by
+  refine (tests_charged
+    (fun p : blake3.Log × Transcript × UInt64 =>
+      workGate p.1.keys bits p.2.1 p.2.2
+        (askedTest (ask p.1 (afterWork p.2.1 p.2.2))
+          (fun r => accept r (afterWork p.2.1 p.2.2)) count (afterWork p.2.1 p.2.2)))
+    (workStarts bits count)
+    (Excl := fun log => log.HasProjCollision .transcript Transcript.half) (c := c)
+    ?_ ?_).mono ?_ fun _ _ _ _ => le_rfl
+  · rintro log e ⟨x, x', r, r', hne, hf, hx, hx'⟩
+    exact ⟨x, x', r, r', hne, hf, List.mem_cons_of_mem _ hx, List.mem_cons_of_mem _ hx'⟩
+  · intro log x _ _ hagree
+    unfold workStarts
+    split
+    · next h =>
+      obtain ⟨hp, hcontext, htouch, huntouched⟩ := Classical.choose_spec h
+      generalize Classical.choose h = p at hp hcontext htouch huntouched ⊢
+      obtain ⟨t, nonce⟩ := p
+      rw [List.map_singleton, List.sum_singleton]
+      change chance (workGate log.keys bits t nonce
+        (askedTest (ask log (afterWork t nonce)) (fun r => accept r (afterWork t nonce)) count
+          (afterWork t nonce))) log ≤ c log x
+      have huntouched' : ∀ e ∈ log, ¬InBlock count (afterWork t nonce) e.1 := by
+        intro e he hin
+        obtain ⟨after, before, hsplit⟩ := List.append_of_mem he
+        exact huntouched ⟨after, e, before, hsplit, Or.inl hin⟩
+      -- The chance of the test, for any density of the sets of the state.
+      have hgate : ∀ m' : ℕ,
+          (∀ r, {p : Fin count → F128 | accept r (afterWork t nonce) (List.ofFn p) = true}.ncard
+            * 2 ^ 128 ≤ m' * (2 ^ 128) ^ count) →
+          chance (workGate log.keys bits t nonce
+            (askedTest (ask log (afterWork t nonce)) (fun r => accept r (afterWork t nonce))
+              count (afterWork t nonce))) log
+            ≤ (2 ^ bits : ℝ≥0∞)⁻¹ * ((m' : ℝ≥0∞) / (2 ^ 128 : ℕ)) := fun m' hm' =>
+        chance_workGate_le (Apart := fun x => ¬InBlock count (afterWork t nonce) x)
+          hcontext hbits (not_inBlock_digestQuery _ _)
+          (fun digest => not_inBlock_workQuery (s := afterWork t nonce) hcontext _ _ _)
+          (fun log' hlog' =>
+            chance_askedTest_le (valid_afterWork hp _) hm' (hapart _ _) hlog')
+          huntouched'
+      by_cases hset : ∃ r block, accept r (afterWork t nonce) block = true
+      · exact (hgate m fun r => hdensity r _).trans
+          (hc log t nonce x hcontext htouch hagree hset)
+      · -- No set of the state has a block, so the test passes with density 0.
+        refine (hgate 0 fun r => ?_).trans ?_
+        · have hempty : {p : Fin count → F128
+              | accept r (afterWork t nonce) (List.ofFn p) = true} = ∅ :=
+            Set.eq_empty_of_forall_notMem fun p hp => hset ⟨r, List.ofFn p, hp⟩
+          rw [hempty, Set.ncard_empty, Nat.zero_mul, Nat.zero_mul]
+        · simp
+    · exact zero_le
+  · rintro log ⟨⟨t, nonce, O, after, e, before, ht, hcontext, hlog, htouches, huntouched,
+      hagrees, hdigest, hwork, hasked, hread, hblock, hpass, hacc⟩, hcollision⟩
     have hqueries : ∀ x ∈ (workGate before.keys bits t nonce
         (askedTest (ask before (afterWork t nonce)) (fun r => accept r (afterWork t nonce)) count
-          (afterWork t nonce))).queries O, x ∈ y.2.keys := by
+          (afterWork t nonce))).queries O, x ∈ log.keys := by
       intro x hx
       rcases mem_queries_workGate hx with rfl | rfl | hx
       · exact hdigest
@@ -405,30 +467,10 @@ theorem askedWorkHit_prob_le {α : Type} {ask : blake3.Log → Transcript → Bl
         List.mem_append_right _ (List.mem_cons_of_mem _ hx')⟩
     · change chance (workGate before.keys bits t nonce
         (askedTest (ask before (afterWork t nonce)) (fun r => accept r (afterWork t nonce)) count
-          (afterWork t nonce))) y.2 = 1
+          (afterWork t nonce))) log = 1
       rw [chance_of_agrees _ O hagrees hqueries, runTables_workGate hasked hpass,
         runTables_askedTest, hacc]
       rfl
-  · rintro log e ⟨x, x', r, r', hne, hf, hx, hx'⟩
-    exact ⟨x, x', r, r', hne, hf, List.mem_cons_of_mem _ hx, List.mem_cons_of_mem _ hx'⟩
-  · intro log x _ _ _
-    unfold workStarts
-    split
-    · next h =>
-      obtain ⟨hp, hcontext, -, huntouched⟩ := Classical.choose_spec h
-      rw [List.map_singleton, List.sum_singleton]
-      refine chance_workGate_le
-        (Apart := fun x => ¬InBlock count
-          (afterWork (Classical.choose h).1 (Classical.choose h).2) x)
-        hcontext hbits (not_inBlock_digestQuery _ _)
-        (fun digest => not_inBlock_workQuery (s := afterWork _ _) hcontext _ _ _)
-        (fun log' hlog' => chance_askedTest_le (valid_afterWork hp _) (fun r => hdensity r _)
-          (hapart _ _) hlog')
-        fun e he hin => huntouched ?_
-      obtain ⟨after, before, hsplit⟩ := List.append_of_mem he
-      exact ⟨after, e, before, hsplit, Or.inl hin⟩
-    · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
 
 /-- **A block of a run behind a proof of work, in the set that is asked for.** As
 `workHit_logFrom`: the run asks the digest of a valid transcript `t`, a work that passes and the
@@ -481,27 +523,28 @@ def Way.ofAskedWorkBlocks (ask : blake3.Log → Transcript → Blake3Comp ρ)
   ⟨fun log => AskedWorkHit ask accept bits count log
     ∧ ¬log.HasProjCollision .transcript Transcript.half, Term.bytes16 m bits⟩
 
-/-- **The chance of a class of blocks behind a proof of work whose sets are asked for.** Suppose
-that every set has density at most `m / 2 ^ 128`, that the work has at most 64 bits, and that
-`ask before s` makes no query of the block from `s`. Then a computation with `q i` queries to
-each oracle `i` ends with a passed work and the block behind it in its set with probability at
-most the number of its queries times the term of the class, `m / (2 ^ 128 * 2 ^ bits)`. -/
-theorem Way.ofAskedWorkBlocks_le {α : Type} {ask : blake3.Log → Transcript → Blake3Comp ρ}
+/-- **A class of blocks behind a proof of work whose sets are asked for charges the queries of
+one stage.** Suppose that every set has density at most `m / 2 ^ 128`, that the work has at
+most 64 bits, that `ask before s` makes no query of the block from `s`, and that the sets of a
+block are empty unless the transcript of its proof of work has the context `k`, which is not
+the context of the proofs of work of the circuit transcript. Then the class charges a query of
+the stage with that context its term, `m / (2 ^ 128 * 2 ^ bits)`, and any other query
+nothing. -/
+theorem Way.ofAskedWorkBlocks_stage {ask : blake3.Log → Transcript → Blake3Comp ρ}
     {accept : ρ → Transcript → List F128 → Bool} {bits count m : ℕ} (hbits : bits ≤ 64)
     (hdensity : ∀ r s,
       {p : Fin count → F128 | accept r s (List.ofFn p) = true}.ncard * 2 ^ 128
         ≤ m * (2 ^ 128) ^ count)
     (hapart : ∀ before s x, (ask before s).Reaches x → ¬InBlock count s x)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (Way.ofAskedWorkBlocks ask accept bits count m).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 m bits).error) := by
-  refine (askedWorkHit_prob_le hbits hdensity hapart hq).trans_eq ?_
-  rw [bound_mul, bound_natCast, bound_error _ (by norm_num [Term.bytes16])]
-  change _ = _ * ((m : ℝ≥0∞) / ((2 ^ 128 * 2 ^ bits : ℕ) : ℝ≥0∞))
-  have hne : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ 0 := by norm_num
-  have htop : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-  rw [Nat.cast_mul, Nat.cast_pow 2 bits, Nat.cast_ofNat, div_eq_mul_inv, div_eq_mul_inv,
-    ENNReal.mul_inv (Or.inl hne) (Or.inl htop)]
-  ring
+    {k : Context} (hcircuit : k ≠ .circuitWork)
+    (hstage : ∀ r t nonce block, accept r (afterWork t nonce) block = true → t.context = k) :
+    (Way.ofAskedWorkBlocks ask accept bits count m).OfStage k := by
+  refine askedWorkHit_charged hbits hdensity hapart
+    fun before t nonce x hcontext htouch hagree ⟨r, block, hblock⟩ => ?_
+  have hk : t.context = k := hstage r t nonce block hblock
+  have hstageOf : stageOf before x = some k :=
+    (stageOf_of_touchesWork htouch hcontext (hk ▸ hcircuit) hagree).trans (congrArg some hk)
+  rw [stageCharge_of_stageOf hstageOf]
+  exact (bound_bytes16_error m bits).symm.le
 
 end PQZcash.Hinoki.Composition

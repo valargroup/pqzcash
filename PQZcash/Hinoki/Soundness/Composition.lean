@@ -122,6 +122,10 @@ theorem bound_mono {x y : ℚ≥0} (h : x ≤ y) : bound x ≤ bound y := by
   unfold bound
   exact_mod_cast h
 
+/-- The bound of the larger of two is the larger of the bounds. -/
+theorem bound_max (x y : ℚ≥0) : bound (max x y) = max (bound x) (bound y) :=
+  Monotone.map_max fun _ _ h => bound_mono h
+
 /-- A quotient of natural numbers is the same quotient as a probability, if it is not by 0. -/
 theorem bound_div_natCast (a : ℕ) {b : ℕ} (hb : b ≠ 0) :
     bound ((a : ℚ≥0) / b) = (a : ℝ≥0∞) / b := by

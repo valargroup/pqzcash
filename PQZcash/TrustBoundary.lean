@@ -2475,12 +2475,14 @@ assert_axioms PQZcash.Hinoki.Composition.stages_of_verify
 -- before its query. A query samples from one valid state at most, so the class has the chance
 -- of one set for each query, and a challenge of a run that is in the set of its state makes the
 -- log of the run bad in the class. Which state a challenge of the verifier is sampled from is
--- said class by class.
+-- said class by class. A class whose sets are empty outside one context charges a query of
+-- that stage its term and any other query nothing (`Way.ofStates_stage`).
 assert_axioms PQZcash.Hinoki.Composition.uniform_stateTargets_le
 assert_axioms PQZcash.Hinoki.Composition.Way.ofStates_le
 assert_axioms PQZcash.Hinoki.Composition.Way.ofStates_bad
 assert_axioms PQZcash.Hinoki.Composition.Way.ofPallasStates_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofFq2States_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofStates_stage
+assert_axioms PQZcash.Hinoki.Composition.Way.ofFq2States_stage
 assert_axioms PQZcash.Hinoki.Composition.ncard_setOf_exists_le
 
 -- The queries of an accepted verifier
@@ -2705,11 +2707,12 @@ assert_axioms PQZcash.Hinoki.Composition.bitzHolds_or_wrong
 -- The composition for Hinoki's verifier (`PQZcash/Hinoki/Soundness/Composition/Verifier.lean`):
 -- one bound for `Key.verify`, under named hypotheses. The chance that an adversary gets a
 -- statement accepted that holds of no message is at most the verifier's error for the key
--- (`verifierError`): the classes of the fifth stage count the queries of the game, and the other
--- classes, the eight events of two queries and those that the ties add count the budget, which has
+-- (`verifierError`): the classes of the fourth, the fifth and the sixth stage count the queries of
+-- the game, a query for one of the three stages, and the classes of the third stage and of the
+-- opening, the eight events of two queries and those that the ties add count the budget, which has
 -- two more queries for each of the game's queries to the transcript oracle. Hypotheses of the
 -- theorem: the ties of the challenges to the log, one structure for each of the five stages
--- (`StageTies`) and the count of the fifth stage's ways (`StageTies.Own`), which
+-- (`StageTies`) and the charges of the ways of those three stages (`StageTies.OfStage`), which
 -- the sections below build and `verify_soundness_tied_prob_le` puts in, and that the test of
 -- primality takes only primes, which is not proved. The conditions on the key are a check that is
 -- computed for a key. That the dual basis is dual and the round-by-round soundness of the opening
@@ -3100,18 +3103,17 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchValues_first
 
 -- The classes of the product tree's challenges (`Ways.lean`): the root point, each round,
 -- sacrifice challenge and join of a layer, and the last block, each a block behind its proof
--- of work with the term `Term.block` that `Verifier/Terms.lean` has for it. The chance of each
--- is at most the number of counted queries times its term, for a grid that key generation
--- takes: a query in the context of the witness binding is not counted, and a state in that
--- context has no block in a class.
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockWay_le
+-- of work with the term `Term.block` that `Verifier/Terms.lean` has for it. Each charges a
+-- query of the fifth stage its term, and any other query nothing, for a grid that key
+-- generation takes: a state outside the context of the fp64 reduction has no block in a class.
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockWay_stage
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockWay_bad
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_rootTargets_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_roundTargets_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_tauTargets_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_joinTargets_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_batchTargets_le
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeWays_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeWays_stage
 
 -- The ties of the product tree's challenges (`Ties.lean`), for any computation whose run has
 -- the queries of the exchange: a challenge of the product tree in its set makes the log bad in
@@ -3166,16 +3168,16 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primeTest_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primesTest_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.eq_of_later
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.mem_primesStarts
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesHit_charged
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesBound_eq
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesWay_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesWay_stage
 
 -- The tie of the three primes (`PrimesTie.lean`). A run of the verifier's `Bitz.primes` is a
 -- run of the test of the primes, so three primes of a run that are all accepted, for the log
 -- before the first query after the state that they start from, make the log bad in the class
 -- of the primes. The class accepts the primes of the residual of the bridge, for the reading
 -- and the quotient that the state holds, if at most four integers of 64 bits are among them,
--- and none for a state in the context of the witness binding.
+-- and none for a state outside the context of the fp64 reduction.
 -- An accepted exchange ran the primes from a valid state that ends with that quotient.
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.prime_test
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_test
@@ -3183,17 +3185,19 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.first_query_of_primes
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_bad
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primeAccept_eq_true
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_primeAccept_le
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesClass_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.context_of_primeAccept
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesClass_stage
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_fin_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_of_exchange
 
 -- The classes of the fifth stage for a run, and the tie of the primes
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz.lean`): for an accepted BitZ reduction of a
 -- key, if each of the three primes is in the set of the residual of the bridge, the log is bad in
--- the class of the primes. The chance of each class of `bitzWays` is at most the number of
--- counted queries times its term. The reading of the log before the primes are first touched
--- (`ReadsPrimesAt`) is a hypothesis.
+-- the class of the primes. Each class of `bitzWays` charges a query of the fifth stage its
+-- term, and any other query nothing. The reading of the log before the primes are first
+-- touched (`ReadsPrimesAt`) is a hypothesis.
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.primes_bad_of_bitzReduction
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzWays_stage
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzWays_le
 
 -- The ties of the fifth stage, for the verifier's theorem (`Stage.lean`): the terms of the
@@ -3241,14 +3245,19 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.valid_of_steps
 
 -- Classes of blocks of challenges, by the run that leads to them. A family of blocks gives each
 -- run the state that its block is sampled from and its set, for a reading of what the transcript
--- does not hold. Its class has the chance of its term if the state fixes the set (`Blocks.Fixed`, a
--- hypothesis there, which `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean`
--- proves for the nine families of the sixth stage) and the sets are thin. A block of a run in its
+-- does not hold. Its class charges a query of the sixth stage its term, and any other query
+-- nothing, if the state fixes the set (`Blocks.Fixed`, a hypothesis there, which
+-- `PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Fixed.lean` proves for the nine
+-- families of the sixth stage), the sets are thin, and the states are in the context of the
+-- ring switch, as those of a lead are: a run that leads to a block leaves the transcript in
+-- that context. A block of a run in its
 -- set makes the log bad in the class, or a work in it was asked before its digest, or two digests
 -- agree in their first 32 bytes: that takes no hypothesis about the family.
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.density
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.workWay_le
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.plainWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.workWay_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.plainWay_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.stage_ofWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.stage_ofPlain
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_one
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_challenge
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bad_of_fields
@@ -3277,14 +3286,15 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_traceValues
 -- The classes of the ring switch, the second part of the sixth stage: a round of the opening's
 -- sumcheck, the 128 weights of the trace packing, and its last scalar. Each is a family of
 -- blocks behind a proof of work, with sets of two elements, of density `128 / 2 ^ 128`, and of
--- one element, and has the chance of its term if the state fixes the set (`Blocks.Fixed`, a
--- hypothesis). A challenge of the second part that is in its set is tied to the log of a run: the
--- log is bad in one of the three classes, or one of the two pair events holds. The reading of what
--- the transcript does not hold is a parameter (`Reads`, a hypothesis).
+-- one element, and charges a query of the sixth stage its term, and any other query nothing, if
+-- the state fixes the set (`Blocks.Fixed`, a hypothesis). A challenge of the second part that is
+-- in its set is tied to the log of a run: the log is bad in one of the three classes, or one of
+-- the two pair events holds. The reading of what the transcript does not hold is a parameter
+-- (`Reads`, a hypothesis).
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.batchedOf
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundWay_le
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaWay_le
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundWay_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaWay_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaWay_stage
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_roundBlocks
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_deltaBlocks
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.dense_etaBlocks
@@ -3859,10 +3869,10 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.totalError_between
 -- most `2 ^ q`, for `q` up to 120, it is at most `1 / 2 ^ (120 - q)`: `1 / 2 ^ 56` with a
 -- budget of `2 ^ 64`, and `1 / 2 ^ 40` with `2 ^ 80`. The budget is not the number of queries:
 -- the verifier's counts a query to the transcript oracle three times. With at most `2 ^ q`
--- queries, for `q` up to 119, and a budget of at most three times the queries, the verifier's
--- error (`Counts.error`, in which the fifth stage counts the queries) is at most
--- `1 / 2 ^ (119 - q)`. The same holds of every key whose counts are these. These are values of
--- the formula.
+-- queries, for `q` up to 120, and a budget of at most three times the queries, the verifier's
+-- error (`Counts.error`, in which a query counts for one of the fourth, the fifth and the sixth
+-- stage) is at most `1 / 2 ^ (120 - q)`. The same holds of every key whose counts are these.
+-- These are values of the formula.
 assert_axioms PQZcash.Hinoki.Composition.bound_one_div_two_pow
 assert_axioms PQZcash.Hinoki.Composition.Recovery.query_error_bound_of_pairs
 assert_axioms PQZcash.Hinoki.Composition.Recovery.level_error_bound_of_pairs
@@ -3876,9 +3886,9 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.terms_eq
 -- the five stages, and the level of the formula. For a key that passes the comparison with the
 -- numbers and a budget of at most `2 ^ bits`, for `bits` up to 120, the verifier accepts a
 -- statement that holds of no message with probability at most `1 / 2 ^ (120 - bits)`. The
--- budget is the number of queries with each query to the transcript counted three times, so
--- 120 is the level for a unit of the budget: with at most `2 ^ bits` queries in all, for
--- `bits` up to 119, the probability is at most `1 / 2 ^ (119 - bits)`
+-- budget is the number of queries with each query to the transcript counted three times. The
+-- level for a query is 120 too: with at most `2 ^ bits` queries in all, for `bits` up to 120,
+-- the probability is at most `1 / 2 ^ (120 - bits)`
 -- (`verify_soundness_prob_le_of_queries`). The hypotheses are those of
 -- `verify_soundness_tied_prob_le` and the comparison: none is about a challenge.
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_prob_le_of_check
@@ -4024,14 +4034,15 @@ assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_only
 assert_axioms PQZcash.Oracle.MultiOracleComp.queries_only
 
 -- Classes of blocks whose test asks the oracles before it samples the block, with and without
--- a proof of work. The class has the chance of its term if the queries asked first are none of
--- the block and the sets are thin for every answer. A block in the set for what the queries
--- return makes the log of a run that asked them bad in the class, or a work was asked before
--- its digest.
-assert_axioms PQZcash.Hinoki.Composition.askedHit_prob_le
-assert_axioms PQZcash.Hinoki.Composition.askedWorkHit_prob_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedBlocks_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedWorkBlocks_le
+-- a proof of work. The class charges a query of a block whose state has a set that is not
+-- empty its term, if the queries asked first are none of the block and the sets are thin for
+-- every answer: so a query of the one stage whose states have sets, and no other. A block in
+-- the set for what the queries return makes the log of a run that asked them bad in the class,
+-- or a work was asked before its digest.
+assert_axioms PQZcash.Hinoki.Composition.askedHit_charged
+assert_axioms PQZcash.Hinoki.Composition.askedWorkHit_charged
+assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedBlocks_stage
+assert_axioms PQZcash.Hinoki.Composition.Way.ofAskedWorkBlocks_stage
 assert_axioms PQZcash.Hinoki.Composition.askedHit_logFrom
 assert_axioms PQZcash.Hinoki.Composition.askedWorkHit_logFrom
 assert_axioms PQZcash.Hinoki.Composition.chance_askedTest_le
@@ -4092,12 +4103,15 @@ assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightAt
 
 -- The class of the weights of the bound bits (`…/Verifier/RingSwitch/Weights.lean`): a seed
 -- that a valid state sampled, with no weight of it asked for before, whose weights are in a
--- set on a hyperplane. Its chance is `1 / 2 ^ 128` for each query. A run that sampled a seed
+-- set on a hyperplane. Its charge is `1 / 2 ^ 128` for the sample of a state whose set is not
+-- empty, which is a state of the ring switch's transcript (`stage_weightsAccept`), and nothing
+-- for another query. A run that sampled a seed
 -- and asked for its weights has it, if the weights are in the set for the log before the
 -- sample, or a weight of the seed was asked for before the seed was sampled, which is one of
 -- the eight events of two queries.
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsHit_prob_le
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsWay_le
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsHit_charged
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsWay_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.stage_weightsAccept
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsHit_logFrom
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.runTables_weightsTest
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.queries_weightsTest
@@ -4463,8 +4477,8 @@ assert_axioms PQZcash.Hinoki.Composition.verify_soundness_instance_prob_le
 -- (`PQZcash/Hinoki/Soundness/Bound/Queries.lean`): for a key that is read from its bytes and
 -- passes the check, with at most `2 ^ bits` queries in all, the event with a limit met and the
 -- verifier within larger limits accepting a false statement, on a proof whose seed finds every
--- scale, each have probability at most `1 / 2 ^ (119 - bits)`. A query costs at most
--- `359 / 2 ^ 128`, and a unit of the budget `1 / 2 ^ 130` for the limits, of at most three
+-- scale, each have probability at most `1 / 2 ^ (120 - bits)`. A query costs at most
+-- `221 / 2 ^ 128`, and a unit of the budget `1 / 2 ^ 130` for the limits, of at most three
 -- units for a query.
 assert_axioms PQZcash.Hinoki.Composition.Recovery.queries_error_bound_with_limits
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verify_soundness_or_limit_read_prob_le_of_queries
@@ -5456,14 +5470,16 @@ assert_axioms PQZcash.Hinoki.RingSwitch.read?_section
 -- The proof of work of the circuit transcript (`Transcript.checkCircuitWork`), in front of a
 -- test (`PQZcash/Hinoki/Soundness/Composition/CircuitWork.lean`). The work hashes a sampled
 -- seed with a nonce, and the challenge is sampled from the state after the seed and the nonce.
--- A computation ends with a passed work and a test behind it that passes, and no two answers
--- that agree in their first 32 bytes, with probability at most `2 ^ -10` times the chance of
--- the test for each of its queries. The test of a challenge of the extension of the fp64 field
--- takes at most `attempts` samples, and has chance `attempts * n / 2 ^ 128` for sets of `n`
--- elements: a union over the samples. A run that asks the seed, the work and the samples has
+-- The event that a computation ends with a passed work and a test behind it that passes, and
+-- no two answers that agree in their first 32 bytes, has a charge for each query
+-- (`circuitWorkHit_charged`): `2 ^ -10` times the chance of the test, for a query that touches
+-- the work of a state whose test can pass. The test of a challenge of the extension of the
+-- fp64 field takes at most `attempts` samples, and has chance `attempts * n / 2 ^ 128` for
+-- sets of `n` elements: a union over the samples. A run that asks the seed, the work and the samples has
 -- the event in its log, or a seed came out with the 32 bytes that an earlier work query has,
 -- which is the second of the eight events of two queries (`WorkGuess`, which has both proofs
--- of work).
+-- of work). A class whose sets are empty outside the circuit proof's transcript charges a
+-- query of that stage its term and any other query nothing (`Way.ofCircuitWorkFq2_stage`).
 assert_axioms PQZcash.Hinoki.Composition.prefixOf_circuitWorkQuery
 assert_axioms PQZcash.Hinoki.Composition.valid_afterCircuitWork
 assert_axioms PQZcash.Hinoki.Composition.startsBlock_afterCircuitWork
@@ -5478,12 +5494,12 @@ assert_axioms PQZcash.Hinoki.Composition.runTables_circuitWorkThen
 assert_axioms PQZcash.Hinoki.Composition.mem_queries_circuitWorkThen
 assert_axioms PQZcash.Hinoki.Composition.eq_of_touchesCircuitWork
 assert_axioms PQZcash.Hinoki.Composition.mem_circuitWorkStarts
-assert_axioms PQZcash.Hinoki.Composition.circuitWorkHit_prob_le
+assert_axioms PQZcash.Hinoki.Composition.circuitWorkHit_charged
 assert_axioms PQZcash.Hinoki.Composition.circuitWork_notMem_keys
 assert_axioms PQZcash.Hinoki.Composition.circuitWorkHit_logFrom
 assert_axioms PQZcash.Hinoki.Composition.samplesAfter_of_reaches_fq2Test
 assert_axioms PQZcash.Hinoki.Composition.chance_fq2Test_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofCircuitWorkFq2_le
+assert_axioms PQZcash.Hinoki.Composition.Way.ofCircuitWorkFq2_stage
 assert_axioms PQZcash.Hinoki.Composition.Way.ofCircuitWorkFq2_bad
 
 -- The fourth stage's rounds behind their proofs of work
@@ -5501,42 +5517,94 @@ assert_axioms PQZcash.Hinoki.Composition.message_or_pair_of_touchesCircuitWork
 
 -- The queries that a class counts (`PQZcash/Oracle/Charge.lean`,
 -- `PQZcash/Hinoki/Soundness/Composition/Counted.lean`). `ChargeBound P A n` says that a
--- computation asks at most `n` queries with a property on every path. The potential method and
--- the bound for a family of tests hold with that count, when a query without the property does
--- not raise the potential, or starts only tests of chance 0. A computation that asks more
--- before each query has the count of its own queries, if what it asks first is without the
--- property. For the verifier the property is `Counted`: not a query to the transcript oracle
--- in the context of the witness binding, where the binding points are sampled. The product for
--- a proof of work has the form with a count (`workHit_charge_prob_le`), and the form with a
--- budget follows from it.
+-- computation asks at most `n` queries with a property on every path. The potential method
+-- holds with that count, when a query without the property does not raise the potential. A
+-- computation that asks more before each query has the count of its own queries, if what it
+-- asks first is without the property. For the verifier the property is `Counted`: not a query
+-- to the transcript oracle in the context of the witness binding, where the binding points are
+-- sampled.
+-- An event of a log has a charge for each query (`Charged`) when a potential of logs is 0 at
+-- the empty log, at least 1 at a log with the event, and a fresh answer raises it by the
+-- charge of its query at most. The charges of a list of events add up, a family of tests has
+-- the charge of the tests that a query starts, and the chance of the event is at most the
+-- number of queries with a property times the largest charge, if the other queries are
+-- charged nothing. `stageOf log x` is the stage that a query to the transcript oracle can
+-- start a test of, as the context of the stage's transcript: its own context, or for the hash
+-- of a proof of work the context of the digest that the log has for its first 32 bytes. A
+-- class of one stage (`Way.OfStage`) charges a query of the stage its term and any other
+-- query nothing. The product for a proof of work has the form with a charge
+-- (`workHit_charged`), and the form with a budget follows from it.
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.mono
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.bind
 assert_axioms PQZcash.Oracle.MultiOracleComp.sum_update_add_one
 assert_axioms PQZcash.Oracle.MultiOracleComp.QueryBound.chargeBound
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.intercept
 assert_axioms PQZcash.Oracle.MultiOracleComp.potential_charge_prob_le
-assert_axioms PQZcash.Oracle.MultiOracleComp.tests_charge_prob_le
-assert_axioms PQZcash.Hinoki.Composition.context_of_not_counted
+assert_axioms PQZcash.Oracle.MultiOracleComp.Charged.mono
+assert_axioms PQZcash.Oracle.MultiOracleComp.Charged.or
+assert_axioms PQZcash.Oracle.MultiOracleComp.Charged.exists_mem
+assert_axioms PQZcash.Oracle.MultiOracleComp.Charged.prob_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.Charged.queries_prob_le
+assert_axioms PQZcash.Oracle.MultiOracleComp.tests_charged
+assert_axioms PQZcash.Oracle.MultiOracleComp.hits_charged
 assert_axioms PQZcash.Hinoki.Composition.not_counted_sampleQuery
-assert_axioms PQZcash.Hinoki.Composition.context_of_touchesWork
-assert_axioms PQZcash.Hinoki.Composition.workHit_charge_prob_le
-assert_axioms PQZcash.Hinoki.Composition.Way.ofWorkBlocks_charge_le
+assert_axioms PQZcash.Hinoki.Composition.stageOf_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.stageOf_circuitWorkQuery
+assert_axioms PQZcash.Hinoki.Composition.stageOf_of_not_counted
+assert_axioms PQZcash.Hinoki.Composition.stageCharge_le
+assert_axioms PQZcash.Hinoki.Composition.stageCharge_of_stageOf
+assert_axioms PQZcash.Hinoki.Composition.stageCharge_of_ne
+assert_axioms PQZcash.Hinoki.Composition.stageCharge_add_add_le
+assert_axioms PQZcash.Hinoki.Composition.sum_map_stageCharge
+assert_axioms PQZcash.Hinoki.Composition.Way.OfStage.le
+assert_axioms PQZcash.Hinoki.Composition.Way.charged_of_ofStage
+assert_axioms PQZcash.Hinoki.Composition.stageOf_workQuery
+assert_axioms PQZcash.Hinoki.Composition.stageOf_of_touchesWork
+assert_axioms PQZcash.Hinoki.Composition.workHit_charged
+assert_axioms PQZcash.Hinoki.Composition.bound_bytes16_error
+assert_axioms PQZcash.Hinoki.Composition.Way.ofWorkBlocks_stage
 
--- The fifth stage counts only the game's own queries. The game that asks for the binding
--- points first has at most as many counted queries as the game has queries
--- (`chargeBound_pointsFirst`), and the classes of the fifth stage have no block and no prime
--- for a state in the context of the witness binding, so the chance of each is at most the
--- number of the game's queries times its term (`bitzTies_own`). The verifier's error
--- (`verifierError`, `Counts.error`) has that count for the terms of the fifth stage and the
--- budget, with two more queries for each query to the transcript oracle, for the other terms
--- and the events of two queries. It is at most the formula at the budget and all the terms.
--- At the Recovery key's numbers the other terms sum to between `63 / 2 ^ 128` and
--- `64 / 2 ^ 128`, a query costs at most `359 / 2 ^ 128`, and more than `1 / 2 ^ 120` when
--- every query is to the transcript oracle: the level for a query is 119.
+-- The fourth and the sixth stage charge the queries of their own transcripts. A mix or a round
+-- of the fourth stage has a datum only for a state of the circuit proof's transcript, and its
+-- proofs of work hash in a context of that transcript alone; the families of blocks of the
+-- sixth stage and the weights of the bound bits have sets only for states of the ring switch's
+-- transcript. So each of their classes charges a query of its stage its term, and any other
+-- query nothing, and the chance of a class by the number of queries follows.
+assert_axioms PQZcash.Hinoki.Composition.MixAt.context
+assert_axioms PQZcash.Hinoki.Composition.RoundAt.context
+assert_axioms PQZcash.Hinoki.Composition.mixWay_stage
+assert_axioms PQZcash.Hinoki.Composition.roundWay_stage
+assert_axioms PQZcash.Hinoki.Composition.bitSumcheckTies_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.switchWays_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.switchTies_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsWays_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryWays_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTies_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.ringSwitchTies_stage
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies_stage
+
+-- A query of the game counts for one stage. The game that asks for the binding points first
+-- has at most as many counted queries as the game has queries (`chargeBound_pointsFirst`), and
+-- the classes of the fourth, the fifth and the sixth stage charge only the queries of their own
+-- stage (`bitSumcheckTies_stage`, `bitzStageTies_stage`, `sixthTies_stage`): they have no set
+-- for a state outside the context of the stage's transcript. The charges of two events add up
+-- (`Charged.or`), and the charges of three different stages add up to the largest of the three
+-- at most, for any query (`stageCharge_add_add_le`). So the chance that the log is bad in a
+-- class of one of the three stages is at most the number of the game's queries times the
+-- largest of the three sums of their terms (`Counts.stageError`). The verifier's error
+-- (`verifierError`, `Counts.error`) has that count for the three stages and the budget, with
+-- two more queries for each query to the transcript oracle, for the terms of the third stage
+-- and of the opening and the events of two queries. It is at most the formula at the budget
+-- and all the terms. At the Recovery key's numbers the largest of the three sums is the fifth
+-- stage's, between `154 / 2 ^ 128` and `155 / 2 ^ 128`, the terms that count the budget sum to
+-- between `13 / 2 ^ 128` and `14 / 2 ^ 128`, a query costs at most `221 / 2 ^ 128`, and more
+-- than `1 / 2 ^ 121` when every query is to the transcript oracle: the level for a query is
+-- 120.
 assert_axioms PQZcash.Hinoki.Composition.chargeBound_samplePoints
 assert_axioms PQZcash.Hinoki.Composition.chargeBound_bindingPre
 assert_axioms PQZcash.Hinoki.Composition.chargeBound_pointsFirst
 assert_computable PQZcash.Hinoki.Composition.Counts.thrice
+assert_computable PQZcash.Hinoki.Composition.Counts.stageError +choice
 assert_computable PQZcash.Hinoki.Composition.Counts.error +choice
 assert_computable PQZcash.Hinoki.Composition.verifierError +choice
 assert_axioms PQZcash.Hinoki.Composition.Counts.error_zero_add
@@ -5544,11 +5612,12 @@ assert_axioms PQZcash.Hinoki.Composition.Counts.error_le_epsilon
 assert_axioms PQZcash.Hinoki.Composition.verifierError_eq
 assert_axioms PQZcash.Hinoki.Composition.verifierError_zero_add
 assert_axioms PQZcash.Hinoki.Composition.verifierError_le_epsilon
+assert_axioms PQZcash.Hinoki.Composition.bound_max
 assert_axioms PQZcash.Hinoki.Composition.sum_bound_ways
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.primeAccept_eq_false
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzTies_own
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzStageTies_own
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzTies_stage
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.bitzStageTies_stage
 assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_thrice
+assert_axioms PQZcash.Hinoki.Composition.Recovery.stageError_between
 assert_axioms PQZcash.Hinoki.Composition.Recovery.error_le_of_pairs
 assert_axioms PQZcash.Hinoki.Composition.Recovery.lt_error
 -- The gates and the bindings that the sixth stage reads of a binary circuit that halo2 wrote are

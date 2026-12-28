@@ -11,8 +11,14 @@ queries with the property `P` on every path, and any number of queries without i
 
 * `potential_charge_prob_le`: the potential method, when a fresh answer to a query without `P`
   does not raise the potential on average. The bound has `n` times the rise of a query.
-* `tests_charge_prob_le`: the bound for a family of tests, when the tests that a query without
-  `P` starts have chance 0 at that moment.
+* `Charged Bad c`: the event `Bad` of a log has a potential that a fresh answer to the query
+  `x` after the log `log` raises by `c log x` at most on average. The charge may depend on the
+  query and on the log, so that a query is charged for the events that it can start, and not
+  for every event. `Charged.or` and `Charged.exists_mem`: the charges of two events, and of a
+  list of events, add up, for the event that one of them holds. `Charged.prob_le`: the chance of the event is at most `n` times the
+  largest charge of a query with `P`, if a query without `P` has charge 0.
+* `hits_charged` and `tests_charged`: a bad answer, and a family of tests, have the charge of
+  the answer's set and of the tests that the query starts.
 * `QueryBound.chargeBound`: a computation with `q i` queries to each oracle `i` asks at most
   `∑ i, q i` queries with any property.
 * `ChargeBound.intercept`: if `pre` asks no query with `P`, the computation that asks `pre`
@@ -180,41 +186,157 @@ theorem potential_charge_prob_le {P : spec.Query → Prop} {Φ : spec.Log → �
       exact (hquery fun r => ih r (hnodup r)).trans
         (add_le_add_left (hfree log ⟨i, t⟩ hlog hnone hx) _)
 
-/-- **Tests that take several queries, for the queries that count.** Each query starts the
-tests of `newStarts`. The chances of the tests that one query with the property `P` starts, at
-the moment when it is asked, add up to at most `δ`, and the tests that a query without `P`
-starts have chance 0 at that moment. Then a run that asks at most `n` queries with `P` ends
-with a started test of chance 1 with probability at most `n * δ`. A property `Excl` of the log
-that stays once it holds is left out, as in `tests_prob_le`. -/
-theorem tests_charge_prob_le {Start : Type*} (C : Start → MultiOracleComp spec Bool)
-    (newStarts : spec.Log → spec.Query → List Start) {P : spec.Query → Prop} {δ : ℝ≥0∞}
-    {Excl : spec.Log → Prop}
+/-! ## An event with a charge for each query -/
+
+/-- **An event with a charge for each query.** There is a potential of logs that is 0 at the
+empty log and at least 1 at a log with the property `Bad`, and a uniform answer to a fresh
+query `x` after the log `log` raises it by `c log x` at most on average. -/
+def Charged (Bad : spec.Log → Prop) (c : spec.Log → spec.Query → ℝ≥0∞) : Prop :=
+  ∃ Φ : spec.Log → ℝ≥0∞, Φ [] = 0
+    ∧ (∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
+      ∑ r, uniform (spec.range x.1) r * Φ (⟨x, r⟩ :: log) ≤ Φ log + c log x)
+    ∧ ∀ log, Bad log → 1 ≤ Φ log
+
+/-- A smaller event has any larger charge. -/
+theorem Charged.mono {Bad Bad' : spec.Log → Prop} {c c' : spec.Log → spec.Query → ℝ≥0∞}
+    (h : Charged Bad c) (hBad : ∀ log, Bad' log → Bad log)
+    (hc : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
+      c log x ≤ c' log x) : Charged Bad' c' := by
+  obtain ⟨Φ, hzero, hstep, hbad⟩ := h
+  exact ⟨Φ, hzero, fun log x hlog hx =>
+    (hstep log x hlog hx).trans (add_le_add_right (hc log x hlog hx) _),
+    fun log h => hbad log (hBad log h)⟩
+
+/-- **The charges of two events add up.** If each of two events has a charge, the event that
+one of them holds has the sum of the charges: the potentials add up. -/
+theorem Charged.or {Bad Bad' : spec.Log → Prop} {c c' : spec.Log → spec.Query → ℝ≥0∞}
+    (h : Charged Bad c) (h' : Charged Bad' c') :
+    Charged (fun log => Bad log ∨ Bad' log) fun log x => c log x + c' log x := by
+  obtain ⟨Φ, hzero, hstep, hbad⟩ := h
+  obtain ⟨Ψ, hzero', hstep', hbad'⟩ := h'
+  refine ⟨fun log => Φ log + Ψ log, (congrArg₂ (· + ·) hzero hzero').trans (add_zero 0),
+    fun log x hlog hx => ?_, ?_⟩
+  · calc ∑ r, uniform (spec.range x.1) r * (Φ (⟨x, r⟩ :: log) + Ψ (⟨x, r⟩ :: log))
+        = ∑ r, uniform (spec.range x.1) r * Φ (⟨x, r⟩ :: log)
+          + ∑ r, uniform (spec.range x.1) r * Ψ (⟨x, r⟩ :: log) := by
+          simp_rw [mul_add, sum_add_distrib]
+      _ ≤ (Φ log + c log x) + (Ψ log + c' log x) :=
+          add_le_add (hstep log x hlog hx) (hstep' log x hlog hx)
+      _ = Φ log + Ψ log + (c log x + c' log x) := add_add_add_comm _ _ _ _
+  · rintro log (hb | hb)
+    · exact (hbad log hb).trans le_self_add
+    · exact (hbad' log hb).trans le_add_self
+
+/-- **The charges of a list of events add up.** If each event of a list has a charge, the
+event that one of them holds has the sum of the charges. -/
+theorem Charged.exists_mem {κ : Type*} (l : List κ) {Bad : κ → spec.Log → Prop}
+    {c : κ → spec.Log → spec.Query → ℝ≥0∞} (h : ∀ k ∈ l, Charged (Bad k) (c k)) :
+    Charged (fun log => ∃ k ∈ l, Bad k log) fun log x => (l.map fun k => c k log x).sum := by
+  induction l with
+  | nil =>
+    refine ⟨fun _ => 0, rfl, fun _ _ _ _ => by simp, ?_⟩
+    rintro log ⟨k, hk, -⟩
+    cases hk
+  | cons a l ih =>
+    refine ((h a List.mem_cons_self).or
+      (ih fun k hk => h k (List.mem_cons_of_mem _ hk))).mono ?_ fun log x _ _ => ?_
+    · rintro log ⟨k, hk, hb⟩
+      rcases List.mem_cons.mp hk with rfl | hk
+      · exact Or.inl hb
+      · exact Or.inr ⟨k, hk, hb⟩
+    · rw [List.map_cons, List.sum_cons]
+
+/-- **The chance of an event with a charge.** Suppose that a query with the property `P` has
+charge `δ` at most, and a query without it charge 0. Then a run that asks at most `n` queries
+with `P` ends with a log that has the event with probability at most `n * δ`. -/
+theorem Charged.prob_le {Bad : spec.Log → Prop} {c : spec.Log → spec.Query → ℝ≥0∞}
+    (h : Charged Bad c) {P : spec.Query → Prop} {δ : ℝ≥0∞}
+    (hP : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none → P x →
+      c log x ≤ δ)
+    (hfree : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
+      ¬P x → c log x = 0)
+    {A : MultiOracleComp spec α} {n : ℕ} (hn : A.ChargeBound P n) :
+    (A.runRandom []).toOuterMeasure {y | Bad y.2} ≤ n * δ := by
+  obtain ⟨Φ, hzero, hstep, hbad⟩ := h
+  refine (potential_charge_prob_le
+    (fun log x hlog hx hPx =>
+      (hstep log x hlog hx).trans (add_le_add_right (hP log x hlog hx hPx) _))
+    (fun log x hlog hx hPx =>
+      (hstep log x hlog hx).trans_eq (by rw [hfree log x hlog hx hPx, add_zero]))
+    hbad hn List.nodupKeys_nil).trans_eq ?_
+  rw [hzero, zero_add]
+
+/-- **The chance of an event with a charge, for every query.** If every query has charge `δ`
+at most, a run with `q i` queries to each oracle `i` ends with a log that has the event with
+probability at most `δ` for each of its queries. -/
+theorem Charged.queries_prob_le [Fintype ι] {Bad : spec.Log → Prop}
+    {c : spec.Log → spec.Query → ℝ≥0∞} (h : Charged Bad c) {δ : ℝ≥0∞}
+    (hc : ∀ (log : spec.Log) (x : spec.Query), c log x ≤ δ)
+    {A : MultiOracleComp spec α} {q : ι → ℕ} (hq : A.QueryBound q) :
+    (A.runRandom []).toOuterMeasure {y | Bad y.2} ≤ (∑ i, q i : ℕ) * δ :=
+  h.prob_le (P := fun _ => True) (fun log x _ _ _ => hc log x)
+    (fun _ _ _ _ hx => absurd trivial hx) (hq.chargeBound _)
+
+/-- **A bad answer has the charge of its set.** The event that some answer of the log was in
+the set of its query, for the log before it, is charged at a query the chance that a uniform
+answer is in that set. -/
+theorem hits_charged (bad : (log : spec.Log) → (x : spec.Query) → Set (spec.range x.1)) :
+    Charged (fun log => log.Hits bad)
+      fun log x => (uniform (spec.range x.1)).toOuterMeasure (bad log x) := by
+  classical
+  refine ⟨fun log => if log.Hits bad then 1 else 0, ite_eq_right fun h => h,
+    fun log x _ _ => ?_, fun log h => (ite_eq_left h).ge⟩
+  have hsum : ∑ r, uniform (spec.range x.1) r = 1 :=
+    (tsum_fintype fun r => uniform (spec.range x.1) r).symm.trans (PMF.tsum_coe _)
+  by_cases hlog : log.Hits bad
+  · have hone (r : spec.range x.1) :
+        (if OracleSpec.Log.Hits bad (⟨x, r⟩ :: log) then (1 : ℝ≥0∞) else 0) = 1 :=
+      ite_eq_left (Or.inr hlog)
+    simp_rw [hone, mul_one, hsum]
+    exact (ite_eq_left hlog).ge.trans le_self_add
+  · have hin (r : spec.range x.1) :
+        uniform (spec.range x.1) r
+            * (if OracleSpec.Log.Hits bad (⟨x, r⟩ :: log) then (1 : ℝ≥0∞) else 0)
+          = (bad log x).indicator (uniform (spec.range x.1)) r := by
+      by_cases hr : r ∈ bad log x
+      · have hhit : OracleSpec.Log.Hits bad (⟨x, r⟩ :: log) := Or.inl hr
+        rw [Set.indicator_of_mem hr, ite_eq_left hhit, mul_one]
+      · have hnone : ¬OracleSpec.Log.Hits bad (⟨x, r⟩ :: log) := not_or.mpr ⟨hr, hlog⟩
+        rw [Set.indicator_of_notMem hr, ite_eq_right hnone, mul_zero]
+    simp_rw [hin]
+    rw [PMF.toOuterMeasure_apply, tsum_fintype]
+    exact le_add_self
+
+/-- **A family of tests has the charge of the tests that a query starts.** Each query starts
+the tests of `newStarts`. If the chances of the tests that the query `x` starts after the log
+`log`, at the moment when it is asked, add up to at most `c log x`, the event that a started
+test has chance 1 has the charge `c`. A property `Excl` of the log that stays once it holds is
+left out of the event, and the charge of a query after a log with `Excl` may be anything. -/
+theorem tests_charged {Start : Type*} (C : Start → MultiOracleComp spec Bool)
+    (newStarts : spec.Log → spec.Query → List Start) {Excl : spec.Log → Prop}
+    {c : spec.Log → spec.Query → ℝ≥0∞}
     (hExcl : ∀ (log : spec.Log) (e : Σ x : spec.Query, spec.range x.1),
       Excl log → Excl (e :: log))
     (hcharge : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
-      ¬Excl log → P x → ((newStarts log x).map fun s => chance (C s) log).sum ≤ δ)
-    (hfree : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
-      ¬Excl log → ¬P x → ((newStarts log x).map fun s => chance (C s) log).sum = 0)
-    {A : MultiOracleComp spec α} {n : ℕ} (hn : A.ChargeBound P n) :
-    (A.runRandom []).toOuterMeasure
-        {y | ¬Excl y.2 ∧ ∃ s ∈ startedBy newStarts y.2, chance (C s) y.2 = 1}
-      ≤ n * δ := by
+      ¬Excl log → ((newStarts log x).map fun s => chance (C s) log).sum ≤ c log x) :
+    Charged (fun log => ¬Excl log ∧ ∃ s ∈ startedBy newStarts log, chance (C s) log = 1) c := by
   classical
   -- The potential of a log: the chances of the tests that it has started, and 0 with `Excl`.
   let Φ : spec.Log → ℝ≥0∞ := fun log =>
     if Excl log then 0 else ((startedBy newStarts log).map fun s => chance (C s) log).sum
   have hΦ (log : spec.Log) (h : ¬Excl log) :
       Φ log = ((startedBy newStarts log).map fun s => chance (C s) log).sum := ite_eq_right h
-  -- A fresh answer raises the potential by the chances of the tests that its query starts.
-  have hrise : ∀ (log : spec.Log) (x : spec.Query), log.dlookup x = none →
-      ∑ r, uniform (spec.range x.1) r * Φ (⟨x, r⟩ :: log)
-        ≤ Φ log + if Excl log then 0
-          else ((newStarts log x).map fun s => chance (C s) log).sum := by
-    intro log x hx
+  have hzero : Φ [] = 0 := by
+    by_cases h : Excl []
+    · exact ite_eq_left h
+    · rw [hΦ [] h]
+      rfl
+  refine ⟨Φ, hzero, fun log x hnodup hx => ?_, ?_⟩
+  · -- A fresh answer raises the potential by the chances of the tests that its query starts.
     by_cases hexcl : Excl log
-    · have hzero (r : spec.range x.1) : Φ (⟨x, r⟩ :: log) = 0 :=
+    · have hnone (r : spec.range x.1) : Φ (⟨x, r⟩ :: log) = 0 :=
         ite_eq_left (hExcl log _ hexcl)
-      simp [hzero]
+      simp [hnone]
     · have hle (r : spec.range x.1) : Φ (⟨x, r⟩ :: log)
           ≤ ((newStarts log x).map fun s => chance (C s) (⟨x, r⟩ :: log)).sum
             + ((startedBy newStarts log).map fun s => chance (C s) (⟨x, r⟩ :: log)).sum := by
@@ -230,33 +352,12 @@ theorem tests_charge_prob_le {Start : Type*} (C : Start → MultiOracleComp spec
         _ = ((newStarts log x).map fun s => chance (C s) log).sum
               + ((startedBy newStarts log).map fun s => chance (C s) log).sum := by
             simp_rw [mul_add, sum_add_distrib, sum_mul_list_sum, chance_cons _ hx]
-        _ = _ := by rw [ite_eq_right hexcl, hΦ log hexcl, add_comm]
-  have hstep : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
-      P x → ∑ r, uniform (spec.range x.1) r * Φ (⟨x, r⟩ :: log) ≤ Φ log + δ := by
-    intro log x hnodup hx hP
-    refine (hrise log x hx).trans (add_le_add_right ?_ _)
-    split
-    · exact zero_le
-    · next hexcl => exact hcharge log x hnodup hx hexcl hP
-  have hstay : ∀ (log : spec.Log) (x : spec.Query), log.NodupKeys → log.dlookup x = none →
-      ¬P x → ∑ r, uniform (spec.range x.1) r * Φ (⟨x, r⟩ :: log) ≤ Φ log := by
-    intro log x hnodup hx hP
-    refine (hrise log x hx).trans_eq ?_
-    split
-    · exact add_zero _
-    · next hexcl => rw [hfree log x hnodup hx hexcl hP, add_zero]
-  have hBad : ∀ log : spec.Log,
-      (¬Excl log ∧ ∃ s ∈ startedBy newStarts log, chance (C s) log = 1) → 1 ≤ Φ log := by
-    rintro log ⟨hexcl, s, hs, hchance⟩
+        _ ≤ Φ log + c log x := by
+            rw [hΦ log hexcl, add_comm]
+            exact add_le_add_right (hcharge log x hnodup hx hexcl) _
+  · rintro log ⟨hexcl, s, hs, hchance⟩
     rw [hΦ log hexcl, ← hchance]
     exact List.single_le_sum (fun _ _ => zero_le) _ (List.mem_map.mpr ⟨s, hs, rfl⟩)
-  refine (potential_charge_prob_le hstep hstay hBad hn List.nodupKeys_nil).trans_eq ?_
-  have hzero : Φ [] = 0 := by
-    by_cases h : Excl []
-    · exact ite_eq_left h
-    · rw [hΦ [] h]
-      rfl
-  rw [hzero, zero_add]
 
 end Random
 

@@ -26,23 +26,26 @@ the budget.
 The budget is not the number of queries. The verifier's budget counts a query to the transcript
 oracle three times: it is `(∑ i, q i) + 2 * q .transcript` for `q i` queries to the oracle `i`,
 so at most three times the number of the queries. The two more are the queries of the binding
-points, which the game of the composition asks first. The classes of the fifth stage count only
-the queries (`Counts.error`): their challenges are sampled in another context than the binding
-points. Their terms are 154 of the 217.5 units of `1 / 2 ^ 128`, so a query costs less than
-`155 + 3 * 64 = 347` units and the pair events: the level for a query is 119. It is not 120:
-with every query to the transcript oracle a query costs more than `154 + 3 * 63 = 343` units,
-of the 256 that 120 allows.
+points, which the game of the composition asks first. The classes of the fourth, the fifth and
+the sixth stage count only the queries (`Counts.error`), and a query counts for one of the three
+stages: a challenge of a stage is sampled in the context of the stage's transcript, which is
+not that of the binding points nor that of another stage. The largest of the three sums is the
+fifth stage's, less than 155 of the 217.5 units of `1 / 2 ^ 128` (`Recovery.stageError_between`).
+The classes of the third stage and of the opening count the budget, with less than 14 units.
+So a query costs less than `155 + 3 * 14 = 197` units and the pair events: the level for a
+query is 120. It is not 121: with every query to the transcript oracle a query costs more than
+`154 + 3 * 13 = 193` units, of the 128 that 121 allows.
 
 * `Recovery.query_error_bound_of_pairs`: for every budget up to `2 ^ 120`, the formula is at
   most `budget / 2 ^ 120`, with any number of pair events up to `2 ^ 10` included.
 * `Recovery.level_error_bound_of_pairs`: so with a budget of at most `2 ^ q`, for `q` up to 120,
   the formula is at most `1 / 2 ^ (120 - q)`. It is at most `1 / 2 ^ 56` with a budget of
   `2 ^ 64`, and `1 / 2 ^ 40` with a budget of `2 ^ 80`.
-* `Recovery.queries_error_bound_of_pairs`: with at most `2 ^ q` queries, for `q` up to 119, and
+* `Recovery.queries_error_bound_of_pairs`: with at most `2 ^ q` queries, for `q` up to 120, and
   a budget of at most three times the queries, the verifier's error is at most
-  `1 / 2 ^ (119 - q)`: at most `1 / 2 ^ 55` with `2 ^ 64` queries, and `1 / 2 ^ 39` with
-  `2 ^ 80`. `Recovery.error_le_of_pairs` is the error before it is rounded, `359 / 2 ^ 128` for
-  a query, and `Recovery.lt_error` says that the level is not 120.
+  `1 / 2 ^ (120 - q)`: at most `1 / 2 ^ 56` with `2 ^ 64` queries, and `1 / 2 ^ 40` with
+  `2 ^ 80`. `Recovery.error_le_of_pairs` is the error before it is rounded, `221 / 2 ^ 128` for
+  a query, and `Recovery.lt_error` says that the level is not 121.
 * `Recovery.lt_epsilon`: at a budget of exactly `2 ^ q`, for `q` up to 121, the formula is more
   than `1 / 2 ^ (121 - q)`, whatever the number of pair events.
 * `Recovery.terms_eq`: the terms are these for every key whose counts are these,
@@ -53,8 +56,8 @@ of the 256 that 120 allows.
   (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`) is the bound as a probability for Hinoki's
   verifier, with a budget of at most `2 ^ bits`: at most `1 / 2 ^ (120 - bits)`.
   `Recovery.verify_soundness_prob_le_of_queries` is the bound for the number of queries: with at
-  most `2 ^ bits` queries in all, for `bits` up to 119, the chance is at most
-  `1 / 2 ^ (119 - bits)`.
+  most `2 ^ bits` queries in all, for `bits` up to 120, the chance is at most
+  `1 / 2 ^ (120 - bits)`.
 
 ## Where the level comes from
 
@@ -155,82 +158,81 @@ theorem level_error_bound_of_pairs {budget q n : ℕ} (hq : q ≤ 120) (hbudget 
     _ = 1 / 2 ^ (120 - q) := by rw [hsplit, ← div_div, div_self (by positivity)]
 
 /-- **The verifier's error for a query, with any pair events up to `2 ^ 10`, before it is
-rounded**: for at most `2 ^ 119` queries and a budget of at most three times the queries, the
-error (`Counts.error`) is at most `359 / 2 ^ 128` for each query. The terms of the fifth stage
-count the queries, and are less than 155 of those parts (`sum_bitz`). The other terms count the
-budget and are less than 64 parts for each unit of it (`sum_thrice`), so 192 for a query. The
-pair events are at most 12 parts (`pairError_le`). -/
-theorem error_le_of_pairs {queries budget n : ℕ} (hqueries : queries ≤ 2 ^ 119)
+rounded**: for at most `2 ^ 120` queries and a budget of at most three times the queries, the
+error (`Counts.error`) is at most `221 / 2 ^ 128` for each query. A query counts for one of the
+fourth, the fifth and the sixth stage, and the largest of their sums is less than 155 of those
+parts (`stageError_between`). The terms of the third stage and of the opening count the budget
+and are less than 14 parts for each unit of it (`sum_thrice`), so 42 for a query. The pair
+events are at most 24 parts (`pairError_le`). -/
+theorem error_le_of_pairs {queries budget n : ℕ} (hqueries : queries ≤ 2 ^ 120)
     (hbudget : budget ≤ 3 * queries) (hn : n ≤ 2 ^ 10) :
-    counts.error queries budget n ≤ queries * (359 / 2 ^ 128) := by
+    counts.error queries budget n ≤ queries * (221 / 2 ^ 128) := by
   have hcast : (budget : ℚ≥0) ≤ 3 * queries := by exact_mod_cast hbudget
-  have hmax : budget ≤ 2 ^ 121 :=
+  have hmax : budget ≤ 2 ^ 122 :=
     hbudget.trans ((Nat.mul_le_mul (by decide : 3 ≤ 4) hqueries).trans (by norm_num))
-  have hown : (queries : ℚ≥0) * ((Class.terms counts.bitz).map Term.error).sum
-      ≤ queries * (155 / 2 ^ 128) :=
-    mul_le_mul_of_nonneg_left sum_bitz.2.le zero_le
+  have hown : (queries : ℚ≥0) * counts.stageError ≤ queries * (155 / 2 ^ 128) :=
+    mul_le_mul_of_nonneg_left stageError_between.2.le zero_le
   have hrest : (budget : ℚ≥0) * ((Class.terms counts.thrice).map Term.error).sum
-      ≤ queries * (192 / 2 ^ 128) := by
+      ≤ queries * (42 / 2 ^ 128) := by
     calc (budget : ℚ≥0) * ((Class.terms counts.thrice).map Term.error).sum
-        ≤ 3 * queries * (64 / 2 ^ 128) := mul_le_mul hcast sum_thrice.2.le zero_le zero_le
-      _ = queries * (192 / 2 ^ 128) := by ring
-  have hpairs : (n : ℚ≥0) * pairError budget ≤ queries * (12 / 2 ^ 128) := by
+        ≤ 3 * queries * (14 / 2 ^ 128) := mul_le_mul hcast sum_thrice.2.le zero_le zero_le
+      _ = queries * (42 / 2 ^ 128) := by ring
+  have hpairs : (n : ℚ≥0) * pairError budget ≤ queries * (24 / 2 ^ 128) := by
     calc (n : ℚ≥0) * pairError budget
-        ≤ 2 ^ 10 * ((budget : ℚ≥0) * (2 ^ 121 : ℕ) / (2 * 2 ^ 256)) :=
+        ≤ 2 ^ 10 * ((budget : ℚ≥0) * (2 ^ 122 : ℕ) / (2 * 2 ^ 256)) :=
           mul_le_mul (by exact_mod_cast hn) (pairError_le hmax) zero_le zero_le
-      _ = budget * (2 ^ 10 * 2 ^ 121 / (2 * 2 ^ 256)) := by push_cast; ring
-      _ ≤ 3 * queries * (4 / 2 ^ 128) := by
+      _ = budget * (2 ^ 10 * 2 ^ 122 / (2 * 2 ^ 256)) := by push_cast; ring
+      _ ≤ 3 * queries * (8 / 2 ^ 128) := by
           refine mul_le_mul hcast ?_ zero_le zero_le
           rw [div_le_div_iff₀ (by positivity) (by positivity)]
           norm_num
-      _ = queries * (12 / 2 ^ 128) := by ring
+      _ = queries * (24 / 2 ^ 128) := by ring
   calc counts.error queries budget n
-      ≤ queries * (155 / 2 ^ 128) + (queries * (192 / 2 ^ 128) + queries * (12 / 2 ^ 128)) :=
+      ≤ queries * (155 / 2 ^ 128) + (queries * (42 / 2 ^ 128) + queries * (24 / 2 ^ 128)) :=
         add_le_add hown (add_le_add hrest hpairs)
-    _ = queries * (359 / 2 ^ 128) := by ring
+    _ = queries * (221 / 2 ^ 128) := by ring
 
 /-- **The level in queries, with any pair events up to `2 ^ 10`**: with at most `2 ^ q`
-queries, for `q` up to 119, and a budget of at most three times the queries, the verifier's
-error is at most `1 / 2 ^ (119 - q)`. The verifier's budget counts a query to the transcript
-three times, so it is at most three times the number of the queries, and only the classes
-outside the fifth stage count it. -/
-theorem queries_error_bound_of_pairs {queries budget q n : ℕ} (hq : q ≤ 119)
+queries, for `q` up to 120, and a budget of at most three times the queries, the verifier's
+error is at most `1 / 2 ^ (120 - q)`. The verifier's budget counts a query to the transcript
+three times, so it is at most three times the number of the queries, and only the classes of
+the third stage and of the opening, and the pair events, count it. -/
+theorem queries_error_bound_of_pairs {queries budget q n : ℕ} (hq : q ≤ 120)
     (hqueries : queries ≤ 2 ^ q) (hbudget : budget ≤ 3 * queries) (hn : n ≤ 2 ^ 10) :
-    counts.error queries budget n ≤ 1 / 2 ^ (119 - q) := by
+    counts.error queries budget n ≤ 1 / 2 ^ (120 - q) := by
   have hcast : (queries : ℚ≥0) ≤ 2 ^ q := by exact_mod_cast hqueries
-  have hsplit : (2 : ℚ≥0) ^ 119 = 2 ^ q * 2 ^ (119 - q) := by
-    rw [← pow_add, Nat.add_sub_cancel' hq]
-  calc counts.error queries budget n
-      ≤ queries * (359 / 2 ^ 128) :=
-        error_le_of_pairs (hqueries.trans (Nat.pow_le_pow_right (by decide) hq)) hbudget hn
-    _ ≤ queries * (1 / 2 ^ 119) :=
-        mul_le_mul_of_nonneg_left (div_two_pow_add_le (j := 9) 119 (by norm_num)) zero_le
-    _ ≤ 2 ^ q * (1 / 2 ^ 119) := mul_le_mul_of_nonneg_right hcast zero_le
-    _ = 1 / 2 ^ (119 - q) := by rw [mul_one_div, hsplit, ← div_div, div_self (by positivity)]
-
-/-- **The level in queries is the error's**: at exactly `2 ^ q` queries and a budget of three
-times as many, for `q` up to 120, the verifier's error is more than `1 / 2 ^ (120 - q)`,
-whatever the number of pair events. The budget is three times the queries when every query is
-to the transcript oracle. -/
-theorem lt_error {q : ℕ} (hq : q ≤ 120) (n : ℕ) :
-    1 / 2 ^ (120 - q) < counts.error (2 ^ q) (3 * 2 ^ q) n := by
   have hsplit : (2 : ℚ≥0) ^ 120 = 2 ^ q * 2 ^ (120 - q) := by
     rw [← pow_add, Nat.add_sub_cancel' hq]
-  have hlevel : (1 : ℚ≥0) / 2 ^ 120 ≤ 154 / 2 ^ 128 + 3 * (63 / 2 ^ 128) := by
+  calc counts.error queries budget n
+      ≤ queries * (221 / 2 ^ 128) :=
+        error_le_of_pairs (hqueries.trans (Nat.pow_le_pow_right (by decide) hq)) hbudget hn
+    _ ≤ queries * (1 / 2 ^ 120) :=
+        mul_le_mul_of_nonneg_left (div_two_pow_add_le (j := 8) 120 (by norm_num)) zero_le
+    _ ≤ 2 ^ q * (1 / 2 ^ 120) := mul_le_mul_of_nonneg_right hcast zero_le
+    _ = 1 / 2 ^ (120 - q) := by rw [mul_one_div, hsplit, ← div_div, div_self (by positivity)]
+
+/-- **The level in queries is the error's**: at exactly `2 ^ q` queries and a budget of three
+times as many, for `q` up to 121, the verifier's error is more than `1 / 2 ^ (121 - q)`,
+whatever the number of pair events. The budget is three times the queries when every query is
+to the transcript oracle. -/
+theorem lt_error {q : ℕ} (hq : q ≤ 121) (n : ℕ) :
+    1 / 2 ^ (121 - q) < counts.error (2 ^ q) (3 * 2 ^ q) n := by
+  have hsplit : (2 : ℚ≥0) ^ 121 = 2 ^ q * 2 ^ (121 - q) := by
+    rw [← pow_add, Nat.add_sub_cancel' hq]
+  have hlevel : (1 : ℚ≥0) / 2 ^ 121 ≤ 154 / 2 ^ 128 + 3 * (13 / 2 ^ 128) := by
     rw [← mul_div_assoc, ← add_div, div_le_div_iff₀ (by positivity) (by positivity)]
     norm_num
-  have hown : (2 : ℚ≥0) ^ q * (154 / 2 ^ 128)
-      < 2 ^ q * ((Class.terms counts.bitz).map Term.error).sum :=
-    mul_lt_mul_of_pos_left sum_bitz.1 (by positivity)
-  have hrest : (3 : ℚ≥0) * 2 ^ q * (63 / 2 ^ 128)
+  have hown : (2 : ℚ≥0) ^ q * (154 / 2 ^ 128) < 2 ^ q * counts.stageError :=
+    mul_lt_mul_of_pos_left stageError_between.1 (by positivity)
+  have hrest : (3 : ℚ≥0) * 2 ^ q * (13 / 2 ^ 128)
       < 3 * 2 ^ q * ((Class.terms counts.thrice).map Term.error).sum :=
     mul_lt_mul_of_pos_left sum_thrice.1 (by positivity)
-  calc (1 : ℚ≥0) / 2 ^ (120 - q) = 2 ^ q * (1 / 2 ^ 120) := by
+  calc (1 : ℚ≥0) / 2 ^ (121 - q) = 2 ^ q * (1 / 2 ^ 121) := by
         rw [mul_one_div, hsplit, ← div_div, div_self (by positivity)]
-    _ ≤ 2 ^ q * (154 / 2 ^ 128 + 3 * (63 / 2 ^ 128)) :=
+    _ ≤ 2 ^ q * (154 / 2 ^ 128 + 3 * (13 / 2 ^ 128)) :=
         mul_le_mul_of_nonneg_left hlevel zero_le
-    _ = 2 ^ q * (154 / 2 ^ 128) + 3 * 2 ^ q * (63 / 2 ^ 128) := by ring
-    _ < 2 ^ q * ((Class.terms counts.bitz).map Term.error).sum
+    _ = 2 ^ q * (154 / 2 ^ 128) + 3 * 2 ^ q * (13 / 2 ^ 128) := by ring
+    _ < 2 ^ q * counts.stageError
           + 3 * 2 ^ q * ((Class.terms counts.thrice).map Term.error).sum :=
         add_lt_add hown hrest
     _ ≤ counts.error (2 ^ q) (3 * 2 ^ q) n := by

@@ -78,7 +78,8 @@ theorem verify_soundness_tied_extract_prob_le (P : KeyParts key)
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   have h := verify_soundness_tied_pallas_extract_prob_le P hdomain (BitzTie.bitzStageTies P hdomain)
     (RingSwitchTie.sixthTies P hdomain) (Opening.openingStageTies P)
-    (BitzTie.bitzStageTies_own P hdomain) hkey hrange htest hq
+    (BitzTie.bitzStageTies_stage P hdomain) (RingSwitchTie.sixthTies_stage P hdomain) hkey hrange
+    htest hq
   rw [length_extra_bitzStageTies, length_extra_sixthTies,
     Opening.length_extra_openingStageTies] at h
   exact h
@@ -87,8 +88,10 @@ theorem verify_soundness_tied_extract_prob_le (P : KeyParts key)
 `verify_soundness_prob_le`, with the ties that are built in the place of its five hypotheses about
 them. The adversary gets the verifier to accept public inputs for which the statement holds of no
 message with probability at most the verifier's error for the key (`verifierError`), with eleven
-events of two queries: the classes of the fifth stage count the `∑ i, q i` queries of the game, and
-the other classes and the events of two queries count the budget `∑ i, q i + 2 * q .transcript`.
+events of two queries: the classes of the fourth, the fifth and the sixth stage count the
+`∑ i, q i` queries of the game, a query for one of the three stages, and the classes of the third
+stage and of the opening and the events of two queries count the budget
+`∑ i, q i + 2 * q .transcript`.
 
 No hypothesis is about a challenge. Those that are left are what is not proved: computations on the
 key, the test of primality and the bound on the queries. The module docstring names them. It follows

@@ -17,9 +17,10 @@ that second case to the log of a run: the log is bad in the class of the primes.
   that state, then the log of `G` has the three primes in their set (`PrimesHit`).
 * `primeAccept layout reading` is the set of the class: the primes of the residual of the
   bridge, for the reading of the log and the quotient of the bridge that the state holds, if
-  at most four integers of 64 bits are among them, and none for a state in the context of the
-  witness binding. `ncard_primeAccept_le`: at most four are accepted. `primesClass layout
-  reading` is the class, and `primesClass_le` its chance, for each counted query (`Counted`).
+  at most four integers of 64 bits are among them, and none for a state outside the context
+  of the fp64 reduction. `ncard_primeAccept_le`: at most four are accepted. `primesClass layout
+  reading` is the class, and `primesClass_stage` says that it charges only the queries of the
+  fifth stage (`Way.OfStage`).
 * `primes_of_exchange`: an accepted exchange ran `Bitz.primes` from a valid state that ends
   with the quotient of the bridge.
 
@@ -196,37 +197,33 @@ def primeTargets (layout : BitzLayout) (reading : blake3.Log → Transcript → 
 open Classical in
 /-- **The integers that the class of the primes accepts**, for the log before the primes are
 touched and the state that they are sampled from: the primes of the residual, if at most four
-integers of 64 bits are among them, and none for a state in the context of the witness binding,
-where no prime of the stage is sampled. For the residual of a run there are at most four
-(`Bitz.Bridge.ncard_primeSet_residual_le`). -/
+integers of 64 bits are among them, and none for a state outside the context of the fp64
+reduction, where no prime of the stage is sampled. For the residual of a run there are at most
+four (`Bitz.Bridge.ncard_primeSet_residual_le`). -/
 noncomputable def primeAccept (layout : BitzLayout)
     (reading : blake3.Log → Transcript → Reading) (before : blake3.Log) (s : Transcript)
     (p : ℕ) : Bool :=
-  decide (s.context ≠ .witnessBinding ∧ p ∈ primeTargets layout reading before s
+  decide (s.context = .fp64Reduction ∧ p ∈ primeTargets layout reading before s
     ∧ {q : Fin (2 ^ 64) | q.val ∈ primeTargets layout reading before s}.ncard ≤ 4)
 
 open Classical in
 /-- A prime of the residual is accepted, if at most four integers of 64 bits are among the
-primes of the residual, for a state that is not in the context of the witness binding. -/
+primes of the residual, for a state in the context of the fp64 reduction. -/
 theorem primeAccept_eq_true {layout : BitzLayout}
     {reading : blake3.Log → Transcript → Reading} {before : blake3.Log} {s : Transcript}
-    {p : ℕ} (hs : s.context ≠ .witnessBinding)
+    {p : ℕ} (hs : s.context = .fp64Reduction)
     (hp : p ∈ primeTargets layout reading before s)
     (hsmall : {q : Fin (2 ^ 64) | q.val ∈ primeTargets layout reading before s}.ncard ≤ 4) :
     primeAccept layout reading before s p = true :=
   decide_eq_true ⟨hs, hp, hsmall⟩
 
 open Classical in
-/-- No integer is accepted for a state that a query without count is after: the state is in
-the context of the witness binding. -/
-theorem primeAccept_eq_false {layout : BitzLayout}
+/-- An integer is accepted only for a state in the context of the fp64 reduction. -/
+theorem context_of_primeAccept {layout : BitzLayout}
     {reading : blake3.Log → Transcript → Reading} {before : blake3.Log} {s : Transcript}
-    {x : blake3.Query} (hx : Later s x) (hfree : ¬Counted x) (p : ℕ) :
-    primeAccept layout reading before s p = false := by
-  obtain ⟨more, -, rfl⟩ := hx
-  have hcontext : s.context = .witnessBinding :=
-    context_of_not_counted (s := ⟨s.context, s.history ++ more⟩) hfree
-  exact decide_eq_false fun h => h.1 hcontext
+    {p : ℕ} (h : primeAccept layout reading before s p = true) :
+    s.context = .fp64Reduction :=
+  (of_decide_eq_true h).1
 
 open Classical in
 /-- At most four integers of 64 bits are accepted. -/
@@ -246,16 +243,13 @@ noncomputable def primesClass (layout : BitzLayout)
     (reading : blake3.Log → Transcript → Reading) : Way :=
   primesWay (primeAccept layout reading)
 
-/-- **The chance of the class of the three primes.** A computation with at most `n` counted
-queries ends with the log bad in the class with probability at most `n` times `Term.primes`.
-A query of a binding point is not counted: no prime of the class is sampled after it. -/
-theorem primesClass_le {α : Type} (layout : BitzLayout)
-    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {n : ℕ}
-    (hn : G.ChargeBound Counted n) :
-    (G.runRandom []).toOuterMeasure {y | (primesClass layout reading).Bad y.2}
-      ≤ bound (n * (primesClass layout reading).term.error) :=
-  primesWay_le (ncard_primeAccept_le layout reading)
-    (fun _ _ _ hx hfree p => primeAccept_eq_false hx hfree p) hn
+/-- **The class of the three primes charges the queries of the fifth stage.** A query of the
+stage is charged `Term.primes`, and any other query nothing: no prime of the class is sampled
+outside the context of the fp64 reduction. -/
+theorem primesClass_stage (layout : BitzLayout) (reading : blake3.Log → Transcript → Reading) :
+    (primesClass layout reading).OfStage .fp64Reduction :=
+  primesWay_stage (ncard_primeAccept_le layout reading) (by decide) (by decide)
+    fun _ _ _ h => context_of_primeAccept h
 
 /-- The integers of 64 bits in a finite set are no more than the set has. -/
 theorem ncard_fin_le {T : Set ℕ} (hT : T.Finite) :

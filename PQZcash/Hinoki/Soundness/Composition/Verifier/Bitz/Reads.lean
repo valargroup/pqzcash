@@ -347,9 +347,9 @@ noncomputable def bitzStageTies (P : KeyParts key)
       exact contextGuess_le hq)
     (bitzReads P hdomain)
 
-/-- The ways of the fifth stage's ties count only the game's own queries. -/
-theorem bitzStageTies_own (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitzStageTies (A := A) P hdomain).Own :=
-  bitzTies_own P (bitzReading key P) [ContextGuess] _ (bitzReads P hdomain)
+/-- The ways of the fifth stage's ties charge only the queries of the stage. -/
+theorem bitzStageTies_stage (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (bitzStageTies (A := A) P hdomain).OfStage .fp64Reduction :=
+  bitzTies_stage P (bitzReading key P) [ContextGuess] _ (bitzReads P hdomain)
 
 end PQZcash.Hinoki.Composition.BitzTie

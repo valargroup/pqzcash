@@ -153,7 +153,7 @@ theorem tree_bad_of_bitzReduction {key : Key} {layout : BitzLayout} {pallas : Pa
     traced_of_exchange (Bitz.Bridge.keyLayout_of_bitz? hlayout).valid
       (valid_startOf key layout proof reduction.exchange.context)
       (show Context.fp64Reduction ≠ Context.openingWork by decide)
-      (show Context.fp64Reduction ≠ Context.witnessBinding by decide)
+      rfl
       (length_history_startOf key layout proof reduction.exchange.context)
       (hruns.mono hqueries) hreading
   exact htraced.tree_bad (Shape.of_exchange hruns.1) hhit

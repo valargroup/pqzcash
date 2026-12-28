@@ -20,16 +20,17 @@ find another nonce whose hash passes, and each try is a query.
   of the work, and runs the test `C` from the state after the nonce if the hash passes. It says
   no if the work was among the queries `asked`.
 * `chance_circuitWorkThen_le`: the test passes with probability at most `2 ^ -10` times the
-  chance of `C` against fresh answers, given a log that has none of the samples after the work.
+  chance of `C` against fresh answers, from a state after the work, given a log that has none
+  of the samples after the work.
 * `CircuitWorkHit C log`: for some transcript and nonce, the log has the answers to the seed,
   to the work, which passes, and to the queries of the test `C before s`, which passes, where
   `s` is the state after the nonce and `before` is the log before the first query that touched
   the test. A test is touched by a sample after its work, whatever the seed, and by the work
   for the seed that the log has.
-* `circuitWorkHit_prob_le`: **the product**. If every test `C before s` asks only samples after
-  `s`, and passes against fresh answers with probability at most `d`, a computation ends with
-  such a log, in which no two answers agree in their first 32 bytes, with probability at most
-  `2 ^ -10 * d` for each of its queries.
+* `circuitWorkHit_charged`: **the product**. If every test `C before s` asks only samples
+  after `s`, the event of such a log, in which no two answers agree in their first 32 bytes,
+  has a charge for each query (`Charged`): `2 ^ -10 * d` for a query that touches a test whose
+  chance against fresh answers is at most `d`.
 * `circuitWorkHit_logFrom`: a run that asks the seed, a work that passes and the queries of the
   test, which passes, has `CircuitWorkHit` in its log, *or* `WorkGuess`: the seed came out
   with the 32 bytes that a work query, asked before it, has.
@@ -38,8 +39,9 @@ find another nonce whose hash passes, and each try is a query.
   `accept` holds of the element and the state that it was sampled from.
   `chance_fq2Test_le` bounds its chance by `attempts * n / 2 ^ 128` for sets of `n` elements.
 * `Way.ofCircuitWorkFq2` is the class of the formula, with the term
-  `attempts * n / (2 ^ 128 * 2 ^ 10)`, `Way.ofCircuitWorkFq2_le` its chance, and
-  `Way.ofCircuitWorkFq2_bad` the tie to a run.
+  `attempts * n / (2 ^ 128 * 2 ^ 10)`. `Way.ofCircuitWorkFq2_stage`: it charges a query of the
+  circuit proof that term, and any other query nothing, when its sets are empty outside that
+  context. `Way.ofCircuitWorkFq2_bad` is the tie to a run.
 
 ## What is proved
 
@@ -250,12 +252,13 @@ theorem chance_circuitWorkTail_le {C : Blake3Comp Bool} {s : Transcript} {d : �
 /-- **The chance of a test behind a proof of work of the circuit transcript.** Take a valid
 transcript whose context is not the one of those proofs of work. Given a log that has no sample
 after the work, whatever the seed, a test that asks only samples after its state passes behind
-the work with probability at most `2 ^ -10` times its chance against fresh answers, when the
-whole test says no for a work that is in the log. The log may have the seed. -/
+the work with probability at most `2 ^ -10 * d`, if it passes against fresh answers with
+probability at most `d` from the state after the work, whatever the seed. The whole test says
+no for a work that is in the log. The log may have the seed. -/
 theorem chance_circuitWorkThen_le {C : Transcript → Blake3Comp Bool} {t : Transcript}
     {nonce : UInt64} {d : ℝ≥0∞} (ht : t.Valid) (hcontext : t.context ≠ .circuitWork)
     (hreach : ∀ s x, (C s).Reaches x → SamplesAfter s x)
-    (hchance : ∀ s, s.Valid → chance (C s) [] ≤ d) {log : blake3.Log}
+    (hchance : ∀ seed, chance (C (afterCircuitWork t seed nonce)) [] ≤ d) {log : blake3.Log}
     (hlog : ∀ e ∈ log, ∀ seed, ¬SamplesAfter (afterCircuitWork t seed nonce) e.1) :
     chance (circuitWorkThen C log.keys t nonce) log ≤ (2 ^ 10 : ℝ≥0∞)⁻¹ * d := by
   -- What follows the seed, given a log that has no sample after the work and has the work only
@@ -281,8 +284,7 @@ theorem chance_circuitWorkThen_le {C : Transcript → Blake3Comp Bool} {t : Tran
     · simp only [hasked, ↓reduceIte, chance_pure, Bool.false_eq_true]
       exact zero_le
     · simp only [hasked, ↓reduceIte]
-      exact chance_circuitWorkTail_le (hreach _)
-        (hchance _ (valid_afterCircuitWork ht _ nonce)) _
+      exact chance_circuitWorkTail_le (hreach _) (hchance _) _
         (not_samplesAfter_circuitWorkQuery (s := afterCircuitWork t _ nonce) hcontext _ _)
         hlog' (hnew hasked)
   cases hd : List.dlookup (⟨.transcript, t.sampleQuery 32⟩ : blake3.Query) log with
@@ -462,30 +464,47 @@ def CircuitWorkHit (C : blake3.Log → Transcript → Blake3Comp Bool) (log : bl
         (O .transcript (Transcript.circuitWorkQuery (circuitSeed O t) nonce))
       ∧ (C before (afterCircuitWork t (circuitSeed O t) nonce)).runTables O = true
 
-/-- **The product for a test behind a proof of work of the circuit transcript.** Suppose that
-each test `C before s` asks only samples after `s`, and passes against fresh answers with
-probability at most `d` when `s` is valid. Then a computation ends with a test that passes
-behind a passed proof of work, and no two answers that agree in their first 32 bytes, with
-probability at most `2 ^ -10 * d` for each of its queries. -/
-theorem circuitWorkHit_prob_le {α : Type} {C : blake3.Log → Transcript → Blake3Comp Bool}
-    {d : ℝ≥0∞} (hreach : ∀ before s x, (C before s).Reaches x → SamplesAfter s x)
-    (hchance : ∀ before s, s.Valid → chance (C before s) [] ≤ d)
-    {A : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
-    (A.runRandom []).toOuterMeasure
-        {y | CircuitWorkHit C y.2 ∧ ¬y.2.HasProjCollision .transcript Transcript.half}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((2 ^ 10 : ℝ≥0∞)⁻¹ * d) := by
-  refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le
-      (fun start : CircuitStart =>
-        circuitWorkThen (C start.before) start.before.keys start.state start.nonce)
-      circuitWorkStarts
-      (δ := fun _ => (2 ^ 10 : ℝ≥0∞)⁻¹ * d)
-      (Excl := fun log => log.HasProjCollision .transcript Transcript.half)
-      ?_ ?_ hq).trans_eq ?_)
-  · rintro y ⟨⟨t, nonce, O, after, e, before, ht, hcontext, hlog, htouches, huntouched, hagrees,
-      hseed, hwork, hasked, htest, hpass, hacc⟩, hcollision⟩
+/-- **The product for a test behind a proof of work of the circuit transcript, as a charge for
+each query.** Suppose that each test `C before s` asks only samples after `s`. Take a charge
+such that, for a query that touches the test of a valid transcript and a nonce after a log in
+which no two answers agree in their first 32 bytes, the charge is at least `2 ^ -10 * d` for
+some `d`, where the tests from the states after the work pass against fresh answers with
+probability at most `d`, whatever the seed. Then the event that a test passes behind a passed
+proof of work, and no two answers agree in their first 32 bytes, has that charge. -/
+theorem circuitWorkHit_charged {C : blake3.Log → Transcript → Blake3Comp Bool}
+    (hreach : ∀ before s x, (C before s).Reaches x → SamplesAfter s x)
+    {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before t nonce x, t.Valid → t.context ≠ .circuitWork →
+      TouchesCircuitWork before t nonce x →
+      ¬before.HasProjCollision .transcript Transcript.half →
+      ∃ d : ℝ≥0∞, (∀ seed, chance (C before (afterCircuitWork t seed nonce)) [] ≤ d)
+        ∧ (2 ^ 10 : ℝ≥0∞)⁻¹ * d ≤ c before x) :
+    Charged (fun log => CircuitWorkHit C log
+      ∧ ¬log.HasProjCollision .transcript Transcript.half) c := by
+  refine (tests_charged
+    (fun start : CircuitStart =>
+      circuitWorkThen (C start.before) start.before.keys start.state start.nonce)
+    circuitWorkStarts
+    (Excl := fun log => log.HasProjCollision .transcript Transcript.half) (c := c)
+    ?_ ?_).mono ?_ fun _ _ _ _ => le_rfl
+  · rintro log e ⟨x, x', r, r', hne, hf, hx, hx'⟩
+    exact ⟨x, x', r, r', hne, hf, List.mem_cons_of_mem _ hx, List.mem_cons_of_mem _ hx'⟩
+  · intro log x _ _ hagree
+    unfold circuitWorkStarts
+    split
+    · next h =>
+      obtain ⟨hbefore, hp, hcontext, htouch, huntouched⟩ := Classical.choose_spec h
+      rw [List.map_singleton, List.sum_singleton, hbefore]
+      obtain ⟨d, hd, hle⟩ := hc log _ _ x hp hcontext htouch hagree
+      refine (chance_circuitWorkThen_le hp hcontext (hreach _) hd
+        fun e he seed hin => huntouched ?_).trans hle
+      obtain ⟨after, before, hsplit⟩ := List.append_of_mem he
+      exact ⟨after, e, before, hsplit, Or.inl ⟨seed, hin⟩⟩
+    · exact zero_le
+  · rintro log ⟨⟨t, nonce, O, after, e, before, ht, hcontext, hlog, htouches, huntouched,
+      hagrees, hseed, hwork, hasked, htest, hpass, hacc⟩, hcollision⟩
     have hqueries : ∀ x ∈ (circuitWorkThen (C before) before.keys t nonce).queries O,
-        x ∈ y.2.keys := by
+        x ∈ log.keys := by
       intro x hx
       rcases mem_queries_circuitWorkThen hx with rfl | rfl | hx
       · exact hseed
@@ -499,23 +518,9 @@ theorem circuitWorkHit_prob_le {α : Type} {C : blake3.Log → Transcript → Bl
       rw [hlog]
       exact ⟨x, x', r, r', hne, hf, List.mem_append_right _ (List.mem_cons_of_mem _ hx),
         List.mem_append_right _ (List.mem_cons_of_mem _ hx')⟩
-    · change chance (circuitWorkThen (C before) before.keys t nonce) y.2 = 1
+    · change chance (circuitWorkThen (C before) before.keys t nonce) log = 1
       rw [chance_of_agrees _ O hagrees hqueries, runTables_circuitWorkThen hasked hpass, hacc]
       rfl
-  · rintro log e ⟨x, x', r, r', hne, hf, hx, hx'⟩
-    exact ⟨x, x', r, r', hne, hf, List.mem_cons_of_mem _ hx, List.mem_cons_of_mem _ hx'⟩
-  · intro log x _ _ _
-    unfold circuitWorkStarts
-    split
-    · next h =>
-      obtain ⟨hbefore, hp, hcontext, -, huntouched⟩ := Classical.choose_spec h
-      rw [List.map_singleton, List.sum_singleton, hbefore]
-      refine chance_circuitWorkThen_le hp hcontext (hreach _) (hchance _)
-        fun e he seed hin => huntouched ?_
-      obtain ⟨after, before, hsplit⟩ := List.append_of_mem he
-      exact ⟨after, e, before, hsplit, Or.inl ⟨seed, hin⟩⟩
-    · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
 
 /-! ## The test of a run behind a proof of work of the circuit transcript -/
 
@@ -654,10 +659,12 @@ theorem samplesAfter_of_reaches_fq2Test {accept : Transcript → Fq2 → Bool} {
 
 /-- **The chance of a challenge of the extension.** Against fresh answers, the test of a
 challenge from a valid state passes with probability at most `attempts * n / 2 ^ 128`, when
-`accept` holds of at most `n` elements at each state: a sample is in the set of its state with
-probability at most `n / 2 ^ 128`, and there are `attempts` samples at most. -/
-theorem chance_fq2Test_le {accept : Transcript → Fq2 → Bool} {n : ℕ}
-    (hsets : ∀ s, {c | accept s c = true}.ncard ≤ n) (attempts : ℕ) {s : Transcript}
+`accept` holds of at most `n` elements at each state in the context of that state: a sample is
+in the set of its state with probability at most `n / 2 ^ 128`, and there are `attempts`
+samples at most, from states in one context. -/
+theorem chance_fq2Test_le {accept : Transcript → Fq2 → Bool} {n : ℕ} (attempts : ℕ)
+    {s : Transcript}
+    (hsets : ∀ s' : Transcript, s'.context = s.context → {c | accept s' c = true}.ncard ≤ n)
     (hs : s.Valid) :
     chance (fq2Test accept attempts s) [] ≤ ((attempts * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
   induction attempts generalizing s with
@@ -705,14 +712,15 @@ theorem chance_fq2Test_le {accept : Transcript → Fq2 → Bool} {n : ℕ}
           | none =>
             simp only
             rw [hfresh]
-            exact (mul_le_mul_right (ih (valid_afterSample hs block)) _).trans le_add_self
+            exact (mul_le_mul_right (ih (s := afterSample s block) (fun s' hs' => hsets s' hs')
+              (valid_afterSample hs block)) _).trans le_add_self
       _ = (uniform Block).toOuterMeasure
               {b | ∃ c ∈ {c | accept s c = true}, fq2OfBlock? b = some c}
             + ((attempts * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
           rw [Finset.sum_add_distrib, ← Finset.sum_mul, hsum, one_mul,
             PMF.toOuterMeasure_apply_fintype]
       _ ≤ (n : ℝ≥0∞) / (2 ^ 128 : ℕ) + ((attempts * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ) :=
-          add_le_add_left (uniform_fq2OfBlock_le (hsets s)) _
+          add_le_add_left (uniform_fq2OfBlock_le (hsets s rfl)) _
       _ = (((attempts + 1) * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ) := by
           have hcount : (n : ℝ≥0∞) + ((attempts * n : ℕ) : ℝ≥0∞)
               = (((attempts + 1) * n : ℕ) : ℝ≥0∞) := by
@@ -734,27 +742,39 @@ noncomputable def Way.ofCircuitWorkFq2 (sets : blake3.Log → Transcript → Set
       ∧ ¬log.HasProjCollision .transcript Transcript.half,
     Term.bytes16 (attempts * n) 10⟩
 
-/-- **The chance of a class of challenges of the extension behind a proof of work of the
-circuit transcript.** A computation with `q i` queries to each oracle `i` ends with a passed
-work and the challenge behind it in its set with probability at most the number of its queries
-times the term of the class, `attempts * n / (2 ^ 128 * 2 ^ 10)`. -/
-theorem Way.ofCircuitWorkFq2_le {α : Type} {sets : blake3.Log → Transcript → Set Fq2}
-    {attempts n : ℕ} (hsets : ∀ log s, (sets log s).ncard ≤ n) {G : Blake3Comp α}
-    {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (Way.ofCircuitWorkFq2 sets attempts n).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 (attempts * n) 10).error) := by
+/-- **A class of challenges of the extension behind a proof of work of the circuit transcript
+charges the queries of the circuit proof.** With sets of at most `n` elements, which are empty
+unless the state is in the context of the circuit proof, the class charges a query of that
+stage its term, `attempts * n / (2 ^ 128 * 2 ^ 10)`, and any other query nothing. -/
+theorem Way.ofCircuitWorkFq2_stage {sets : blake3.Log → Transcript → Set Fq2}
+    {attempts n : ℕ} (hsets : ∀ log s, (sets log s).ncard ≤ n)
+    (hstage : ∀ log s c, c ∈ sets log s → s.context = .circuitProof) :
+    (Way.ofCircuitWorkFq2 sets attempts n).OfStage .circuitProof := by
   classical
-  refine (circuitWorkHit_prob_le (d := ((attempts * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ))
-    (fun _ _ _ h => samplesAfter_of_reaches_fq2Test h)
-    (fun before s hs => chance_fq2Test_le (fun s' => ?_) attempts hs) hq).trans_eq ?_
-  · simpa using hsets before s'
-  · rw [bound_mul, bound_natCast, bound_error _ (by norm_num [Term.bytes16])]
-    change _ = _ * (((attempts * n : ℕ) : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 10 : ℕ) : ℝ≥0∞))
-    have hne : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ 0 := by norm_num
-    have htop : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
-    rw [Nat.cast_mul (2 ^ 128) (2 ^ 10), Nat.cast_pow 2 10, Nat.cast_ofNat, div_eq_mul_inv,
-      div_eq_mul_inv, ENNReal.mul_inv (Or.inl hne) (Or.inl htop)]
-    ring
+  refine circuitWorkHit_charged (fun _ _ _ h => samplesAfter_of_reaches_fq2Test h)
+    fun before t nonce x ht hcontext htouch _ => ?_
+  by_cases hk : t.context = .circuitProof
+  · refine ⟨((attempts * n : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ), fun seed =>
+      chance_fq2Test_le attempts (fun s' _ => ?_) (valid_afterCircuitWork ht seed nonce), ?_⟩
+    · simpa using hsets before s'
+    · have hwork : t.context ≠ .openingWork := by
+        rw [hk]
+        decide
+      have hstageOf : stageOf before x = some .circuitProof := by
+        rcases htouch with ⟨seed, outputs, len, -, -, rfl⟩ | ⟨answer, -, rfl⟩
+        · exact (stageOf_sampleQuery
+            (s := ⟨t.context, (afterCircuitWork t seed nonce).history ++ outputs.map .sampled⟩)
+            hwork hcontext before len).trans (congrArg some hk)
+        · exact stageOf_circuitWorkQuery before _ nonce
+      rw [stageCharge_of_stageOf hstageOf]
+      exact (bound_bytes16_error (attempts * n) 10).ge
+  · refine ⟨0, fun seed => ?_, by simp⟩
+    refine (chance_fq2Test_le (n := 0) attempts (fun s' hs' => ?_)
+      (valid_afterCircuitWork ht seed nonce)).trans_eq (by simp)
+    have hempty : {c | decide (c ∈ sets before s') = true} = (∅ : Set Fq2) :=
+      Set.eq_empty_of_forall_notMem fun c hc =>
+        hk (hs'.symm.trans (hstage before s' c (of_decide_eq_true hc)))
+    rw [hempty, Set.ncard_empty]
 
 /-- **From a challenge behind a proof of work of the circuit transcript to a bad log.** Suppose
 that a run against the functions `O` asks the sample of the seed from the valid transcript `t`,

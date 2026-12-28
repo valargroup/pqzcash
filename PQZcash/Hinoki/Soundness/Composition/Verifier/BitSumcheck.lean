@@ -19,7 +19,9 @@ for the binding points first, and so fills the stage's part of the verifier's th
   `RoundAt.unique`), because the transcript records the third stage and the exchange.
 * `mixSets` and `roundSets` are the sets of a state, for a reading of the bits of the
   committed message from the log before. They have at most 1 and 2 elements. `mixWay` and
-  `roundWay` are the classes, with the terms of `Counts.bitSumcheck`.
+  `roundWay` are the classes, with the terms of `Counts.bitSumcheck`. A state with a datum is
+  in the context of the circuit proof (`MixAt.context`, `RoundAt.context`), so the classes
+  charge only the queries of that context (`mixWay_stage`, `roundWay_stage`).
 * The challenge of a round comes behind a proof of work of the circuit transcript, and
   `roundWay` is a class of such challenges (`Way.ofCircuitWorkFq2`): its term has the 10 bits
   of the work. The set of a round is read from the log before the first query that touches the
@@ -28,7 +30,8 @@ for the binding points first, and so fills the stage's part of the verifier's th
 * `mix_breaks` and `round_breaks`: in an accepted run, a mix or the challenge of a round in
   its set, for the bits of the committed message of the run, makes the log bad in its class,
   or one of the eight events of two queries happened.
-* `bitSumcheckTies` is the `StageTies` of the fourth stage, and
+* `bitSumcheckTies` is the `StageTies` of the fourth stage, `bitSumcheckTies_stage` says
+  that its ways charge only the queries of the circuit proof, and
   `verify_soundness_tied_bits_prob_le` is the verifier's theorem with it: the ties of the
   other four stages stay hypotheses.
 
@@ -159,6 +162,15 @@ theorem MixAt.unique {key : Key} {j : ℕ} {s : Transcript} {d d' : MixData}
   dsimp only at hwords hcolumns hwords' hcolumns' hearlier
   rw [hwords, hcolumns, hwords', hcolumns', hearlier, hbatch, hsame]
 
+/-- A state with a datum of a mix is in the context of the circuit proof. -/
+theorem MixAt.context {key : Key} {j : ℕ} {s : Transcript} {d : MixData}
+    (h : MixAt key j s d) : s.context = .circuitProof := by
+  obtain ⟨O, publicInputs, proof, start, pallas, mid, failed, hstart, hpallas, hprefix, rfl, -,
+    -⟩ := h
+  obtain ⟨seed, hcircuit, -, -⟩ := Verifier.history_of_start hstart
+  exact ((grows_mixPrefix _ _ _ O _ _ mid hprefix).1.trans
+    (grows_of_pallasReduction hpallas).1).trans hcircuit
+
 /-- **The set of mix `j`**, for the state that it is sampled from and the log before its
 query: the set of the bridge's lemma (`Bitz.Bridge.mixSet`), for the datum at the state and
 the bits that `bits` reads from the log and the state. -/
@@ -181,6 +193,14 @@ theorem ncard_mixSets_le (key : Key) (layout : BitzLayout)
 def mixWay (key : Key) (layout : BitzLayout) (bits : blake3.Log → Transcript → ℕ → Bool)
     (j : ℕ) : Way :=
   Way.ofFq2States (mixSets key layout bits j) 1
+
+/-- **The class of a mix charges the queries of the circuit proof**: such a query its term,
+and any other query nothing. -/
+theorem mixWay_stage (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (j : ℕ) :
+    (mixWay key layout bits j).OfStage .circuitProof :=
+  Way.ofFq2States_stage (ncard_mixSets_le key layout bits j) (by decide) (by decide)
+    fun _ _ _ ⟨_, hd, _⟩ => hd.context
 
 /-! ## The rounds -/
 
@@ -242,6 +262,15 @@ theorem RoundAt.unique {key : Key} {i : ℕ} {s : Transcript} {d d' : RoundData}
   rw [hwords, hcolumns, hrounds, hwords', hcolumns', hrounds', hresult.1, hresult.2, hbatch,
     hsame, htake]
 
+/-- A state with a datum of a round is in the context of the circuit proof. -/
+theorem RoundAt.context {key : Key} {i : ℕ} {s : Transcript} {d : RoundData}
+    (h : RoundAt key i s d) : s.context = .circuitProof := by
+  obtain ⟨O, publicInputs, proof, start, pallas, work, failed, hstart, hpallas, -, hprefix, rfl,
+    -, -, -⟩ := h
+  obtain ⟨seed, hcircuit, -, -⟩ := Verifier.history_of_start hstart
+  exact ((grows_roundPrefix _ _ _ O _ _ work hprefix).1.trans
+    (grows_of_pallasReduction hpallas).1).trans hcircuit
+
 /-- **The set of the challenge of round `i`**, for the state that it is sampled from and the
 log before its query: the set of the sumcheck's lemma (`BitSumcheck.roundSet`), for the datum
 at the state and the bits that `bits` reads from the log and the state. -/
@@ -266,6 +295,14 @@ challenge is the first of at most `BitSumcheck.sampleAttempts` samples that is a
 noncomputable def roundWay (key : Key) (layout : BitzLayout)
     (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) : Way :=
   Way.ofCircuitWorkFq2 (roundSets key layout bits i) BitSumcheck.sampleAttempts 2
+
+/-- **The class of the challenge of a round charges the queries of the circuit proof**: such a
+query its term, and any other query nothing. -/
+theorem roundWay_stage (key : Key) (layout : BitzLayout)
+    (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) :
+    (roundWay key layout bits i).OfStage .circuitProof :=
+  Way.ofCircuitWorkFq2_stage (ncard_roundSets_le key layout bits i)
+    fun _ _ _ ⟨_, hd, _⟩ => hd.context
 
 /-! ## The ties -/
 
@@ -478,9 +515,9 @@ noncomputable def bitSumcheckTies (P : KeyParts key)
   le w hw q hq := by
     rcases List.mem_append.mp hw with hw | hw
     · obtain ⟨j, -, rfl⟩ := List.mem_map.mp hw
-      exact Way.ofFq2States_le (ncard_mixSets_le key P.layout (bitsAt key P) j) hq
+      exact (mixWay_stage key P.layout (bitsAt key P) j).le hq
     · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
-      exact Way.ofCircuitWorkFq2_le (ncard_roundSets_le key P.layout (bitsAt key P) i) hq
+      exact (roundWay_stage key P.layout (bitsAt key P) i).le hq
   extra := []
   extra_le B hB := absurd hB (by simp)
   bad O s hrun hwrong := by
@@ -504,6 +541,17 @@ noncomputable def bitSumcheckTies (P : KeyParts key)
       · obtain ⟨B, hB, hevent⟩ := hpair
         exact .inr ⟨B, List.mem_append_left _ hB, hevent⟩
 
+/-- **The ways of the fourth stage charge only the queries of the circuit proof**: each
+charges such a query its term, and any other query nothing. -/
+theorem bitSumcheckTies_stage (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (bitSumcheckTies (A := A) P hdomain).OfStage .circuitProof := by
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨j, -, rfl⟩ := List.mem_map.mp hw
+    exact mixWay_stage key P.layout (bitsAt key P) j
+  · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
+    exact roundWay_stage key P.layout (bitsAt key P) i
+
 /-- **Knowledge soundness: `verify_soundness_tied_bits_extract_prob_le`**, the form of
 `verify_soundness_tied_bits_prob_le` with the message given: the extractor's, read from the log of
 the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
@@ -513,7 +561,8 @@ theorem verify_soundness_tied_bits_extract_prob_le (P : KeyParts key)
     (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
     (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
     (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
-    (opening : StageTies key A P.counts.opening (openingWrongOf key A)) (hbitz : bitz.Own)
+    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
@@ -523,21 +572,22 @@ theorem verify_soundness_tied_bits_extract_prob_le (P : KeyParts key)
         (pairs + (pallas.extra.length + bitz.extra.length + ringSwitch.extra.length
           + opening.extra.length))) := by
   have h := verify_soundness_extract_prob_le P pallas (bitSumcheckTies P hdomain) bitz ringSwitch
-    opening hbitz hkey hrange htest hq
+    opening (bitSumcheckTies_stage P hdomain) hbitz hsixth hkey hrange htest hq
   have hextra : (bitSumcheckTies (A := A) P hdomain).extra.length = 0 := rfl
   rwa [hextra, Nat.add_zero] at h
 
 /-- **Soundness of Hinoki's verifier, with the fourth stage's ties proved.** As
 `verify_soundness_prob_le`, for a key whose domain is shorter than `2 ^ 64` bytes, with the
 ties of the fourth stage from `bitSumcheckTies`. The ties of the other four stages stay
-hypotheses, with the count of the fifth stage's ways. It follows from
+hypotheses, with the charges of the fifth and the sixth stage's ways. It follows from
 `verify_soundness_tied_bits_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_tied_bits_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (pallas : StageTies key A P.counts.pallas (pallasWrongOf key A P))
     (bitz : StageTies key A P.counts.bitz (bitzWrongOf key A P))
     (ringSwitch : StageTies key A (sixthClasses P.counts) (ringSwitchWrongOf key A P))
-    (opening : StageTies key A P.counts.opening (openingWrongOf key A)) (hbitz : bitz.Own)
+    (opening : StageTies key A P.counts.opening (openingWrongOf key A))
+    (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure

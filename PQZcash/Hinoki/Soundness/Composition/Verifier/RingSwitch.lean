@@ -237,6 +237,17 @@ noncomputable def ringSwitchTies (P : KeyParts key)
       · exact List.mem_append_left _ hB
       · exact List.mem_append_right _ (hswitch B hB)
 
+/-- The ways of the sixth stage's ties charge the queries of one stage, if those of its two
+halves do. -/
+theorem ringSwitchTies_stage (P : KeyParts key)
+    (binary : StageTies key A ((P.counts.binary.map BinaryCounts.classes).getD [])
+      (binaryWrongOf key A P))
+    (switch : StageTies key A P.counts.ringSwitch (switchWrongOf key A P))
+    (hswitch : ∀ B ∈ switch.extra, B ∈ binary.extra) {k : Context}
+    (hfirst : binary.OfStage k) (hsecond : switch.OfStage k) :
+    (ringSwitchTies P binary switch hswitch).OfStage k :=
+  fun w hw => (List.mem_append.mp hw).elim (hfirst w) (hsecond w)
+
 /-! ## The ties of the ring switch -/
 
 /-- **What the ties of the ring switch take**, for a reading of what the transcript does not hold,
@@ -258,6 +269,23 @@ structure SwitchHypotheses (key : Key) (A : Adversary) (P : KeyParts key)
         Reads (pointsFirst key A) O reading steps.batched.transcript
             ⟨messageOfRun key A O, s.reduction.claim, weightsOf steps.binary⟩
           ∨ ∃ B ∈ pairEvents ++ extra, B (logOf key A O)
+
+/-- **The classes of the ring switch charge the queries of the sixth stage**: each charges
+such a query its term, and any other query nothing, for a reading that makes no query of a
+block. -/
+theorem switchWays_stage (setup : Setup)
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading) :
+    ∀ w ∈ ((List.range setup.grid.logBits).map fun j => (roundBlocks setup j).workWay reading 1 2)
+      ++ [(deltaBlocks setup).workWay reading 128 128, (etaBlocks setup).workWay reading 1 1],
+      w.OfStage .ringSwitch := by
+  intro w hw
+  rcases List.mem_append.mp hw with hw | hw
+  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
+    exact roundWay_stage (fixed_roundBlocks setup j) hapart
+  · rcases List.mem_cons.mp hw with rfl | hw
+    · exact deltaWay_stage (fixed_deltaBlocks setup) hapart
+    · rw [List.mem_singleton.mp hw]
+      exact etaWay_stage (fixed_etaBlocks setup) hapart
 
 /-- **The ties of the ring switch**: the classes of the rounds of the opening's sumcheck, of the
 128 weights of the trace packing and of its last scalar, with the chance of each, and that a
@@ -285,15 +313,7 @@ noncomputable def switchTies (P : KeyParts key)
         rfl⟩
     rw [List.map_append, hrounds]
     rfl
-  le := by
-    intro w hw q hq
-    rcases List.mem_append.mp hw with hw | hw
-    · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
-      exact roundWay_le (fixed_roundBlocks P.setup j) hapart hq
-    · rcases List.mem_cons.mp hw with rfl | hw
-      · exact deltaWay_le (fixed_deltaBlocks P.setup) hapart hq
-      · rw [List.mem_singleton.mp hw]
-        exact etaWay_le (fixed_etaBlocks P.setup) hapart hq
+  le := fun w hw {_} hq => (switchWays_stage P.setup hapart w hw).le hq
   extra := extra
   extra_le := hextra
   bad := by
@@ -309,9 +329,7 @@ noncomputable def switchTies (P : KeyParts key)
       fun B hB => List.mem_append_left _ hB
     rcases h.reads O s hrun steps hran with hreads | hevent
     · have hcontext : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
-          key.relation.compactWork).transcript.context ≠ .openingWork := by
-        show Context.ringSwitch ≠ Context.openingWork
-        decide
+          key.relation.compactWork).transcript.context = .ringSwitch := rfl
       rcases bad_of_switchHit hasks hQ (valid_start_of_run hrun _ _ _ _) hcontext reading hreads
           hhit with
         ⟨j, hj, hbad⟩ | hbad | hbad | hguess | hcollision
@@ -323,6 +341,17 @@ noncomputable def switchTies (P : KeyParts key)
       · exact Or.inr ⟨WorkGuess, hpairs _ (List.mem_cons_of_mem _ List.mem_cons_self), hguess⟩
       · exact Or.inr ⟨_, hpairs _ List.mem_cons_self, hcollision⟩
     · exact Or.inr hevent
+
+/-- The ways of the ring switch's ties charge the queries of the sixth stage. -/
+theorem switchTies_stage (P : KeyParts key)
+    (reading : blake3.Log → Transcript → Blake3Comp Reading) (hapart : Apart reading)
+    (extra : List (blake3.Log → Prop))
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+        ≤ bound (pairError (∑ i, q i)))
+    (h : SwitchHypotheses key A P reading extra) :
+    (switchTies P reading hapart extra hextra h).OfStage .ringSwitch :=
+  switchWays_stage P.setup hapart
 
 /-! ## The ties of the binary circuit -/
 
@@ -354,6 +383,27 @@ def weightsClasses (P : KeyParts key) : List Class :=
   (P.setup.circuit.map fun c =>
     [(⟨if c.placement.isSome then 1 else 0, Term.bytes16 1⟩ : Class)]).getD []
 
+/-- The class of the weights of the bound bits, for a key, charges the queries of the sixth
+stage. -/
+theorem weightsWays_stage (P : KeyParts key) :
+    ∀ w ∈ (P.setup.circuit.map fun c =>
+      if c.placement.isSome then
+        [weightsWay (weightsAccept key P.setup c) (boundList c).length]
+      else []).getD [], w.OfStage .ringSwitch := by
+  intro w hw
+  cases hc : P.setup.circuit with
+  | none =>
+    rw [hc] at hw
+    cases hw
+  | some c =>
+    rw [hc] at hw
+    simp only [Option.map_some, Option.getD_some] at hw
+    split at hw
+    · rw [List.mem_singleton.mp hw]
+      exact weightsWay_stage (plane_weightsAccept key P.setup c) fun _ _ _ h =>
+        stage_weightsAccept h
+    · cases hw
+
 /-- **The tie of the weights of the bound bits.** For a binary circuit that is placed apart it
 has one class: a seed that a valid state sampled, with no weight of it asked for before, whose
 weights are on the hyperplane that the state fixes (`weightsWay`, `weightsAccept`). Weights of
@@ -373,19 +423,7 @@ noncomputable def weightsTies (P : KeyParts key) :
       by_cases hplaced : c.placement.isSome
       · simp [hplaced, Class.terms, weightsWay]
       · simp [hplaced, Class.terms]
-  le := by
-    intro w hw q hq
-    cases hc : P.setup.circuit with
-    | none =>
-      rw [hc] at hw
-      cases hw
-    | some c =>
-      rw [hc] at hw
-      simp only [Option.map_some, Option.getD_some] at hw
-      split at hw
-      · rw [List.mem_singleton.mp hw]
-        exact weightsWay_le (plane_weightsAccept key P.setup c) hq
-      · cases hw
+  le := fun w hw {_} hq => (weightsWays_stage P w hw).le hq
   extra := []
   extra_le := fun _ hB => by cases hB
   bad := by
@@ -447,6 +485,39 @@ noncomputable def binaryWays (setup : Setup) (c : Circuit)
       (fourBlocks setup c).workWay message 4 1]
     ++ weights ++ [(betaBlocks setup c).plainWay reading 1 1]
 
+/-- **A class of the binary circuit is one of the weights' or charges the queries of the sixth
+stage** its term, and any other query nothing, for readings that make no query of a block and a
+proof of work of at most 64 bits for the point that batches the gates. -/
+theorem binaryWays_stage {setup : Setup} {c : Circuit} (hwork : arity (3 * arity c.gates) ≤ 64)
+    {message : blake3.Log → Transcript → Blake3Comp (List F128)}
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hmessage : Apart message)
+    (hreading : Apart reading) {weights : List Way} {w : Way}
+    (hw : w ∈ binaryWays setup c message reading weights) :
+    w ∈ weights ∨ w.OfStage .ringSwitch := by
+  simp only [binaryWays, List.mem_append] at hw
+  rcases hw with (((hw | hw) | hw) | hw) | hw
+  · split at hw
+    · cases hw
+    · rw [List.mem_singleton.mp hw]
+      exact Or.inr (Blocks.workWay_stage (fixed_gatesBlocks setup c) (dense_gatesBlocks setup c)
+        hwork hmessage (Blocks.stage_ofWork _ _ _))
+  · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
+    exact Or.inr (Blocks.workWay_stage (fixed_productBlocks setup c j)
+      (dense_productBlocks setup c j) (by decide) hmessage (Blocks.stage_ofWork _ _ _))
+  · rcases List.mem_cons.mp hw with rfl | hw
+    · exact Or.inr (Blocks.workWay_stage (fixed_tauBlocks setup c) (dense_tauBlocks setup c)
+        (by decide) hmessage (Blocks.stage_ofWork _ _ _))
+    · rcases List.mem_cons.mp hw with rfl | hw
+      · exact Or.inr (Blocks.workWay_stage (fixed_joinBlocks setup c) (dense_joinBlocks setup c)
+          (by decide) hmessage (Blocks.stage_ofWork _ _ _))
+      · rw [List.mem_singleton.mp hw]
+        exact Or.inr (Blocks.workWay_stage (fixed_fourBlocks setup c) (dense_fourBlocks setup c)
+          (by decide) hmessage (Blocks.stage_ofWork _ _ _))
+  · exact Or.inl hw
+  · rw [List.mem_singleton.mp hw]
+    exact Or.inr (Blocks.plainWay_stage (fixed_betaBlocks setup c) (dense_betaBlocks setup c)
+      hreading (Blocks.stage_ofPlain _ _))
+
 /-- **The ties of the binary circuit's classes**, from the tie of the weights of the bound bits:
 a class for each term of `BinaryCounts.classes`, the chance of each, and that a challenge of the
 sumcheck over the products or the scalar of the batch in its set makes the log bad in one of
@@ -500,29 +571,10 @@ noncomputable def binaryTies (P : KeyParts key)
       cases hw
     | some c =>
       rw [hc] at hw
-      simp only [Option.map_some, Option.getD_some, binaryWays, List.mem_append] at hw
-      rcases hw with (((hw | hw) | hw) | hw) | hw
-      · split at hw
-        · cases hw
-        · rw [List.mem_singleton.mp hw]
-          exact Blocks.workWay_le (fixed_gatesBlocks P.setup c) (dense_gatesBlocks P.setup c)
-            (work_of_ringSwitchSetup? P.setup_eq hc) hmessage hq
-      · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hw
-        exact Blocks.workWay_le (fixed_productBlocks P.setup c j)
-          (dense_productBlocks P.setup c j) (by decide) hmessage hq
-      · rcases List.mem_cons.mp hw with rfl | hw
-        · exact Blocks.workWay_le (fixed_tauBlocks P.setup c) (dense_tauBlocks P.setup c)
-            (by decide) hmessage hq
-        · rcases List.mem_cons.mp hw with rfl | hw
-          · exact Blocks.workWay_le (fixed_joinBlocks P.setup c) (dense_joinBlocks P.setup c)
-              (by decide) hmessage hq
-          · rw [List.mem_singleton.mp hw]
-            exact Blocks.workWay_le (fixed_fourBlocks P.setup c) (dense_fourBlocks P.setup c)
-              (by decide) hmessage hq
+      rcases binaryWays_stage (work_of_ringSwitchSetup? P.setup_eq hc) hmessage hreading hw
+        with hw | hstage
       · exact weights.le w hw hq
-      · rw [List.mem_singleton.mp hw]
-        exact Blocks.plainWay_le (fixed_betaBlocks P.setup c) (dense_betaBlocks P.setup c)
-          hreading hq
+      · exact hstage.le hq
   extra := weights.extra ++ extra
   extra_le := fun B hB {_} hq =>
     (List.mem_append.mp hB).elim (fun hB => weights.extra_le B hB hq) fun hB => hextra B hB hq
@@ -537,9 +589,7 @@ noncomputable def binaryTies (P : KeyParts key)
       rw [hrun.queries_verify]
       exact List.mem_append_left _ (List.mem_append_right _ hx)
     have hcontext : (start s.reduction.exchange.context s.proof P.setup.grid key.frame
-        key.relation.compactWork).transcript.context ≠ .openingWork := by
-      show Context.ringSwitch ≠ Context.openingWork
-      decide
+        key.relation.compactWork).transcript.context = .ringSwitch := rfl
     have hpairs : ∀ B ∈ pairEvents, B ∈ pairEvents ++ (weights.extra ++ extra) :=
       fun B hB => List.mem_append_left _ hB
     have hmore : ∀ B ∈ pairEvents ++ extra, B ∈ pairEvents ++ (weights.extra ++ extra) :=
@@ -580,9 +630,36 @@ noncomputable def binaryTies (P : KeyParts key)
       · exact Or.inr ⟨B, hmore B hB, hevent⟩
     · rcases h.readsBatch O s hrun steps hran b hb with hreads | ⟨B, hB, hevent⟩
       · refine Or.inl ⟨_, hways _ ?_,
-          bad_of_batchHit hasks hQ (valid_start_of_run hrun _ _ _ _) reading hb hreads hbatch⟩
+          bad_of_batchHit hasks hQ (valid_start_of_run hrun _ _ _ _) hcontext reading hb hreads
+            hbatch⟩
         simp [binaryWays]
       · exact Or.inr ⟨B, hmore B hB, hevent⟩
+
+/-- The ways of the binary circuit's ties charge the queries of the sixth stage, if those of
+the weights of the bound bits do. -/
+theorem binaryTies_stage (P : KeyParts key)
+    (message : blake3.Log → Transcript → Blake3Comp (List F128))
+    (reading : blake3.Log → Transcript → Blake3Comp Reading) (hmessage : Apart message)
+    (hreading : Apart reading) (extra : List (blake3.Log → Prop))
+    (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst key A).QueryBound q →
+      ((pointsFirst key A).runRandom []).toOuterMeasure {y | B y.2}
+        ≤ bound (pairError (∑ i, q i)))
+    (h : BinaryHypotheses key A P message reading extra)
+    (weights : StageTies key A (weightsClasses P) (weightsWrongOf key A P))
+    (hweights : weights.OfStage .ringSwitch) :
+    (binaryTies P message reading hmessage hreading extra hextra h weights).OfStage
+      .ringSwitch := by
+  intro w hw
+  have hw' : w ∈ (P.setup.circuit.map fun c =>
+      binaryWays P.setup c message reading weights.ways).getD [] := hw
+  cases hc : P.setup.circuit with
+  | none =>
+    rw [hc] at hw'
+    cases hw'
+  | some c =>
+    rw [hc] at hw'
+    exact (binaryWays_stage (work_of_ringSwitchSetup? P.setup_eq hc) hmessage hreading hw').elim
+      (hweights w) id
 
 /-! ## The reading of the stage -/
 
@@ -713,5 +790,13 @@ noncomputable def sixthTies (P : KeyParts key) (hdomain : key.header.domain.leng
           (kept_batched hran).history fun b hb =>
             (keeps_batchExchange _ _ O _ _ _ (hran.binaryRan hb).scalar).history⟩)
     fun _ hB => List.mem_append_right _ hB
+
+/-- **The ways of the sixth stage charge only the queries of the ring switch's transcript**:
+each charges such a query its term, and any other query nothing. -/
+theorem sixthTies_stage (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (sixthTies (A := A) P hdomain).OfStage .ringSwitch :=
+  ringSwitchTies_stage P _ _ _
+    (binaryTies_stage P _ _ _ _ _ _ _ _ (weightsWays_stage P))
+    (switchTies_stage P _ _ _ _ _)
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

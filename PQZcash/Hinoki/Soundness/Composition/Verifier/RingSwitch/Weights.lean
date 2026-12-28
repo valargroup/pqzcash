@@ -20,9 +20,10 @@ class of that case, with the term of one field element.
   it asks for the weights, and says whether they are in the set for the log before and the
   state.
 * `WeightsHit`: a log has a seed that a valid state sampled, with no weight of it asked for
-  before, whose weights are in the set. `weightsHit_prob_le`: if every set is on a hyperplane, a
-  computation ends with such a log with probability at most `1 / 2 ^ 128` for each of its
-  queries. `weightsWay` is the class, and `weightsWay_le` its chance by its term.
+  before, whose weights are in the set. `weightsHit_charged`: if every set is on a hyperplane,
+  the event has the charge `1 / 2 ^ 128` for the sample of a state whose set is not empty.
+  `weightsWay` is the class, and `weightsWay_stage` its charge: its term for a query of the
+  sixth stage, nothing for another.
 * `weightsHit_logFrom`: a run that sampled a seed and asked for its weights has `WeightsHit`,
   if the weights are in the set for the log before the sample, or a weight of the seed was asked
   for before the seed was sampled (`SeedGuess`, one of the eight events of two queries).
@@ -168,24 +169,66 @@ def WeightsHit (accept : blake3.Log → Transcript → Array F128 → Bool) (cou
       ∧ accept before u
         ((weightsFrom (Transcript.half block) count 0 (Array.mkEmpty count)).runTables O) = true
 
-/-- **The chance of a seed whose weights are in their set.** Suppose that every set is on a
-hyperplane: for each log and state there are values, and a target, such that the weights in the
-set times the values add up to the target, and the values are not all zero if the set has a
-point. Then a computation ends with such a seed with probability at most `1 / 2 ^ 128` for each
-of its queries. -/
-theorem weightsHit_prob_le {accept : blake3.Log → Transcript → Array F128 → Bool} {count : ℕ}
+/-- **A seed whose weights are in their set, as a charge for each query.** Suppose that every
+set is on a hyperplane: for each log and state there are values, and a target, such that the
+weights in the set times the values add up to the target, and the values are not all zero if
+the set has a point. Take a charge that is at least `1 / 2 ^ 128` for the sample of 32 bytes
+from a valid state whose set is not empty. Then the event that such a seed has its weights in
+their set has that charge. -/
+theorem weightsHit_charged {accept : blake3.Log → Transcript → Array F128 → Bool} {count : ℕ}
     (hplane : ∀ before u, ∃ (d : Fin count → F128) (target : F128),
       ∀ w, accept before u w = true → d ≠ 0 ∧ ∑ i, w.getD i.val 0 * d i = target)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | WeightsHit accept count y.2}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * (((1 : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ)) := by
-  refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le (weightsTest accept count) seedStarts
-      (δ := fun _ => ((1 : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ)) (Excl := fun _ => False)
-      (fun _ _ h => h) ?_ hq).trans_eq ?_)
-  · rintro y ⟨u, O, after, block, before, hu, hlog, hagrees, hasked, hqueries, hacc⟩
+    {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before u, u.Valid → (∃ w, accept before u w = true) →
+      ((1 : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ) ≤ c before ⟨.transcript, u.sampleQuery 32⟩) :
+    Charged (WeightsHit accept count) c := by
+  refine (tests_charged (weightsTest accept count) seedStarts (Excl := fun _ => False) (c := c)
+    (fun _ _ h => h) ?_).mono ?_ fun _ _ _ _ => le_rfl
+  · intro log x hnodup hx _
+    unfold seedStarts
+    split
+    · next h =>
+      obtain ⟨hvalid, hquery⟩ := Classical.choose_spec h
+      generalize Classical.choose h = u at hvalid hquery ⊢
+      subst hquery
+      rw [List.map_singleton, List.sum_singleton]
+      have hsum : ∑ r, uniform (blake3.range .transcript) r = 1 :=
+        (tsum_fintype fun r => uniform (blake3.range .transcript) r).symm.trans
+          (PMF.tsum_coe _)
+      refine (chance_query_of_none (spec := blake3) (i := .transcript)
+        (t := u.sampleQuery 32) _ hx).trans_le ?_
+      by_cases hset : ∃ w, accept log u w = true
+      · refine ((Finset.sum_le_sum fun r _ => mul_le_mul_right
+          (?_ : _ ≤ ((1 : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ)) _).trans_eq ?_).trans
+            (hc log u hvalid hset)
+        · dsimp only
+          split
+          · exact (chance_pure false _).le.trans (by simp)
+          · next hasked =>
+            obtain ⟨d, target, hd⟩ := hplane log u
+            refine chance_weightsFrom_le _ count (accept log u) d target hd
+              (List.nodupKeys_cons.mpr ⟨List.dlookup_eq_none.mp hx, hnodup⟩) fun k hmem => ?_
+            rcases List.mem_cons.mp hmem with heq | hmem
+            · exact absurd (congrArg Sigma.fst heq)
+                (show Blake3Oracle.bindingWeights ≠ Blake3Oracle.transcript by decide)
+            · exact hasked ⟨k, hmem⟩
+        · rw [← Finset.sum_mul, hsum, one_mul]
+      · -- The set of the state is empty, so the test never passes.
+        refine (Finset.sum_le_sum fun r _ => mul_le_mul_right
+          (?_ : _ ≤ (0 : ℝ≥0∞)) _).trans (by simp)
+        dsimp only
+        split
+        · exact (chance_pure false _).le.trans (by simp)
+        · refine chance_bind_le _ _ _ fun w rest _ => ?_
+          have hfalse : accept log u w = false :=
+            Bool.eq_false_iff.mpr fun hw => hset ⟨w, hw⟩
+          show chance (MultiOracleComp.pure (accept log u w)) _ ≤ 0
+          rw [hfalse]
+          exact (chance_pure false _).le.trans (by simp)
+    · exact zero_le
+  · rintro log ⟨u, O, after, block, before, hu, hlog, hagrees, hasked, hqueries, hacc⟩
     have hmem : (⟨⟨.transcript, u.sampleQuery 32⟩, block⟩
-        : Σ x : blake3.Query, blake3.range x.1) ∈ y.2 := by
+        : Σ x : blake3.Query, blake3.range x.1) ∈ log := by
       rw [hlog]
       exact List.mem_append_right _ List.mem_cons_self
     have hblock : O .transcript (u.sampleQuery 32) = block := hagrees _ hmem
@@ -201,35 +244,6 @@ theorem weightsHit_prob_le {accept : blake3.Log → Transcript → Array F128 �
           · exact hqueries x hx),
         runTables_weightsTest O hasked, hacc]
       rfl
-  · intro log x hnodup hx _
-    unfold seedStarts
-    split
-    · next h =>
-      have hquery := (Classical.choose_spec h).2
-      generalize Classical.choose h = u at hquery
-      rw [hquery] at hx
-      rw [List.map_singleton, List.sum_singleton]
-      have hsum : ∑ r, uniform (blake3.range .transcript) r = 1 :=
-        (tsum_fintype fun r => uniform (blake3.range .transcript) r).symm.trans
-          (PMF.tsum_coe _)
-      refine (chance_query_of_none (spec := blake3) (i := .transcript)
-        (t := u.sampleQuery 32) _ hx).trans_le ?_
-      refine (Finset.sum_le_sum fun r _ => mul_le_mul_right
-        (?_ : _ ≤ ((1 : ℕ) : ℝ≥0∞) / (2 ^ 128 : ℕ)) _).trans_eq ?_
-      · dsimp only
-        split
-        · exact (chance_pure false _).le.trans (by simp)
-        · next hasked =>
-          obtain ⟨d, target, hd⟩ := hplane log u
-          refine chance_weightsFrom_le _ count (accept log u) d target hd
-            (List.nodupKeys_cons.mpr ⟨List.dlookup_eq_none.mp hx, hnodup⟩) fun k hmem => ?_
-          rcases List.mem_cons.mp hmem with heq | hmem
-          · exact absurd (congrArg Sigma.fst heq)
-              (show Blake3Oracle.bindingWeights ≠ Blake3Oracle.transcript by decide)
-          · exact hasked ⟨k, hmem⟩
-      · rw [← Finset.sum_mul, hsum, one_mul]
-    · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
 
 /-- **The class of the weights of a seed in their set**, for sets on hyperplanes. Its term is
 that of one field element. -/
@@ -237,19 +251,22 @@ noncomputable def weightsWay (accept : blake3.Log → Transcript → Array F128 
     (count : ℕ) : Way :=
   ⟨WeightsHit accept count, Term.bytes16 1⟩
 
-/-- **The chance of the class of the weights.** A computation with `q i` queries to each oracle
-`i` ends with a seed whose weights are in their set with probability at most the number of its
-queries times the term of the class, `1 / 2 ^ 128`. -/
-theorem weightsWay_le {accept : blake3.Log → Transcript → Array F128 → Bool} {count : ℕ}
+/-- **The class of the weights charges the queries of the sixth stage.** If every set is on a
+hyperplane, and the set of a state is empty unless the state is in the context of the ring
+switch, the class charges a query of that stage its term, `1 / 2 ^ 128`, and any other query
+nothing. -/
+theorem weightsWay_stage {accept : blake3.Log → Transcript → Array F128 → Bool} {count : ℕ}
     (hplane : ∀ before u, ∃ (d : Fin count → F128) (target : F128),
       ∀ w, accept before u w = true → d ≠ 0 ∧ ∑ i, w.getD i.val 0 * d i = target)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (weightsWay accept count).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 1).error) := by
-  refine (weightsHit_prob_le hplane hq).trans_eq ?_
-  rw [bound_mul, bound_natCast, bound_error _ (by norm_num [Term.bytes16])]
-  change _ = _ * (((1 : ℕ) : ℝ≥0∞) / ((2 ^ 128 * 2 ^ 0 : ℕ) : ℝ≥0∞))
-  rw [pow_zero, mul_one]
+    (hstage : ∀ before u w, accept before u w = true → u.context = .ringSwitch) :
+    (weightsWay accept count).OfStage .ringSwitch := by
+  refine weightsHit_charged hplane fun before u _ ⟨w, hw⟩ => ?_
+  have hk : u.context = .ringSwitch := hstage before u w hw
+  have hstageOf : stageOf before ⟨.transcript, u.sampleQuery 32⟩ = some .ringSwitch :=
+    (stageOf_sampleQuery (by rw [hk]; decide) (by rw [hk]; decide) before 32).trans
+      (congrArg some hk)
+  rw [stageCharge_of_stageOf hstageOf]
+  exact (bound_bytes16_error 1 0).symm.le.trans' (by simp)
 
 /-- **The weights of a run in their set.** Suppose that a computation, run against the
 functions `O`, asks for a sample of 32 bytes from a valid state, and for the weights of the
@@ -550,6 +567,14 @@ theorem weightsAccept_iff {setup : Setup} {c : Circuit} {before : blake3.Log} {u
             (weightsTarget setup c (messageAt key before u) i.data) :=
   decide_eq_true_iff
 
+/-- A state with a weight in its set is in the context of the ring switch: a run leads to
+it. -/
+theorem stage_weightsAccept {setup : Setup} {c : Circuit} {before : blake3.Log}
+    {u : Transcript} {w : Array F128} (h : weightsAccept key setup c before u w = true) :
+    u.context = .ringSwitch := by
+  obtain ⟨i, hi, -⟩ := weightsAccept_iff.mp h
+  exact (congrArg Transcript.context hi).symm.trans i.stage
+
 /-- **The state fixes one hyperplane.** The set of a log and a state is on a hyperplane: two
 runs that lead to the state read the same messages, so they have the same target. -/
 theorem plane_weightsAccept (key : Key) (setup : Setup) (c : Circuit) (before : blake3.Log)
@@ -656,7 +681,7 @@ theorem bad_of_weightsHit (P : KeyParts key) {s : Stages}
         = messageOfRun key A O :=
       (message_or_pair_of_seed P.policy_eq hrun.decodes hvalid
         (holdsProof_of_start hkept.context hkept.history) hlog).resolve_right hevent
-    refine weightsAccept_iff.mpr ⟨⟨O, (), _, b.messages, _, hlead⟩, rfl, ?_⟩
+    refine weightsAccept_iff.mpr ⟨⟨O, (), _, b.messages, _, hlead, hkept.context⟩, rfl, ?_⟩
     rw [hmessage]
     exact hmem
   rw [hweights, hw] at hacc

@@ -20,9 +20,10 @@ counted three times. Under the hypotheses of `verify_soundness_tied_prob_le`, th
 accepts public inputs for which the statement holds of no message with probability at most
 `1 / 2 ^ (120 - bits)` (`verify_soundness_prob_le_of_check`).
 
-So 120 is the level for a unit of the budget, not for a query. With at most `2 ^ bits` queries
-in all the budget is at most three times that, and only the classes outside the fifth stage
-count it: the probability is at most `1 / 2 ^ (119 - bits)`, for `bits` up to 119
+So 120 is the level for a unit of the budget. It is also the level for a query. With at most
+`2 ^ bits` queries in all the budget is at most three times that, only the classes of the third
+stage and of the opening count it, and a query counts for one of the other three stages: the
+probability is at most `1 / 2 ^ (120 - bits)`, for `bits` up to 120
 (`verify_soundness_prob_le_of_queries`).
 
 ## What it rests on
@@ -96,11 +97,11 @@ theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
-    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
-      ≤ 1 / 2 ^ (119 - bits) := by
+      ≤ 1 / 2 ^ (120 - bits) := by
   rw [← bound_one_div_two_pow]
   refine (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq).trans
     (bound_mono ?_)
@@ -111,23 +112,24 @@ theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
 
 /-- **Soundness of Hinoki's verifier for a key with the Recovery key's numbers, in queries.**
 With at most `2 ^ bits` queries in all to the five oracles, the adversary's and the verifier's,
-for `bits` up to 119, the adversary gets the verifier to accept public inputs for which the
-statement holds of no message with probability at most `1 / 2 ^ (119 - bits)`.
+for `bits` up to 120, the adversary gets the verifier to accept public inputs for which the
+statement holds of no message with probability at most `1 / 2 ^ (120 - bits)`.
 
 The budget of `verify_soundness_prob_le_of_check` counts a query to the transcript three times,
-so it is at most three times the number of the queries. The classes of the fifth stage count
-the queries and not the budget, so that costs one bit and not two
-(`queries_error_bound_of_pairs`). The hypotheses are those of that theorem. It follows from
-`verify_soundness_extract_prob_le_of_queries`, whose event contains this one. -/
+so it is at most three times the number of the queries. The classes of the fourth, the fifth
+and the sixth stage count the queries and not the budget, and a query counts for one of the
+three stages, so that costs no bit (`queries_error_bound_of_pairs`). The hypotheses are those
+of that theorem. It follows from `verify_soundness_extract_prob_le_of_queries`, whose event
+contains this one. -/
 theorem verify_soundness_prob_le_of_queries {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
-    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ 1 / 2 ^ (119 - bits) :=
+      ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
     rintro _ ⟨⟨h1, h2⟩, -⟩
     exact And.intro h1 fun h => h2 ⟨_, h⟩))

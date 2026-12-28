@@ -37,9 +37,11 @@ computation `C` returns `r`, and asks only queries of the run `G`.
   when the transcript records what the lead read and sampled, which is what
   `PQZcash/Hinoki/Soundness/Composition/Recorded.lean` is for.
 * `Blocks.Dense B count m`: each set has density `m / 2 ^ 128` at most.
-* `Blocks.workWay` and `Blocks.plainWay` are the classes, and `Blocks.workWay_le` and
-  `Blocks.plainWay_le` bound their chance by the number of queries times the term, under
-  `Fixed` and `Dense`, for a reading that makes no query of a block (`Apart`).
+* `Blocks.workWay` and `Blocks.plainWay` are the classes, and `Blocks.workWay_stage` and
+  `Blocks.plainWay_stage` give their charge: the term for a query of the sixth stage and
+  nothing for another, under `Fixed` and `Dense`, for a reading that makes no query of a block
+  (`Apart`) and states in the context of the ring switch, which the families of a lead have
+  (`Blocks.stage_ofWork`, `Blocks.stage_ofPlain`).
 * `bad_of_challenge` and `bad_of_fields` are the tie: if a run of a computation asks the queries
   of a block of the family, the block is in its set, and the reading is right when the block is
   first touched, then the log is bad in the class, *or* a work in it was asked before its
@@ -143,30 +145,37 @@ noncomputable def workWay (B : Blocks ρ) (reading : blake3.Log → Transcript �
     (count m : ℕ) : Way :=
   Way.ofAskedWorkBlocks reading B.accept (arity (3 * count)) count m
 
-/-- **The chance of the class of a family behind a proof of work.** If the state fixes the set,
-the sets are thin, and the reading makes no query of the block, a computation with `q i` queries
-to each oracle `i` ends with a block of the family in its set, behind its passed proof of work,
-with probability at most the number of its queries times `Term.block count m`. -/
-theorem workWay_le {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
+/-- **The class of a family behind a proof of work charges the queries of the sixth stage.**
+If the state fixes the set, the sets are thin, the reading makes no query of the block, and the
+states of the family are in the context of the ring switch, the class charges a query of that
+stage `Term.block count m`, and any other query nothing. -/
+theorem workWay_stage {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
     (hbits : arity (3 * count) ≤ 64) {reading : blake3.Log → Transcript → Blake3Comp ρ}
-    (hapart : Apart reading) {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (B.workWay reading count m).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.block count m).error) :=
-  Way.ofAskedWorkBlocks_le hbits (density hfixed hdense) (hapart count) hq
+    (hapart : Apart reading) (hstage : ∀ i, (B.state i).context = .ringSwitch) :
+    (B.workWay reading count m).OfStage .ringSwitch :=
+  Way.ofAskedWorkBlocks_stage hbits (density hfixed hdense) (hapart count) (by decide)
+    fun r t nonce block h => by
+      simp only [accept, decide_eq_true_eq] at h
+      obtain ⟨i, hi, -⟩ := h
+      exact (congrArg Transcript.context hi).symm.trans (hstage i)
 
 /-- **The class of a family of blocks with no proof of work.** Its term is `Term.bytes16 m`. -/
 noncomputable def plainWay (B : Blocks ρ) (reading : blake3.Log → Transcript → Blake3Comp ρ)
     (count m : ℕ) : Way :=
   Way.ofAskedBlocks reading B.accept count m
 
-/-- **The chance of the class of a family with no proof of work**, for a reading that makes no
-query of the block. -/
-theorem plainWay_le {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
+/-- **The class of a family with no proof of work charges the queries of the sixth stage**:
+`Term.bytes16 m` for a query of that stage and nothing for another, for a reading that makes no
+query of the block and states in the context of the ring switch. -/
+theorem plainWay_stage {B : Blocks ρ} {count m : ℕ} (hfixed : B.Fixed) (hdense : B.Dense count m)
     {reading : blake3.Log → Transcript → Blake3Comp ρ} (hapart : Apart reading)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (B.plainWay reading count m).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.bytes16 m).error) :=
-  Way.ofAskedBlocks_le (density hfixed hdense) (hapart count) hq
+    (hstage : ∀ i, (B.state i).context = .ringSwitch) :
+    (B.plainWay reading count m).OfStage .ringSwitch :=
+  Way.ofAskedBlocks_stage (density hfixed hdense) (hapart count) (by decide) (by decide)
+    fun r s block h => by
+      simp only [accept, decide_eq_true_eq] at h
+      obtain ⟨i, hi, -⟩ := h
+      exact (congrArg Transcript.context hi).symm.trans (hstage i)
 
 end Blocks
 
@@ -221,8 +230,9 @@ theorem dense_one {P : List F128 → Prop} (S : Finset F128) {n : ℕ} (hcard : 
 /-! ## The runs that lead to a block -/
 
 /-- **A run that leads to a block behind its proof of work.** The lead, for a parameter of the
-run, is accepted from some exchange, and returns the data. The block of `count` challenges is
-accepted after it, with the nonce of its proof of work. -/
+run, is accepted from some exchange, returns the data, and leaves the transcript in the context
+of the ring switch. The block of `count` challenges is accepted after it, with the nonce of its
+proof of work. -/
 structure Reach (count : ℕ) (lead : π → Bitz.Step δ) where
   /-- The oracles. -/
   O : blake3.Tables
@@ -246,6 +256,8 @@ structure Reach (count : ℕ) (lead : π → Bitz.Step δ) where
   sampled : (Bitz.challenge count).result O exchange = .ok (block, last)
   /-- The block was sampled from the transcript after the nonce. -/
   left : last.transcript = afterBlock O (afterWork exchange.transcript nonce) count
+  /-- The lead leaves the transcript in the context of the ring switch. -/
+  stage : exchange.transcript.context = .ringSwitch
 
 /-- **The family of the blocks behind a proof of work that a lead leads to**, with the set
 `Mem` of the data that the lead returned. A block is sampled from the transcript after the
@@ -256,6 +268,12 @@ def Blocks.ofWork (count : ℕ) (lead : π → Bitz.Step δ) (Mem : δ → ρ �
   state i := afterWork i.exchange.transcript i.nonce
   mem i := Mem i.data
 
+/-- The states of the family of a lead are in the context of the ring switch. -/
+theorem Blocks.stage_ofWork (count : ℕ) (lead : π → Bitz.Step δ)
+    (Mem : δ → ρ → List F128 → Prop) (i : Reach count lead) :
+    ((Blocks.ofWork count lead Mem).state i).context = .ringSwitch :=
+  i.stage
+
 /-- The sets of the family of a lead are thin, if `Mem` is. -/
 theorem Blocks.dense_ofWork {count m : ℕ} (lead : π → Bitz.Step δ)
     {Mem : δ → ρ → List F128 → Prop}
@@ -264,18 +282,18 @@ theorem Blocks.dense_ofWork {count m : ℕ} (lead : π → Bitz.Step δ)
   fun i r => h i.data r
 
 /-- **A block of the stage in its set makes the log bad.** Take a computation `G` and oracles
-`O`. Suppose that the lead is accepted from an exchange and leaves a valid transcript, that the
-block of `count` challenges runs after it, with queries that are queries of `G`, and that the
-block is in the set of the data for the reading `r`. Suppose that `reading` is right, with `r`,
-for the log of `G` before the block is first touched (`Answers`). Then *either* the log of `G`
-is bad in the class of the family, *or* a work in it was asked before its digest, *or* two
-digests in it agree in their first 32 bytes. -/
+`O`. Suppose that the lead is accepted from an exchange and leaves a valid transcript in the
+context of the ring switch, that the block of `count` challenges runs after it, with queries
+that are queries of `G`, and that the block is in the set of the data for the reading `r`.
+Suppose that `reading` is right, with `r`, for the log of `G` before the block is first touched
+(`Answers`). Then *either* the log of `G` is bad in the class of the family, *or* a work in it
+was asked before its digest, *or* two digests in it agree in their first 32 bytes. -/
 theorem bad_of_challenge {count m : ℕ} (hcount : count ≠ 0) (lead : π → Bitz.Step δ)
     (Mem : δ → ρ → List F128 → Prop) (reading : blake3.Log → Transcript → Blake3Comp ρ)
     (G : Blake3Comp α) {O : blake3.Tables} {param : π} {first e last : Bitz.Exchange} {d : δ}
     {block : List F128} (hlead : (lead param).result O first = .ok (d, e))
     (hrun : Runs (Bitz.challenge count) O (G.queries O) e block last)
-    (hvalid : e.transcript.Valid) (hcontext : e.transcript.context ≠ .openingWork) {r : ρ}
+    (hvalid : e.transcript.Valid) (hcontext : e.transcript.context = .ringSwitch) {r : ρ}
     (hmem : Mem d r block)
     (hreading : ∀ (nonce : UInt64) (after : blake3.Log)
       (x : Σ x : blake3.Query, blake3.range x.1) (before : blake3.Log),
@@ -290,12 +308,14 @@ theorem bad_of_challenge {count m : ℕ} (hcount : count ≠ 0) (lead : π → B
   · exact Or.inr (Or.inr hcollision)
   rcases askedWorkHit_logFrom (ask := reading)
     (accept := (Blocks.ofWork count lead Mem).accept) G O hvalid
-    hcontext (Nat.pos_of_ne_zero hcount) hsampled.digest hsampled.work hsampled.passes
+    (by rw [hcontext]; decide) (Nat.pos_of_ne_zero hcount) hsampled.digest hsampled.work
+    hsampled.passes
     hsampled.block (fun after x before hlog htouches => by
       obtain ⟨hresult, hasked⟩ := hreading nonce after x before hlog htouches
       refine ⟨hasked, ?_⟩
       simp only [Blocks.accept, decide_eq_true_eq]
-      refine ⟨⟨O, param, first, d, e, hlead, nonce, block, last, hrun.1, hleft⟩, rfl, ?_⟩
+      refine ⟨⟨O, param, first, d, e, hlead, nonce, block, last, hrun.1, hleft, hcontext⟩, rfl,
+        ?_⟩
       show Mem d ((reading before (afterWork e.transcript nonce)).runTables O) _
       rw [hresult, ← hblock]
       exact hmem) with hhit | hguess
@@ -305,7 +325,8 @@ theorem bad_of_challenge {count m : ℕ} (hcount : count ≠ 0) (lead : π → B
 /-! ## Blocks with no proof of work -/
 
 /-- **A run that leads to a block with no proof of work**: the lead is accepted from some
-exchange, and the block is sampled from the transcript that it leaves. -/
+exchange, and the block is sampled from the transcript that it leaves, which is in the context
+of the ring switch. -/
 structure Lead (lead : π → Bitz.Step δ) where
   /-- The oracles. -/
   O : blake3.Tables
@@ -319,6 +340,8 @@ structure Lead (lead : π → Bitz.Step δ) where
   exchange : Bitz.Exchange
   /-- The lead is accepted. -/
   reaches : (lead param).result O first = .ok (data, exchange)
+  /-- The lead leaves the transcript in the context of the ring switch. -/
+  stage : exchange.transcript.context = .ringSwitch
 
 /-- **The family of the blocks with no proof of work that a lead leads to.** A block is sampled
 from the transcript that the lead leaves. -/
@@ -326,6 +349,11 @@ def Blocks.ofPlain (lead : π → Bitz.Step δ) (Mem : δ → ρ → List F128 �
   ι := Lead lead
   state i := i.exchange.transcript
   mem i := Mem i.data
+
+/-- The states of the family of a lead are in the context of the ring switch. -/
+theorem Blocks.stage_ofPlain (lead : π → Bitz.Step δ) (Mem : δ → ρ → List F128 → Prop)
+    (i : Lead lead) : ((Blocks.ofPlain lead Mem).state i).context = .ringSwitch :=
+  i.stage
 
 /-- The sets of the family of a lead are thin, if `Mem` is. -/
 theorem Blocks.dense_ofPlain {count m : ℕ} (lead : π → Bitz.Step δ)
@@ -335,14 +363,15 @@ theorem Blocks.dense_ofPlain {count m : ℕ} (lead : π → Bitz.Step δ)
   fun i r => h i.data r
 
 /-- **A block with no proof of work in its set makes the log bad.** As `bad_of_challenge`, for a
-block that `Bitz.fields` samples from the transcript that the lead leaves, which is valid and
-does not end with a sample. -/
+block that `Bitz.fields` samples from the transcript that the lead leaves, which is valid, in
+the context of the ring switch, and does not end with a sample. -/
 theorem bad_of_fields {count m : ℕ} (hcount : count ≠ 0) (lead : π → Bitz.Step δ)
     (Mem : δ → ρ → List F128 → Prop) (reading : blake3.Log → Transcript → Blake3Comp ρ)
     (G : Blake3Comp α) {O : blake3.Tables} {param : π} {first e : Bitz.Exchange} {d : δ}
     (hlead : (lead param).result O first = .ok (d, e))
     (hqueries : ∀ x ∈ blockQueries O e.transcript count, x ∈ G.queries O)
-    (hvalid : e.transcript.Valid) (hstart : StartsBlock e.transcript) {r : ρ}
+    (hvalid : e.transcript.Valid) (hcontext : e.transcript.context = .ringSwitch)
+    (hstart : StartsBlock e.transcript) {r : ρ}
     (hmem : Mem d r (blockOf O e.transcript count))
     (hreading : ∀ (after : blake3.Log) (x : Σ x : blake3.Query, blake3.range x.1)
       (before : blake3.Log), G.logFrom O [] = after ++ x :: before →
@@ -353,7 +382,7 @@ theorem bad_of_fields {count m : ℕ} (hcount : count ≠ 0) (lead : π → Bitz
       obtain ⟨hresult, hasked⟩ := hreading after x before hlog hx
       refine ⟨hasked, ?_⟩
       simp only [Blocks.accept, decide_eq_true_eq]
-      refine ⟨⟨O, param, first, d, e, hlead⟩, rfl, ?_⟩
+      refine ⟨⟨O, param, first, d, e, hlead, hcontext⟩, rfl, ?_⟩
       show Mem d ((reading before e.transcript).runTables O) _
       rw [hresult]
       exact hmem

@@ -98,12 +98,12 @@ theorem verifyWithin_soundness_read_extract_prob_le_of_adversary {key : Key} {A 
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
-      ≤ 1 / 2 ^ (119 - bits) := by
+      ≤ 1 / 2 ^ (120 - bits) := by
   refine verifyWithin_soundness_read_extract_prob_le_of_queries hread hcheck P hle hslots htest
     (queryBound_game hA) hbits ?_
   rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]
@@ -123,12 +123,12 @@ theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Advers
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ 1 / 2 ^ (119 - bits) :=
+      ≤ 1 / 2 ^ (120 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
     rintro _ ⟨⟨h1, h2, h3⟩, -⟩
     refine And.intro h1 (And.intro h2 ?_)
@@ -144,19 +144,19 @@ key's numbers, in the adversary's queries.** The statement of
 verifier to accept public inputs that the key does not take, or that the relation does not hold
 of with the message that the extractor reads from the log of the game and the proof's bytes
 (`Beep.Join.messageOfBytes`), *or* the log has a limit met, with probability at most
-`1 / 2 ^ (119 - bits)`. -/
+`1 / 2 ^ (120 - bits)`. -/
 theorem verify_soundness_or_limit_read_extract_prob_le_of_adversary {key : Key} {A : Adversary}
     {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (hbound : hasBoundBits key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)))
           ∨ Limits.LimitMet key y.2}
-      ≤ 1 / 2 ^ (119 - bits) := by
+      ≤ 1 / 2 ^ (120 - bits) := by
   refine verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest
     (queryBound_game hA) hbits ?_
   rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]

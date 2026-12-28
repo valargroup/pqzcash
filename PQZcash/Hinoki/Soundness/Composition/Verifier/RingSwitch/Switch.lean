@@ -33,9 +33,9 @@ over the products and the scalar of the batch, the rounds, and the values of the
   `128 / 2 ^ 128` (`dense_chain`).
 * `etaBlocks setup`: the last scalar, in its `Packing.scalarSet`. One element at most.
 
-`roundWay_le`, `deltaWay_le` and `etaWay_le` bound the chance of each class by the number of
-queries times its term in `Terms.lean`, if the state fixes the set (`Blocks.Fixed`) and the
-reading makes no query of a block (`Apart`).
+`roundWay_stage`, `deltaWay_stage` and `etaWay_stage` give the charge of each class: its term in
+`Terms.lean` for a query of the sixth stage and nothing for another, if the state fixes the set
+(`Blocks.Fixed`) and the reading makes no query of a block (`Apart`).
 
 ## The tie
 
@@ -369,47 +369,47 @@ theorem dense_deltaBlocks (setup : Setup) : (deltaBlocks setup).Dense 128 128 :=
 theorem dense_etaBlocks (setup : Setup) : (etaBlocks setup).Dense 1 1 :=
   Blocks.dense_ofWork _ fun _ _ => dense_one _ (card_scalarSet_le _ _ _ _ _ _ _ _) fun _ h => h
 
-/-- **The chance of the class of a round of the opening's sumcheck**: at most the number of
-queries times `Term.block 1 2`, if the state fixes the set and the reading makes no query of a
-block. -/
-theorem roundWay_le {setup : Setup} {j : ℕ} (hfixed : (roundBlocks setup j).Fixed)
-    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | ((roundBlocks setup j).workWay reading 1 2).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.block 1 2).error) :=
-  Blocks.workWay_le hfixed (dense_roundBlocks setup j) (by decide) hapart hq
+/-- **The class of a round of the opening's sumcheck charges the queries of the sixth stage**:
+`Term.block 1 2` for a query of that stage and nothing for another, if the state fixes the set
+and the reading makes no query of a block. -/
+theorem roundWay_stage {setup : Setup} {j : ℕ} (hfixed : (roundBlocks setup j).Fixed)
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading) :
+    ((roundBlocks setup j).workWay reading 1 2).OfStage .ringSwitch :=
+  Blocks.workWay_stage hfixed (dense_roundBlocks setup j) (by decide) hapart
+    (Blocks.stage_ofWork _ _ _)
 
-/-- **The chance of the class of the 128 weights**: at most the number of queries times
-`Term.block 128 128`, if the state fixes the set and the reading makes no query of a block. -/
-theorem deltaWay_le {setup : Setup} (hfixed : (deltaBlocks setup).Fixed)
-    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | ((deltaBlocks setup).workWay reading 128 128).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.block 128 128).error) :=
-  Blocks.workWay_le hfixed (dense_deltaBlocks setup) (by decide) hapart hq
+/-- **The class of the 128 weights charges the queries of the sixth stage**:
+`Term.block 128 128` for a query of that stage and nothing for another, if the state fixes the
+set and the reading makes no query of a block. -/
+theorem deltaWay_stage {setup : Setup} (hfixed : (deltaBlocks setup).Fixed)
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading) :
+    ((deltaBlocks setup).workWay reading 128 128).OfStage .ringSwitch :=
+  Blocks.workWay_stage hfixed (dense_deltaBlocks setup) (by decide) hapart
+    (Blocks.stage_ofWork _ _ _)
 
-/-- **The chance of the class of the last scalar**: at most the number of queries times
-`Term.block 1 1`, if the state fixes the set and the reading makes no query of a block. -/
-theorem etaWay_le {setup : Setup} (hfixed : (etaBlocks setup).Fixed)
-    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | ((etaBlocks setup).workWay reading 1 1).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (Term.block 1 1).error) :=
-  Blocks.workWay_le hfixed (dense_etaBlocks setup) (by decide) hapart hq
+/-- **The class of the last scalar charges the queries of the sixth stage**: `Term.block 1 1`
+for a query of that stage and nothing for another, if the state fixes the set and the reading
+makes no query of a block. -/
+theorem etaWay_stage {setup : Setup} (hfixed : (etaBlocks setup).Fixed)
+    {reading : blake3.Log → Transcript → Blake3Comp Reading} (hapart : Apart reading) :
+    ((etaBlocks setup).workWay reading 1 1).OfStage .ringSwitch :=
+  Blocks.workWay_stage hfixed (dense_etaBlocks setup) (by decide) hapart
+    (Blocks.stage_ofWork _ _ _)
 
 /-! ## The tie -/
 
 /-- **A challenge of the second part in its set makes the log bad.** Take the steps of an
-accepted stage, whose queries are queries of a computation `G`, from a transcript that is valid,
-and a reading that is right where a block after the first part of the stage is first touched.
-If a challenge of the opening's sumcheck or of the trace packing is in its set
+accepted stage, whose queries are queries of a computation `G`, from a transcript that is valid
+and in the context of the ring switch, and a reading that is right where a block after the first
+part of the stage is first touched. If a challenge of the opening's sumcheck or of the trace
+packing is in its set
 (`Packing.SwitchHit`), then *either* the log of `G` is bad in the class of a round of that
 sumcheck, of the 128 weights of the trace packing, or of its last scalar, *or* a work in the log
 was asked before its digest, *or* two digests in it agree in their first 32 bytes. -/
 theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.SumClaim}
     {first : Bitz.Exchange} {output : Output} {steps : Steps}
     (hasks : Asks O Q setup arithmetic first output steps) (hQ : ∀ x ∈ Q, x ∈ G.queries O)
-    (hvalid : first.transcript.Valid) (hcontext : first.transcript.context ≠ .openingWork)
+    (hvalid : first.transcript.Valid) (hcontext : first.transcript.context = .ringSwitch)
     (reading : blake3.Log → Transcript → Blake3Comp Reading) {message : List F128}
     (hreads : Reads G O reading steps.batched.transcript
       ⟨message, arithmetic, weightsOf steps.binary⟩)

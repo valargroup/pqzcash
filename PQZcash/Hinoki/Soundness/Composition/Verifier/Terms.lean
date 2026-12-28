@@ -13,10 +13,11 @@ numbers of the key that the class is counted by.
 
 `verifierError key queries budget pairs` is the bound of the verifier's theorem. The game of the
 composition asks for the two binding points before each query to the transcript oracle, so its
-budget has three queries for each such query of the game. The classes of the fifth stage count
-only the game's own `queries`, and the other classes and the pair events count the `budget`
-(`Counts.error`). It is at most `epsilon budget (terms key) pairs`
-(`verifierError_le_epsilon`).
+budget has three queries for each such query of the game. The classes of the fourth, the fifth
+and the sixth stage count only the game's own `queries`, and a query counts for one of the
+three stages, the largest of their sums at most (`Counts.stageError`). The classes of the third
+stage and of the opening, and the pair events, count the `budget` (`Counts.error`). It is at
+most `epsilon budget (terms key) pairs` (`verifierError_le_epsilon`).
 
 ## The classes
 
@@ -346,21 +347,29 @@ def classes (c : Counts) : List Class :=
 /-- The terms of the classes. -/
 def terms (c : Counts) : List Term := Class.terms c.classes
 
-/-- **The classes whose chance counts the queries of the binding points**: all but those of the
-fifth stage, in the order of the transcript. -/
+/-- **The classes whose chance counts the budget**, with the queries of the binding points:
+those of the third stage and of the opening, in the order of the transcript. -/
 def thrice (c : Counts) : List Class :=
-  c.pallas ++ c.bitSumcheck ++ (c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch
-    ++ c.opening
+  c.pallas ++ c.opening
+
+/-- **The largest of the sums of the terms of the fourth, the fifth and the sixth stage.** A
+query of the game samples in the transcript of one stage, so it is charged the classes of one
+of the three at most. -/
+def stageError (c : Counts) : ℚ≥0 :=
+  max (max ((Class.terms c.bitSumcheck).map Term.error).sum
+      ((Class.terms c.bitz).map Term.error).sum)
+    ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
+      Term.error).sum
 
 /-- **The verifier's error for the counts of a key**, for `queries` queries of the game and a
 `budget` that has two more for each of its queries to the transcript oracle, the queries of
-the binding points. The classes of the fifth stage count the queries of the game: a challenge
-of that stage is sampled in the context of the fp64 reduction, and no answer to a query of the
-binding points is one. The other classes and the events of two answers count the budget, in the
-formula for ε. -/
+the binding points. The classes of the fourth, the fifth and the sixth stage count the queries
+of the game, and a query counts for one of the three stages, the largest of their sums at most
+(`stageError`): a challenge of a stage is sampled in the context of the stage's transcript, and
+no answer to a query of the binding points is one. The classes of the third stage and of the
+opening, and the events of two answers, count the budget, in the formula for ε. -/
 def error (c : Counts) (queries budget pairs : ℕ) : ℚ≥0 :=
-  queries * ((Class.terms c.bitz).map Term.error).sum
-    + epsilon budget (Class.terms c.thrice) pairs
+  queries * c.stageError + epsilon budget (Class.terms c.thrice) pairs
 
 /-- The error with the events of two answers is the error without them and `pairError budget`
 for each. -/
@@ -369,17 +378,35 @@ theorem error_zero_add (c : Counts) (queries budget pairs : ℕ) :
   simp only [error, epsilon, Nat.cast_zero, zero_mul, add_zero, add_assoc]
 
 /-- **Counting every class with the budget is no less.** The error is at most the formula for
-ε at the budget and all the terms, when the queries are at most the budget. -/
+ε at the budget and all the terms, when the queries are at most the budget: the largest of
+three sums is at most the three together. -/
 theorem error_le_epsilon (c : Counts) {queries budget : ℕ} (h : queries ≤ budget) (pairs : ℕ) :
     c.error queries budget pairs ≤ epsilon budget c.terms pairs := by
   have hsum : (c.terms.map Term.error).sum
-      = ((Class.terms c.bitz).map Term.error).sum
+      = ((Class.terms c.bitSumcheck).map Term.error).sum
+        + ((Class.terms c.bitz).map Term.error).sum
+        + ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
+          Term.error).sum
         + ((Class.terms c.thrice).map Term.error).sum := by
     simp only [terms, classes, thrice, Class.terms_append, List.map_append, List.sum_append]
     ring
+  have hmax : c.stageError
+      ≤ ((Class.terms c.bitSumcheck).map Term.error).sum
+        + ((Class.terms c.bitz).map Term.error).sum
+        + ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
+          Term.error).sum :=
+    max_le (max_le (le_self_add.trans le_self_add) (le_add_self.trans le_self_add)) le_add_self
   have hle : (queries : ℚ≥0) ≤ budget := Nat.cast_le.mpr h
-  simp only [error, epsilon, hsum, mul_add, ← add_assoc]
-  gcongr
+  calc c.error queries budget pairs
+      ≤ budget * (((Class.terms c.bitSumcheck).map Term.error).sum
+            + ((Class.terms c.bitz).map Term.error).sum
+            + ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
+              Term.error).sum)
+          + epsilon budget (Class.terms c.thrice) pairs :=
+        add_le_add (mul_le_mul hle hmax zero_le zero_le) le_rfl
+    _ = epsilon budget c.terms pairs := by
+        rw [epsilon, epsilon, hsum]
+        ring
 
 end Counts
 

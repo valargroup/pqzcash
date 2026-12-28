@@ -53,8 +53,8 @@ structure Traced (G : Blake3Comp α) (O : blake3.Tables) (compact : Bool) (layou
   valid : t₀.Valid
   /-- It is not the transcript of the proofs of work. -/
   context : t₀.context ≠ .openingWork
-  /-- It is not in the context of the witness binding. -/
-  apart : t₀.context ≠ .witnessBinding
+  /-- It is in the context of the fp64 reduction. -/
+  apart : t₀.context = .fp64Reduction
   /-- Its history holds the messages before the product tree. -/
   first : firstOf compact layout t₀.history = { m with point := [], layers := [], batch := [] }
   /-- The root point is what the bytes of its samples spell. -/
@@ -331,15 +331,15 @@ theorem tree_bad (hshape : Shape layout.grid m)
 end Traced
 
 /-- **An accepted exchange is traced.** Suppose that `Bitz.exchange` runs, with its queries
-among those of `G`, from a valid transcript that holds the header and is neither the transcript
-of the proofs of work nor in the context of the witness binding, for a grid that key generation
-takes. Suppose that the reading gives `r`
+among those of `G`, from a valid transcript that holds the header, in the context of the fp64
+reduction, which is not that of the proofs of work, for a grid that key generation takes.
+Suppose that the reading gives `r`
 wherever a block that the run sampled from a later state of that transcript is first touched.
 Then the exchange is traced, from the transcript at the start of its product tree. -/
 theorem traced_of_exchange {attempts : ℕ} {fits : List ℕ → Bool} {e last : Bitz.Exchange}
     (hvalid : layout.grid.valid = true) (hstart : e.transcript.Valid)
     (hcontext : e.transcript.context ≠ .openingWork)
-    (hapart : e.transcript.context ≠ .witnessBinding)
+    (hapart : e.transcript.context = .fp64Reduction)
     (hheader : e.transcript.history.length = headerLength compact)
     (hruns : Runs (Bitz.exchange attempts layout fits) O (G.queries O) e m last)
     (hreading : ∀ (t : Transcript) (k : UInt64) (count : ℕ),
