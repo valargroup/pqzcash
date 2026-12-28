@@ -24,11 +24,10 @@ gives each class a finder, from the computed twins of its argument (`primeAccept
   `bitzWays`, in order. `BitzClass.finder` is the finder of each.
 * At the stage's reading, `bitzStageTies_ways` and `bitzStageTies_extra` say that the stage's
   ties have the classes of `bitzClasses` and the one event `ContextGuess`, whose finder is
-  `contextGuessFinder`. `bitzClassFinder` is the finder of each class at `bitzReading`: it is
-  `noncomputable` as long as `bitzReading` is.
+  `contextGuessFinder`. `bitzClassFinder` is the finder of each class at `bitzReading`.
 * The stage's two finders, joined (`Placed.ofNames`, `Find/JoinList.lean`): `bitzWaysPlaced`,
   of the classes of `bitzWays` for a reading that is a parameter, and at the stage's ties
-  `bitzStageWaysFinder` (at `bitzReading`: `noncomputable` with it) and `bitzStageExtraFinder`,
+  `bitzStageWaysFinder` (at `bitzReading`) and `bitzStageExtraFinder`,
   of its one event.
 -/
 
@@ -139,9 +138,8 @@ theorem bitzStageTies_ways (P : KeyParts key) (hdomain : key.header.domain.lengt
 theorem bitzStageTies_extra (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
     (bitzStageTies (scales := scales) (A := A) P hdomain).extra = [ContextGuess] := rfl
 
-/-- **The finder of each class of the stage's ties**, at the stage's reading. It waits for
-`bitzReading` to be computed: until then it is `noncomputable` with it. -/
-noncomputable def bitzClassFinder (scales : ℕ) (P : KeyParts key) (c : BitzClass) :
+/-- **The finder of each class of the stage's ties**, at the stage's reading. -/
+def bitzClassFinder (scales : ℕ) (P : KeyParts key) (c : BitzClass) :
     Finder (c.way key.relation.compactWork P.layout (bitzReading scales key P)).Bad :=
   c.finder key.relation.compactWork P.layout (bitzReading scales key P)
 
@@ -156,9 +154,8 @@ def bitzWaysPlaced (compact : Bool) (layout : BitzLayout)
     fun log => by
       rw [← map_way_bitzClasses compact layout reading, exists_mem_map_bad]
 
-/-- **The finder of the classes of the stage's ties**, at the stage's reading. It waits for
-`bitzReading` to be computed: until then it is `noncomputable` with it. -/
-noncomputable def bitzStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
+/-- **The finder of the classes of the stage's ties**, at the stage's reading. -/
+def bitzStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     Placed fun log => ∃ w ∈ (bitzStageTies (scales := scales) (A := A) P hdomain).ways,
       w.Bad log :=

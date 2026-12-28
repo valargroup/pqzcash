@@ -103,7 +103,8 @@ theorem result_pallasRead (O : blake3.Tables) (e : Exchange) :
     Pallas.read.result O e = match readBytes 32 e.bytes with
       | some (message, rest) =>
         match (ByteCodec.ofBytesList? message : Option Fp) with
-        | some value => .ok (value, { e with bytes := rest, transcript := e.transcript.absorb message })
+        | some value =>
+          .ok (value, { e with bytes := rest, transcript := e.transcript.absorb message })
         | none => .error e
       | none => .error e := by
   unfold Pallas.read
@@ -222,7 +223,8 @@ theorem of_pallasGrind_run {O : blake3.Tables} {e last : Exchange} {x : Fp}
 theorem result_pallasGrind_of {O : blake3.Tables} {e : Exchange} {nonce rest : List UInt8}
     {t : Transcript} (hread : readBytes 8 e.bytes = some (nonce, rest))
     (ht : (e.transcript.checkCircuitWork (UInt64.ofNat (ofListLE nonce))).runTables O = some t) :
-    Pallas.grind.result O e = Pallas.challenge.result O { e with bytes := rest, transcript := t } := by
+    Pallas.grind.result O e
+      = Pallas.challenge.result O { e with bytes := rest, transcript := t } := by
   unfold Pallas.grind
   rw [Step.result_bind, Step.result_get]
   dsimp only

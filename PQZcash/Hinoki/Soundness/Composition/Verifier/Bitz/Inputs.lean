@@ -19,16 +19,17 @@ log and a state of the reduction's transcript.
   that terminal and those announced columns. `Leaves.unique`: the circuit transcript fixes the
   three, by what the transcript records of the two stages
   (`pallasReduction_recorded`, `same_exchange`).
-* `inputsOfCircuit key layout c` is the inputs of the reduction for what `c` leaves, and
-  `inputsOfCircuit_eq` says that they are the inputs of any run that left `c`.
 * `circuitAt before context` is the valid state that the log has a sample of 32 bytes from
   whose answer starts with the context. `circuitAt_eq`: it is the state of a run whose sample
   is in the log, unless two answers of the log agree in their first 32 bytes.
 * `contextOf? s` is the context that a state of the reduction's transcript holds, its first
-  message, and `inputsAt key layout before s` is the reading: the inputs for the circuit state
-  that the log has the sample of that context from.
+  message.
 * `circuit_of_run`: for the stages of an accepted run, the circuit transcript after the bit
   sumcheck is valid, holds the header of the start, and leaves what the stages left.
+
+The inputs themselves, `inputsOfCircuit` and the reading `inputsAt`, are in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/InputsAt.lean`, after the replay that reads
+what a circuit transcript was left with (`leaves?`).
 
 Proved: the statements above, for a key whose domain is shorter than `2 ^ 64` bytes. Not proved
 here: that the sample of the context is in the log before a query of the reduction, which is
@@ -92,28 +93,6 @@ def noInputs : Bitz.Inputs where
   announcedColumns := []
   pallasTarget := 0
   pallasWeights := []
-
-open Classical in
-/-- **The inputs of the reduction, for a circuit transcript**: those of the claim, the terminal
-and the announced columns that the transcript was left with. For a transcript that no run
-left, they are `noInputs`. -/
-noncomputable def inputsOfCircuit (key : Key) (layout : BitzLayout) (c : Transcript) :
-    Bitz.Inputs :=
-  if h : ∃ p : Pallas.Claim × BitSumcheck.Terminal × BitSumcheckProof,
-      Leaves key c p.1 p.2.1 p.2.2 then
-    Bitz.Inputs.of layout.grid h.choose.1 h.choose.2.1 h.choose.2.2
-  else noInputs
-
-/-- **The inputs for a circuit transcript are those of any run that left it.** -/
-theorem inputsOfCircuit_eq {key : Key} {c : Transcript} {claim : Pallas.Claim}
-    {terminal : BitSumcheck.Terminal} {bits : BitSumcheckProof}
-    (h : Leaves key c claim terminal bits) (layout : BitzLayout) :
-    inputsOfCircuit key layout c = Bitz.Inputs.of layout.grid claim terminal bits := by
-  have hex : ∃ p : Pallas.Claim × BitSumcheck.Terminal × BitSumcheckProof,
-      Leaves key c p.1 p.2.1 p.2.2 := ⟨(claim, terminal, bits), h⟩
-  obtain ⟨hclaim, hterminal, hbits⟩ := hex.choose_spec.unique h
-  unfold inputsOfCircuit
-  rw [dite_eq_left hex, hclaim, hterminal, hbits]
 
 /-! ## The circuit transcript of a run -/
 
@@ -252,29 +231,5 @@ def contextOf? (s : Transcript) : Option Digest :=
   match s.history with
   | .absorbed message :: _ => digest? message
   | _ => none
-
-/-- **The inputs of the reduction, read from a log and a state of its transcript**: the inputs
-for the circuit state that the log has the sample of the state's context from. They are
-`noInputs` if the state holds no context or the log has no such sample. -/
-noncomputable def inputsAt (key : Key) (layout : BitzLayout) (before : blake3.Log)
-    (s : Transcript) : Bitz.Inputs :=
-  match (contextOf? s).bind (circuitAt before) with
-  | some c => inputsOfCircuit key layout c
-  | none => noInputs
-
-/-- **The reading of the inputs is right**, at a log that has the sample of the state's
-context from a valid circuit transcript that a run left, and no two answers that agree in
-their first 32 bytes. -/
-theorem inputsAt_eq {key : Key} {layout : BitzLayout} {before : blake3.Log} {s c : Transcript}
-    {context : Digest} (hcontext : contextOf? s = some context) (hc : c.Valid) {block : Block}
-    (hmem : (⟨⟨.transcript, c.sampleQuery 32⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
-      ∈ before)
-    (hhalf : Transcript.half block = context)
-    (hcollision : ¬before.HasProjCollision .transcript Transcript.half)
-    {claim : Pallas.Claim} {terminal : BitSumcheck.Terminal} {bits : BitSumcheckProof}
-    (hleaves : Leaves key c claim terminal bits) :
-    inputsAt key layout before s = Bitz.Inputs.of layout.grid claim terminal bits := by
-  rw [inputsAt, hcontext, Option.bind_some, circuitAt_eq hc hmem hhalf hcollision]
-  exact inputsOfCircuit_eq hleaves layout
 
 end PQZcash.Hinoki.Composition.BitzTie

@@ -108,9 +108,9 @@ theorem leaves?_sound {key : Key} {c : Transcript} {claim : Pallas.Claim}
               rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hrun
               obtain ⟨rfl, rfl, rfl⟩ := hrun
               exact ⟨canon c.history, d0.publicInputs, proofWithBits (proofWithPallas d0.proof
-                (streamAfter (c.history.take p) ((key.relation.batch d0.publicInputs start).runTables
-                  (canon c.history)).2)) bits', start, pallas', out, hstart, hpallas, hout, hc,
-                rfl, rfl, rfl⟩
+                (streamAfter (c.history.take p) ((key.relation.batch d0.publicInputs
+                  start).runTables (canon c.history)).2)) bits', start, pallas', out, hstart,
+                hpallas, hout, hc, rfl, rfl, rfl⟩
             · exact absurd hrun (by simp)
           · exact absurd hrun (by simp)
       · exact absurd hd0 (by simp)
@@ -123,7 +123,8 @@ theorem exists_pallasStart {key : Key} {O : blake3.Tables} {pubs : List (List Fp
     {start : Transcript} (hstart : (Verifier.start key.header pubs proof).runTables O = some start)
     {hist : List Transcript.Entry} (hprefix : start.history <+: hist) :
     ∃ d0 ∈ pallasStarts key ⟨.circuitProof, hist⟩, d0.publicInputs = pubs
-      ∧ Verifier.start key.header d0.publicInputs d0.proof = Verifier.start key.header pubs proof := by
+      ∧ Verifier.start key.header d0.publicInputs d0.proof
+        = Verifier.start key.header pubs proof := by
   obtain ⟨seed, hseed⟩ := start_eq_startState hstart
   let d1 : PointData := { publicInputs := pubs, proof := proof, seed := seed, blocks := [] }
   obtain ⟨d0, hd0, hpubs, hblocks⟩ := exists_pointCandidates key d1

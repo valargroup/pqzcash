@@ -1,5 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
 
@@ -195,7 +195,7 @@ theorem not_circuit {x : blake3.Query} {input₀ : Context × List UInt8}
 reduction's transcript: the bits and the masks of the message that the log gives the state's
 commitment, and the inputs of the reduction for the circuit state that the log has the sample
 of the state's context from. -/
-noncomputable def bitzReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
+def bitzReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (s : Transcript) : Reading where
   bit := bitsOfMessage P (messageAt scales key before s)
   masks := RingSwitch.Packing.masksOf P.layout.endWord

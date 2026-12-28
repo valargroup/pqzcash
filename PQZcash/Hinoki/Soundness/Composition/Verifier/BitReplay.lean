@@ -148,7 +148,8 @@ theorem bitReplays_checkWork (nonce : UInt64) : BitReplays (checkWork nonce) := 
     exact result_checkWork_of (runTables_checkCircuitWork_canon hctx hc hprefix)
 
 /-- **The rounds replay.** -/
-theorem bitReplays_rounds (attempts : ℕ) : ∀ proof : List BitRound, BitReplays (rounds attempts proof)
+theorem bitReplays_rounds (attempts : ℕ) :
+    ∀ proof : List BitRound, BitReplays (rounds attempts proof)
   | [] => BitReplays.pure _
   | _ :: rest => (bitReplays_absorbAll _).bind fun _ => (bitReplays_checkWork _).bind fun _ =>
       (bitReplays_challenge attempts).bind fun _ =>

@@ -763,30 +763,28 @@ of that order, or concurrently, where it makes sense.
   `PQZcash/Hinoki/Soundness/Composition/Find/Break.lean`). If the verifier accepts, the statement
   holds of the extractor's message, or that function returns a break on the game's log, or the test
   of a limit that is met is true (`Recovery.verifyWithin_soundness_read_break_capstone`,
-  `limitMetTest_iff`). The function takes the finders of the third to the sixth stage as arguments
-  (`Composition.StageFinders`), and those are not all built: the theorem holds for any, and the
-  function is the reduction's only when they are filled in. Built in are the finders of the
-  opening's classes and of the eight events of two answers (`Opening.waysFinder`,
-  `Composition.pairsFinder`). A finder searches the log with a test of the class's set
-  (`PQZcash/Hinoki/Soundness/Composition/Find/`). A set says that some run of the steps before the
-  challenge leaves the state, and that the answer is in the set of that run's data. The second part
-  has a test that is computed for every class; the sets of the opening are the explicit sets of the
-  analysis and not chosen (`Beep.Join.setsOf`). The first part is decided by a replay: a run that is
-  accepted against any functions is accepted, with the same result, against the functions of the
-  history that it leaves, which answer each sample with the bytes that the history records
-  (`Frame.ReplaysFrom`, `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The opening needs none,
+  `limitMetTest_iff`); the theorem has the hypotheses of the reduction and no other. The function
+  joins a finder for every class of the five stages and every event of two answers, in the order of
+  the classes and then of the events (`Composition.Placed`,
+  `PQZcash/Hinoki/Soundness/Composition/Find/`). A finder searches the log with a test of the
+  class's set. A set says that some run of the steps before the challenge leaves the state, and that
+  the answer is in the set of that run's data. The second part has a test that is computed for every
+  class; the sets of the opening are the explicit sets of the analysis and not chosen
+  (`Beep.Join.setsOf`). The first part is decided by a replay: a run that is accepted against any
+  functions is accepted, with the same result, against the functions of the history that it leaves,
+  which answer each sample with the bytes that the history records (`Frame.ReplaysFrom`,
+  `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The replay decides the runs of the third
+  stage (`Composition.pallasAt?_eq_some_iff`), of the fourth (`Composition.mixAt?_eq_some_iff`,
+  `Composition.roundAt?_eq_some_iff`), what the two leave at the circuit's transcript, from which
+  the fifth stage reads its inputs (`Composition.leaves?_eq_some_iff`), and the runs of the sixth.
+  Four kinds of run of the sixth stage ask an oracle for the weights of the bound bits, which a
+  history does not hold; any weights are the answers of some oracle, and the run asks of them one
+  sum, so the replay answers with weights that give the sum that the history records
+  (`RingSwitchTie.solveWeights`, `RingSwitchTie.boundConstant_solve`). The opening needs no replay,
   since its classes are stated about the messages read back from the history
-  (`Opening.reads_parse`). The replay decides the runs of the third stage
-  (`Composition.pallasAt?_eq_some_iff`), what the third and the fourth stage leave at the circuit's
-  transcript (`Composition.leaves?_eq_some_iff`), the mixes of the fourth
-  (`Composition.mixAt?_eq_some_iff`), and six of the ten kinds of run of the sixth. The fifth
-  stage's finders are built (`BitzTie.bitzStageWaysFinder`), on a reading of the log that is not
-  computed yet. Not done: the rounds of the fourth stage's sumcheck, the four kinds of run of the
-  sixth that ask
-  an oracle for weights that a history does not hold, and the joining of the third, the fourth and
-  the sixth stage's finders and of the fifth stage's classes; the fifth stage's event is built in.
-  Several tests are searches through every message or every element of
-  the field, as the extractor's is.
+  (`Opening.reads_parse`). These are programs in Lean's sense and not ones to run at the key's
+  sizes: several tests search through every message or every element of the field, as the
+  extractor's does, and the replays search for where a stage starts in the history.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

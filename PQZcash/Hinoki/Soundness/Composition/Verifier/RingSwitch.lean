@@ -671,7 +671,7 @@ switch's transcript: the message that the log gives the state's commitment, the 
 BitZ reduction, which the reading asks the oracles for from the start that the state holds
 (`claimAsk`), and the weights of the bound bits, which it asks the keyed oracle for with the
 seed that the state holds (`weightsAsk`). -/
-noncomputable def sixthReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
+def sixthReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (t : Transcript) : Blake3Comp Reading :=
   claimAsk key P before t >>= fun claim =>
     weightsAsk key.relation.compactWork P.setup.circuit t >>= fun weights =>

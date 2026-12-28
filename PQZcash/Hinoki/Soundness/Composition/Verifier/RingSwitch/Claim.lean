@@ -144,7 +144,7 @@ sixth stage's transcript**: the claim for the messages that the fifth stage's ex
 from the start that the state holds, against the oracles, and for the inputs that the log gives
 the state's context. The exchange is cut at the first query in the state's own context. The
 claim is the empty one if the exchange is cut or refuses. -/
-noncomputable def claimAsk (key : Key) (P : KeyParts key) (before : blake3.Log)
+def claimAsk (key : Key) (P : KeyParts key) (before : blake3.Log)
     (t : Transcript) : Blake3Comp Bitz.SumClaim :=
   ((((Bitz.exchange Bitz.primeAttempts P.layout
       (Bitz.fits P.layout (BitzTie.inputsAt key P.layout before t))).run

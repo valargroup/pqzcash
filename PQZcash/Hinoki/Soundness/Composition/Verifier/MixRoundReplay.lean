@@ -220,7 +220,8 @@ theorem mixAt?_complete {key : Key} {j : ℕ} {s : Transcript} {d : MixData} (h 
   obtain ⟨entries, hentries, hmsgs⟩ := absorbsMsgs_mixPrefix _ proof.bits j O _ _ _ hmix
   obtain ⟨hctxMid, -⟩ := (bitReplays_mixPrefix BitSumcheck.sampleAttempts proof.bits j).grows O _
     _ _ hmix
-  have hsh : s.history = pallas.transcript.history ++ entries ++ failed.map Transcript.Entry.sampled := by
+  have hsh : s.history
+      = pallas.transcript.history ++ entries ++ failed.map Transcript.Entry.sampled := by
     rw [hs]
     show mid.history ++ _ = _
     rw [hentries]
@@ -276,5 +277,151 @@ theorem mixAt?_complete {key : Key} {j : ℕ} {s : Transcript} {d : MixData} (h 
 theorem mixAt?_eq_some_iff {key : Key} {j : ℕ} {s : Transcript} {d : MixData} :
     mixAt? key j s = some d ↔ MixAt key j s d :=
   ⟨mixAt?_sound, mixAt?_complete⟩
+
+
+/-! ## The rounds -/
+
+/-- The part before the challenge of round `i` reads only the columns and the rounds up to it. -/
+theorem roundPrefix_take (attempts : ℕ) (bits : BitSumcheckProof) (i : ℕ) :
+    roundPrefix attempts { columns := bits.columns, rounds := bits.rounds.take (i + 1) } i
+      = roundPrefix attempts bits i := by
+  unfold roundPrefix
+  have h1 : (bits.rounds.take (i + 1)).take i = bits.rounds.take i := by
+    rw [List.take_take, Nat.min_eq_left (Nat.le_succ i)]
+  have h2 : (bits.rounds.take (i + 1))[i]? = bits.rounds[i]? := by
+    rw [List.getElem?_take]
+    simp
+  simp only [h1, h2]
+
+/-- **The datum of round `i` at the state `s`, by the replay.** -/
+def roundAt? (key : Key) (i : ℕ) (s : Transcript) : Option RoundData :=
+  (List.range (s.history.length + 1)).findSome? fun p =>
+    (pallasOutputs key s.history p).findSome? fun (_, _, pallas) =>
+      match bitsOf? ((s.history.drop p).filterMap absorbed?) with
+      | none => none
+      | some bits =>
+        match (roundPrefix BitSumcheck.sampleAttempts bits i).result (canon s.history)
+            pallas.transcript with
+        | .ok ((mixes, earlier), work) =>
+          if bits.rounds.length = i + 1 ∧ s.context = work.context ∧ work.history <+: s.history
+              ∧ allSampled (s.history.drop work.history.length) = true then
+            some { words := pallas.batch.words, columns := bits.columns, rounds := bits.rounds,
+                   mixes := mixes, earlier := earlier }
+          else none
+        | .error _ => none
+
+/-- **What the replay finds is the datum of the round.** -/
+theorem roundAt?_sound {key : Key} {i : ℕ} {s : Transcript} {d : RoundData}
+    (h : roundAt? key i s = some d) : RoundAt key i s d := by
+  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨⟨pubs, proof, pallas⟩, hmem, hrun⟩ := List.exists_of_findSome?_eq_some hp
+  unfold pallasOutputs at hmem
+  obtain ⟨d0, -, hd0⟩ := List.mem_filterMap.mp hmem
+  split at hd0
+  · exact absurd hd0 (by simp)
+  · rename_i start hstart
+    split at hd0
+    · rename_i pallas' hpallas
+      split at hd0
+      · rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hd0
+        obtain ⟨rfl, rfl, rfl⟩ := hd0
+        dsimp only at hrun
+        split at hrun
+        · exact absurd hrun (by simp)
+        · rename_i bits hbits
+          split at hrun
+          · rename_i mixes earlier work hround
+            split at hrun
+            · rename_i hcond
+              obtain ⟨hlen, hctx, ⟨rest, hrest⟩, hall⟩ := hcond
+              rw [Option.some.injEq] at hrun
+              subst hrun
+              have hdrop : s.history.drop work.history.length = rest := by
+                rw [← hrest, List.drop_left' rfl]
+              rw [hdrop] at hall
+              refine ⟨canon s.history, d0.publicInputs, proofWithBits (proofWithPallas d0.proof
+                (streamAfter (s.history.take p) ((key.relation.batch d0.publicInputs
+                  start).runTables (canon s.history)).2)) bits, start, pallas', work,
+                sampledBytes rest, hstart, hpallas, ?_, hround, ?_, rfl, rfl, ?_⟩
+              · show i < bits.rounds.length
+                omega
+              · rw [← eq_of_allSampled hall]
+                cases s
+                simp only at hctx hrest ⊢
+                rw [hctx, hrest]
+              · show bits.rounds = bits.rounds.take (i + 1)
+                rw [List.take_of_length_le (by omega)]
+            · exact absurd hrun (by simp)
+          · exact absurd hrun (by simp)
+      · exact absurd hd0 (by simp)
+    · exact absurd hd0 (by simp)
+
+/-- **The datum of a round is what the replay finds.** -/
+theorem roundAt?_complete {key : Key} {i : ℕ} {s : Transcript} {d : RoundData}
+    (h : RoundAt key i s d) : roundAt? key i s = some d := by
+  have h' := h
+  obtain ⟨O, pubs, proof, start, pallas, work, failed, hstart, hpallas, hi, hround, hs, hwords,
+    hcolumns, hrounds⟩ := h'
+  obtain ⟨entries, hentries, hmsgs⟩ := absorbsMsgs_roundPrefix _ proof.bits hi O _ _ _ hround
+  have hsh : s.history = pallas.transcript.history ++ entries
+      ++ failed.map Transcript.Entry.sampled := by
+    rw [hs]
+    show work.history ++ _ = _
+    rw [hentries]
+  have hprefix : pallas.transcript.history <+: s.history := by
+    rw [hsh, List.append_assoc]
+    exact List.prefix_append _ _
+  obtain ⟨proof', hmem, hctxP⟩ := exists_mem_pallasOutputs hstart hpallas hprefix
+  set p := pallas.transcript.history.length with hp
+  have hdrop : s.history.drop p = entries ++ failed.map Transcript.Entry.sampled := by
+    rw [hsh, List.append_assoc, List.drop_left' hp.symm]
+  have hbitsOf : bitsOf? ((s.history.drop p).filterMap absorbed?)
+      = some { columns := proof.bits.columns, rounds := proof.bits.rounds.take (i + 1) } := by
+    rw [hdrop, List.filterMap_append, filterMap_absorbed?_sampled, List.append_nil, hmsgs]
+    exact bitsOf?_roundMessages proof.bits (i + 1)
+  have hroundC : (roundPrefix BitSumcheck.sampleAttempts
+      { columns := proof.bits.columns, rounds := proof.bits.rounds.take (i + 1) } i).result
+      (canon s.history) pallas.transcript = .ok ((d.mixes, d.earlier), work) := by
+    rw [roundPrefix_take _ _ i]
+    exact (bitReplays_roundPrefix BitSumcheck.sampleAttempts proof.bits i).replays O _ _ _ (by
+      show OrdinaryContext pallas.transcript.context
+      rw [hctxP]
+      exact ⟨by decide, by decide⟩) hround s.history (by
+        show work.history <+: s.history
+        rw [hs]
+        exact List.prefix_append _ _)
+  have hcond : (proof.bits.rounds.take (i + 1)).length = i + 1 ∧ s.context = work.context
+      ∧ work.history <+: s.history
+      ∧ allSampled (s.history.drop work.history.length) = true := by
+    refine ⟨by rw [List.length_take]; omega, by rw [hs], by rw [hs]; exact List.prefix_append _ _,
+      ?_⟩
+    rw [hs]
+    show allSampled ((work.history ++ failed.map Transcript.Entry.sampled).drop
+      work.history.length) = true
+    rw [List.drop_left' rfl]
+    exact allSampled_map failed
+  obtain ⟨x, hx⟩ : ∃ x, roundAt? key i s = some x := by
+    unfold roundAt?
+    rw [← Option.isSome_iff_exists, List.findSome?_isSome_iff]
+    refine ⟨p, List.mem_range.mpr (Nat.lt_succ_of_le ?_), ?_⟩
+    · rw [hp]
+      exact hprefix.length_le
+    · rw [List.findSome?_isSome_iff]
+      refine ⟨_, hmem, ?_⟩
+      dsimp only
+      rw [hbitsOf]
+      dsimp only
+      rw [hroundC]
+      dsimp only
+      split
+      · rfl
+      · rename_i hn
+        exact absurd hcond hn
+  rw [hx, RoundAt.unique (roundAt?_sound hx) h]
+
+/-- **The replay decides the datum of a round.** -/
+theorem roundAt?_eq_some_iff {key : Key} {i : ℕ} {s : Transcript} {d : RoundData} :
+    roundAt? key i s = some d ↔ RoundAt key i s d :=
+  ⟨roundAt?_sound, roundAt?_complete⟩
 
 end PQZcash.Hinoki.Composition

@@ -152,6 +152,7 @@ import PQZcash.Hinoki.Soundness.Composition.CircuitWork
 import PQZcash.Hinoki.Soundness.Composition.Consumes
 import PQZcash.Hinoki.Soundness.Composition.Counted
 import PQZcash.Hinoki.Soundness.Composition.Find.Asked
+import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck
 import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
 import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
@@ -164,7 +165,9 @@ import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Find.Break
 import PQZcash.Hinoki.Soundness.Composition.Find.Limits
 import PQZcash.Hinoki.Soundness.Composition.Find.Locators
+import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
 import PQZcash.Hinoki.Soundness.Composition.Find.Primes
+import PQZcash.Hinoki.Soundness.Composition.Find.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Find.Search
 import PQZcash.Hinoki.Soundness.Composition.Find.Sets
 import PQZcash.Hinoki.Soundness.Composition.Find.StageData
@@ -203,6 +206,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
@@ -283,6 +287,9 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingLeads
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingReplay
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
@@ -3634,11 +3641,13 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.contextGuess_le
 -- left, and the reading takes them for the circuit state that the log has the sample of the
 -- reduction's context from. It is right unless two answers of the log agree in 32 bytes.
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.Leaves.unique
+assert_computable PQZcash.Hinoki.Composition.BitzTie.inputsOfCircuit +choice
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.inputsOfCircuit_eq
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.context_afterChallenges
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.grows_pallasReduction
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.circuit_of_run
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.circuitAt_eq
+assert_computable PQZcash.Hinoki.Composition.BitzTie.inputsAt +choice
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.inputsAt_eq
 
 -- The reading of the fifth stage is right (`Reads.lean`). Cut the log of the game that asks
@@ -6269,7 +6278,8 @@ assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedData
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaData_lead
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedData_lead
 -- Runs of the six leads that replay, played back from the entries they added
--- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Plays.lean`): the bytes each step read,
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Plays.lean`): the bytes each step
+-- read,
 -- as a function of the entries, and the lemmas that each step plays.
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Consume.bind
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Consume.none
@@ -6371,6 +6381,94 @@ assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedLead? +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedLead?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptReplay +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptReplay_eq
+-- The replay through the weights of the bound bits, with answers that solve the target
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/BindingReplay.lean`,
+-- `BindingLeads.lean`).
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fieldOfBytes_fieldBytes'
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.length_fieldBytes'
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightBlock
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightTables +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightTables_transcript
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bindingWeight_weightTables
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsFrom_weightTables
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.boundWeights
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_bindingExchange
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bindingStep_weightTables
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.firstConstant
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.solveWeights
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.constant_eq_zero_of_ne_one
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.boundConstant_of_none
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.boundConstant_solve
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.boundConstant_boundWeights
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingLeadEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingLeadConsume
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.entryBytes
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingTables +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingParam
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_bindingLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.getD_append_cons
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bindingLead_parts
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bindingLeadReplay
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_bind_assoc
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_pure_bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_bind_congr
+-- The computed twins of the families through the weights of the bound bits
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/BindingFamilies.lean`).
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.boundConstant_empty
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.binaryTarget
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTarget_eq
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.claimOf
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.binaryOf
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaReplay
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaReach? +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaReach?_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaAcceptOf +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaAcceptOf_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.LeadReplay.ofConst
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchConsume
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchTables +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchParam
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.switchReplay
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundRest
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundRestConsume
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundReplay
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundReach? +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundReach?_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundAcceptOf +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundAcceptOf_eq
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.traceValuesConsume
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.plays_traceValues
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaRest
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaRestConsume
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaReplay
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaReach? +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaReach?_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaAcceptOf +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaAcceptOf_eq
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaRest
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaRestConsume
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaReplay
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaReach? +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaReach?_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaAcceptOf +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaAcceptOf_eq
+-- find-b3: the sixth stage's two finders
+-- (`PQZcash/Hinoki/Soundness/Composition/Find/RingSwitch.lean`):
+-- each class named by data (`SixthClass`, `sixthNames`), found by find-a's search on its computed
+-- twin with the specification only in the property; joined over the names (`sixthWaysFinder`), and
+-- the one event (`sixthExtraFinder`). `+choice` as for the fifth stage's finders.
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.workWay_bad_iff
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.plainWay_bad_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.askedWorkSearch +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.messageAsk +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.SixthClass.finder +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.binaryNames
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.sixthNames
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies_ways
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.sixthTies_extra
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.sixthWaysFinder +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.sixthExtraFinder +choice
 -- The generic finders (`Hinoki/Transcript/Decode.lean`, `Composition/Find/`). The state of a
 -- query is read from its bytes by functions that are computed: the inverse of
 -- `Transcript.encode`, and from it the valid state whose digest a query asks for, the valid
@@ -6641,6 +6739,13 @@ assert_axioms PQZcash.Hinoki.Composition.filterMap_absorbed?_sampled
 assert_axioms PQZcash.Hinoki.Composition.mixAt?_sound
 assert_axioms PQZcash.Hinoki.Composition.mixAt?_complete
 assert_axioms PQZcash.Hinoki.Composition.mixAt?_eq_some_iff
+
+-- The data of the bit sumcheck's rounds, by the replay (`Composition/Verifier/MixRoundReplay.lean`).
+assert_axioms PQZcash.Hinoki.Composition.roundPrefix_take
+assert_computable PQZcash.Hinoki.Composition.roundAt? +choice
+assert_axioms PQZcash.Hinoki.Composition.roundAt?_sound
+assert_axioms PQZcash.Hinoki.Composition.roundAt?_complete
+assert_axioms PQZcash.Hinoki.Composition.roundAt?_eq_some_iff
 assert_axioms PQZcash.Hinoki.Composition.AbsorbsMsgs.pure
 assert_axioms PQZcash.Hinoki.Composition.AbsorbsMsgs.refuse
 assert_axioms PQZcash.Hinoki.Composition.AbsorbsMsgs.bind
@@ -7001,8 +7106,8 @@ assert_axioms PQZcash.Hinoki.Composition.not_exists_mem_nil_event
 -- search on the computed twin of each class's argument, moved to the class by `Finder.ofIff`, so
 -- the specifications stand only in the property. The classes by name (`BitzClass`), listed in
 -- the order of the stage's ties (`bitzStageTies_ways`), and the stage's one event
--- (`bitzStageTies_extra`, `contextGuessFinder`). `bitzClassFinder`, at `bitzReading`, is not
--- computed until `bitzReading` is. The `+choice` is that of `find-a`'s searches (`workFinder`,
+-- (`bitzStageTies_extra`, `contextGuessFinder`); `bitzClassFinder` is the finder of each class
+-- at `bitzReading`. The `+choice` is that of `find-a`'s searches (`workFinder`,
 -- `primesFinder`) and of the twins (Mathlib's `Nat.minFac`, CompPoly's ring of `F128`).
 assert_computable PQZcash.Hinoki.Composition.BitzTie.primesClassFinder +choice
 assert_computable PQZcash.Hinoki.Composition.BitzTie.blockWayFinder +choice
@@ -7024,8 +7129,8 @@ assert_axioms PQZcash.Hinoki.Composition.exists_mem_map_bad
 
 -- find-b2: the fifth stage's two finders (`Find/Bitz.lean`): its classes, joined over the names
 -- of `bitzClasses` (`bitzWaysPlaced`, for a reading that is a parameter), and its one event
--- (`bitzStageExtraFinder`). `bitzStageWaysFinder`, at `bitzReading`, is not computed until
--- `bitzReading` is. The `+choice` of the event's finder is that of the proof that moves it to the
+-- (`bitzStageExtraFinder`); `bitzStageWaysFinder` is the first at `bitzReading`. The `+choice`
+-- of the event's finder is that of the proof that moves it to the
 -- list of events (in the `Finder`'s proof fields); nothing computed calls `Classical.choice`.
 assert_computable PQZcash.Hinoki.Composition.BitzTie.bitzWaysPlaced +choice
 assert_computable PQZcash.Hinoki.Composition.BitzTie.bitzStageExtraFinder +choice
@@ -7179,12 +7284,79 @@ assert_axioms PQZcash.Hinoki.Composition.pairEvents_get_seven
 assert_computable PQZcash.Hinoki.Composition.pairsFinder +choice
 
 -- The break of a log (`Soundness/Composition/Find/Break.lean`): the finders of the classes of
--- the five stages and of the events joined in the order of `classesOf` and `pairsOf`, with the
--- finders of the third, the fourth and the sixth stage and of the fifth stage's classes as
--- parameters for now (the fifth stage's event is in); its scan returns the witness of
--- the class or event, with its place. And the reduction with the break returned
--- (`Soundness/Bound/BreakFound.lean`).
+-- the five stages and of the events joined in the order of `classesOf` and `pairsOf`; its scan
+-- returns the witness of the class or event, with its place. And the reduction with the break
+-- returned (`Soundness/Bound/BreakFound.lean`).
 assert_computable PQZcash.Hinoki.Composition.breakFinder +choice
 assert_computable PQZcash.Hinoki.Composition.breakOf +choice
 assert_axioms PQZcash.Hinoki.Composition.isSome_breakOf_iff
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_read_break_capstone
+
+-- find-b2: the fifth stage's reading is computed. The inputs of the reduction are those that the
+-- replay of the third and the fourth stage reads back from the circuit transcript (`leaves?`,
+-- `Bitz/InputsAt.lean`), so `inputsOfCircuit`, `inputsAt`, `bitzReading`, the sixth stage's
+-- `claimAsk` and `sixthReading`, and the fifth stage's finders at its reading are computed. The
+-- `+choice` is that of `leaves?` (pinned `+choice` by `find-b1`), and of the twins and searches
+-- for the finders; nothing computed calls `Classical.choice`.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.bitzReading +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.claimAsk +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.sixthReading +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.bitzClassFinder +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.bitzStageWaysFinder +choice
+
+/-! ## find-a, round 3: the finders of the third and the fourth stage's classes, joined -/
+
+-- The finders of the third stage's classes
+-- (`PQZcash/Hinoki/Soundness/Composition/Find/Pallas.lean`): a finder for the class of each way
+-- of `pallasStageTies`. The five whose set is read from the datum of a state are those of
+-- `Find/StageData.lean` with the datum found by the replay (`pallasAt?`, whose lemma takes the
+-- replay of each prefix and no validity); the three with no datum are the finder of the test of
+-- their sets. The classes by name (`PallasClass`), listed in the order of the stage's ties with
+-- lengths that the key gives (`pallasClasses`, `map_way_pallasClasses`); the stage adds no event
+-- (`pallasStageTies_extra`). The stage's two finders, joined over the names
+-- (`pallasStageWaysFinder`, with its parts and the place of a witness) and of no event
+-- (`pallasStageExtraFinder`). The `+choice` of the finders of the classes is that of the
+-- arithmetic of the Pallas base field in the tests and in the replay (the instances' proof
+-- fields); that of `pallasStageExtraFinder`, which scans nothing, is that of the ties in the
+-- property that it is for and of the proof that they have no event.
+assert_computable PQZcash.Hinoki.Composition.pointWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.gateWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.ownWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.projectionWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.batchMixWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.batchRoundWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.batchSacrificeWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.formsWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.pallasClasses
+assert_axioms PQZcash.Hinoki.Composition.map_way_pallasClasses
+assert_axioms PQZcash.Hinoki.Composition.pallasStageTies_ways
+assert_axioms PQZcash.Hinoki.Composition.pallasStageTies_extra
+assert_computable PQZcash.Hinoki.Composition.PallasClass.finder +choice
+assert_computable PQZcash.Hinoki.Composition.pallasStageWaysFinder +choice
+assert_axioms PQZcash.Hinoki.Composition.parts_pallasStageWaysFinder
+assert_axioms PQZcash.Hinoki.Composition.place_pallasStageWaysFinder
+assert_computable PQZcash.Hinoki.Composition.pallasStageExtraFinder +choice
+
+-- The finders of the fourth stage's classes
+-- (`PQZcash/Hinoki/Soundness/Composition/Find/BitSumcheck.lean`): the finders of a mix of the
+-- columns and of a round of the bit sumcheck are those of `Find/StageData.lean` with the datum
+-- found by the replay (`mixAt?`, `roundAt?`, whose lemmas take no hypothesis). The classes by
+-- name (`BitSumcheckClass`), listed in the order of the stage's ties (`bitSumcheckClasses`,
+-- `map_way_bitSumcheckClasses`); the stage adds no event (`bitSumcheckTies_extra`). The stage's
+-- two finders, joined over the names (`bitSumcheckWaysFinder`, with its parts and the place of a
+-- witness) and of no event (`bitSumcheckExtraFinder`). The `+choice` of the finders of the
+-- classes is that of the arithmetic of the extension of the fp64 field in the tests and of the
+-- Pallas base field in the replay (the instances' proof fields); that of
+-- `bitSumcheckExtraFinder`, which scans nothing, is that of the ties in the property that it is
+-- for and of the proof that they have no event.
+assert_computable PQZcash.Hinoki.Composition.mixWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.roundWayFinder +choice
+assert_computable PQZcash.Hinoki.Composition.bitSumcheckClasses
+assert_axioms PQZcash.Hinoki.Composition.map_way_bitSumcheckClasses
+assert_axioms PQZcash.Hinoki.Composition.bitSumcheckTies_ways
+assert_axioms PQZcash.Hinoki.Composition.bitSumcheckTies_extra
+assert_computable PQZcash.Hinoki.Composition.BitSumcheckClass.finder +choice
+assert_computable PQZcash.Hinoki.Composition.bitSumcheckWaysFinder +choice
+assert_axioms PQZcash.Hinoki.Composition.parts_bitSumcheckWaysFinder
+assert_axioms PQZcash.Hinoki.Composition.place_bitSumcheckWaysFinder
+assert_computable PQZcash.Hinoki.Composition.bitSumcheckExtraFinder +choice
