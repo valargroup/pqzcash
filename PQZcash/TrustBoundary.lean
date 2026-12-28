@@ -38,6 +38,13 @@ import PQZcash.Hinoki.Complete.RingSwitchBinary
 import PQZcash.Hinoki.Complete.RingSwitchPacking
 import PQZcash.Hinoki.Complete.RingSwitchRounds
 import PQZcash.Hinoki.Complete.Start
+import PQZcash.Hinoki.Encoding
+import PQZcash.Hinoki.Encoding.Bitz
+import PQZcash.Hinoki.Encoding.Opening
+import PQZcash.Hinoki.Encoding.Pallas
+import PQZcash.Hinoki.Encoding.Proof
+import PQZcash.Hinoki.Encoding.Reads
+import PQZcash.Hinoki.Encoding.RingSwitch
 import PQZcash.Hinoki.Key
 import PQZcash.Hinoki.Merkle
 import PQZcash.Hinoki.Pallas
@@ -4585,3 +4592,43 @@ assert_axioms PQZcash.Hinoki.Complete.message_complete
 assert_computable PQZcash.Hinoki.Complete.afterProduct +choice
 assert_axioms PQZcash.Hinoki.Complete.result_then_pure
 assert_axioms PQZcash.Hinoki.Complete.mul_complete
+
+/-! ## That a proof has one encoding (`PQZcash/Hinoki/Encoding.lean`, `Encoding/`) -/
+
+-- The Pallas stream: every byte that the third stage's exchange consumes is absorbed by the
+-- circuit transcript as it was read, a read consumes the canonical bytes of the element that it
+-- returns, and the stage uses the stream up. So the stream of an accepted proof is the
+-- concatenation of what the transcript absorbed in the stage, and fixed by it.
+assert_axioms PQZcash.Hinoki.Encoding.bytes_of_pallasRead
+assert_axioms PQZcash.Hinoki.Encoding.keeps_pallasReduce
+assert_axioms PQZcash.Hinoki.Encoding.pallas_of_pallasReduction
+assert_axioms PQZcash.Hinoki.Encoding.pallas_eq_of_pallasReduction
+
+-- The reduction stream: the fifth stage absorbs a 2-byte nonce in 8 bytes and absorbs primes
+-- that it sampled, so its stream is not what it absorbed; it is fixed by it. Two accepted runs
+-- from states that agree, with comparable histories at the end, consumed the same bytes
+-- (`Reads`), and the stage uses its stream up.
+assert_axioms PQZcash.Hinoki.Encoding.Reads.bytes_eq
+assert_axioms PQZcash.Hinoki.Encoding.bytes_of_bitzField
+assert_axioms PQZcash.Hinoki.Encoding.reads_bitzExchange
+assert_axioms PQZcash.Hinoki.Encoding.reduction_eq_of_runExchange
+
+-- The ring switch's part of the opening stream: it reads with the readers of the fifth stage,
+-- absorbs values that it computed, and expands a sampled seed with the keyed hash, which is the
+-- same against the same oracles. Two accepted runs that leave the same transcript consumed the
+-- same start of their opening streams.
+assert_axioms PQZcash.Hinoki.Encoding.opening_of_ringSwitchRun
+
+-- The opening's part of the opening stream: it absorbs what it reads as it reads it, but for the
+-- rows of the final level, which it absorbs with the left-out lane put back; those consumed the
+-- absorbed lanes but that one. Two accepted runs that use their streams up and leave the same
+-- transcript were on the same stream.
+assert_axioms PQZcash.Hinoki.Encoding.reads_beepFinalRows
+assert_axioms PQZcash.Hinoki.Encoding.reads_beepExchange
+assert_axioms PQZcash.Hinoki.Encoding.rest_eq_of_runExchange
+
+-- The whole proof: two byte strings that the verifier accepts for the same key and public inputs,
+-- against the same oracles, from which it decoded the same frame and whose four stages that read
+-- a stream absorbed the same, are the same bytes.
+assert_axioms PQZcash.Hinoki.Encoding.of_verify
+assert_axioms PQZcash.Hinoki.Encoding.eq_of_verify
