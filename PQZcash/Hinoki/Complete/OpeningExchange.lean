@@ -464,20 +464,20 @@ theorem runExchange_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → 
 /-! ## The opening of a key -/
 
 /-- **The levels of a policy fit the honest prover's queries**: each level has a power of two of
-positions, and asks for one position at least. -/
+positions, two at least, and asks for one position at least. -/
 def _root_.PQZcash.Hinoki.Beep.Policy.levelsCheck (p : Policy) : Bool :=
   p.firstSecurity.positions == 2 ^ p.firstSecurity.positions.log2
-    && decide (0 < p.firstSecurity.queries)
+    && decide (2 ≤ p.firstSecurity.positions) && decide (0 < p.firstSecurity.queries)
     && p.secondSecurity.positions == 2 ^ p.secondSecurity.positions.log2
-    && decide (0 < p.secondSecurity.queries)
+    && decide (2 ≤ p.secondSecurity.positions) && decide (0 < p.secondSecurity.queries)
 
 /-- **What the check of the levels says.** -/
 theorem _root_.PQZcash.Hinoki.Beep.Policy.levelsCheck_iff (p : Policy) :
     p.levelsCheck = true ↔
       p.firstSecurity.positions = 2 ^ p.firstSecurity.positions.log2
-        ∧ 0 < p.firstSecurity.queries
+        ∧ 2 ≤ p.firstSecurity.positions ∧ 0 < p.firstSecurity.queries
         ∧ p.secondSecurity.positions = 2 ^ p.secondSecurity.positions.log2
-        ∧ 0 < p.secondSecurity.queries := by
+        ∧ 2 ≤ p.secondSecurity.positions ∧ 0 < p.secondSecurity.queries := by
   simp only [Policy.levelsCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, and_assoc]
 
 /-- **The opening of a key accepts an honest prover's stream.** For a key with a policy, let the
@@ -511,7 +511,7 @@ theorem Key.beepOpening_accepts (O : blake3.Tables) (nonce : Transcript → ℕ 
       (honestMessage p claim.mixerSeed pad data) firstSalt secondSalt
       (startOf p claim extended.toList)).ok) :
     ∃ output, (key.beepOpening claim stream).runTables O = some (.ok output) := by
-  obtain ⟨hpow1, hq1, hpow2, hq2⟩ := (Policy.levelsCheck_iff p).mp hlevels
+  obtain ⟨hpow1, -, hq1, hpow2, -, hq2⟩ := (Policy.levelsCheck_iff p).mp hlevels
   obtain ⟨hlength, hholds⟩ := holdsOf_honestMessage hextend pad hdata hpacked
   obtain ⟨output, hrun⟩ := runExchange_accepts O nonce hextend
     (Key.lanesLog_add_le_of_policy? hpolicy) hpow1 hq1 hpow2 hq2 hlength hholds hbinding hroot

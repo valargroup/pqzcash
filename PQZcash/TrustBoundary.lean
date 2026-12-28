@@ -40,11 +40,13 @@ import PQZcash.Hinoki.Complete.BitzIntegers
 import PQZcash.Hinoki.Complete.BitzStage
 import PQZcash.Hinoki.Complete.BitzTree
 import PQZcash.Hinoki.Complete.HonestProof
+import PQZcash.Hinoki.Complete.KeySetup
 import PQZcash.Hinoki.Complete.LastStages
 import PQZcash.Hinoki.Complete.Mirror
 import PQZcash.Hinoki.Complete.Opening
 import PQZcash.Hinoki.Complete.OpeningConditions
 import PQZcash.Hinoki.Complete.OpeningExchange
+import PQZcash.Hinoki.Complete.OpeningLength
 import PQZcash.Hinoki.Complete.OpeningMask
 import PQZcash.Hinoki.Complete.OpeningMerkle
 import PQZcash.Hinoki.Complete.OpeningStage
@@ -59,9 +61,11 @@ import PQZcash.Hinoki.Complete.RingSwitchPacking
 import PQZcash.Hinoki.Complete.RingSwitchRounds
 import PQZcash.Hinoki.Complete.RingSwitchStage
 import PQZcash.Hinoki.Complete.RingSwitchStream
+import PQZcash.Hinoki.Complete.Siblings
 import PQZcash.Hinoki.Complete.SmallKey
 import PQZcash.Hinoki.Complete.Start
 import PQZcash.Hinoki.Complete.Stream
+import PQZcash.Hinoki.Complete.StreamLength
 import PQZcash.Hinoki.Complete.Verifier
 import PQZcash.Hinoki.Encoding
 import PQZcash.Hinoki.Encoding.Bitz
@@ -5240,12 +5244,13 @@ assert_computable PQZcash.Hinoki.Complete.honestRoot +choice
 assert_computable PQZcash.Hinoki.Complete.honestBindingValues +choice
 assert_computable PQZcash.Hinoki.Complete.headerProof +choice
 assert_computable PQZcash.Hinoki.Complete.startProof +choice
-assert_computable PQZcash.Hinoki.Complete.withReduction +choice
 assert_computable PQZcash.Hinoki.Complete.reductionOf +choice
 assert_axioms PQZcash.Hinoki.Complete.startTranscript_honestProof
 assert_axioms PQZcash.Hinoki.Complete.pallasReduction_congr
 assert_axioms PQZcash.Hinoki.Complete.bitSumcheck_congr
 assert_axioms PQZcash.Hinoki.Complete.bitzReduction_congr
+assert_axioms PQZcash.Hinoki.Complete.bitzSent_congr
+assert_axioms PQZcash.Hinoki.Complete.honestColumns_lt
 assert_axioms PQZcash.Hinoki.Complete.ringSwitchSent_congr
 assert_axioms PQZcash.Hinoki.Complete.honestPacked_congr
 assert_axioms PQZcash.Hinoki.Complete.circuitTranscript_congr
@@ -5266,6 +5271,56 @@ assert_computable PQZcash.Hinoki.RingSwitch.Setup.circuitCheck
 assert_axioms PQZcash.Hinoki.RingSwitch.Setup.circuitCheck_iff
 assert_axioms PQZcash.Hinoki.Complete.smallKey_circuitCheck
 assert_axioms PQZcash.Hinoki.Complete.smallKey_meets
+-- What a key's setup holds: a circuit that `read?` returns has the section's gates and products,
+-- so the masks of its sumcheck are a layer of its rounds and its gates are the key's.
+assert_axioms PQZcash.Hinoki.RingSwitch.Circuit.counts_of_read?
+assert_axioms PQZcash.Hinoki.Key.masks_of_ringSwitchSetup?
+-- The claim that the fifth stage leaves has a weight for each mask of its transcript, from the
+-- size of the product tree's mask weights: `BitzStageAccepts` no longer asks for it.
+assert_axioms PQZcash.Hinoki.Bitz.size_maskWeights_claimOf
+assert_axioms PQZcash.Hinoki.Key.masks_of_bitzReduction
+-- How many bytes the honest prover of the ring switch writes: the start of the opening stream that
+-- the key fixes (`BinaryMasks.proofLengths … |>.openingPrefix`).
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.bytes_bind
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_field
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_challenge_bytes
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_scalar
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_round
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_rounds_bytes
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_layer
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_binary
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_binding
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_reduce
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_fieldList
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_trace
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_switch
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_ringSwitch
+assert_axioms PQZcash.Hinoki.Complete.length_ringSwitchSent
+-- How many siblings a Merkle multiproof carries: for increasing queried leaves below `2 ^ H`, the
+-- siblings that the verifier's walk reads are within the key's bounds (`Beep.siblingBounds`).
+assert_axioms PQZcash.Hinoki.Complete.Opening.unpaired_add_length
+assert_axioms PQZcash.Hinoki.Complete.Opening.unpaired_le_length
+assert_axioms PQZcash.Hinoki.Complete.Opening.siblingCount_add_length
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_le_of_pairwise_lt
+assert_axioms PQZcash.Hinoki.Complete.Opening.iterate_parentPositions
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_iterate_bounds
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_iterate_top
+assert_axioms PQZcash.Hinoki.Complete.Opening.siblingCount_mem_bounds
+-- How many bytes the honest prover of the opening writes: BEEP's fixed bytes and a salt and the
+-- siblings of each level's multiproof, so that the opening stream is one that the key takes.
+assert_axioms PQZcash.Hinoki.Complete.Opening.bytes_bind
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_fields
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_hashes
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_work
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_fold
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_folds_bytes
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_queries
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_firstRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_finalRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_secondPart
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_exchange
+assert_axioms PQZcash.Hinoki.Complete.Opening.sum_foldBytes
+assert_axioms PQZcash.Hinoki.Complete.Opening.takes_exchange
 
 /-! ## That a proof has one encoding (`PQZcash/Hinoki/Encoding.lean`, `Encoding/`) -/
 

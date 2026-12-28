@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Complete.RingSwitchStage
+import PQZcash.Hinoki.Complete.KeySetup
 import PQZcash.Hinoki.Complete.Stream
 import PQZcash.Hinoki.Soundness.RingSwitch.Dual
 
@@ -636,13 +637,11 @@ theorem run_accepts {O : blake3.Tables} {nonce : Transcript → ℕ → UInt64} 
 /-- **The ring switch of a key accepts an honest prover's stream.** For a key with a setup for the
 stage, the stage that the verifier runs (`Key.ringSwitch`, with `F128.mulFast` and the verifier's
 answers for the binary circuit) accepts what `run_accepts` accepts, with the claim and the context
-that the BitZ reduction left, the key's frame and its rule for nonces. The setup fits and its
-circuit is well formed, as the key's setup is. -/
+that the BitZ reduction left, the key's frame and its rule for nonces. The setup fits, its circuit
+is well formed and the masks of its sumcheck are a layer of its rounds, as the key's setup is. -/
 theorem Key.ringSwitch_accepts {O : blake3.Tables} {nonce : Transcript → ℕ → UInt64} {key : Key}
     {setup : Setup} (hsetup : key.ringSwitchSetup? = some setup)
     (hstop : ∀ c, setup.circuit = some c → c.stop ≤ 2 ^ setup.grid.logBits)
-    (hlayout : setup.masks.circuit
-      = setup.circuit.map fun c => MaskLayout.forCircuit (arity c.products))
     {reduction : Bitz.Reduction}
     (harithmetic : reduction.claim.maskWeights.size = setup.masks.gkr.words)
     {message : List F128}
@@ -668,7 +667,8 @@ theorem Key.ringSwitch_accepts {O : blake3.Tables} {nonce : Transcript → ℕ �
             key.relation.compactWork).transcript).value.2
       ∧ PackedHolds output.packed.weights output.packed.target message := by
   obtain ⟨output, hrun, hrest, hclaim', hpacked⟩ := run_accepts (fits_of_ringSwitchSetup? hsetup)
-    (fun c hc => wellFormed_of_ringSwitchSetup? hsetup hc) hstop hlayout harithmetic hclaim
+    (fun c hc => wellFormed_of_ringSwitchSetup? hsetup hc) hstop
+    (PQZcash.Hinoki.Key.masks_of_ringSwitchSetup? hsetup).1 harithmetic hclaim
     hbinary htriples hsquare hopening hok
   refine ⟨output, ?_, hrest, hclaim', hpacked⟩
   unfold PQZcash.Hinoki.Key.ringSwitch PQZcash.Hinoki.Key.ringSwitchUsing

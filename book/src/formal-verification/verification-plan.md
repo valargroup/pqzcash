@@ -217,16 +217,23 @@ of that order, or concurrently, where it makes sense.
   `PQZcash/Hinoki/Complete/Verifier.lean`): for a key that meets the key's conditions, public inputs
   that the key takes and a message of which the relation of the soundness theorems holds,
   `Key.verify` accepts the bytes of a proof whose streams are an honest prover's, under the
-  conditions of the honest runs. It takes the fifth stage, the BitZ reduction, as one hypothesis by
-  name (`Complete.BitzStageAccepts`), which the fifth stage's theorem is not joined to yet. The
+  conditions of the honest runs. It takes what the fifth stage gives as one hypothesis by name
+  (`Complete.BitzStageAccepts`), which the honest proof's theorem below proves from the fifth
+  stage's. The
   honest prover's
   proof is one value (`Complete.honestProof`): its streams are built in the verifier's order, each
-  from the transcript that the stages before it leave, with the stream of the fifth stage as a
-  parameter, and each stage is proved to read its own stream and the fields before it only. The
+  from the transcript that the stages before it leave, and each stage is proved to read its own
+  stream and the fields before it only. The
   verifier accepts the bytes of that proof (`Complete.Key.verify_accepts_honest`) for a key that
-  passes four checks, which one of the small keys is proved to pass (`Complete.smallKey_meets`). The
-  theorem takes the fifth stage's hypothesis, that the honest proof has the lengths of the key,
-  which is not proved, and the conditions of the runs, which no key is shown to meet with them. So
+  passes four checks, which one of the small keys is proved to pass (`Complete.smallKey_meets`),
+  with no stage as a hypothesis. The theorem takes that the honest proof has the lengths of the key
+  and the conditions of the runs, that no honest prover is stopped. The lengths are proved for the
+  streams of the last two stages: the ring switch's stream has the bytes that the key counts
+  (`Complete.length_ringSwitchSent`), and the opening's is one that the key takes, since a Merkle
+  multiproof for sorted positions carries a number of siblings within the bounds of the key
+  (`Complete.Opening.siblingCount_mem_bounds`, `Complete.Opening.takes_exchange`). They are not
+  proved for the streams of the third, fourth and fifth stages, and no key is shown to meet the
+  conditions of the runs together. So
   no theorem says yet, without those, that the verifier accepts an honest prover's proof. The
   prover's program is a non-goal: the honest messages are defined from the
   committed message and from what the verifier samples. That a prover who is accepted holds a

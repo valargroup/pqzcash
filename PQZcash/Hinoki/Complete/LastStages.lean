@@ -87,8 +87,6 @@ theorem Key.lastStages_accept (O : blake3.Tables) (nonce : Transcript → ℕ �
     {setup : Setup} (hsetup : key.ringSwitchSetup? = some setup) {p : Beep.Policy}
     (hpolicy : key.policy? = some p) (hlevels : p.levelsCheck = true)
     (hstop : ∀ c, setup.circuit = some c → c.stop ≤ 2 ^ setup.grid.logBits)
-    (hlayout : setup.masks.circuit
-      = setup.circuit.map fun c => MaskLayout.forCircuit (arity c.products))
     {reduction : Bitz.Reduction}
     (harithmetic : reduction.claim.maskWeights.size = setup.masks.gkr.words)
     {message : List F128} (hdata : message.length = p.dataWords)
@@ -123,7 +121,7 @@ theorem Key.lastStages_accept (O : blake3.Tables) (nonce : Transcript → ℕ �
       ∧ (key.beepOpening output.packed output.rest).runTables O = some (.ok opening) := by
   obtain ⟨hroot', hseed, hvalues⟩ := honestPacked_fields O nonce key setup reduction message proof
   obtain ⟨output, hrun, hrest, hpackedEq, hholds⟩ :=
-    RingSwitch.Key.ringSwitch_accepts (nonce := nonce) hsetup hstop hlayout harithmetic hclaim
+    RingSwitch.Key.ringSwitch_accepts (nonce := nonce) hsetup hstop harithmetic hclaim
       hbinary htriples hsquare hopening hok.1
   have hpacked : output.packed = honestPacked O nonce key setup reduction message proof := by
     rw [hpackedEq]

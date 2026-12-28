@@ -53,7 +53,7 @@ theorem levelsCheck_of_hasCounts {key : Key} (h : Composition.Recovery.hasCounts
   refine ⟨Composition.Recovery.policy?_of_hasCounts h, ?_⟩
   obtain ⟨h1, h2, h3, h4⟩ := Composition.Recovery.levels_eq
   rw [Policy.levelsCheck_iff, h1, h2, h3, h4, Nat.log2_two_pow, Nat.log2_two_pow]
-  omega
+  norm_num
 
 /-! ## The claim's weights extend -/
 
