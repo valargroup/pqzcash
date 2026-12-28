@@ -503,9 +503,10 @@ theorem size_append_le (t : CoordinateTerms) (bit width : ℕ) (weight : Fq2) (c
       ∧ (t.append bit width weight complemented).root.size ≤ t.root.size + width := by
   rw [ProductTree.append_eq]
   have h := ProductTree.foldl_invariant
-    (fun i (st : Array BitTerm × Array BitTerm × Fq2) =>
-      st.1.size ≤ t.constant.size + i ∧ st.2.1.size ≤ t.root.size + i)
-    (ProductTree.appendStep bit complemented) (List.range' 0 width) (t.constant, t.root, weight)
+    (fun i (st : ProductTree.AppendState) =>
+      st.constant.size ≤ t.constant.size + i ∧ st.root.size ≤ t.root.size + i)
+    (ProductTree.appendStep bit complemented) (List.range' 0 width)
+    { constant := t.constant, root := t.root, current := weight }
     ⟨le_refl _, le_refl _⟩ (fun i _ st offset _ hst => by
       unfold ProductTree.appendStep
       dsimp only
@@ -524,9 +525,10 @@ theorem size_fp64Equation_le (layout : BitzLayout) (x : Inputs) (folds : List �
           + (x.bridgeWeights.zip x.announcedColumns).length * layout.columnBits := by
   rw [ProductTree.terms_fp64Equation]
   have h1 := ProductTree.foldl_invariant
-    (fun i (st : Fq2 × CoordinateTerms × ℕ) =>
-      st.2.1.constant.size ≤ i * layout.foldBits ∧ st.2.1.root.size ≤ i * layout.foldBits)
-    (ProductTree.foldStep layout x) folds (x.terminal, { constant := #[], root := #[] }, 0)
+    (fun i (st : ProductTree.FoldState) =>
+      st.terms.constant.size ≤ i * layout.foldBits ∧ st.terms.root.size ≤ i * layout.foldBits)
+    (ProductTree.foldStep layout x) folds
+    { target := x.terminal, terms := { constant := #[], root := #[] }, index := 0 }
     ⟨by simp, by simp⟩ (fun i _ st masked _ hst => by
       unfold ProductTree.foldStep
       dsimp only
@@ -538,7 +540,7 @@ theorem size_fp64Equation_le (layout : BitzLayout) (x : Inputs) (folds : List �
         ∧ st.1.root.size ≤ folds.length * layout.foldBits + i * 128)
     (ProductTree.roundStep layout) x.roundWeights
     ((folds.foldl (ProductTree.foldStep layout x)
-      (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)
+      { target := x.terminal, terms := { constant := #[], root := #[] }, index := 0 }).terms, 0)
     ⟨by simpa using h1.1, by simpa using h1.2⟩
     (fun i _ st weight _ hst => by
       unfold ProductTree.roundStep
@@ -557,7 +559,8 @@ theorem size_fp64Equation_le (layout : BitzLayout) (x : Inputs) (folds : List �
     (ProductTree.columnStep layout) (x.bridgeWeights.zip x.announcedColumns)
     ((x.roundWeights.foldl (ProductTree.roundStep layout)
       ((folds.foldl (ProductTree.foldStep layout x)
-        (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)).1, 0)
+        { target := x.terminal, terms := { constant := #[], root := #[] },
+          index := 0 }).terms, 0)).1, 0)
     ⟨by simpa using h2.1, by simpa using h2.2⟩
     (fun i _ st pair _ hst => by
       unfold ProductTree.columnStep
@@ -572,15 +575,16 @@ theorem size_pallasBridge_le (layout : BitzLayout) (x : Inputs) :
       ≤ x.announcedColumns.length * layout.columnBits + x.pallasWeights.length * 256 := by
   rw [ProductTree.terms_pallasBridge]
   have h1 := ProductTree.foldl_invariant
-    (fun i (st : Array BitTerm × ℕ × ℕ × ℕ) => st.1.size ≤ i * layout.columnBits)
+    (fun i (st : ProductTree.BridgeColumnState) => st.terms.size ≤ i * layout.columnBits)
     (ProductTree.bridgeColumnStep layout) x.announcedColumns
-    (#[], x.pallasTarget % pallasModulus, 1, 0) (by simp) (fun i _ st masked _ hst => by
+    { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1, index := 0 } (by simp)
+    (fun i _ st masked _ hst => by
       unfold ProductTree.bridgeColumnStep
       dsimp only
       have hinner := ProductTree.foldl_invariant
-        (fun j (inner : Array BitTerm × ℕ) => inner.1.size ≤ st.1.size + j)
-        (ProductTree.columnBitStep (layout.columnStart + 64 * st.2.2.2) masked)
-        (List.range' 0 layout.columnBits) (st.1, st.2.2.1) (by simp)
+        (fun j (inner : Array BitTerm × ℕ) => inner.1.size ≤ st.terms.size + j)
+        (ProductTree.columnBitStep (layout.columnStart + 64 * st.index) masked)
+        (List.range' 0 layout.columnBits) (st.terms, st.weight) (by simp)
         (fun j _ inner k _ h => by
           unfold ProductTree.columnBitStep
           dsimp only
@@ -595,7 +599,8 @@ theorem size_pallasBridge_le (layout : BitzLayout) (x : Inputs) :
       st.1.size ≤ x.announcedColumns.length * layout.columnBits + i * 256)
     (ProductTree.bridgePadStep layout) x.pallasWeights
     ((x.announcedColumns.foldl (ProductTree.bridgeColumnStep layout)
-      (#[], x.pallasTarget % pallasModulus, 1, 0)).1, 0) (by simpa using h1)
+      { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1,
+        index := 0 }).terms, 0) (by simpa using h1)
     (fun i _ st w _ hst => by
       unfold ProductTree.bridgePadStep
       dsimp only

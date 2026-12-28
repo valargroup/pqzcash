@@ -385,14 +385,25 @@ theorem eq_of_touchesWork {bits count bits' count' : ℕ} {log : blake3.Log}
     · exact absurd ⟨t.digestQuery, t'.digestQuery, digest, digest',
         fun hq => ht (Transcript.digestQuery_inj hp hp' hq), hhalf, hdigest, hdigest'⟩ hagree
 
+/-- **The start of a block behind a proof of work**: the log before the first query that
+touches the block, and the transcript and the nonce of the proof of work. -/
+structure WorkStart where
+  /-- The log before the query that touches the block first. -/
+  log : blake3.Log
+  /-- The transcript that the proof of work is for. -/
+  transcript : Transcript
+  /-- The nonce of the proof of work. -/
+  nonce : UInt64
+
 open Classical in
 /-- The block behind a proof of work that a query touches first: a transcript and a nonce whose
 block the query touches after the log, if no entry of the log touched it, with the log. -/
 noncomputable def workStarts (bits count : ℕ) (log : blake3.Log) (x : blake3.Query) :
-    List (blake3.Log × Transcript × UInt64) :=
+    List WorkStart :=
   if h : ∃ p : Transcript × UInt64, p.1.Valid ∧ p.1.context ≠ .openingWork
       ∧ TouchesWork bits count log p x ∧ ¬TouchedWork bits count log p
-  then [(log, Classical.choose h)] else []
+  then [{ log := log, transcript := (Classical.choose h).1, nonce := (Classical.choose h).2 }]
+  else []
 
 /-- The first query that touches a block behind a proof of work starts it, unless two digests in
 the log agree in their first 32 bytes. -/
@@ -400,7 +411,7 @@ theorem mem_workStarts {bits count : ℕ} {log : blake3.Log} {x : blake3.Query}
     {p : Transcript × UInt64} (hp : p.1.Valid) (hcontext : p.1.context ≠ .openingWork)
     (hx : TouchesWork bits count log p x) (hlog : ¬TouchedWork bits count log p)
     (hagree : ¬log.HasProjCollision .transcript Transcript.half) :
-    (log, p) ∈ workStarts bits count log x := by
+    { log := log, transcript := p.1, nonce := p.2 } ∈ workStarts bits count log x := by
   have hex : ∃ p' : Transcript × UInt64, p'.1.Valid ∧ p'.1.context ≠ .openingWork
       ∧ TouchesWork bits count log p' x ∧ ¬TouchedWork bits count log p' :=
     ⟨p, hp, hcontext, hx, hlog⟩
@@ -456,8 +467,9 @@ theorem workHit_charged {accept : blake3.Log → Transcript → List F128 → Bo
     Charged (fun log => WorkHit accept bits count log
       ∧ ¬log.HasProjCollision .transcript Transcript.half) c := by
   refine (tests_charged
-    (fun p : blake3.Log × Transcript × UInt64 =>
-      workTest (accept p.1 (afterWork p.2.1 p.2.2)) p.1.keys bits count p.2.1 p.2.2)
+    (fun p : WorkStart =>
+      workTest (accept p.log (afterWork p.transcript p.nonce)) p.log.keys bits count
+        p.transcript p.nonce)
     (workStarts bits count)
     (Excl := fun log => log.HasProjCollision .transcript Transcript.half) (c := c)
     ?_ ?_).mono ?_ fun _ _ _ _ => le_rfl
@@ -496,7 +508,7 @@ theorem workHit_charged {accept : blake3.Log → Transcript → List F128 → Bo
       · exact hdigest
       · exact hwork
       · exact hblock x hx
-    refine ⟨hcollision, (before, t, nonce), ?_, ?_⟩
+    refine ⟨hcollision, { log := before, transcript := t, nonce := nonce }, ?_, ?_⟩
     · rw [hlog]
       refine mem_startedBy_append _ after e before
         (mem_workStarts ht hcontext htouches huntouched fun hbefore => hcollision ?_)

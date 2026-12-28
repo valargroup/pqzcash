@@ -130,38 +130,75 @@ theorem parts_of_binaryExchange {gates products : ℕ} {e last : Bitz.Exchange}
 def gatesLead (_ : Unit) : Bitz.Step Unit :=
   RingSwitch.absorb "masked binary gate sumcheck v1".toUTF8.toList
 
+/-- **The data of the lead of a round over the products**: the point that batches the gates, the
+linear term, the rounds before the round, and the two masked fields of the round. -/
+structure ProductData where
+  /-- The point that batches the gates. -/
+  point : List F128
+  /-- The masked linear term. -/
+  linear : F128
+  /-- The rounds before the round, and the two masked fields of the round. -/
+  round : RoundLeadData
+
 /-- What leads to the challenge of round `j` over the products: the point, the linear term, the
 rounds before round `j`, and the two masked fields of the round. -/
-def productLead (c : Circuit) (j : ℕ) (_ : Unit) :
-    Bitz.Step (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def productLead (c : Circuit) (j : ℕ) (_ : Unit) : Bitz.Step ProductData :=
   RingSwitch.absorb "masked binary gate sumcheck v1".toUTF8.toList >>= fun _ =>
     Bitz.challenge (arity c.gates) >>= fun point =>
-      Bitz.field >>= fun linear => roundLead j >>= fun d => Pure.pure (point, linear, d)
+      Bitz.field >>= fun linear =>
+        roundLead j >>= fun d => Pure.pure { point := point, linear := linear, round := d }
+
+/-- **The data of the lead of the sacrifice, and of the lead of the join**: the point that
+batches the gates, the linear term, the rounds, and the two masked children. -/
+structure ChildrenData where
+  /-- The point that batches the gates. -/
+  point : List F128
+  /-- The masked linear term. -/
+  linear : F128
+  /-- The rounds over the products. -/
+  rounds : List Bitz.Round
+  /-- The masked left child. -/
+  left : F128
+  /-- The masked right child. -/
+  right : F128
 
 /-- What leads to the challenge of the sacrifice: the point, the linear term, the rounds, and
 the two masked children. -/
-def tauLead (c : Circuit) (_ : Unit) :
-    Bitz.Step (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def tauLead (c : Circuit) (_ : Unit) : Bitz.Step ChildrenData :=
   RingSwitch.absorb "masked binary gate sumcheck v1".toUTF8.toList >>= fun _ =>
     Bitz.challenge (arity c.gates) >>= fun point =>
       Bitz.field >>= fun linear =>
         Bitz.rounds (arity c.products) >>= fun rounds =>
           Bitz.field >>= fun left =>
-            Bitz.field >>= fun right => Pure.pure (point, linear, rounds, left, right)
+            Bitz.field >>= fun right =>
+              Pure.pure
+                { point := point, linear := linear, rounds := rounds, left := left,
+                  right := right }
 
 /-- What leads to the challenge that joins the children: what leads to the sacrifice, its
 challenge, and the two differences. It returns what the set of the join takes. -/
-def joinLead (c : Circuit) (_ : Unit) :
-    Bitz.Step (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def joinLead (c : Circuit) (_ : Unit) : Bitz.Step ChildrenData :=
   tauLead c () >>= fun d =>
     Bitz.scalar >>= fun _ => Bitz.field >>= fun _ => Bitz.field >>= fun _ => Pure.pure d
 
+/-- **The data of the lead of the block of four**: the point that batches the gates, the linear
+term, and the layer. -/
+structure FourData where
+  /-- The point that batches the gates. -/
+  point : List F128
+  /-- The masked linear term. -/
+  linear : F128
+  /-- The layer: the rounds, the two masked children, the sacrifice, and the challenge that
+  joins the children. -/
+  layer : Bitz.Layer
+
 /-- What leads to the block of four: the point, the linear term and the layer. -/
-def fourLead (c : Circuit) (_ : Unit) : Bitz.Step (List F128 × F128 × Bitz.Layer) :=
+def fourLead (c : Circuit) (_ : Unit) : Bitz.Step FourData :=
   RingSwitch.absorb "masked binary gate sumcheck v1".toUTF8.toList >>= fun _ =>
     Bitz.challenge (arity c.gates) >>= fun point =>
       Bitz.field >>= fun linear =>
-        Bitz.layer (arity c.products) >>= fun layer => Pure.pure (point, linear, layer)
+        Bitz.layer (arity c.products) >>= fun layer =>
+          Pure.pure { point := point, linear := linear, layer := layer }
 
 /-- What leads to the scalar of the batch: the sumcheck over the products, the weights of the
 bound bits, and the two targets, which the transcript absorbs. It returns the messages of the
@@ -222,42 +259,39 @@ def GatesMem (setup : Setup) (c : Circuit) (_ : Unit) (message : List F128)
 
 /-- **The challenge of round `j` over the products is in its set**, for the data of its lead
 and a message. -/
-def ProductMem (setup : Setup) (c : Circuit) (j : ℕ)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def ProductMem (setup : Setup) (c : Circuit) (j : ℕ) (d : ProductData) (message : List F128)
     (block : List F128) : Prop :=
   block.headD 0 ∈ roundSetAfter (binaryMasks setup message)
     (leftAt c (bitsOf setup.masks.witnessWords (wordOf message)))
-    (rightAt c (bitsOf setup.masks.witnessWords (wordOf message)) d.1)
-    (d.2.1 + binaryMasks setup message 0) d.2.2.1 1 (arity c.products - j - 1) d.2.2.2.1
-    d.2.2.2.2
+    (rightAt c (bitsOf setup.masks.witnessWords (wordOf message)) d.point)
+    (d.linear + binaryMasks setup message 0) d.round.before 1 (arity c.products - j - 1)
+    d.round.endpoint d.round.high
 
 /-- **The challenge of the sacrifice is in its set**, for a message. -/
-def TauMem (setup : Setup) (c : Circuit)
-    (_ : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def TauMem (setup : Setup) (c : Circuit) (_ : ChildrenData) (message : List F128)
     (block : List F128) : Prop :=
   block.headD 0 ∈ sacrificeSet (binaryMasks setup message) (1 + 2 * arity c.products)
 
 /-- **The challenge that joins the children is in its set**, for the data of its lead and a
 message. -/
-def JoinMem (setup : Setup) (c : Circuit)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def JoinMem (setup : Setup) (c : Circuit) (d : ChildrenData) (message : List F128)
     (block : List F128) : Prop :=
   block.headD 0
     ∈ joinSet
       (linearGap c (bitsOf setup.masks.witnessWords (wordOf message))
-        (binaryMasks setup message) d.1 d.2.1)
+        (binaryMasks setup message) d.point d.linear)
       (leftGap c (bitsOf setup.masks.witnessWords (wordOf message))
-        (binaryMasks setup message) d.2.2.1 d.2.2.2.1)
+        (binaryMasks setup message) d.rounds d.left)
       (rightGap c (bitsOf setup.masks.witnessWords (wordOf message))
-        (binaryMasks setup message) d.1 d.2.2.1 d.2.2.2.2)
+        (binaryMasks setup message) d.point d.rounds d.right)
 
 /-- **The block of four is in its hyperplane**, for the data of its lead and a message. -/
-def FourMem (setup : Setup) (c : Circuit) (d : List F128 × F128 × Bitz.Layer)
-    (message : List F128) (block : List F128) : Prop :=
+def FourMem (setup : Setup) (c : Circuit) (d : FourData) (message : List F128)
+    (block : List F128) : Prop :=
   (fun i : Fin 4 => block.getD i 0)
-    ∈ hyperplane (checkValues d.2.1 d.2.2 (binaryMasks setup message))
+    ∈ hyperplane (checkValues d.linear d.layer (binaryMasks setup message))
       (joinedGap c (bitsOf setup.masks.witnessWords (wordOf message))
-        (binaryMasks setup message) d.1 d.2.1 d.2.2)
+        (binaryMasks setup message) d.point d.linear d.layer)
 
 /-- **The scalar of the batch is in its set**, for the messages of the sumcheck over the
 products and a reading. -/
@@ -327,13 +361,13 @@ theorem dense_joinBlocks (setup : Setup) (c : Circuit) : (joinBlocks setup c).De
 theorem dense_fourBlocks (setup : Setup) (c : Circuit) : (fourBlocks setup c).Dense 4 1 :=
   Blocks.dense_ofWork _ fun d message =>
     dense_points
-      (hyperplane (checkValues d.2.1 d.2.2 (binaryMasks setup message))
+      (hyperplane (checkValues d.linear d.layer (binaryMasks setup message))
         (joinedGap c (bitsOf setup.masks.witnessWords (wordOf message))
-          (binaryMasks setup message) d.1 d.2.1 d.2.2))
+          (binaryMasks setup message) d.point d.linear d.layer))
       (by
-        have h := card_hyperplane_mul_le (checkValues d.2.1 d.2.2 (binaryMasks setup message))
+        have h := card_hyperplane_mul_le (checkValues d.linear d.layer (binaryMasks setup message))
           (joinedGap c (bitsOf setup.masks.witnessWords (wordOf message))
-            (binaryMasks setup message) d.1 d.2.1 d.2.2)
+            (binaryMasks setup message) d.point d.linear d.layer)
         rwa [F128.card, ← Nat.one_mul ((2 ^ 128) ^ 4)] at h)
       fun p hp => by
         have hfun : (fun i : Fin 4 => (List.ofFn p).getD i 0) = p :=
@@ -395,8 +429,9 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     hbatch⟩ := parts_of_binaryExchange (Q := Q) ⟨hran.sumcheck, hasks.sumcheck b hb⟩
   -- What leads to the sacrifice, which the join's lead starts with.
   have htauReach : (tauLead b.circuit ()).result O first
-      = .ok ((b.messages.point, b.messages.linear, b.messages.layer.rounds,
-        b.messages.layer.left, b.messages.layer.right), righted) :=
+      = .ok ({ point := b.messages.point, linear := b.messages.linear,
+               rounds := b.messages.layer.rounds, left := b.messages.layer.left,
+               right := b.messages.layer.right }, righted) :=
     (result_bind_of htag).trans ((result_bind_of hpoint.1).trans ((result_bind_of hlinear).trans
       ((result_bind_of hrounds.1).trans ((result_bind_of hleft).trans
         ((result_bind_of hright).trans rfl)))))
@@ -435,16 +470,19 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     rw [hget, Option.some.injEq] at hget'
     subst hget'
     have hreach : (productLead b.circuit j ()).result O first
-        = .ok ((b.messages.point, b.messages.linear, b.messages.layer.rounds.take j,
-          round.endpoint, round.high), before) :=
+        = .ok ({ point := b.messages.point, linear := b.messages.linear,
+                 round := { before := b.messages.layer.rounds.take j,
+                            endpoint := round.endpoint, high := round.high } }, before) :=
       (result_bind_of htag).trans ((result_bind_of hpoint.1).trans
         ((result_bind_of hlinear).trans ((result_bind_of hlead).trans rfl)))
     have hkept := keeps_productLead b.circuit j O first _ before hreach
     rw [Bitz.scalar] at hscalar
     obtain ⟨block, state, hblock, hpure⟩ := hscalar.of_bind
     obtain ⟨hhead, -⟩ := hpure.of_pure
-    have hmem' : ProductMem setup b.circuit j (b.messages.point, b.messages.linear,
-        b.messages.layer.rounds.take j, round.endpoint, round.high) message block := by
+    have hmem' : ProductMem setup b.circuit j
+        { point := b.messages.point, linear := b.messages.linear,
+          round := { before := b.messages.layer.rounds.take j, endpoint := round.endpoint,
+                     high := round.high } } message block := by
       simp only [ProductMem]
       rw [hhead, ← hread.rounds_length]
       exact hmem
@@ -463,9 +501,10 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     rw [Bitz.scalar] at htau
     obtain ⟨block, state, hblock, hpure⟩ := htau.of_bind
     obtain ⟨hhead, -⟩ := hpure.of_pure
-    have hmem' : TauMem setup b.circuit (b.messages.point, b.messages.linear,
-        b.messages.layer.rounds, b.messages.layer.left, b.messages.layer.right) message
-        block := by
+    have hmem' : TauMem setup b.circuit
+        { point := b.messages.point, linear := b.messages.linear,
+          rounds := b.messages.layer.rounds, left := b.messages.layer.left,
+          right := b.messages.layer.right } message block := by
       simp only [TauMem]
       rw [hhead, ← hread.rounds_length]
       exact h
@@ -481,17 +520,19 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hcollision))))))
   | join h =>
     have hreach : (joinLead b.circuit ()).result O first
-        = .ok ((b.messages.point, b.messages.linear, b.messages.layer.rounds,
-          b.messages.layer.left, b.messages.layer.right), seconded) :=
+        = .ok ({ point := b.messages.point, linear := b.messages.linear,
+                 rounds := b.messages.layer.rounds, left := b.messages.layer.left,
+                 right := b.messages.layer.right }, seconded) :=
       (result_bind_of htauReach).trans ((result_bind_of htau.1).trans
         ((result_bind_of hfirst).trans ((result_bind_of hsecond).trans rfl)))
     have hkept := keeps_joinLead b.circuit O first _ seconded hreach
     rw [Bitz.scalar] at hjoin
     obtain ⟨block, state, hblock, hpure⟩ := hjoin.of_bind
     obtain ⟨hhead, -⟩ := hpure.of_pure
-    have hmem' : JoinMem setup b.circuit (b.messages.point, b.messages.linear,
-        b.messages.layer.rounds, b.messages.layer.left, b.messages.layer.right) message
-        block := by
+    have hmem' : JoinMem setup b.circuit
+        { point := b.messages.point, linear := b.messages.linear,
+          rounds := b.messages.layer.rounds, left := b.messages.layer.left,
+          right := b.messages.layer.right } message block := by
       simp only [JoinMem]
       rw [hhead]
       exact h
@@ -507,7 +548,8 @@ theorem bad_of_gatesHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hcollision))))))
   | batch h =>
     have hreach : (fourLead b.circuit ()).result O first
-        = .ok ((b.messages.point, b.messages.linear, b.messages.layer), layered) :=
+        = .ok ({ point := b.messages.point, linear := b.messages.linear,
+                 layer := b.messages.layer }, layered) :=
       (result_bind_of htag).trans ((result_bind_of hpoint.1).trans
         ((result_bind_of hlinear).trans ((result_bind_of hlayer).trans rfl)))
     have hkept := keeps_fourLead b.circuit O first _ layered hreach

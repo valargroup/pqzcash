@@ -126,29 +126,41 @@ theorem foldl_invariant {α β : Type*} (Q : ℕ → β → Prop) (g : β → α
 def TermsIn (P : ℕ → Prop) (t : CoordinateTerms) : Prop :=
   (∀ term ∈ t.constant, P term.bit) ∧ ∀ term ∈ t.root, P term.bit
 
+/-- **The state of the loop of `CoordinateTerms.append`**: the terms of the two coordinates, and
+the weight of the next bit. -/
+structure AppendState where
+  /-- The terms of the first coordinate. -/
+  constant : Array BitTerm
+  /-- The terms of the second coordinate. -/
+  root : Array BitTerm
+  /-- The weight of the next bit. -/
+  current : Fq2
+
 /-- A step of the loop of `CoordinateTerms.append`, for the bit at `offset`. -/
-def appendStep (bit complemented : ℕ) (st : Array BitTerm × Array BitTerm × Fq2) (offset : ℕ) :
-    Array BitTerm × Array BitTerm × Fq2 :=
+def appendStep (bit complemented : ℕ) (st : AppendState) (offset : ℕ) : AppendState :=
   let zero : Fq2 := { constant := 0, root := 0 }
-  let signed := if complemented.testBit offset then zero.sub st.2.2 else st.2.2
-  (if signed.constant.val ≠ 0 then
-      st.1.push { bit := bit + offset, coefficient := signed.constant.val }
-    else st.1,
-    if signed.root.val ≠ 0 then
-      st.2.1.push { bit := bit + offset, coefficient := signed.root.val }
-    else st.2.1,
-    st.2.2.add st.2.2)
+  let signed := if complemented.testBit offset then zero.sub st.current else st.current
+  { constant :=
+      if signed.constant.val ≠ 0 then
+        st.constant.push { bit := bit + offset, coefficient := signed.constant.val }
+      else st.constant,
+    root :=
+      if signed.root.val ≠ 0 then
+        st.root.push { bit := bit + offset, coefficient := signed.root.val }
+      else st.root,
+    current := st.current.add st.current }
 
 /-- The loop of `CoordinateTerms.append` is a fold. -/
 theorem append_eq (t : CoordinateTerms) (bit width : ℕ) (weight : Fq2) (complemented : ℕ) :
     t.append bit width weight complemented
       = { constant := ((List.range' 0 width).foldl (appendStep bit complemented)
-            (t.constant, t.root, weight)).1
+            { constant := t.constant, root := t.root, current := weight }).constant
           root := ((List.range' 0 width).foldl (appendStep bit complemented)
-            (t.constant, t.root, weight)).2.1 } := by
+            { constant := t.constant, root := t.root, current := weight }).root } := by
   unfold CoordinateTerms.append
   simp only [Id.run]
-  rw [forIn_range_eq_foldl (g := appendStep bit complemented)]
+  rw [forIn_range_image_eq_foldl (fun st : AppendState => (st.constant, st.root, st.current)) _
+    ⟨_, _, _⟩ _ (appendStep bit complemented)]
   · rfl
   · intro offset st
     unfold appendStep
@@ -169,10 +181,10 @@ theorem bits_ite_push {P : ℕ → Prop} {terms : Array BitTerm} (h : ∀ term �
 /-- A step of the loop of `CoordinateTerms.append` keeps the terms at bits with the property, if
 its bit has it. -/
 theorem termsIn_appendStep {P : ℕ → Prop} {bit complemented offset : ℕ}
-    (hbit : P (bit + offset)) {st : Array BitTerm × Array BitTerm × Fq2}
-    (h : (∀ term ∈ st.1, P term.bit) ∧ ∀ term ∈ st.2.1, P term.bit) :
-    (∀ term ∈ (appendStep bit complemented st offset).1, P term.bit)
-      ∧ ∀ term ∈ (appendStep bit complemented st offset).2.1, P term.bit :=
+    (hbit : P (bit + offset)) {st : AppendState}
+    (h : (∀ term ∈ st.constant, P term.bit) ∧ ∀ term ∈ st.root, P term.bit) :
+    (∀ term ∈ (appendStep bit complemented st offset).constant, P term.bit)
+      ∧ ∀ term ∈ (appendStep bit complemented st offset).root, P term.bit :=
   ⟨bits_ite_push h.1 _ _ hbit, bits_ite_push h.2 _ _ hbit⟩
 
 /-- **The terms that `CoordinateTerms.append` adds are of the bits that it is given.** -/
@@ -182,9 +194,10 @@ theorem termsIn_append {P : ℕ → Prop} {t : CoordinateTerms} (ht : TermsIn P 
     TermsIn P (t.append bit width weight complemented) := by
   rw [append_eq]
   have hfold := foldl_invariant
-    (fun _ (st : Array BitTerm × Array BitTerm × Fq2) =>
-      (∀ term ∈ st.1, P term.bit) ∧ ∀ term ∈ st.2.1, P term.bit)
-    (appendStep bit complemented) (List.range' 0 width) (t.constant, t.root, weight) ht
+    (fun _ (st : AppendState) =>
+      (∀ term ∈ st.constant, P term.bit) ∧ ∀ term ∈ st.root, P term.bit)
+    (appendStep bit complemented) (List.range' 0 width)
+    { constant := t.constant, root := t.root, current := weight } ht
     (fun _ _ st offset hoffset h => termsIn_appendStep (hbits offset (by
       have := List.mem_range'_1.mp hoffset
       omega)) h)
@@ -192,15 +205,25 @@ theorem termsIn_append {P : ℕ → Prop} {t : CoordinateTerms} (ht : TermsIn P 
 
 /-! ## The equation of the terminal -/
 
+/-- **The state of the loop of `fp64Equation` over the masked folds**: the target, the terms, and
+the index of the fold. -/
+structure FoldState where
+  /-- The target. -/
+  target : Fq2
+  /-- The terms. -/
+  terms : CoordinateTerms
+  /-- The index of the fold. -/
+  index : ℕ
+
 /-- The body of the loop of `fp64Equation` over the masked folds. -/
-def foldStep (layout : BitzLayout) (x : Inputs) (st : Fq2 × CoordinateTerms × ℕ) (masked : ℕ) :
-    Fq2 × CoordinateTerms × ℕ :=
+def foldStep (layout : BitzLayout) (x : Inputs) (st : FoldState) (masked : ℕ) : FoldState :=
   let u : Fq2 := { constant := 0, root := 1 }
   let zero : Fq2 := { constant := 0, root := 0 }
-  let column := x.columns.getD (st.2.2 % layout.activeColumns) zero
-  let weight := if st.2.2 < layout.activeColumns then column else column.mul u
-  (st.1.sub (weight.scale ((masked : ℕ) : Fields.Fp64.Fq)),
-    st.2.1.append (layout.firstBit + 128 * st.2.2) layout.foldBits weight masked, st.2.2 + 1)
+  let column := x.columns.getD (st.index % layout.activeColumns) zero
+  let weight := if st.index < layout.activeColumns then column else column.mul u
+  { target := st.target.sub (weight.scale ((masked : ℕ) : Fields.Fp64.Fq)),
+    terms := st.terms.append (layout.firstBit + 128 * st.index) layout.foldBits weight masked,
+    index := st.index + 1 }
 
 /-- The body of the loop of `fp64Equation` over the weights of the rounds. -/
 def roundStep (layout : BitzLayout) (st : CoordinateTerms × ℕ) (weight : Fq2) :
@@ -220,10 +243,12 @@ theorem terms_fp64Equation (layout : BitzLayout) (x : Inputs) (folds : List ℕ)
       = ((x.bridgeWeights.zip x.announcedColumns).foldl (columnStep layout)
           ((x.roundWeights.foldl (roundStep layout)
             ((folds.foldl (foldStep layout x)
-              (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)).1, 0)).1 := by
+              { target := x.terminal, terms := { constant := #[], root := #[] },
+                index := 0 }).terms, 0)).1, 0)).1 := by
   unfold fp64Equation
   simp only [Id.run]
-  rw [forIn_eq_foldl (g := foldStep layout x)]
+  rw [forIn_image_eq_foldl (fun st : FoldState => (st.target, st.terms, st.index)) _ ⟨_, _, _⟩ _
+    (foldStep layout x)]
   · simp only [pure_bind]
     rw [forIn_eq_foldl (g := roundStep layout)]
     · simp only [pure_bind]
@@ -248,15 +273,17 @@ theorem termsIn_fp64Equation {P : ℕ → Prop} (layout : BitzLayout) (x : Input
     TermsIn P (fp64Equation layout x folds).terms := by
   rw [terms_fp64Equation]
   have hfirst := foldl_invariant
-    (fun i (st : Fq2 × CoordinateTerms × ℕ) => st.2.2 = i ∧ TermsIn P st.2.1)
-    (foldStep layout x) folds (x.terminal, { constant := #[], root := #[] }, 0)
+    (fun i (st : FoldState) => st.index = i ∧ TermsIn P st.terms)
+    (foldStep layout x) folds
+    { target := x.terminal, terms := { constant := #[], root := #[] }, index := 0 }
     ⟨rfl, by simp [TermsIn]⟩
     (fun i hi st masked _ h => ⟨congrArg (· + 1) h.1,
       termsIn_append h.2 _ _ _ _ (fun offset hoffset => h.1 ▸ hfold i hi offset hoffset)⟩)
   have hsecond := foldl_invariant
     (fun i (st : CoordinateTerms × ℕ) => st.2 = i ∧ TermsIn P st.1)
     (roundStep layout) x.roundWeights
-    ((folds.foldl (foldStep layout x) (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)
+    ((folds.foldl (foldStep layout x)
+      { target := x.terminal, terms := { constant := #[], root := #[] }, index := 0 }).terms, 0)
     ⟨rfl, hfirst.2⟩
     (fun i hi st weight _ h => ⟨congrArg (· + 1) h.1,
       termsIn_append
@@ -271,7 +298,8 @@ theorem termsIn_fp64Equation {P : ℕ → Prop} (layout : BitzLayout) (x : Input
     (columnStep layout) (x.bridgeWeights.zip x.announcedColumns)
     ((x.roundWeights.foldl (roundStep layout)
       ((folds.foldl (foldStep layout x)
-        (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)).1, 0)
+        { target := x.terminal, terms := { constant := #[], root := #[] },
+          index := 0 }).terms, 0)).1, 0)
     ⟨rfl, hsecond.2⟩
     (fun i hi st pair _ h => ⟨congrArg (· + 1) h.1,
       termsIn_append h.2 _ _ _ _ (fun offset hoffset =>
@@ -290,14 +318,26 @@ def columnBitStep (start masked : ℕ) (st : Array BitTerm × ℕ) (j : ℕ) : A
           if masked.testBit j then (pallasModulus - st.2) % pallasModulus else st.2 },
     st.2 * 2 % pallasModulus)
 
+/-- **The state of the loop of `pallasBridge` over the announced columns**: the terms, the
+target, the weight of the column, and the index of the column. -/
+structure BridgeColumnState where
+  /-- The terms. -/
+  terms : Array BitTerm
+  /-- The target. -/
+  target : ℕ
+  /-- The weight of the column. -/
+  weight : ℕ
+  /-- The index of the column. -/
+  index : ℕ
+
 /-- The body of the loop of `pallasBridge` over the announced columns. -/
-def bridgeColumnStep (layout : BitzLayout) (st : Array BitTerm × ℕ × ℕ × ℕ) (masked : ℕ) :
-    Array BitTerm × ℕ × ℕ × ℕ :=
-  (((List.range' 0 layout.columnBits).foldl
-      (columnBitStep (layout.columnStart + 64 * st.2.2.2) masked) (st.1, st.2.2.1)).1,
-    (st.2.1 + pallasModulus - st.2.2.1 * (masked % pallasModulus) % pallasModulus)
+def bridgeColumnStep (layout : BitzLayout) (st : BridgeColumnState) (masked : ℕ) :
+    BridgeColumnState :=
+  { terms := ((List.range' 0 layout.columnBits).foldl
+      (columnBitStep (layout.columnStart + 64 * st.index) masked) (st.terms, st.weight)).1,
+    target := (st.target + pallasModulus - st.weight * (masked % pallasModulus) % pallasModulus)
       % pallasModulus,
-    st.2.2.1 * 2 ^ 20 % pallasModulus, st.2.2.2 + 1)
+    weight := st.weight * 2 ^ 20 % pallasModulus, index := st.index + 1 }
 
 /-- The body of the loop of `pallasBridge` over the bits of a Pallas pad. -/
 def padBitStep (start : ℕ) (st : Array BitTerm × ℕ) (j : ℕ) : Array BitTerm × ℕ :=
@@ -317,10 +357,13 @@ theorem terms_pallasBridge (layout : BitzLayout) (x : Inputs) :
     (pallasBridge layout x).terms
       = (x.pallasWeights.foldl (bridgePadStep layout)
           ((x.announcedColumns.foldl (bridgeColumnStep layout)
-            (#[], x.pallasTarget % pallasModulus, 1, 0)).1, 0)).1 := by
+            { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1,
+              index := 0 }).terms, 0)).1 := by
   unfold pallasBridge
   simp only [Id.run]
-  rw [forIn_eq_foldl (g := bridgeColumnStep layout)]
+  rw [forIn_image_eq_foldl
+    (fun st : BridgeColumnState => (st.terms, st.target, st.weight, st.index)) _ ⟨_, _, _, _⟩ _
+    (bridgeColumnStep layout)]
   · simp only [pure_bind]
     rw [forIn_eq_foldl (g := bridgePadStep layout)]
     · rfl
@@ -334,7 +377,7 @@ theorem terms_pallasBridge (layout : BitzLayout) (x : Inputs) :
       · rfl
   · intro masked st
     rw [forIn_range_eq_foldl
-      (g := columnBitStep (layout.columnStart + 64 * st.2.2.2) masked)]
+      (g := columnBitStep (layout.columnStart + 64 * st.index) masked)]
     · rfl
     · intro _ _
       rfl
@@ -349,13 +392,14 @@ theorem bits_pallasBridge {P : ℕ → Prop} (layout : BitzLayout) (x : Inputs)
     ∀ term ∈ (pallasBridge layout x).terms, P term.bit := by
   rw [terms_pallasBridge]
   have hfirst := foldl_invariant
-    (fun i (st : Array BitTerm × ℕ × ℕ × ℕ) => st.2.2.2 = i ∧ ∀ term ∈ st.1, P term.bit)
-    (bridgeColumnStep layout) x.announcedColumns (#[], x.pallasTarget % pallasModulus, 1, 0)
+    (fun i (st : BridgeColumnState) => st.index = i ∧ ∀ term ∈ st.terms, P term.bit)
+    (bridgeColumnStep layout) x.announcedColumns
+    { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1, index := 0 }
     ⟨rfl, by simp⟩
     (fun i hi st masked _ h => ⟨congrArg (· + 1) h.1,
       foldl_invariant (fun _ (inner : Array BitTerm × ℕ) => ∀ term ∈ inner.1, P term.bit)
-        (columnBitStep (layout.columnStart + 64 * st.2.2.2) masked)
-        (List.range' 0 layout.columnBits) (st.1, st.2.2.1) h.2
+        (columnBitStep (layout.columnStart + 64 * st.index) masked)
+        (List.range' 0 layout.columnBits) (st.terms, st.weight) h.2
         (fun _ _ inner j hj hinner term hterm => by
           rcases Array.mem_push.mp hterm with hterm | rfl
           · exact hinner term hterm
@@ -366,7 +410,8 @@ theorem bits_pallasBridge {P : ℕ → Prop} (layout : BitzLayout) (x : Inputs)
     (fun i (st : Array BitTerm × ℕ) => st.2 = i ∧ ∀ term ∈ st.1, P term.bit)
     (bridgePadStep layout) x.pallasWeights
     ((x.announcedColumns.foldl (bridgeColumnStep layout)
-      (#[], x.pallasTarget % pallasModulus, 1, 0)).1, 0)
+      { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1,
+        index := 0 }).terms, 0)
     ⟨rfl, hfirst.2⟩
     (fun i hi st padWeight _ h => ⟨congrArg (· + 1) h.1, by
       unfold bridgePadStep

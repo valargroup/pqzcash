@@ -21,19 +21,19 @@ of the message and a datum: the value of the claim and the values that the gate 
 with are not the sum of the slots' values and the values of the gate's tables, and the two
 polynomials with these coefficients have the same value at the challenge. -/
 def projectionSetsTest (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Pallas.Affine × List Fp × Array Pallas.Affine)) (c : Fp) : Bool :=
+    (d : PallasData ProjectionData) (c : Fp) : Bool :=
   Pallas.agreeCoefficientsTest
-    (d.result.fst.eval (Bitz.Bridge.pallasPad layout bits)
-      :: Pallas.sentValues d.result.snd.snd (Bitz.Bridge.pallasPad layout bits)
+    (d.result.linear.eval (Bitz.Bridge.pallasPad layout bits)
+      :: Pallas.sentValues d.result.factors (Bitz.Bridge.pallasPad layout bits)
         key.relation.gateDegrees.sum)
     (Pallas.wordsValue d.batch.words (Bitz.Join.slotValues key.relation bits)
       :: Pallas.tableValues key.relation d.batch.equations
         (Pallas.selectionTables d.batch (Bitz.Join.slotValues key.relation bits))
-        (Bitz.Join.slotValues key.relation bits) d.result.snd.fst) c
+        (Bitz.Join.slotValues key.relation bits) d.result.point) c
 
 /-- **The test decides the set of the challenge of the projection**, for every datum. -/
 theorem projectionSetsTest_iff (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Pallas.Affine × List Fp × Array Pallas.Affine)) (c : Fp) :
+    (d : PallasData ProjectionData) (c : Fp) :
     projectionSetsTest key layout bits d c = true ↔ c ∈ projectionSets key layout bits d := by
   unfold projectionSetsTest projectionSets Pallas.projectionSet
   rw [Finset.mem_coe, Pallas.agreeCoefficientsTest_iff]
@@ -43,20 +43,22 @@ bits of the message and a datum: the datum has as many forms as the layout says,
 coefficients of the batch's polynomial are not all zero, and its value at the challenge is
 zero. -/
 def formsSetsTest (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp)) (c : Fp) : Bool :=
+    (d : PallasData FormsData) (c : Fp) : Bool :=
   decide (d.checks.size = Pallas.formCount key.relation.pallasLayout)
     && Pallas.agreeCoefficientsTest
-      (((Pallas.project key.relation d.result.fst.snd.fst d.result.snd d.batch
-            d.result.fst.snd.snd d.result.fst.fst).snd.eval (Bitz.Bridge.pallasPad layout bits)
-          - Pallas.wordsValue (Pallas.project key.relation d.result.fst.snd.fst d.result.snd
-            d.batch d.result.fst.snd.snd d.result.fst.fst).fst.words
+      (((Pallas.project key.relation d.result.projection.point d.result.eta d.batch
+            d.result.projection.factors d.result.projection.linear).snd.eval
+            (Bitz.Bridge.pallasPad layout bits)
+          - Pallas.wordsValue (Pallas.project key.relation d.result.projection.point
+            d.result.eta d.batch d.result.projection.factors
+            d.result.projection.linear).fst.words
             (Bitz.Join.slotValues key.relation bits))
         :: d.checks.toList.map fun a => a.eval (Bitz.Bridge.pallasPad layout bits)) [] c
 
 /-- **The test decides the set of the challenge of the batch of the forms**, for every
 datum. -/
 theorem formsSetsTest_iff (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp)) (c : Fp) :
+    (d : PallasData FormsData) (c : Fp) :
     formsSetsTest key layout bits d c = true ↔ c ∈ formsSets key layout bits d := by
   unfold formsSetsTest formsSets Pallas.batchSet Pallas.batchPolynomial
   rw [Set.mem_ofPred_eq, Bool.and_eq_true, decide_eq_true_eq, Pallas.agreeCoefficientsTest_iff]

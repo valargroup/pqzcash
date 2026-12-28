@@ -85,27 +85,27 @@ def etaEntries (setup : Setup) : ℕ :=
 
 /-- What leads to a round of the opening's sumcheck: the first part, and what leads to the
 challenge of the round. -/
-def openingRoundSpell (setup : Setup) (j : ℕ) :
-    List Transcript.Entry → Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128 :=
+def openingRoundSpell (setup : Setup) (j : ℕ) : List Transcript.Entry → OpeningRoundData :=
   Spell.bind (firstEntries setup) (firstSpell setup) fun binary =>
-    Spell.bind (4 * j + 2) (roundLeadSpell j) fun d _ => (binary, d)
+    Spell.bind (4 * j + 2) (roundLeadSpell j) fun d _ => { binary := binary, round := d }
 
 /-- What leads to the block of 128 weights: the first part, the rounds and the values. -/
-def deltaSpell (setup : Setup) :
-    List Transcript.Entry → Option (BinaryMessages × F128) × List Bitz.Round × List F128 :=
+def deltaSpell (setup : Setup) : List Transcript.Entry → DeltaData :=
   Spell.bind (firstEntries setup) (firstSpell setup) fun binary =>
     Spell.bind (4 * setup.grid.logBits) (roundsSpell setup.grid.logBits) fun rounds =>
-      Spell.bind 128 (traceValuesSpell 128) fun values _ => (binary, rounds, values)
+      Spell.bind 128 (traceValuesSpell 128)
+        fun values _ => { binary := binary, rounds := rounds, values := values }
 
 /-- What leads to the last scalar: what leads to the block of 128 weights, the block, and the
 blinded combination. -/
-def etaSpell (setup : Setup) : List Transcript.Entry →
-    Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128 :=
+def etaSpell (setup : Setup) : List Transcript.Entry → EtaData :=
   Spell.bind (firstEntries setup) (firstSpell setup) fun binary =>
     Spell.bind (4 * setup.grid.logBits) (roundsSpell setup.grid.logBits) fun rounds =>
       Spell.bind 128 (traceValuesSpell 128) fun values =>
         Spell.bind (challengeEntries 128) challengeSpell fun delta =>
-          Spell.bind 1 fieldSpell fun blinded _ => (binary, rounds, values, delta, blinded)
+          Spell.bind 1 fieldSpell fun blinded _ =>
+            { binary := binary, rounds := rounds, values := values, delta := delta,
+              blinded := blinded }
 
 /-- What leads to a round of the opening's sumcheck is spelled by `openingRoundSpell`. -/
 theorem spells_openingRoundLead (setup : Setup) (j : ℕ) :

@@ -53,7 +53,7 @@ theorem transcriptAnswer?_eq_some_iff {e : Σ x : blake3.Query, blake3.range x.f
 proof of work of the circuit transcript with them as its seed. -/
 def WorkAsked (log : blake3.Log) (half : Vector UInt8 32) : Prop :=
   (∃ input ∈ transcriptInputs log, ∃ parts, Transcript.workParts? input = some parts
-      ∧ parts.fst = half)
+      ∧ parts.half = half)
     ∨ ∃ input ∈ transcriptInputs log, ∃ parts, Transcript.circuitWorkParts? input = some parts
       ∧ parts.fst = half
 

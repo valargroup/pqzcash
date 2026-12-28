@@ -457,12 +457,25 @@ theorem firstLead_of_reduces {setup : Setup} {arithmetic : Bitz.SumClaim}
 
 /-! ## The rounds of a sumcheck, at one round -/
 
+/-- **The data of the lead of a round of a sumcheck**: the rounds before the round, and the two
+masked fields of the round. -/
+structure RoundLeadData where
+  /-- The rounds before the round. -/
+  before : List Bitz.Round
+  /-- The masked endpoint of the round. -/
+  endpoint : F128
+  /-- The masked leading coefficient of the round. -/
+  high : F128
+
 /-- **What leads to the challenge of round `j`** of a sumcheck's rounds: the rounds before it,
 and the two masked fields of the round. -/
-def roundLead : ℕ → Bitz.Step (List Bitz.Round × F128 × F128)
-  | 0 => Bitz.field >>= fun endpoint => Bitz.field >>= fun high => Pure.pure ([], endpoint, high)
+def roundLead : ℕ → Bitz.Step RoundLeadData
+  | 0 =>
+    Bitz.field >>= fun endpoint => Bitz.field >>= fun high =>
+      Pure.pure { before := [], endpoint := endpoint, high := high }
   | j + 1 =>
-    Bitz.round >>= fun first => roundLead j >>= fun d => Pure.pure (first :: d.1, d.2.1, d.2.2)
+    Bitz.round >>= fun first => roundLead j >>= fun d =>
+      Pure.pure { d with before := first :: d.before }
 
 /-- What leads to the challenge of a round keeps the transcript. -/
 theorem keeps_roundLead (j : ℕ) : Keeps (roundLead j) := by
@@ -477,7 +490,9 @@ it. -/
 theorem scalar_of_rounds {count : ℕ} {e last : Bitz.Exchange} {rounds : List Bitz.Round}
     (h : Runs (Bitz.rounds count) O Q e rounds last) {j : ℕ} (hj : j < count) :
     ∃ (round : Bitz.Round) (before after : Bitz.Exchange), rounds[j]? = some round
-      ∧ (roundLead j).result O e = .ok ((rounds.take j, round.endpoint, round.high), before)
+      ∧ (roundLead j).result O e
+        = .ok ({ before := rounds.take j, endpoint := round.endpoint, high := round.high },
+          before)
       ∧ Runs Bitz.scalar O Q before round.challenge after := by
   induction count generalizing e rounds j last with
   | zero => exact absurd hj (Nat.not_lt_zero j)

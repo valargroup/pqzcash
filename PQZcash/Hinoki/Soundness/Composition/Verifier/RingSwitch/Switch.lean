@@ -139,12 +139,22 @@ structure Reads {ρ : Type} (G : Blake3Comp α) (O : blake3.Tables)
 
 /-! ## The rounds of a sumcheck, at one round -/
 
+/-- **What the set of a round of a sumcheck takes from the rounds before it**: the two tables
+folded at their challenges, and the claim that they leave. -/
+structure SumcheckState where
+  /-- The first table. -/
+  first : ℕ → F128
+  /-- The second table. -/
+  second : ℕ → F128
+  /-- The claim about the sum of the products of the two tables. -/
+  claim : F128
+
 /-- The two tables and the claim of a sumcheck after the rounds `rounds`, whose masks are from
 the word `word` on: each round folds the tables at its challenge, and leaves the value of its
 polynomial at the challenge as the claim. -/
 def afterRounds (masks : ℕ → F128) :
-    (ℕ → F128) → (ℕ → F128) → F128 → List Bitz.Round → ℕ → (ℕ → F128) × (ℕ → F128) × F128
-  | f, h, v, [], _ => (f, h, v)
+    (ℕ → F128) → (ℕ → F128) → F128 → List Bitz.Round → ℕ → SumcheckState
+  | f, h, v, [], _ => { first := f, second := h, claim := v }
   | f, h, v, first :: rest, word =>
     afterRounds masks (fold first.challenge f) (fold first.challenge h)
       (first.endpoint + masks word + (v + (first.high + masks (word + 1))) * first.challenge
@@ -156,9 +166,9 @@ after it: `Gates.roundSet` of the tables and the claim that the rounds before le
 two masked fields of the round. -/
 noncomputable def roundSetAfter (masks f h : ℕ → F128) (v : F128) (before : List Bitz.Round)
     (word left : ℕ) (endpoint high : F128) : Finset F128 :=
-  roundSet (afterRounds masks f h v before word).1 (afterRounds masks f h v before word).2.1 left
-    (afterRounds masks f h v before word).2.2 (endpoint + masks (word + 2 * before.length))
-    (high + masks (word + 2 * before.length + 1))
+  roundSet (afterRounds masks f h v before word).first (afterRounds masks f h v before word).second
+    left (afterRounds masks f h v before word).claim
+    (endpoint + masks (word + 2 * before.length)) (high + masks (word + 2 * before.length + 1))
 
 /-- The set of the challenge of a round has two elements at most. -/
 theorem card_roundSetAfter_le (masks f h : ℕ → F128) (v : F128) (before : List Bitz.Round)
@@ -265,29 +275,70 @@ theorem dense_chain (count : ℕ) (W : ℕ → List F128 → Finset F128)
 
 /-! ## The three classes -/
 
+/-- **The data of the lead of a round of the opening's sumcheck**: what the first part of the
+stage read and sampled for the binary circuit, the rounds before the round, and the two masked
+fields of the round. -/
+structure OpeningRoundData where
+  /-- The messages of the sumcheck over the products and the scalar of the batch, and none for a
+  key without a binary circuit. -/
+  binary : Option (BinaryMessages × F128)
+  /-- The rounds before the round, and the two masked fields of the round. -/
+  round : RoundLeadData
+
 /-- What leads to the challenge of round `j` of the opening's sumcheck: the first part of the
 stage, the rounds before round `j`, and the two masked fields of the round. -/
 def openingRoundLead (setup : Setup) (j : ℕ) (arithmetic : Bitz.SumClaim) :
-    Bitz.Step (Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) :=
-  firstLead setup arithmetic >>= fun binary => roundLead j >>= fun d => Pure.pure (binary, d)
+    Bitz.Step OpeningRoundData :=
+  firstLead setup arithmetic >>= fun binary =>
+    roundLead j >>= fun d => Pure.pure { binary := binary, round := d }
+
+/-- **The data of the lead of the block of 128 weights of the trace packing**: what the first
+part of the stage read and sampled for the binary circuit, the rounds of the opening's sumcheck,
+and the 128 values. -/
+structure DeltaData where
+  /-- The messages of the sumcheck over the products and the scalar of the batch, and none for a
+  key without a binary circuit. -/
+  binary : Option (BinaryMessages × F128)
+  /-- The rounds of the opening's sumcheck. -/
+  rounds : List Bitz.Round
+  /-- The 128 values of the trace packing. -/
+  values : List F128
 
 /-- What leads to the block of 128 weights of the trace packing: the first part of the stage,
 the rounds of the opening's sumcheck, and the 128 values. -/
-def deltaLead (setup : Setup) (arithmetic : Bitz.SumClaim) :
-    Bitz.Step (Option (BinaryMessages × F128) × List Bitz.Round × List F128) :=
+def deltaLead (setup : Setup) (arithmetic : Bitz.SumClaim) : Bitz.Step DeltaData :=
   firstLead setup arithmetic >>= fun binary =>
     Bitz.rounds setup.grid.logBits >>= fun rounds =>
-      traceValues 128 >>= fun values => Pure.pure (binary, rounds, values)
+      traceValues 128 >>= fun values =>
+        Pure.pure { binary := binary, rounds := rounds, values := values }
+
+/-- **The data of the lead of the last scalar of the trace packing**: what the first part of the
+stage read and sampled for the binary circuit, the rounds of the opening's sumcheck, the 128
+values, the block of 128 weights, and the blinded combination. -/
+structure EtaData where
+  /-- The messages of the sumcheck over the products and the scalar of the batch, and none for a
+  key without a binary circuit. -/
+  binary : Option (BinaryMessages × F128)
+  /-- The rounds of the opening's sumcheck. -/
+  rounds : List Bitz.Round
+  /-- The 128 values of the trace packing. -/
+  values : List F128
+  /-- The block of 128 weights. -/
+  delta : List F128
+  /-- The blinded combination. -/
+  blinded : F128
 
 /-- What leads to the last scalar of the trace packing: what leads to the block of 128 weights,
 that block, and the blinded combination. -/
-def etaLead (setup : Setup) (arithmetic : Bitz.SumClaim) :
-    Bitz.Step (Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128) :=
+def etaLead (setup : Setup) (arithmetic : Bitz.SumClaim) : Bitz.Step EtaData :=
   firstLead setup arithmetic >>= fun binary =>
     Bitz.rounds setup.grid.logBits >>= fun rounds =>
       traceValues 128 >>= fun values =>
         Bitz.challenge 128 >>= fun delta =>
-          Bitz.field >>= fun blinded => Pure.pure (binary, rounds, values, delta, blinded)
+          Bitz.field >>= fun blinded =>
+            Pure.pure
+              { binary := binary, rounds := rounds, values := values, delta := delta,
+                blinded := blinded }
 
 /-- What leads to a round of the opening's sumcheck keeps the transcript. -/
 theorem keeps_openingRoundLead (setup : Setup) (j : ℕ) (arithmetic : Bitz.SumClaim) :
@@ -310,34 +361,32 @@ theorem keeps_etaLead (setup : Setup) (arithmetic : Bitz.SumClaim) :
 /-- **The challenge of round `j` of the opening's sumcheck is in its set**, for the data of its
 lead and a reading: the set of the round after the rounds before it, over the weights that the
 batched claim gives the bits, and the bits of the message. -/
-def RoundMem (setup : Setup) (j : ℕ)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) (r : Reading)
+def RoundMem (setup : Setup) (j : ℕ) (d : OpeningRoundData) (r : Reading)
     (block : List F128) : Prop :=
   block.headD 0 ∈ roundSetAfter (masksOf setup.masks.witnessWords (wordOf r.message))
-    (weightAt setup (batchedOf setup r d.1)) (bitsOf setup.masks.witnessWords (wordOf r.message))
-    ((batchedOf setup r d.1).target
-      + wsum (batchedOf setup r d.1).maskWeights
+    (weightAt setup (batchedOf setup r d.binary))
+    (bitsOf setup.masks.witnessWords (wordOf r.message))
+    ((batchedOf setup r d.binary).target
+      + wsum (batchedOf setup r d.binary).maskWeights
         (masksOf setup.masks.witnessWords (wordOf r.message)))
-    d.2.1 (batchedOf setup r d.1).maskWeights.size (setup.grid.logBits - j - 1) d.2.2.1 d.2.2.2
+    d.round.before (batchedOf setup r d.binary).maskWeights.size (setup.grid.logBits - j - 1)
+    d.round.endpoint d.round.high
 
 /-- **A weight of the block of 128 is in its set**, for the data of its lead and a reading:
 some weight `t` is in its `Packing.weightSet`, for the weights before it. -/
-def DeltaMem (setup : Setup) (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128)
-    (r : Reading) (block : List F128) : Prop :=
+def DeltaMem (setup : Setup) (d : DeltaData) (r : Reading) (block : List F128) : Prop :=
   ∃ t < 128, block.getD t 0
     ∈ weightSet (dualBasis (· * ·)) setup.masks.witnessWords
-      (terminalOf setup (batchedOf setup r d.1) d.2.1) (batchedOf setup r d.1).maskWeights d.2.2
-      (block.take t) (wordOf r.message) t
+      (terminalOf setup (batchedOf setup r d.binary) d.rounds)
+      (batchedOf setup r d.binary).maskWeights d.values (block.take t) (wordOf r.message) t
 
 /-- **The last scalar is in its set**, for the data of its lead and a reading: its
 `Packing.scalarSet`. -/
-def EtaMem (setup : Setup)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128)
-    (r : Reading) (block : List F128) : Prop :=
+def EtaMem (setup : Setup) (d : EtaData) (r : Reading) (block : List F128) : Prop :=
   block.headD 0
     ∈ scalarSet (dualBasis (· * ·)) setup.masks.witnessWords
-      (terminalOf setup (batchedOf setup r d.1) d.2.1) (batchedOf setup r d.1).maskWeights
-      d.2.2.1 d.2.2.2.1 d.2.2.2.2 (wordOf r.message)
+      (terminalOf setup (batchedOf setup r d.binary) d.rounds)
+      (batchedOf setup r d.binary).maskWeights d.values d.delta d.blinded (wordOf r.message)
 
 /-- **The class of round `j` of the opening's sumcheck**, as a family of blocks of one. -/
 def roundBlocks (setup : Setup) (j : ℕ) : Blocks Reading :=
@@ -361,8 +410,8 @@ theorem dense_deltaBlocks (setup : Setup) : (deltaBlocks setup).Dense 128 128 :=
   Blocks.dense_ofWork _ fun d r =>
     dense_chain 128
       (fun t before => weightSet (dualBasis (· * ·)) setup.masks.witnessWords
-        (terminalOf setup (batchedOf setup r d.1) d.2.1) (batchedOf setup r d.1).maskWeights
-        d.2.2 before (wordOf r.message) t)
+        (terminalOf setup (batchedOf setup r d.binary) d.rounds)
+        (batchedOf setup r d.binary).maskWeights d.values before (wordOf r.message) t)
       fun _ _ => card_weightSet_le _ _ _ _ _ _ _ _
 
 /-- The sets of the last scalar have one element at most. -/
@@ -436,16 +485,19 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
     rw [hget, Option.some.injEq] at hget'
     subst hget'
     have hreach : (openingRoundLead setup j arithmetic).result O first
-        = .ok ((steps.binary.map fun b => (b.messages, b.beta), steps.rounds.take j,
-          round.endpoint, round.high), before) :=
+        = .ok ({ binary := steps.binary.map fun b => (b.messages, b.beta),
+                 round := { before := steps.rounds.take j, endpoint := round.endpoint,
+                            high := round.high } }, before) :=
       (result_bind_of hfirst).trans ((result_bind_of hlead).trans rfl)
     have hkept := keeps_openingRoundLead setup j arithmetic O first _ before hreach
     have hsince := keeps_roundLead j O steps.batched _ before hlead
     rw [Bitz.scalar] at hscalar
     obtain ⟨block, state, hblock, hpure⟩ := hscalar.of_bind
     obtain ⟨hhead, -⟩ := hpure.of_pure
-    have hmem' : RoundMem setup j (steps.binary.map fun b => (b.messages, b.beta),
-        steps.rounds.take j, round.endpoint, round.high)
+    have hmem' : RoundMem setup j
+        { binary := steps.binary.map fun b => (b.messages, b.beta),
+          round := { before := steps.rounds.take j, endpoint := round.endpoint,
+                     high := round.high } }
         ⟨message, arithmetic, weightsOf steps.binary⟩ block := by
       simp only [RoundMem]
       rw [← hbatched, hhead, ← Bitz.length_of_rounds hran.rounds]
@@ -468,14 +520,15 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
     | weight t ht hmem =>
       -- A weight of the block of 128.
       have hreach : (deltaLead setup arithmetic).result O first
-          = .ok ((steps.binary.map fun b => (b.messages, b.beta), steps.rounds,
-            output.trace.values), valued) :=
+          = .ok ({ binary := steps.binary.map fun b => (b.messages, b.beta),
+                   rounds := steps.rounds, values := output.trace.values }, valued) :=
         (result_bind_of hfirst).trans
           ((result_bind_of hran.rounds).trans ((result_bind_of hvalues).trans rfl))
       have hkept := keeps_deltaLead setup arithmetic O first _ valued hreach
-      have hmem' : DeltaMem setup (steps.binary.map fun b => (b.messages, b.beta),
-          steps.rounds, output.trace.values) ⟨message, arithmetic, weightsOf steps.binary⟩
-          output.trace.delta := by
+      have hmem' : DeltaMem setup
+          { binary := steps.binary.map fun b => (b.messages, b.beta),
+            rounds := steps.rounds, values := output.trace.values }
+          ⟨message, arithmetic, weightsOf steps.binary⟩ output.trace.delta := by
         refine ⟨t, ht, ?_⟩
         dsimp only
         rw [← hbatched]
@@ -493,8 +546,9 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
     | scalar hmem =>
       -- The last scalar.
       have hreach : (etaLead setup arithmetic).result O first
-          = .ok ((steps.binary.map fun b => (b.messages, b.beta), steps.rounds,
-            output.trace.values, output.trace.delta, output.trace.blinded), blinded) :=
+          = .ok ({ binary := steps.binary.map fun b => (b.messages, b.beta),
+                   rounds := steps.rounds, values := output.trace.values,
+                   delta := output.trace.delta, blinded := output.trace.blinded }, blinded) :=
         (result_bind_of hfirst).trans
           ((result_bind_of hran.rounds).trans ((result_bind_of hvalues).trans
             ((result_bind_of hdelta.1).trans ((result_bind_of hblinded).trans rfl))))
@@ -505,8 +559,10 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
       rw [Bitz.scalar] at heta
       obtain ⟨block, state, hblock, hpure⟩ := heta.of_bind
       obtain ⟨hhead, -⟩ := hpure.of_pure
-      have hmem' : EtaMem setup (steps.binary.map fun b => (b.messages, b.beta), steps.rounds,
-          output.trace.values, output.trace.delta, output.trace.blinded)
+      have hmem' : EtaMem setup
+          { binary := steps.binary.map fun b => (b.messages, b.beta),
+            rounds := steps.rounds, values := output.trace.values,
+            delta := output.trace.delta, blinded := output.trace.blinded }
           ⟨message, arithmetic, weightsOf steps.binary⟩ block := by
         simp only [EtaMem]
         rw [← hbatched, hhead]

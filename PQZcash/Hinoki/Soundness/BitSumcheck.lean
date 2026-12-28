@@ -88,9 +88,10 @@ namespace BitSumcheck
 a pad added. These are the coefficients without the pads, for the pads in the order of the
 coefficients: the constant's and then the quadratic's, round by round. A round without its two
 pads is left out, with the rounds after it. -/
-def clearRounds : List BitRound → List Fq2 → List (Fq2 × Fq2)
+def clearRounds : List BitRound → List Fq2 → List (QuadraticMessage Fq2)
   | round :: rounds, constant :: quadratic :: pads =>
-    (round.constant - constant, round.quadratic - quadratic) :: clearRounds rounds pads
+    { constant := round.constant - constant, quadratic := round.quadratic - quadratic }
+      :: clearRounds rounds pads
   | _, _ => []
 
 /-- There are no more hidden rounds than pairs of pads. -/
@@ -196,13 +197,13 @@ polynomial of the round's hidden coefficients agrees with the honest polynomial 
 of the two extensions without being it. It is fixed by the tables, the first claim, the hidden
 coefficients and the challenges of the rounds before. -/
 noncomputable def roundSetOf (weights bits : CMlPolynomialEval Fq2 n) (claim : Fq2)
-    (rounds : List (Fq2 × Fq2)) (earlier : List Fq2) : Finset Fq2 :=
+    (rounds : List (QuadraticMessage Fq2)) (earlier : List Fq2) : Finset Fq2 :=
   (Sumcheck.ofMvPolynomial (extension weights * extension bits)
     (degreeOf_extension_mul_le weights bits)).roundSet quadraticRound claim rounds earlier
 
 /-- The set of a round has at most 2 elements. -/
 theorem card_roundSetOf_le (weights bits : CMlPolynomialEval Fq2 n) (claim : Fq2)
-    {rounds : List (Fq2 × Fq2)} (hrounds : rounds.length ≤ n) (earlier : List Fq2) :
+    {rounds : List (QuadraticMessage Fq2)} (hrounds : rounds.length ≤ n) (earlier : List Fq2) :
     (roundSetOf weights bits claim rounds earlier).card ≤ 2 :=
   Sumcheck.card_roundSet_le _ natDegree_quadraticRound_le claim hrounds earlier
 

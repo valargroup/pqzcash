@@ -397,10 +397,11 @@ theorem askedWorkHit_charged {ask : blake3.Log → Transcript → Blake3Comp ρ}
     Charged (fun log => AskedWorkHit ask accept bits count log
       ∧ ¬log.HasProjCollision .transcript Transcript.half) c := by
   refine (tests_charged
-    (fun p : blake3.Log × Transcript × UInt64 =>
-      workGate p.1.keys bits p.2.1 p.2.2
-        (askedTest (ask p.1 (afterWork p.2.1 p.2.2))
-          (fun r => accept r (afterWork p.2.1 p.2.2)) count (afterWork p.2.1 p.2.2)))
+    (fun p : WorkStart =>
+      workGate p.log.keys bits p.transcript p.nonce
+        (askedTest (ask p.log (afterWork p.transcript p.nonce))
+          (fun r => accept r (afterWork p.transcript p.nonce)) count
+          (afterWork p.transcript p.nonce)))
     (workStarts bits count)
     (Excl := fun log => log.HasProjCollision .transcript Transcript.half) (c := c)
     ?_ ?_).mono ?_ fun _ _ _ _ => le_rfl
@@ -457,7 +458,7 @@ theorem askedWorkHit_charged {ask : blake3.Log → Transcript → Blake3Comp ρ}
       · exact hwork
       · rw [queries_askedTest] at hx
         exact (List.mem_append.mp hx).elim (hread x) (hblock x)
-    refine ⟨hcollision, (before, t, nonce), ?_, ?_⟩
+    refine ⟨hcollision, { log := before, transcript := t, nonce := nonce }, ?_, ?_⟩
     · rw [hlog]
       refine mem_startedBy_append _ after e before
         (mem_workStarts ht hcontext htouches huntouched fun hbefore => hcollision ?_)

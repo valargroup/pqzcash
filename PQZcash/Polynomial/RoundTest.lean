@@ -65,18 +65,18 @@ theorem roundPolynomial_of_le (P : MvPolynomial (Fin n) F) (rs : List F) (h : n 
 
 /-- The value at `x` of the polynomial of a round that sends two coefficients
 (`quadraticRound`). -/
-def quadraticAt (c : F) (m : F × F) (x : F) : F :=
-  c * x + m.fst * (1 - 2 * x) + m.snd * (x * (x - 1))
+def quadraticAt (c : F) (m : QuadraticMessage F) (x : F) : F :=
+  c * x + m.constant * (1 - 2 * x) + m.quadratic * (x * (x - 1))
 
 /-- The claim after the rounds that send two coefficients, from the first claim, the
 coefficients and the challenges (`claimAfter quadraticRound`). -/
-def quadraticClaimAfter (c : F) : List (F × F) → List F → F
+def quadraticClaimAfter (c : F) : List (QuadraticMessage F) → List F → F
   | [], _ => c
   | _ :: _, [] => c
   | m :: ms, x :: xs => quadraticClaimAfter (quadraticAt c m x) ms xs
 
 /-- The claim after the rounds is the computed one. -/
-theorem claimAfter_quadraticRound (c : F) (ms : List (F × F)) (xs : List F) :
+theorem claimAfter_quadraticRound (c : F) (ms : List (QuadraticMessage F)) (xs : List F) :
     claimAfter quadraticRound c ms xs = quadraticClaimAfter c ms xs := by
   induction ms generalizing c xs with
   | nil => rfl
@@ -95,7 +95,7 @@ round after `rs` has at `t` the true claim after `rs` and `t`, or zero past the 
 rounds. The round's polynomial is the one of its message with the claim after the rounds
 before. There is no set without a message for the round. -/
 def quadraticRoundTest (points : List F) (claimAt : List F → F) (rounds : ℕ) (c : F)
-    (ms : List (F × F)) (rs : List F) (x : F) : Bool :=
+    (ms : List (QuadraticMessage F)) (rs : List F) (x : F) : Bool :=
   match ms[rs.length]? with
   | some m =>
     agreeTest points (quadraticAt (quadraticClaimAfter c ms rs) m)
@@ -107,8 +107,8 @@ in each variable, for three distinct points or more and a function that gives th
 polynomial's values. -/
 theorem quadraticRoundTest_iff {P : MvPolynomial (Fin n) F} (hdegree : ∀ j, P.degreeOf j ≤ 2)
     {points : List F} (hnodup : points.Nodup) (hlength : 2 < points.length)
-    {g : (Fin n → F) → F} (hg : ∀ s, g s = eval s P) (c : F) (ms : List (F × F))
-    (rs : List F) (x : F) :
+    {g : (Fin n → F) → F} (hg : ∀ s, g s = eval s P) (c : F)
+    (ms : List (QuadraticMessage F)) (rs : List F) (x : F) :
     quadraticRoundTest points (cubeSum n g) n c ms rs x = true
       ↔ x ∈ (Sumcheck.ofMvPolynomial P hdegree).roundSet quadraticRound c ms rs := by
   have hgP : g = fun s => eval s P := funext hg

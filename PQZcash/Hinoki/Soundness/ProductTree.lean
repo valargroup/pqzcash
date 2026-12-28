@@ -329,7 +329,7 @@ theorem size_point_tree {grid : Grid} {m : Messages} (hshape : Shape grid m) (ro
   simp only [revPoint, List.length_append, List.length_reverse, List.length_drop,
     List.length_cons, List.length_take, Array.length_toList] at hlength
   rw [tree_eq]
-  show (layersState grid root m).1.point.size = _
+  show (layersState grid root m).replay.point.size = _
   omega
 
 /-- **The claim of `Bitz.claim` is the claim about the leaves.** For messages with the shape of

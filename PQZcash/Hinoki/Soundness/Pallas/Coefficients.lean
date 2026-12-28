@@ -221,11 +221,11 @@ theorem ofCoefficients_sent (claim : Fp) (coefficients : List Fp) :
 /-- **The coefficients of the polynomial of a round that sends two coefficients**
 (`quadraticRound`): the constant one, the linear one that the claim gives, and the quadratic
 one. -/
-def quadraticCoefficients (claim : Fp) (m : Fp × Fp) : List Fp :=
-  [m.fst, claim - 2 * m.fst - m.snd, m.snd]
+def quadraticCoefficients (claim : Fp) (m : QuadraticMessage Fp) : List Fp :=
+  [m.constant, claim - 2 * m.constant - m.quadratic, m.quadratic]
 
 /-- The polynomial of the computed coefficients is the round's polynomial. -/
-theorem ofCoefficients_quadratic (claim : Fp) (m : Fp × Fp) :
+theorem ofCoefficients_quadratic (claim : Fp) (m : QuadraticMessage Fp) :
     ofCoefficients (quadraticCoefficients claim m) = quadraticRound claim m := by
   simp only [quadraticCoefficients, quadraticRound, ofCoefficients, mul_zero, add_zero]
   ring

@@ -292,12 +292,12 @@ theorem spells_binaryExchange (gates products : ℕ) :
 
 /-- What leads to the challenge of round `j`: the rounds before it, and its two masked
 fields. -/
-def roundLeadSpell : ℕ → List Transcript.Entry → List Bitz.Round × F128 × F128
+def roundLeadSpell : ℕ → List Transcript.Entry → RoundLeadData
   | 0 => Spell.bind 1 fieldSpell fun endpoint => Spell.bind 1 fieldSpell fun high _ =>
-    ([], endpoint, high)
+    { before := [], endpoint := endpoint, high := high }
   | j + 1 =>
     Spell.bind 4 roundSpell fun first => Spell.bind (4 * j + 2) (roundLeadSpell j)
-      fun d _ => (first :: d.1, d.2.1, d.2.2)
+      fun d _ => { d with before := first :: d.before }
 
 /-- What leads to the challenge of a round is spelled. -/
 theorem spells_roundLead (j : ℕ) :
@@ -329,33 +329,31 @@ def fourEntries (c : Circuit) : ℕ :=
 
 /-- What leads to a round over the products: the point, the linear term, and what leads to the
 challenge of the round. -/
-def productSpell (c : Circuit) (j : ℕ) :
-    List Transcript.Entry → List F128 × F128 × List Bitz.Round × F128 × F128 :=
+def productSpell (c : Circuit) (j : ℕ) : List Transcript.Entry → ProductData :=
   Spell.bind 1 (fun _ => ()) fun _ => Spell.bind (challengeEntries (arity c.gates)) challengeSpell
     fun point => Spell.bind 1 fieldSpell fun linear =>
-      Spell.bind (4 * j + 2) (roundLeadSpell j) fun d _ => (point, linear, d)
+      Spell.bind (4 * j + 2) (roundLeadSpell j)
+        fun d _ => { point := point, linear := linear, round := d }
 
 /-- What leads to the sacrifice: the point, the linear term, the rounds and the two children. -/
-def tauSpell (c : Circuit) :
-    List Transcript.Entry → List F128 × F128 × List Bitz.Round × F128 × F128 :=
+def tauSpell (c : Circuit) : List Transcript.Entry → ChildrenData :=
   Spell.bind 1 (fun _ => ()) fun _ => Spell.bind (challengeEntries (arity c.gates)) challengeSpell
     fun point => Spell.bind 1 fieldSpell fun linear =>
       Spell.bind (4 * arity c.products) (roundsSpell (arity c.products)) fun rounds =>
         Spell.bind 1 fieldSpell fun left => Spell.bind 1 fieldSpell fun right _ =>
-          (point, linear, rounds, left, right)
+          { point := point, linear := linear, rounds := rounds, left := left, right := right }
 
 /-- What leads to the join: what leads to the sacrifice, read from its entries. -/
-def joinSpell (c : Circuit) :
-    List Transcript.Entry → List F128 × F128 × List Bitz.Round × F128 × F128 :=
+def joinSpell (c : Circuit) : List Transcript.Entry → ChildrenData :=
   Spell.bind (tauEntries c) (tauSpell c) fun d => Spell.bind 2 scalarSpell fun _ =>
     Spell.bind 1 fieldSpell fun _ => Spell.bind 1 fieldSpell fun _ _ => d
 
 /-- What leads to the block of four: the point, the linear term and the layer. -/
-def fourSpell (c : Circuit) : List Transcript.Entry → List F128 × F128 × Bitz.Layer :=
+def fourSpell (c : Circuit) : List Transcript.Entry → FourData :=
   Spell.bind 1 (fun _ => ()) fun _ => Spell.bind (challengeEntries (arity c.gates)) challengeSpell
     fun point => Spell.bind 1 fieldSpell fun linear =>
       Spell.bind (4 * arity c.products + 8) (layerSpell (arity c.products))
-        fun layer _ => (point, linear, layer)
+        fun layer _ => { point := point, linear := linear, layer := layer }
 
 /-- The tag is spelled. -/
 theorem spells_gatesLead : Spells 1 (fun _ => ()) gatesLead := spells_absorb _

@@ -378,13 +378,13 @@ theorem mem_prefixStates {log : blake3.Log} {s : Transcript} {more : List Transc
 /-- The nonces of the proofs of work that a log asks for. -/
 def workNonces (log : blake3.Log) : List UInt64 :=
   (transcriptInputs log).filterMap fun input =>
-    (Transcript.workParts? input).map fun p => p.snd.snd
+    (Transcript.workParts? input).map fun p => p.nonce
 
 /-- The query of a proof of work is read as the first 32 bytes of its digest, its bits below
 `2 ^ 32`, which are all that its four bytes hold, and its nonce. -/
 theorem workParts?_workQuery_mod (digest : Block) (bits : ℕ) (nonce : UInt64) :
     Transcript.workParts? (Transcript.workQuery digest bits nonce)
-      = some (Transcript.half digest, bits % 2 ^ 32, nonce) := by
+      = some { half := Transcript.half digest, bits := bits % 2 ^ 32, nonce := nonce } := by
   have hbytes : CompPoly.Bytes.toListLE 4 (bits % 2 ^ 32) = CompPoly.Bytes.toListLE 4 bits := by
     have := CompPoly.Bytes.toListLE_ofListLE (CompPoly.Bytes.toListLE 4 bits)
     rwa [CompPoly.Bytes.length_toListLE, CompPoly.Bytes.ofListLE_toListLE,

@@ -347,14 +347,26 @@ theorem stepsAfter?_eq_some_iff {context : Context} {history : List Entry}
 
 /-! ## The query of a proof of work -/
 
+/-- **The three parts of the query of a proof of work**: the first 32 bytes of the digest, the
+number of bits and the nonce. -/
+structure WorkParts where
+  /-- The first 32 bytes of the digest that the work is for. -/
+  half : Vector UInt8 32
+  /-- The number of bits of the work. -/
+  bits : ℕ
+  /-- The nonce of the work. -/
+  nonce : UInt64
+
 /-- **The parts of the query of a proof of work**, read from the query: the first 32 bytes of
 the digest, the number of bits and the nonce. The query has 44 bytes, in the context of the
 proofs of work. -/
-def workParts? : Context × List UInt8 → Option (Vector UInt8 32 × ℕ × UInt64)
+def workParts? : Context × List UInt8 → Option WorkParts
   | (context, bytes) =>
     if context = .openingWork ∧ bytes.length = 44 then
-      some (Vector.ofFn fun i : Fin 32 => bytes.getD i.val 0,
-        ofListLE ((bytes.drop 32).take 4), UInt64.ofNat (ofListLE (bytes.drop 36)))
+      some
+        { half := Vector.ofFn fun i : Fin 32 => bytes.getD i.val 0,
+          bits := ofListLE ((bytes.drop 32).take 4),
+          nonce := UInt64.ofNat (ofListLE (bytes.drop 36)) }
     else none
 
 /-- A list of 32 bytes is the list of the vector of its bytes. -/
@@ -386,7 +398,7 @@ theorem encodeU64_ofNat_ofListLE {bytes : List UInt8} (h : bytes.length = 8) :
 context of the proofs of work. -/
 theorem workParts?_eq_some_iff {input : Context × List UInt8} {half : Vector UInt8 32}
     {bits : ℕ} {nonce : UInt64} :
-    workParts? input = some (half, bits, nonce)
+    workParts? input = some { half := half, bits := bits, nonce := nonce }
       ↔ bits < 2 ^ 32
         ∧ input = (.openingWork, half.toList ++ toListLE 4 bits ++ encodeU64 nonce.toNat) := by
   obtain ⟨context, bytes⟩ := input
@@ -397,7 +409,7 @@ theorem workParts?_eq_some_iff {input : Context × List UInt8} {half : Vector UI
     · next hshape =>
       obtain ⟨rfl, hlength⟩ := hshape
       obtain ⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _ := by
-        simpa only [Option.some.injEq, Prod.mk.injEq] using h
+        simpa only [Option.some.injEq, WorkParts.mk.injEq] using h
       have h4 : ((bytes.drop 32).take 4).length = 4 := by
         rw [List.length_take, List.length_drop]
         omega
@@ -440,7 +452,8 @@ theorem workParts?_eq_some_iff {input : Context × List UInt8} {half : Vector UI
 nonce, for fewer than `2 ^ 32` bits. -/
 theorem workParts?_workQuery (digest : Block) {bits : ℕ} (hbits : bits < 2 ^ 32)
     (nonce : UInt64) :
-    workParts? (workQuery digest bits nonce) = some (half digest, bits, nonce) := by
+    workParts? (workQuery digest bits nonce)
+      = some { half := half digest, bits := bits, nonce := nonce } := by
   refine workParts?_eq_some_iff.mpr ⟨hbits, ?_⟩
   have hhalf : (half digest).toList = digest.toList.take 32 := by
     apply List.ext_getElem

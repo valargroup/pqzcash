@@ -219,20 +219,30 @@ theorem layer_complete {masks : ℕ → F128} {claim : Affine} {below : ℕ → 
     rw [extension, hlength]
     linear_combination ((1 + join) * masks start + join * masks (start + 1)) * h2
 
+/-- **The challenges of a layer of the product tree**: those of its rounds, the sacrifice's,
+and the one that joins the children. -/
+structure LayerChallenges where
+  /-- The challenges of the layer's rounds. -/
+  rounds : List F128
+  /-- The challenge of the sacrifice. -/
+  tau : F128
+  /-- The challenge that joins the children. -/
+  join : F128
+
 /-- **The honest layers of the product tree**, for the masks, the leaves, the root point and the
 challenges of each layer. -/
 noncomputable def honestLayers (masks leaves : ℕ → F128) :
-    List F128 → ℕ → ℕ → List (List F128 × F128 × F128) → List Layer
+    List F128 → ℕ → ℕ → List LayerChallenges → List Layer
   | _, _, _, [] => []
-  | ys, word, start, (xs, tau, join) :: rest =>
+  | ys, word, start, { rounds := xs, tau := tau, join := join } :: rest =>
     honestLayer masks (subtree leaves rest.length (ys.length + 1)) ys xs tau join word start
       :: honestLayers masks leaves (join :: xs) (word + 2 * xs.length) (start + 6) rest
 
 /-- The challenges of the layers have a challenge for each coordinate of each layer's point:
 the first layer `n` of them, and each next one one more. -/
-def ChallengesShaped : ℕ → List (List F128 × F128 × F128) → Prop
+def ChallengesShaped : ℕ → List LayerChallenges → Prop
   | _, [] => True
-  | n, (xs, _, _) :: rest => xs.length = n ∧ ChallengesShaped (n + 1) rest
+  | n, c :: rest => c.rounds.length = n ∧ ChallengesShaped (n + 1) rest
 
 /-- The point after an honest layer is its join and its challenges. -/
 theorem layerPoint_honestLayer (masks below : ℕ → F128) {ys xs : List F128} (tau join : F128)
@@ -243,11 +253,11 @@ theorem layerPoint_honestLayer (masks below : ℕ → F128) {ys xs : List F128} 
 
 /-- Honest layers have a round for each coordinate of their point. -/
 theorem shaped_honestLayers (masks leaves : ℕ → F128) :
-    ∀ (challenges : List (List F128 × F128 × F128)) (ys : List F128) (word start : ℕ),
+    ∀ (challenges : List LayerChallenges) (ys : List F128) (word start : ℕ),
       ChallengesShaped ys.length challenges →
       Shaped ys.length (honestLayers masks leaves ys word start challenges)
   | [], _, _, _, _ => trivial
-  | (xs, tau, join) :: rest, ys, word, start, ⟨hxs, hrest⟩ => by
+  | { rounds := xs, tau := tau, join := join } :: rest, ys, word, start, ⟨hxs, hrest⟩ => by
     refine ⟨?_, ?_⟩
     · exact (honestRounds_challenges masks _ _ ys xs word hxs).2
     · have := shaped_honestLayers masks leaves rest (join :: xs) (word + 2 * xs.length)
@@ -259,7 +269,7 @@ the product tree at the point, the honest layers end with the extension of the l
 last point, and every form that they say is zero is zero. The converse of
 `ProductTree.layers_sound`. -/
 theorem layers_complete (masks leaves : ℕ → F128) :
-    ∀ (challenges : List (List F128 × F128 × F128)) (claim : Affine) (ys : List F128)
+    ∀ (challenges : List LayerChallenges) (claim : Affine) (ys : List F128)
       (word start : ℕ),
       ChallengesShaped ys.length challenges →
       claim.eval masks = extension (subtree leaves challenges.length ys.length) ys →
@@ -272,7 +282,8 @@ theorem layers_complete (masks leaves : ℕ → F128) :
     refine ⟨?_, fun check h => by simp [honestLayers, layersChecks] at h⟩
     rw [honestLayers, lastClaim, lastPoint, hclaim]
     rfl
-  | (xs, tau, join) :: rest, claim, ys, word, start, ⟨hxs, hrest⟩, hclaim, htriples => by
+  | { rounds := xs, tau := tau, join := join } :: rest, claim, ys, word, start, ⟨hxs, hrest⟩,
+      hclaim, htriples => by
     have hlayer := layer_complete (masks := masks) (claim := claim)
       (below := subtree leaves rest.length (ys.length + 1)) tau join word start hxs
       (by rw [hclaim]; rfl) (by simpa using htriples 0 (by simp))
@@ -310,7 +321,7 @@ the products of the lanes' leaves at the root point, the tree of the honest laye
 value, with the masks, that is the extension of the leaves at its point. The converse of
 `ProductTree.tree_sound`. -/
 theorem tree_complete (grid : Grid) (root : F128) (m : Messages) (masks leaves : ℕ → F128)
-    (challenges : List (List F128 × F128 × F128))
+    (challenges : List LayerChallenges)
     (hpoint : m.point.length = grid.logColumns + 2)
     (hchallenges : ChallengesShaped (grid.logColumns + 2) challenges) (hne : challenges ≠ [])
     (hlayers : m.layers = honestLayers (clip (maskWords grid) masks) leaves m.point.reverse 0
@@ -331,7 +342,7 @@ theorem tree_complete (grid : Grid) (root : F128) (m : Messages) (masks leaves :
     rw [hlayers]
     cases challenges with
     | nil => exact absurd rfl hne
-    | cons c rest => obtain ⟨xs, tau, join⟩ := c; simp [honestLayers]
+    | cons c rest => cases c; simp [honestLayers]
   obtain ⟨hlast, hrev, hchecks⟩ := layersState_spec grid root m hpoint hshaped hlne
   have htree : treePoint grid (tree (· * ·) grid root m) = lastPoint m.point.reverse m.layers := by
     rw [treePoint, tree_eq]
@@ -450,10 +461,10 @@ theorem root_honest (layout : BitzLayout) (x : Inputs) (m : Messages) (bit : ℕ
 
 /-- There is an honest layer for each layer's challenges. -/
 theorem length_honestLayers (masks leaves : ℕ → F128) :
-    ∀ (challenges : List (List F128 × F128 × F128)) (ys : List F128) (word start : ℕ),
+    ∀ (challenges : List LayerChallenges) (ys : List F128) (word start : ℕ),
       (honestLayers masks leaves ys word start challenges).length = challenges.length
   | [], _, _, _ => rfl
-  | (xs, tau, join) :: rest, ys, word, start => by
+  | { rounds := xs, tau := tau, join := join } :: rest, ys, word, start => by
     rw [honestLayers, List.length_cons, length_honestLayers masks leaves rest, List.length_cons]
 
 /-- **The claim of the BitZ reduction holds of the message, for honest layers.** For messages
@@ -462,7 +473,7 @@ are what the verifier takes them to be, honest layers for any challenges and rig
 the masks, the claim that `Bitz.claim` leaves holds of the committed message
 (`ProductTree.Holds`, through `ProductTree.holds_iff_leaves`). -/
 theorem claim_complete (layout : BitzLayout) (x : Inputs) (m : Messages) (bit : ℕ → Bool)
-    (masks : ℕ → F128) (challenges : List (List F128 × F128 × F128))
+    (masks : ℕ → F128) (challenges : List LayerChallenges)
     (hshape : Shape layout.grid m) (hfits : Fits (Powers.new (· * ·)) layout x m)
     (hproducts : Products (Powers.new (· * ·)) layout x m bit)
     (hchallenges : ChallengesShaped (layout.grid.logColumns + 2) challenges)

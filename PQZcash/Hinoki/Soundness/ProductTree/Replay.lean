@@ -49,6 +49,36 @@ theorem forIn_range_eq_iterate {β : Type} (n : ℕ) (init : β) (f : ℕ → β
   rw [forIn_range_eq_foldl n init f (fun b _ => g b) h, List.foldl_const]
   simp
 
+/-- A loop over a list whose body always goes on, started from the image of a state under `φ`,
+is the image of a fold over the states that `φ` is from. -/
+theorem forIn_image_eq_foldl {α β γ : Type} (φ : γ → β) (l : List α) (init : γ)
+    (f : α → β → Id (ForInStep β)) (g : γ → α → γ)
+    (h : ∀ a c, f a (φ c) = pure (ForInStep.yield (φ (g c a)))) :
+    forIn l (φ init) f = pure (φ (l.foldl g init)) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons a l ih =>
+    rw [List.forIn_cons, h, pure_bind, List.foldl_cons]
+    exact ih (g init a)
+
+/-- A loop over a range whose body always goes on, started from the image of a state under `φ`,
+is the image of a fold over the numbers below its end. -/
+theorem forIn_range_image_eq_foldl {β γ : Type} (φ : γ → β) (n : ℕ) (init : γ)
+    (f : ℕ → β → Id (ForInStep β)) (g : γ → ℕ → γ)
+    (h : ∀ a c, f a (φ c) = pure (ForInStep.yield (φ (g c a)))) :
+    forIn [0:n] (φ init) f = pure (φ ((List.range' 0 n).foldl g init)) := by
+  rw [Std.Legacy.Range.forIn_eq_forIn_range', forIn_image_eq_foldl φ _ init f g h]
+  simp [Std.Legacy.Range.size]
+
+/-- A loop over a range whose body always goes on, and does not look at its place, started from
+the image of a state under `φ`, is the image of an iterate over the states that `φ` is from. -/
+theorem forIn_range_image_eq_iterate {β γ : Type} (φ : γ → β) (n : ℕ) (init : γ)
+    (f : ℕ → β → Id (ForInStep β)) (g : γ → γ)
+    (h : ∀ a c, f a (φ c) = pure (ForInStep.yield (φ (g c)))) :
+    forIn [0:n] (φ init) f = pure (φ (g^[n] init)) := by
+  rw [forIn_range_image_eq_foldl φ n init f (fun c _ => g c) h, List.foldl_const]
+  simp
+
 /-! ## The replay as folds -/
 
 /-- A round for the coordinate before `index` of the replay's point, which the round's
@@ -57,48 +87,88 @@ def firstStep (st : Replay × ℕ) (head : Round) : Replay × ℕ :=
   ({ st.1.round (· * ·) st.1.point (st.2 - 1) head with
       point := st.1.point.set! (st.2 - 1) head.challenge }, st.2 - 1)
 
+/-- **The state of the loop over the coordinates of a row**: the replay, the rounds that are
+left of the layer, and the coordinate after the one of the next round. -/
+structure RowState where
+  /-- The replay. -/
+  replay : Replay
+  /-- The rounds that are left of the layer. -/
+  rounds : List Round
+  /-- The coordinate of the replay's point after the one of the next round. -/
+  index : ℕ
+
 /-- The body of the loop over the coordinates of a row: a round for the next coordinate, if a
 round is left. -/
-def rowStep (st : Replay × List Round × ℕ) : Replay × List Round × ℕ :=
-  match st.2.1 with
+def rowStep (st : RowState) : RowState :=
+  match st.rounds with
   | head :: rest =>
-    ({ st.1.round (· * ·) st.1.point (st.2.2 - 1) head with
-        point := st.1.point.set! (st.2.2 - 1) head.challenge }, rest, st.2.2 - 1)
-  | [] => (st.1, [], st.2.2 - 1)
+    { replay :=
+        { st.replay.round (· * ·) st.replay.point (st.index - 1) head with
+          point := st.replay.point.set! (st.index - 1) head.challenge },
+      rounds := rest, index := st.index - 1 }
+  | [] => { replay := st.replay, rounds := [], index := st.index - 1 }
+
+/-- **The state of the loop over the coordinate between the blocks and the coordinates of a
+lane**: the replay, the rounds that are left of the layer, the lanes' point, and the coordinate
+after the one of the next round. -/
+structure LaneState where
+  /-- The replay. -/
+  replay : Replay
+  /-- The rounds that are left of the layer. -/
+  rounds : List Round
+  /-- The lanes' point: the coordinates of a lane, and the coordinate between the blocks. -/
+  point : Array F128
+  /-- The coordinate of the lanes' point after the one of the next round. -/
+  index : ℕ
 
 /-- The body of the loop over the coordinate between the blocks and the coordinates of a lane:
 a round for the next coordinate, if a round is left. -/
-def laneStep (st : Replay × List Round × Array F128 × ℕ) :
-    Replay × List Round × Array F128 × ℕ :=
-  match st.2.1 with
+def laneStep (st : LaneState) : LaneState :=
+  match st.rounds with
   | head :: rest =>
-    (st.1.round (· * ·) st.2.2.1 (st.2.2.2 - 1) head, rest,
-      st.2.2.1.set! (st.2.2.2 - 1) head.challenge, st.2.2.2 - 1)
-  | [] => (st.1, [], st.2.2.1, st.2.2.2 - 1)
+    { replay := st.replay.round (· * ·) st.point (st.index - 1) head, rounds := rest,
+      point := st.point.set! (st.index - 1) head.challenge, index := st.index - 1 }
+  | [] => { replay := st.replay, rounds := [], point := st.point, index := st.index - 1 }
+
+/-- **The state of the loop over the layers after the first**: the replay, the coordinate
+between the blocks, and the number of layers after the first so far. -/
+structure LayersState where
+  /-- The replay. -/
+  replay : Replay
+  /-- The coordinate between the blocks. -/
+  branch : F128
+  /-- The number of layers after the first so far. -/
+  depth : ℕ
 
 /-- The body of the loop over the layers after the first, on the replay, the coordinate between
 the blocks, and the number of layers after the first so far. -/
-def layerStep (grid : Grid) (st : Replay × F128 × ℕ) (layer : Layer) : Replay × F128 × ℕ :=
+def layerStep (grid : Grid) (st : LayersState) (layer : Layer) : LayersState :=
   let lanes := grid.logColumns + 2
-  let rows := rowStep^[st.2.2] (st.1, layer.rounds, st.1.point.size)
+  let rows := rowStep^[st.depth]
+    { replay := st.replay, rounds := layer.rounds, index := st.replay.point.size }
   let bound := laneStep^[lanes + 1]
-    (rows.1, rows.2.1, (rows.1.point.extract 0 lanes).push st.2.1, lanes + 1)
+    { replay := rows.replay, rounds := rows.rounds,
+      point := (rows.replay.point.extract 0 lanes).push st.branch, index := lanes + 1 }
   let point := (List.range' 0 lanes).foldl
-    (fun point coordinate => point.set! coordinate (bound.2.2.1.getD coordinate 0)) bound.1.point
-  ({ bound.1.endLayer (· * ·) (2 * (layerRounds grid).sum + 6 * (1 + st.2.2)) layer with
-      point := point.push layer.join }, bound.2.2.1.getD lanes 0, st.2.2 + 1)
+    (fun point coordinate => point.set! coordinate (bound.point.getD coordinate 0))
+    bound.replay.point
+  { replay :=
+      { bound.replay.endLayer (· * ·) (2 * (layerRounds grid).sum + 6 * (1 + st.depth)) layer with
+        point := point.push layer.join },
+    branch := bound.point.getD lanes 0, depth := st.depth + 1 }
 
 /-- The replay after the layers, with the coordinate between the blocks and the number of
 layers after the first. -/
-def layersState (grid : Grid) (root : F128) (m : Messages) : Replay × F128 × ℕ :=
+def layersState (grid : Grid) (root : F128) (m : Messages) : LayersState :=
   let first := m.layers.headD
     { rounds := [], left := 0, right := 0, tau := 0, first := 0, second := 0, join := 0 }
   (m.layers.drop 1).foldl (layerStep grid)
-    ((first.rounds.foldl firstStep
-        ({ claim := { announced := root, terms := #[] }, point := m.point.toArray, rounds := 0,
-            checks := #[] }, grid.logColumns + 2)).1.endLayer (· * ·)
-        (2 * (layerRounds grid).sum) first,
-      first.join, 0)
+    { replay :=
+        (first.rounds.foldl firstStep
+          ({ claim := { announced := root, terms := #[] }, point := m.point.toArray, rounds := 0,
+              checks := #[] }, grid.logColumns + 2)).1.endLayer (· * ·)
+          (2 * (layerRounds grid).sum) first,
+      branch := first.join, depth := 0 }
 
 /-- The claim of a replay plus its forms that have to be zero, each times its challenge of the
 last block. -/
@@ -109,17 +179,18 @@ def batched (s : Replay) (batch : List F128) : Affine :=
 /-- **The loops of `Bitz.tree` are folds.** -/
 theorem tree_eq (grid : Grid) (root : F128) (m : Messages) :
     tree (· * ·) grid root m
-      = { point := (layersState grid root m).1.point
-          branch := (layersState grid root m).2.1
-          target := (batched (layersState grid root m).1 m.batch).announced
-          maskWeights := (batched (layersState grid root m).1 m.batch).terms.foldl
+      = { point := (layersState grid root m).replay.point
+          branch := (layersState grid root m).branch
+          target := (batched (layersState grid root m).replay m.batch).announced
+          maskWeights := (batched (layersState grid root m).replay m.batch).terms.foldl
             (fun weights term => weights.modify term.word (· + term.weight))
             (Array.replicate (2 * (layerRounds grid).sum + 6 * (grid.logRows + 1)) 0) } := by
   unfold tree
   simp only [Id.run]
   rw [forIn_eq_foldl (g := firstStep)]
   · simp only [pure_bind]
-    rw [forIn_eq_foldl (g := layerStep grid)]
+    rw [forIn_image_eq_foldl (fun st : LayersState => (st.replay, st.branch, st.depth)) _
+      ⟨_, _, _⟩ _ (layerStep grid)]
     · simp only [pure_bind]
       rw [forIn_eq_foldl
         (g := fun claim (check : Affine × F128) => claim.addScaled (· * ·) check.1 check.2)]
@@ -131,23 +202,32 @@ theorem tree_eq (grid : Grid) (root : F128) (m : Messages) :
         · intro _ _; rfl
       · intro _ _; rfl
     · intro layer st
-      rw [forIn_range_eq_iterate (g := rowStep)]
+      rw [forIn_range_image_eq_iterate (fun st : RowState => (st.replay, st.rounds, st.index)) _
+        ⟨_, _, _⟩ _ rowStep]
       · simp only [pure_bind]
-        rw [forIn_range_eq_iterate (g := laneStep)]
+        rw [forIn_range_image_eq_iterate
+          (fun st : LaneState => (st.replay, st.rounds, st.point, st.index)) _ ⟨_, _, _, _⟩ _
+          laneStep]
         · simp only [pure_bind]
           rw [forIn_range_eq_foldl
             (g := fun (point : Array F128) coordinate => point.set! coordinate
               ((laneStep^[grid.logColumns + 2 + 1]
-                ((rowStep^[st.2.2] (st.1, layer.rounds, st.1.point.size)).1,
-                  (rowStep^[st.2.2] (st.1, layer.rounds, st.1.point.size)).2.1,
-                  ((rowStep^[st.2.2] (st.1, layer.rounds, st.1.point.size)).1.point.extract 0
-                    (grid.logColumns + 2)).push st.2.1,
-                  grid.logColumns + 2 + 1)).2.2.1.getD coordinate 0))]
+                { replay := (rowStep^[st.depth]
+                    { replay := st.replay, rounds := layer.rounds,
+                      index := st.replay.point.size }).replay,
+                  rounds := (rowStep^[st.depth]
+                    { replay := st.replay, rounds := layer.rounds,
+                      index := st.replay.point.size }).rounds,
+                  point := ((rowStep^[st.depth]
+                    { replay := st.replay, rounds := layer.rounds,
+                      index := st.replay.point.size }).replay.point.extract 0
+                    (grid.logColumns + 2)).push st.branch,
+                  index := grid.logColumns + 2 + 1 }).point.getD coordinate 0))]
           · rfl
           · intro _ _; rfl
-        · rintro _ ⟨s, rounds, rest⟩
+        · rintro _ ⟨s, rounds, point, index⟩
           cases rounds <;> rfl
-      · rintro _ ⟨s, rounds, rest⟩
+      · rintro _ ⟨s, rounds, index⟩
         cases rounds <;> rfl
   · intro _ _; rfl
 
@@ -251,15 +331,16 @@ theorem foldl_firstStep :
 /-- The loop over the coordinates of a row is the first layer's loop over the first rounds. -/
 theorem iterate_rowStep :
     ∀ (k : ℕ) (s : Replay) (rounds : List Round) (n : ℕ), k ≤ rounds.length →
-      rowStep^[k] (s, rounds, n)
-        = (((rounds.take k).foldl firstStep (s, n)).1, rounds.drop k,
-          ((rounds.take k).foldl firstStep (s, n)).2)
+      rowStep^[k] { replay := s, rounds := rounds, index := n }
+        = { replay := ((rounds.take k).foldl firstStep (s, n)).1, rounds := rounds.drop k,
+            index := ((rounds.take k).foldl firstStep (s, n)).2 }
   | 0, s, rounds, n, _ => rfl
   | k + 1, s, [], n, h => by simp at h
   | k + 1, s, head :: rest, n, h => by
     rw [Function.iterate_succ_apply]
-    have hstep : rowStep (s, head :: rest, n)
-        = ((firstStep (s, n) head).1, rest, (firstStep (s, n) head).2) := rfl
+    have hstep : rowStep { replay := s, rounds := head :: rest, index := n }
+        = { replay := (firstStep (s, n) head).1, rounds := rest,
+            index := (firstStep (s, n) head).2 } := rfl
     rw [hstep, iterate_rowStep k _ rest _ (by simpa using h)]
     rfl
 
@@ -268,18 +349,20 @@ layer's loop, on a replay that has the lanes' point for its point. -/
 theorem iterate_laneStep :
     ∀ (k : ℕ) (s : Replay) (rounds : List Round) (point : Array F128) (n : ℕ),
       k ≤ rounds.length →
-      laneStep^[k] (s, rounds, point, n)
-        = ({ ((rounds.take k).foldl firstStep ({ s with point := point }, n)).1 with
-              point := s.point },
-          rounds.drop k, ((rounds.take k).foldl firstStep ({ s with point := point }, n)).1.point,
-          ((rounds.take k).foldl firstStep ({ s with point := point }, n)).2)
+      laneStep^[k] { replay := s, rounds := rounds, point := point, index := n }
+        = { replay :=
+              { ((rounds.take k).foldl firstStep ({ s with point := point }, n)).1 with
+                point := s.point },
+            rounds := rounds.drop k,
+            point := ((rounds.take k).foldl firstStep ({ s with point := point }, n)).1.point,
+            index := ((rounds.take k).foldl firstStep ({ s with point := point }, n)).2 }
   | 0, s, rounds, point, n, _ => rfl
   | k + 1, s, [], point, n, h => by simp at h
   | k + 1, s, head :: rest, point, n, h => by
     rw [Function.iterate_succ_apply]
-    have hstep : laneStep (s, head :: rest, point, n)
-        = (s.round (· * ·) point (n - 1) head, rest, point.set! (n - 1) head.challenge,
-          n - 1) := rfl
+    have hstep : laneStep { replay := s, rounds := head :: rest, point := point, index := n }
+        = { replay := s.round (· * ·) point (n - 1) head, rounds := rest,
+            point := point.set! (n - 1) head.challenge, index := n - 1 } := rfl
     rw [hstep, iterate_laneStep k _ rest _ _ (by simpa using h)]
     rfl
 
@@ -321,48 +404,57 @@ theorem layerStep_append (grid : Grid) (s : Replay) (branch : F128) (layer : Lay
     (hlayer : layer.rounds = front ++ head :: tail)
     (hsize : s.point.size = grid.logColumns + 2 + front.length)
     (htail : tail.length = grid.logColumns + 2) :
-    layerStep grid (s, branch, front.length) layer
-      = ({ (({ s with
-              claim := roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point branch)
-                layer.rounds (2 * s.rounds)
-              rounds := s.rounds + layer.rounds.length } : Replay).endLayer (· * ·)
-              (2 * (layerRounds grid).sum + 6 * (1 + front.length)) layer) with
-            point := ((tail.map (·.challenge)).reverse ++ (front.map (·.challenge)).reverse
-              ++ [layer.join]).toArray },
-          head.challenge, front.length + 1) := by
+    layerStep grid { replay := s, branch := branch, depth := front.length } layer
+      = { replay :=
+            { (({ s with
+                claim := roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point branch)
+                  layer.rounds (2 * s.rounds)
+                rounds := s.rounds + layer.rounds.length } : Replay).endLayer (· * ·)
+                (2 * (layerRounds grid).sum + 6 * (1 + front.length)) layer) with
+              point := ((tail.map (·.challenge)).reverse ++ (front.map (·.challenge)).reverse
+                ++ [layer.join]).toArray },
+          branch := head.challenge, depth := front.length + 1 } := by
   have hlist : s.point.toList.length = grid.logColumns + 2 + front.length := by simpa using hsize
   have htake : (s.point.toList.take (grid.logColumns + 2)).length = grid.logColumns + 2 := by
     rw [List.length_take, hlist]
     omega
   -- The rounds for the coordinates of a row.
-  have hrows : rowStep^[front.length] (s, layer.rounds, s.point.size)
-      = ({ claim := roundsClaim s.claim s.point.toList.reverse front (2 * s.rounds)
-           point := (s.point.toList.take (grid.logColumns + 2)
-             ++ (front.map (·.challenge)).reverse).toArray
-           rounds := s.rounds + front.length
-           checks := s.checks }, head :: tail, grid.logColumns + 2) := by
+  have hrows : rowStep^[front.length]
+        { replay := s, rounds := layer.rounds, index := s.point.size }
+      = { replay :=
+            { claim := roundsClaim s.claim s.point.toList.reverse front (2 * s.rounds)
+              point := (s.point.toList.take (grid.logColumns + 2)
+                ++ (front.map (·.challenge)).reverse).toArray
+              rounds := s.rounds + front.length
+              checks := s.checks },
+          rounds := head :: tail, index := grid.logColumns + 2 } := by
     rw [iterate_rowStep _ _ _ _ (by rw [hlayer, List.length_append]; omega), hlayer,
       List.take_left, List.drop_left, foldl_firstStep front s _ (le_refl _) (by omega),
       List.take_of_length_le (by simp), List.drop_of_length_le (by simp),
       show s.point.size - front.length = grid.logColumns + 2 by omega, List.append_nil]
   -- The rounds for the coordinate between the blocks and for the coordinates of a lane.
   have hbound : laneStep^[grid.logColumns + 2 + 1]
-        ({ claim := roundsClaim s.claim s.point.toList.reverse front (2 * s.rounds)
-           point := (s.point.toList.take (grid.logColumns + 2)
-             ++ (front.map (·.challenge)).reverse).toArray
-           rounds := s.rounds + front.length
-           checks := s.checks }, head :: tail,
-          ((s.point.toList.take (grid.logColumns + 2)
+        { replay :=
+            { claim := roundsClaim s.claim s.point.toList.reverse front (2 * s.rounds)
+              point := (s.point.toList.take (grid.logColumns + 2)
+                ++ (front.map (·.challenge)).reverse).toArray
+              rounds := s.rounds + front.length
+              checks := s.checks },
+          rounds := head :: tail,
+          point := ((s.point.toList.take (grid.logColumns + 2)
             ++ (front.map (·.challenge)).reverse).toArray.extract 0 (grid.logColumns + 2)).push
               branch,
-          grid.logColumns + 2 + 1)
-      = ({ claim := roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point branch)
-             layer.rounds (2 * s.rounds)
-           point := (s.point.toList.take (grid.logColumns + 2)
-             ++ (front.map (·.challenge)).reverse).toArray
-           rounds := s.rounds + layer.rounds.length
-           checks := s.checks }, [],
-          ((tail.map (·.challenge)).reverse ++ [head.challenge]).toArray, 0) := by
+          index := grid.logColumns + 2 + 1 }
+      = { replay :=
+            { claim := roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point branch)
+                layer.rounds (2 * s.rounds)
+              point := (s.point.toList.take (grid.logColumns + 2)
+                ++ (front.map (·.challenge)).reverse).toArray
+              rounds := s.rounds + layer.rounds.length
+              checks := s.checks },
+          rounds := [],
+          point := ((tail.map (·.challenge)).reverse ++ [head.challenge]).toArray,
+          index := 0 } := by
     have hlanes : (((s.point.toList.take (grid.logColumns + 2)
         ++ (front.map (·.challenge)).reverse).toArray.extract 0 (grid.logColumns + 2)).push
           branch).toList = s.point.toList.take (grid.logColumns + 2) ++ [branch] := by
@@ -375,7 +467,7 @@ theorem layerStep_append (grid : Grid) (s : Replay) (branch : F128) (layer : Lay
       foldl_firstStep (head :: tail) _ _
         (by rw [← Array.length_toList, hlanes, List.length_append, htake]; simp)
         (by rw [List.length_cons]; omega)]
-    simp only [hlanes, Prod.mk.injEq, Replay.mk.injEq, and_true, true_and]
+    simp only [hlanes, LaneState.mk.injEq, Replay.mk.injEq, and_true, true_and]
     refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
     · rw [List.take_of_length_le (by rw [List.length_append, htake]; simp), List.reverse_append,
         List.reverse_singleton, List.singleton_append, revPoint, hlayer,
@@ -429,13 +521,17 @@ theorem foldl_layerStep (grid : Grid) :
     ∀ (layers : List Layer) (s : Replay) (branch : F128) (depth : ℕ),
       s.point.size = grid.logColumns + 2 + depth →
       Shaped (grid.logColumns + 2 + depth + 1) layers →
-      (layers.foldl (layerStep grid) (s, branch, depth)).1.claim
+      (layers.foldl (layerStep grid)
+            { replay := s, branch := branch, depth := depth }).replay.claim
           = lastClaim s.claim (2 * (layerRounds grid).sum + 6 * (1 + depth)) layers
         ∧ revPoint (grid.logColumns + 2)
-            (layers.foldl (layerStep grid) (s, branch, depth)).1.point
-            (layers.foldl (layerStep grid) (s, branch, depth)).2.1
+            (layers.foldl (layerStep grid)
+              { replay := s, branch := branch, depth := depth }).replay.point
+            (layers.foldl (layerStep grid)
+              { replay := s, branch := branch, depth := depth }).branch
           = lastPoint (revPoint (grid.logColumns + 2) s.point branch) layers
-        ∧ (layers.foldl (layerStep grid) (s, branch, depth)).1.checks.toList
+        ∧ (layers.foldl (layerStep grid)
+            { replay := s, branch := branch, depth := depth }).replay.checks.toList
           = s.checks.toList
             ++ layersChecks s.claim (revPoint (grid.logColumns + 2) s.point branch)
               (2 * s.rounds) (2 * (layerRounds grid).sum + 6 * (1 + depth)) layers
@@ -463,20 +559,23 @@ theorem foldl_layerStep (grid : Grid) :
     subst hfront
     have hrest : Shaped (grid.logColumns + 2 + (front.length + 1) + 1) rest := hshaped.2
     -- The replay after the layer, by its parts.
-    obtain ⟨st, hst⟩ : ∃ st, st = layerStep grid (s, branch, front.length) layer := ⟨_, rfl⟩
+    obtain ⟨st, hst⟩ : ∃ st,
+        st = layerStep grid { replay := s, branch := branch, depth := front.length } layer :=
+      ⟨_, rfl⟩
     have hstep := layerStep_append grid s branch layer front head tail hlayer hsize htail
     rw [← hst] at hstep
     rw [List.foldl_cons, ← hst]
     obtain ⟨s', branch', depth'⟩ := st
-    have hbranch : branch' = head.challenge := congrArg (·.2.1) hstep
-    have hdepth : depth' = front.length + 1 := congrArg (·.2.2) hstep
+    have hbranch : branch' = head.challenge := congrArg (·.branch) hstep
+    have hdepth : depth' = front.length + 1 := congrArg (·.depth) hstep
     have hpoint' : s'.point = ((tail.map (·.challenge)).reverse
         ++ (front.map (·.challenge)).reverse ++ [layer.join]).toArray :=
-      congrArg (·.1.point) hstep
+      congrArg (·.replay.point) hstep
     have hclaim' : s'.claim
         = joinClaim (2 * (layerRounds grid).sum + 6 * (1 + front.length)) layer :=
-      congrArg (·.1.claim) hstep
-    have hrounds' : s'.rounds = s.rounds + layer.rounds.length := congrArg (·.1.rounds) hstep
+      congrArg (·.replay.claim) hstep
+    have hrounds' : s'.rounds = s.rounds + layer.rounds.length :=
+      congrArg (·.replay.rounds) hstep
     have hchecks' : s'.checks.toList = s.checks.toList
         ++ [(layerChecks (· * ·) (roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point
               branch) layer.rounds (2 * s.rounds))
@@ -490,7 +589,7 @@ theorem foldl_layerStep (grid : Grid) :
             (layerChecks (· * ·) (roundsClaim s.claim (revPoint (grid.logColumns + 2) s.point
               branch) layer.rounds (2 * s.rounds))
               (2 * (layerRounds grid).sum + 6 * (1 + front.length)) layer).third] := by
-      have h := congrArg (·.1.checks.toList) hstep
+      have h := congrArg (·.replay.checks.toList) hstep
       simpa [Replay.endLayer] using h
     subst hbranch hdepth
     have hnext : revPoint (grid.logColumns + 2) s'.point head.challenge = layerPoint layer := by
@@ -516,12 +615,12 @@ point with its last coordinate first, and the forms that have to be zero are tho
 theorem layersState_spec (grid : Grid) (root : F128) (m : Messages)
     (hpoint : m.point.length = grid.logColumns + 2)
     (hshaped : Shaped (grid.logColumns + 2) m.layers) (hne : m.layers ≠ []) :
-    (layersState grid root m).1.claim
+    (layersState grid root m).replay.claim
         = lastClaim { announced := root, terms := #[] } (2 * (layerRounds grid).sum) m.layers
-      ∧ revPoint (grid.logColumns + 2) (layersState grid root m).1.point
-          (layersState grid root m).2.1
+      ∧ revPoint (grid.logColumns + 2) (layersState grid root m).replay.point
+          (layersState grid root m).branch
         = lastPoint m.point.reverse m.layers
-      ∧ (layersState grid root m).1.checks.toList
+      ∧ (layersState grid root m).replay.checks.toList
         = layersChecks { announced := root, terms := #[] } m.point.reverse 0
           (2 * (layerRounds grid).sum) m.layers := by
   obtain ⟨first, rest, hlayers⟩ : ∃ first rest, m.layers = first :: rest := by
@@ -644,12 +743,12 @@ theorem tree_value (grid : Grid) (root : F128) (m : Messages) (masks : ℕ → F
       ∧ (tree (· * ·) grid root m).target
           + ∑ word ∈ Finset.range (maskWords grid),
             (tree (· * ·) grid root m).maskWeights.getD word 0 * masks word
-        = (layersState grid root m).1.claim.eval (clip (maskWords grid) masks)
+        = (layersState grid root m).replay.claim.eval (clip (maskWords grid) masks)
           + batchSum m.batch
-            ((layersState grid root m).1.checks.toList.map
+            ((layersState grid root m).replay.checks.toList.map
               (·.eval (clip (maskWords grid) masks))) := by
   obtain ⟨hsize, hsum⟩ := sum_weights masks
-    (batched (layersState grid root m).1 m.batch).terms.toList
+    (batched (layersState grid root m).replay m.batch).terms.toList
     (Array.replicate (maskWords grid) 0)
   rw [Array.size_replicate] at hsize hsum
   rw [tree_eq]

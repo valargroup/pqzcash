@@ -163,7 +163,7 @@ theorem padsBelow_getD {factors : Array Affine} {n : ℕ}
 /-- The projection's weighing of values adds forms of the gate sumcheck's end only. -/
 theorem padsBelow_weigh (eta : Fp) {factors : Array Affine} {n : ℕ}
     (h : ∀ f ∈ factors.toList, PadsBelow f n) (k : ℕ) :
-    ∀ s : Affine × ℕ × Fp × Array Fp, PadsBelow s.1 n → PadsBelow (weigh eta factors k s).1 n := by
+    ∀ s : WeighState, PadsBelow s.claim n → PadsBelow (weigh eta factors k s).claim n := by
   intro s hs
   unfold weigh
   generalize List.range' 0 k = l
@@ -179,11 +179,12 @@ theorem padsBelow_project (r : Relation) (point : List Fp) (eta : Fp) (batch : B
     (hfactors : ∀ f ∈ factors.toList, PadsBelow f n) (hlinear : PadsBelow linear n) :
     PadsBelow (project r point eta batch factors linear).2 n := by
   rw [project_eq]
-  have hgroups : PadsBelow (projectGroups r point eta batch factors linear).2.1 n := by
+  have hgroups : PadsBelow (projectGroups r point eta batch factors linear).claim n := by
     unfold projectGroups
     generalize r.gateGroups = groups
-    suffices ∀ (groups : List Relation.GateGroup) (s : Array Fp × Affine × ℕ × Fp × ℕ),
-        PadsBelow s.2.1 n → PadsBelow (groups.foldl (addGateGroup r point eta batch factors) s).2.1 n
+    suffices ∀ (groups : List Relation.GateGroup) (s : GroupsState),
+        PadsBelow s.claim n
+          → PadsBelow (groups.foldl (addGateGroup r point eta batch factors) s).claim n
       from this groups _ hlinear
     intro groups
     induction groups with
@@ -194,8 +195,9 @@ theorem padsBelow_project (r : Relation) (point : List Fp) (eta : Fp) (batch : B
       exact ih _ (padsBelow_weigh eta hfactors _ _ hs)
   unfold projectSelections
   generalize r.selections.toList = selections
-  suffices ∀ (selections : List Relation.Selection) (s : Affine × ℕ × Fp × Batch),
-      PadsBelow s.1 n → PadsBelow (selections.foldl (addSelection point eta factors) s).1 n
+  suffices ∀ (selections : List Relation.Selection) (s : SelectionsState),
+      PadsBelow s.claim n
+        → PadsBelow (selections.foldl (addSelection point eta factors) s).claim n
     from this selections _ hgroups
   intro selections
   induction selections with

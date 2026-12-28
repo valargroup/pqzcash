@@ -175,7 +175,7 @@ noncomputable def withBits (q : Proof) : Proof :=
             (Composition.bitsOfMessage P message)).result O out.transcript with
         | .ok (sent, _) =>
           honestBits key.relation out.batch.words P.layout (Composition.bitsOfMessage P message)
-            sent.2.1
+            sent.rounds
         | .error _ => q.bits
       | .error _ => q.bits }
 
@@ -577,7 +577,8 @@ theorem honestProof_hasShape (O : blake3.Tables) {key : Key} (P : Composition.Ke
       hstartH]
   -- The fourth stage on the honest proof.
   obtain ⟨sent, t', hb⟩ := hbitsRun out hpP
-  have hbitsH : H.bits = honestBits key.relation out.batch.words P.layout (Composition.bitsOfMessage P message) sent.2.1 := by
+  have hbitsH : H.bits = honestBits key.relation out.batch.words P.layout
+      (Composition.bitsOfMessage P message) sent.rounds := by
     rw [hbitsField, hbitsR]
     simp only [bitsProof, withBits, hpP, hb]
   obtain ⟨bitsOut, hbitsRun', hclaim4⟩ : ∃ bitsOut,
@@ -845,7 +846,7 @@ theorem Key.verify_accepts_honest (O : blake3.Tables) {key : Key} (P : Compositi
       ∃ sent t', (honestBitSumcheck O key pallasOut.batch.words P.layout
           (Composition.bitsOfMessage P message)).result O pallasOut.transcript = .ok (sent, t')
         ∧ (honestProof O key P publicInputs message c).bits = honestBits key.relation
-          pallasOut.batch.words P.layout (Composition.bitsOfMessage P message) sent.2.1 := by
+          pallasOut.batch.words P.layout (Composition.bitsOfMessage P message) sent.rounds := by
     intro pallasOut hout
     rw [pallasReduction_congr key publicInputs hpallasField, hstartH, ← hstartP1] at hout
     obtain ⟨sent, t', hb⟩ := hbitsRun pallasOut hout

@@ -130,9 +130,9 @@ theorem Blocks.acceptOfPlain_eq {lead : π → Bitz.Step δ} {Mem : δ → ρ �
 folds the tables at the challenges before, and sums over the entries that are left. -/
 def roundSetAfterTest (masks f h : ℕ → F128) (v : F128) (before : List Bitz.Round)
     (word left : ℕ) (endpoint high x : F128) : Bool :=
-  roundSetTest (afterRounds masks f h v before word).1 (afterRounds masks f h v before word).2.1
-    left (afterRounds masks f h v before word).2.2 (endpoint + masks (word + 2 * before.length))
-    (high + masks (word + 2 * before.length + 1)) x
+  roundSetTest (afterRounds masks f h v before word).first
+    (afterRounds masks f h v before word).second left (afterRounds masks f h v before word).claim
+    (endpoint + masks (word + 2 * before.length)) (high + masks (word + 2 * before.length + 1)) x
 
 /-- **The test of a round after rounds decides its set.** -/
 theorem roundSetAfterTest_iff (masks f h : ℕ → F128) (v : F128) (before : List Bitz.Round)
@@ -153,61 +153,57 @@ theorem gatesMemTest_iff (setup : Setup) (c : Circuit) (d : Unit) (message block
   gateSetTest_iff _ _ _
 
 /-- The test of `ProductMem`. -/
-def productMemTest (setup : Setup) (c : Circuit) (j : ℕ)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def productMemTest (setup : Setup) (c : Circuit) (j : ℕ) (d : ProductData) (message : List F128)
     (block : List F128) : Bool :=
   roundSetAfterTest (binaryMasks setup message)
     (leftAt c (bitsOf setup.masks.witnessWords (wordOf message)))
-    (rightAt c (bitsOf setup.masks.witnessWords (wordOf message)) d.1)
-    (d.2.1 + binaryMasks setup message 0) d.2.2.1 1 (arity c.products - j - 1) d.2.2.2.1
-    d.2.2.2.2 (block.headD 0)
+    (rightAt c (bitsOf setup.masks.witnessWords (wordOf message)) d.point)
+    (d.linear + binaryMasks setup message 0) d.round.before 1 (arity c.products - j - 1)
+    d.round.endpoint d.round.high (block.headD 0)
 
 /-- **The test of `ProductMem` decides it.** -/
-theorem productMemTest_iff (setup : Setup) (c : Circuit) (j : ℕ)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message block : List F128) :
+theorem productMemTest_iff (setup : Setup) (c : Circuit) (j : ℕ) (d : ProductData)
+    (message block : List F128) :
     productMemTest setup c j d message block = true ↔ ProductMem setup c j d message block :=
   roundSetAfterTest_iff _ _ _ _ _ _ _ _ _ _
 
 /-- The test of `TauMem`. -/
-def tauMemTest (setup : Setup) (c : Circuit)
-    (_ : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def tauMemTest (setup : Setup) (c : Circuit) (_ : ChildrenData) (message : List F128)
     (block : List F128) : Bool :=
   sacrificeSetTest (binaryMasks setup message) (1 + 2 * arity c.products) (block.headD 0)
 
 /-- **The test of `TauMem` decides it.** -/
-theorem tauMemTest_iff (setup : Setup) (c : Circuit)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message block : List F128) :
+theorem tauMemTest_iff (setup : Setup) (c : Circuit) (d : ChildrenData)
+    (message block : List F128) :
     tauMemTest setup c d message block = true ↔ TauMem setup c d message block :=
   sacrificeSetTest_iff _ _ _
 
 /-- The test of `JoinMem`. -/
-def joinMemTest (setup : Setup) (c : Circuit)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message : List F128)
+def joinMemTest (setup : Setup) (c : Circuit) (d : ChildrenData) (message : List F128)
     (block : List F128) : Bool :=
   joinSetTest
     (linearGap c (bitsOf setup.masks.witnessWords (wordOf message))
-      (binaryMasks setup message) d.1 d.2.1)
+      (binaryMasks setup message) d.point d.linear)
     (leftGap c (bitsOf setup.masks.witnessWords (wordOf message))
-      (binaryMasks setup message) d.2.2.1 d.2.2.2.1)
+      (binaryMasks setup message) d.rounds d.left)
     (rightGap c (bitsOf setup.masks.witnessWords (wordOf message))
-      (binaryMasks setup message) d.1 d.2.2.1 d.2.2.2.2) (block.headD 0)
+      (binaryMasks setup message) d.point d.rounds d.right) (block.headD 0)
 
 /-- **The test of `JoinMem` decides it.** -/
-theorem joinMemTest_iff (setup : Setup) (c : Circuit)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) (message block : List F128) :
+theorem joinMemTest_iff (setup : Setup) (c : Circuit) (d : ChildrenData)
+    (message block : List F128) :
     joinMemTest setup c d message block = true ↔ JoinMem setup c d message block :=
   joinSetTest_iff _ _ _ _
 
 /-- The test of `FourMem`. -/
-def fourMemTest (setup : Setup) (c : Circuit) (d : List F128 × F128 × Bitz.Layer)
-    (message : List F128) (block : List F128) : Bool :=
-  hyperplaneTest (checkValues d.2.1 d.2.2 (binaryMasks setup message))
+def fourMemTest (setup : Setup) (c : Circuit) (d : FourData) (message : List F128)
+    (block : List F128) : Bool :=
+  hyperplaneTest (checkValues d.linear d.layer (binaryMasks setup message))
     (joinedGap c (bitsOf setup.masks.witnessWords (wordOf message))
-      (binaryMasks setup message) d.1 d.2.1 d.2.2) (fun i : Fin 4 => block.getD i 0)
+      (binaryMasks setup message) d.point d.linear d.layer) (fun i : Fin 4 => block.getD i 0)
 
 /-- **The test of `FourMem` decides it.** -/
-theorem fourMemTest_iff (setup : Setup) (c : Circuit) (d : List F128 × F128 × Bitz.Layer)
-    (message block : List F128) :
+theorem fourMemTest_iff (setup : Setup) (c : Circuit) (d : FourData) (message block : List F128) :
     fourMemTest setup c d message block = true ↔ FourMem setup c d message block :=
   hyperplaneTest_iff _ _ _
 
@@ -227,50 +223,45 @@ theorem betaMemTest_iff (setup : Setup) (c : Circuit) (m : BinaryMessages) (r : 
   batchSetTest_iff _ _ _ _ _ _
 
 /-- The test of `RoundMem`. -/
-def roundMemTest (setup : Setup) (j : ℕ)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) (r : Reading)
+def roundMemTest (setup : Setup) (j : ℕ) (d : OpeningRoundData) (r : Reading)
     (block : List F128) : Bool :=
   roundSetAfterTest (masksOf setup.masks.witnessWords (wordOf r.message))
-    (weightAt setup (batchedOf setup r d.1)) (bitsOf setup.masks.witnessWords (wordOf r.message))
-    ((batchedOf setup r d.1).target
-      + wsum (batchedOf setup r d.1).maskWeights
+    (weightAt setup (batchedOf setup r d.binary))
+    (bitsOf setup.masks.witnessWords (wordOf r.message))
+    ((batchedOf setup r d.binary).target
+      + wsum (batchedOf setup r d.binary).maskWeights
         (masksOf setup.masks.witnessWords (wordOf r.message)))
-    d.2.1 (batchedOf setup r d.1).maskWeights.size (setup.grid.logBits - j - 1) d.2.2.1 d.2.2.2
-    (block.headD 0)
+    d.round.before (batchedOf setup r d.binary).maskWeights.size (setup.grid.logBits - j - 1)
+    d.round.endpoint d.round.high (block.headD 0)
 
 /-- **The test of `RoundMem` decides it.** -/
-theorem roundMemTest_iff (setup : Setup) (j : ℕ)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) (r : Reading)
+theorem roundMemTest_iff (setup : Setup) (j : ℕ) (d : OpeningRoundData) (r : Reading)
     (block : List F128) : roundMemTest setup j d r block = true ↔ RoundMem setup j d r block :=
   roundSetAfterTest_iff _ _ _ _ _ _ _ _ _ _
 
 /-- The test of `DeltaMem`: some weight `t < 128` in its set, a loop over `t`. -/
-def deltaMemTest (setup : Setup) (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128)
-    (r : Reading) (block : List F128) : Bool :=
+def deltaMemTest (setup : Setup) (d : DeltaData) (r : Reading) (block : List F128) : Bool :=
   (List.range 128).any fun t =>
     weightSetTest (dualBasis (· * ·)) setup.masks.witnessWords
-      (terminalOf setup (batchedOf setup r d.1) d.2.1) (batchedOf setup r d.1).maskWeights d.2.2
-      (block.take t) (wordOf r.message) t (block.getD t 0)
+      (terminalOf setup (batchedOf setup r d.binary) d.rounds)
+      (batchedOf setup r d.binary).maskWeights d.values (block.take t) (wordOf r.message) t
+      (block.getD t 0)
 
 /-- **The test of `DeltaMem` decides it.** -/
-theorem deltaMemTest_iff (setup : Setup)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128) (r : Reading)
-    (block : List F128) : deltaMemTest setup d r block = true ↔ DeltaMem setup d r block := by
+theorem deltaMemTest_iff (setup : Setup) (d : DeltaData) (r : Reading) (block : List F128) :
+    deltaMemTest setup d r block = true ↔ DeltaMem setup d r block := by
   unfold deltaMemTest DeltaMem
   simp only [List.any_eq_true, List.mem_range, weightSetTest_iff]
 
 /-- The test of `EtaMem`. -/
-def etaMemTest (setup : Setup)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128)
-    (r : Reading) (block : List F128) : Bool :=
+def etaMemTest (setup : Setup) (d : EtaData) (r : Reading) (block : List F128) : Bool :=
   scalarSetTest (dualBasis (· * ·)) setup.masks.witnessWords
-    (terminalOf setup (batchedOf setup r d.1) d.2.1) (batchedOf setup r d.1).maskWeights
-    d.2.2.1 d.2.2.2.1 d.2.2.2.2 (wordOf r.message) (block.headD 0)
+    (terminalOf setup (batchedOf setup r d.binary) d.rounds)
+    (batchedOf setup r d.binary).maskWeights d.values d.delta d.blinded (wordOf r.message)
+    (block.headD 0)
 
 /-- **The test of `EtaMem` decides it.** -/
-theorem etaMemTest_iff (setup : Setup)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128)
-    (r : Reading) (block : List F128) :
+theorem etaMemTest_iff (setup : Setup) (d : EtaData) (r : Reading) (block : List F128) :
     etaMemTest setup d r block = true ↔ EtaMem setup d r block :=
   scalarSetTest_iff _ _ _ _ _ _ _ _ _
 

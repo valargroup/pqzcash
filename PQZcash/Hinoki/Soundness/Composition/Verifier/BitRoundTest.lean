@@ -59,12 +59,12 @@ def productClaimAt {n : ℕ} (weights bits : CMlPolynomialEval Fq2 n) (rs : List
 the values at three points of the polynomial of the round's hidden coefficients and of the
 honest polynomial. -/
 def roundSetOfTest {n : ℕ} (weights bits : CMlPolynomialEval Fq2 n) (claim : Fq2)
-    (rounds : List (Fq2 × Fq2)) (earlier : List Fq2) (x : Fq2) : Bool :=
+    (rounds : List (QuadraticMessage Fq2)) (earlier : List Fq2) (x : Fq2) : Bool :=
   quadraticRoundTest roundPoints (productClaimAt weights bits) n claim rounds earlier x
 
 /-- **The test decides the set of a round, for any two tables.** -/
 theorem roundSetOfTest_iff {n : ℕ} (weights bits : CMlPolynomialEval Fq2 n) (claim : Fq2)
-    (rounds : List (Fq2 × Fq2)) (earlier : List Fq2) (x : Fq2) :
+    (rounds : List (QuadraticMessage Fq2)) (earlier : List Fq2) (x : Fq2) :
     roundSetOfTest weights bits claim rounds earlier x = true
       ↔ x ∈ BitSumcheck.roundSetOf weights bits claim rounds earlier :=
   quadraticRoundTest_iff (degreeOf_extension_mul_le weights bits) nodup_roundPoints

@@ -26,7 +26,7 @@ and the announced columns that the transcript was left with, as the replay reads
 (`leaves?`). For a transcript that no run left, they are `noInputs`. -/
 def inputsOfCircuit (key : Key) (layout : BitzLayout) (c : Transcript) : Bitz.Inputs :=
   match leaves? key c with
-  | some (claim, terminal, bits) => Bitz.Inputs.of layout.grid claim terminal bits
+  | some left => Bitz.Inputs.of layout.grid left.claim left.terminal left.bits
   | none => noInputs
 
 /-- **The inputs for a circuit transcript are those of any run that left it.** -/

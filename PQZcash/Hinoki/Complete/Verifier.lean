@@ -220,7 +220,7 @@ theorem Key.verify_accepts_of_start (O : blake3.Tables) (nonce : Transcript → 
       (key.pallasReduction publicInputs proof t).runTables O = .ok pallasOut →
       ∃ sent t', (honestBitSumcheck O key pallasOut.batch.words layout bit).result O
           pallasOut.transcript = .ok (sent, t')
-        ∧ proof.bits = honestBits key.relation pallasOut.batch.words layout bit sent.2.1)
+        ∧ proof.bits = honestBits key.relation pallasOut.batch.words layout bit sent.rounds)
     {message : List F128} (hdata : message.length = p.dataWords)
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
@@ -339,7 +339,7 @@ theorem Key.verify_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → U
       ∃ sent t', (honestBitSumcheck O key pallasOut.batch.words P.layout
           (Composition.bitsOfMessage P message)).result O pallasOut.transcript = .ok (sent, t')
         ∧ proof.bits = honestBits key.relation pallasOut.batch.words P.layout
-          (Composition.bitsOfMessage P message) sent.2.1)
+          (Composition.bitsOfMessage P message) sent.rounds)
     (h5 : ∀ (through : BitSumcheck.Run) (bits : BitSumcheck.Output),
       (key.bitSumcheckOfBytes publicInputs proof.encode).runTables O = some (.ok through) →
       through.bits = .ok bits →

@@ -94,28 +94,42 @@ twice the weight of the one before. -/
 def suffixTable (low : Array Coordinates) : Array Coordinates :=
   (List.range' 0 low.size).foldl (suffixStep low) (Array.replicate (low.size + 1) zero)
 
+/-- **The state of the loop that adds up the weight of a limb**: the weight, the place of the
+next bit, the number of bits left, and the number of bits done. -/
+structure WeightState where
+  /-- The weight so far. -/
+  weight : Coordinates
+  /-- The place of the next bit. -/
+  position : ℕ
+  /-- The number of bits left. -/
+  remaining : ℕ
+  /-- The number of bits done. -/
+  offset : ℕ
+
 /-- One step of the loop that adds up the weight of a limb, a part of a row of the low table at
 a time: on the weight, the place of the next bit, the number of bits left, and the number of
 bits done. -/
-def weightStep (high suffix : Array Coordinates) (size : ℕ) (s : Coordinates × ℕ × ℕ × ℕ)
-    (_ : ℕ) : Coordinates × ℕ × ℕ × ℕ :=
-  if s.2.2.1 ≠ 0 then
-    (s.1.add
-        (((high.getD (s.2.1 / size) zero).mul
-            ((suffix.getD (s.2.1 % size) zero).sub
-              ((suffix.getD (s.2.1 % size + min s.2.2.1 (size - s.2.1 % size)) zero).scale
-                ((2 ^ min s.2.2.1 (size - s.2.1 % size) : ℕ) : Fq)))).scale
-          ((2 ^ s.2.2.2 : ℕ) : Fq)),
-      s.2.1 + min s.2.2.1 (size - s.2.1 % size),
-      s.2.2.1 - min s.2.2.1 (size - s.2.1 % size),
-      s.2.2.2 + min s.2.2.1 (size - s.2.1 % size))
-  else (s.1, s.2.1, s.2.2.1, s.2.2.2)
+def weightStep (high suffix : Array Coordinates) (size : ℕ) (s : WeightState) (_ : ℕ) :
+    WeightState :=
+  if s.remaining ≠ 0 then
+    { weight := s.weight.add
+        (((high.getD (s.position / size) zero).mul
+            ((suffix.getD (s.position % size) zero).sub
+              ((suffix.getD (s.position % size + min s.remaining (size - s.position % size))
+                  zero).scale
+                ((2 ^ min s.remaining (size - s.position % size) : ℕ) : Fq)))).scale
+          ((2 ^ s.offset : ℕ) : Fq)),
+      position := s.position + min s.remaining (size - s.position % size),
+      remaining := s.remaining - min s.remaining (size - s.position % size),
+      offset := s.offset + min s.remaining (size - s.position % size) }
+  else s
 
 /-- The weight of limb `limb` of a slot, as the loop computes it. -/
 def limbWeightOf (high suffix : Array Coordinates) (size : ℕ) (span : Relation.Slot)
     (limb : ℕ) : Coordinates :=
   ((List.range' 0 (min 20 (span.width - 20 * limb))).foldl (weightStep high suffix size)
-    (zero, span.bit + 20 * limb, min 20 (span.width - 20 * limb), 0)).1
+    { weight := zero, position := span.bit + 20 * limb,
+      remaining := min 20 (span.width - 20 * limb), offset := 0 }).weight
 
 /-- One step of the loop over the digits of a slot's weight: the limb's weight times digit `k`
 is added to coefficient `limb + k`. -/
@@ -148,7 +162,20 @@ theorem weightColumns_eq_foldl (r : Relation) (words : Array Fp) (point : List C
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, Id.run_pure, ite_pure_yield,
     ← Array.forIn_toList, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one]
-  rfl
+  refine congrArg Prod.fst (congrArg (fun step => List.foldl step _ _) ?_)
+  funext s span
+  refine congrArg (fun step => (List.foldl step _ _, _)) ?_
+  funext columns limb
+  rw [List.foldl_hom
+    (fun s : WeightState => (s.weight, s.position, s.remaining, s.offset))
+    (g₁ := weightStep (BitWeights.eqTable (point.drop ((point.length + 1) / 2)))
+      (suffixTable (BitWeights.eqTable (point.take ((point.length + 1) / 2))))
+      (BitWeights.eqTable (point.take ((point.length + 1) / 2))).size)
+    (init := ⟨_, _, _, _⟩)]
+  · rfl
+  · intro _ _
+    unfold weightStep
+    split <;> rfl
 
 /-! ## The table `suffix` -/
 
@@ -220,17 +247,20 @@ theorem weightLoop_spec (high suffix : Array Coordinates) (lowAt : ℕ → Fq2) 
     (hsize : 0 < size)
     (hsuffix : ∀ i ≤ size, (suffix.getD i zero).toField = suffixSum lowAt size i)
     (start width : ℕ) :
-    ((List.range' 0 width).foldl (weightStep high suffix size) (zero, start, width, 0)).1.toField
+    ((List.range' 0 width).foldl (weightStep high suffix size)
+        { weight := zero, position := start, remaining := width, offset := 0 }).weight.toField
       = ∑ t ∈ range width,
         2 ^ t * ((high.getD ((start + t) / size) zero).toField * lowAt ((start + t) % size)) := by
   have h := foldl_range'_induction (weightStep high suffix size)
-    (fun j s => s.2.2.1 ≤ width - j ∧ s.2.2.2 + s.2.2.1 = width ∧ s.2.1 = start + s.2.2.2
-      ∧ s.1.toField = ∑ t ∈ range s.2.2.2,
+    (fun j s => s.remaining ≤ width - j ∧ s.offset + s.remaining = width
+      ∧ s.position = start + s.offset
+      ∧ s.weight.toField = ∑ t ∈ range s.offset,
         2 ^ t * ((high.getD ((start + t) / size) zero).toField * lowAt ((start + t) % size)))
-    (zero, start, width, 0) width ?_ ?_
+    { weight := zero, position := start, remaining := width, offset := 0 } width ?_ ?_
   · obtain ⟨hleft, hdone, -, hweight⟩ := h
     have hall : ((List.range' 0 width).foldl (weightStep high suffix size)
-        (zero, start, width, 0)).2.2.2 = width := by omega
+        { weight := zero, position := start, remaining := width, offset := 0 }).offset
+        = width := by omega
     rw [hweight, hall]
   · refine ⟨?_, ?_, rfl, ?_⟩
     · dsimp only
@@ -242,11 +272,12 @@ theorem weightLoop_spec (high suffix : Array Coordinates) (lowAt : ℕ → Fq2) 
       exact Coordinates.toField_zero
   · intro j hj s ⟨hleft, hdone, hplace, hweight⟩
     unfold weightStep
-    by_cases hremaining : s.2.2.1 ≠ 0
+    by_cases hremaining : s.remaining ≠ 0
     · rw [ite_eq_left hremaining]
       dsimp only
-      have hrow : s.2.1 % size < size := Nat.mod_lt _ hsize
-      have hlength : s.2.1 % size + min s.2.2.1 (size - s.2.1 % size) ≤ size := by omega
+      have hrow : s.position % size < size := Nat.mod_lt _ hsize
+      have hlength : s.position % size + min s.remaining (size - s.position % size) ≤ size := by
+        omega
       refine ⟨by omega, by omega, by omega, ?_⟩
       rw [Coordinates.toField_add, Coordinates.toField_scale, Coordinates.toField_mul,
         Coordinates.toField_sub, Coordinates.toField_scale, hsuffix _ (Nat.le_of_lt hrow),
@@ -254,12 +285,11 @@ theorem weightLoop_spec (high suffix : Array Coordinates) (lowAt : ℕ → Fq2) 
         Nat.cast_ofNat, suffixSum_sub lowAt hlength, Finset.sum_range_add, Finset.mul_sum,
         Finset.mul_sum]
       refine congrArg (_ + ·) (Finset.sum_congr rfl fun t ht => ?_)
-      obtain ⟨hdiv, hmod⟩ := div_mod_add (p := s.2.1) (size := size) (j := t)
+      obtain ⟨hdiv, hmod⟩ := div_mod_add (p := s.position) (size := size) (j := t)
         (by rw [Finset.mem_range] at ht; omega)
       rw [← Nat.add_assoc, ← hplace, hdiv, hmod, pow_add]
       ring
     · rw [ite_eq_right hremaining]
-      dsimp only
       exact ⟨by omega, hdone, hplace, hweight⟩
 
 /-! ## The coefficients of the mixes -/

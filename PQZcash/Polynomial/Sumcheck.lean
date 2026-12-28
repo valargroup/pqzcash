@@ -196,29 +196,39 @@ theorem claimAfter_take_left (round : F → α → Polynomial F) (c : F) (ms : L
     | nil => simp
     | cons x xs => rw [List.length_cons, List.take_succ_cons, claimAfter, claimAfter, ih]
 
-/-- **The polynomial of a round that sends two coefficients**: the constant coefficient `m.1`
-and the quadratic one `m.2`, with the linear coefficient that makes the values at `0` and `1`
-add up to the claim `c`. -/
-noncomputable def quadraticRound (c : F) (m : F × F) : Polynomial F :=
-  Polynomial.C m.2 * Polynomial.X ^ 2 + Polynomial.C (c - 2 * m.1 - m.2) * Polynomial.X
-    + Polynomial.C m.1
+/-- **The message of a round that sends two coefficients** of the round's polynomial. The
+linear coefficient is not sent: the claim gives it (`quadraticRound`). -/
+structure QuadraticMessage (F : Type*) where
+  /-- The constant coefficient of the round's polynomial. -/
+  constant : F
+  /-- The quadratic coefficient of the round's polynomial. -/
+  quadratic : F
+
+/-- **The polynomial of a round that sends two coefficients**: the constant coefficient
+`m.constant` and the quadratic one `m.quadratic`, with the linear coefficient that makes the
+values at `0` and `1` add up to the claim `c`. -/
+noncomputable def quadraticRound (c : F) (m : QuadraticMessage F) : Polynomial F :=
+  Polynomial.C m.quadratic * Polynomial.X ^ 2
+    + Polynomial.C (c - 2 * m.constant - m.quadratic) * Polynomial.X + Polynomial.C m.constant
 
 /-- The value of the round's polynomial at a challenge `x`: the claim times `x`, plus the two
 coefficients with the weights `1 - 2 x` and `x (x - 1)`. -/
-theorem eval_quadraticRound (c : F) (m : F × F) (x : F) :
-    (quadraticRound c m).eval x = c * x + m.1 * (1 - 2 * x) + m.2 * (x * (x - 1)) := by
+theorem eval_quadraticRound (c : F) (m : QuadraticMessage F) (x : F) :
+    (quadraticRound c m).eval x
+      = c * x + m.constant * (1 - 2 * x) + m.quadratic * (x * (x - 1)) := by
   simp only [quadraticRound, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
     Polynomial.eval_pow, Polynomial.eval_X]
   ring
 
 /-- The values of the round's polynomial at `0` and at `1` add up to the claim. -/
-theorem quadraticRound_zero_add_one (c : F) (m : F × F) :
+theorem quadraticRound_zero_add_one (c : F) (m : QuadraticMessage F) :
     (quadraticRound c m).eval 0 + (quadraticRound c m).eval 1 = c := by
   rw [eval_quadraticRound, eval_quadraticRound]
   ring
 
 /-- The round's polynomial has degree at most 2. -/
-theorem natDegree_quadraticRound_le (c : F) (m : F × F) : (quadraticRound c m).natDegree ≤ 2 :=
+theorem natDegree_quadraticRound_le (c : F) (m : QuadraticMessage F) :
+    (quadraticRound c m).natDegree ≤ 2 :=
   Polynomial.natDegree_quadratic_le
 
 end Verifier

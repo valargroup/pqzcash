@@ -39,17 +39,27 @@ variable {O : blake3.Tables}
 
 /-! ## The projection's loops as folds -/
 
+/-- **The state of the loop that gives the values of a group their powers of `eta`**: the claim,
+the number of the next value, the power, and the weights. -/
+structure WeighState where
+  /-- The claim. -/
+  claim : Affine
+  /-- The number of the next value. -/
+  next : ℕ
+  /-- The power of `eta`. -/
+  power : Fp
+  /-- The weights: the powers that the values of the group have so far. -/
+  weights : Array Fp
+
 /-- One value of the gate sumcheck's end gets the next power of `eta`: the power is a weight of
 its group, and the value is added to the claim with it. The state is the claim, the number of
 the next value, the power and the weights. -/
-def weighStep (eta : Fp) (factors : Array Affine) (s : Affine × ℕ × Fp × Array Fp) :
-    Affine × ℕ × Fp × Array Fp :=
-  (s.1.addScaled (factors[s.2.1]?.getD (Affine.public 0)) (s.2.2.1 * eta), s.2.1 + 1,
-    s.2.2.1 * eta, s.2.2.2.push (s.2.2.1 * eta))
+def weighStep (eta : Fp) (factors : Array Affine) (s : WeighState) : WeighState :=
+  { claim := s.claim.addScaled (factors[s.next]?.getD (Affine.public 0)) (s.power * eta),
+    next := s.next + 1, power := s.power * eta, weights := s.weights.push (s.power * eta) }
 
 /-- The next `n` values get their powers of `eta`. -/
-def weigh (eta : Fp) (factors : Array Affine) (n : ℕ) (s : Affine × ℕ × Fp × Array Fp) :
-    Affine × ℕ × Fp × Array Fp :=
+def weigh (eta : Fp) (factors : Array Affine) (n : ℕ) (s : WeighState) : WeighState :=
   (List.range' 0 n).foldl (fun s _ => weighStep eta factors s) s
 
 /-- The forms of a product add their terms to the weights of the slots: a term's coefficient
@@ -83,38 +93,68 @@ def addRun (point : List Fp) (batch : Batch) (weights : Array Fp) (s : Array Fp 
       | some head => s.1.modify head.right (· + weights.getD 0 0 * (eqTable point).getD s.2 0)
       | none => s.1), s.2 + 1)
 
+/-- **The state of the loop of `project` over the gate groups**: the weights of the slots, the
+claim, the number of the next value, the power of `eta`, and the group's first product. -/
+structure GroupsState where
+  /-- The weights of the slots. -/
+  words : Array Fp
+  /-- The claim. -/
+  claim : Affine
+  /-- The number of the next value. -/
+  next : ℕ
+  /-- The power of `eta`. -/
+  power : Fp
+  /-- The group's first product. -/
+  first : ℕ
+
 /-- What `project` does for a gate group. The state is the weights of the slots, the claim, the
 number of the next value, the power of `eta` and the group's first product. -/
 def addGateGroup (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
-    (factors : Array Affine) (s : Array Fp × Affine × ℕ × Fp × ℕ) (group : Relation.GateGroup) :
-    Array Fp × Affine × ℕ × Fp × ℕ :=
-  let weighed := weigh eta factors group.degree (s.2.1, s.2.2.1, s.2.2.2.1, #[])
+    (factors : Array Affine) (s : GroupsState) (group : Relation.GateGroup) : GroupsState :=
+  let weighed := weigh eta factors group.degree
+    { claim := s.claim, next := s.next, power := s.power, weights := #[] }
   let words := (List.range' 0 group.terms).foldl
-    (addProduct r point batch weighed.2.2.2 group.degree s.2.2.2.2) s.1
-  (if group.bitGroups ≠ 0 then
-      ((bitRuns r).foldl (addRun point batch weighed.2.2.2) (words, group.terms)).1
-    else words,
-    weighed.1, weighed.2.1, weighed.2.2.1, s.2.2.2.2 + group.terms)
+    (addProduct r point batch weighed.weights group.degree s.first) s.words
+  { words :=
+      if group.bitGroups ≠ 0 then
+        ((bitRuns r).foldl (addRun point batch weighed.weights) (words, group.terms)).1
+      else words,
+    claim := weighed.claim, next := weighed.next, power := weighed.power,
+    first := s.first + group.terms }
+
+/-- **The state of the loop of `project` over the point selections**: the claim, the number of
+the next value, the power of `eta`, and the batch. -/
+structure SelectionsState where
+  /-- The claim. -/
+  claim : Affine
+  /-- The number of the next value. -/
+  next : ℕ
+  /-- The power of `eta`. -/
+  power : Fp
+  /-- The batch. -/
+  batch : Batch
 
 /-- What `project` does for a point selection. The state is the claim, the number of the next
 value, the power of `eta` and the batch. -/
-def addSelection (point : List Fp) (eta : Fp) (factors : Array Affine)
-    (s : Affine × ℕ × Fp × Batch) (selection : Relation.Selection) : Affine × ℕ × Fp × Batch :=
-  let weighed := weigh eta factors 3 (s.1, s.2.1, s.2.2.1, #[])
-  (weighed.1, weighed.2.1, weighed.2.2.1,
-    projectSelection selection point (weighed.2.2.2.getD 0 0) (weighed.2.2.2.getD 1 0)
-      (weighed.2.2.2.getD 2 0) s.2.2.2)
+def addSelection (point : List Fp) (eta : Fp) (factors : Array Affine) (s : SelectionsState)
+    (selection : Relation.Selection) : SelectionsState :=
+  let weighed := weigh eta factors 3
+    { claim := s.claim, next := s.next, power := s.power, weights := #[] }
+  { claim := weighed.claim, next := weighed.next, power := weighed.power,
+    batch := projectSelection selection point (weighed.weights.getD 0 0)
+      (weighed.weights.getD 1 0) (weighed.weights.getD 2 0) s.batch }
 
 /-- What `project` does for the gate groups, from the batch's weights and the claim. -/
 def projectGroups (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
-    (factors : Array Affine) (claim : Affine) : Array Fp × Affine × ℕ × Fp × ℕ :=
-  r.gateGroups.foldl (addGateGroup r point eta batch factors) (batch.words, claim, 0, 1, 0)
+    (factors : Array Affine) (claim : Affine) : GroupsState :=
+  r.gateGroups.foldl (addGateGroup r point eta batch factors)
+    { words := batch.words, claim := claim, next := 0, power := 1, first := 0 }
 
 /-- What `project` does for the point selections, after the gate groups. -/
 def projectSelections (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
-    (factors : Array Affine) (s : Array Fp × Affine × ℕ × Fp × ℕ) : Affine × ℕ × Fp × Batch :=
+    (factors : Array Affine) (s : GroupsState) : SelectionsState :=
   r.selections.toList.foldl (addSelection point eta factors)
-    (s.2.1, s.2.2.1, s.2.2.2.1, { batch with words := s.1 })
+    { claim := s.claim, next := s.next, power := s.power, batch := { batch with words := s.words } }
 
 /-- **`project` is two folds**, over the gate groups and then over the point selections. The
 lemmas below are about the folds, and the loops are not unfolded again. -/
@@ -122,34 +162,58 @@ theorem project_eq (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
     (factors : Array Affine) (claim : Affine) :
     project r point eta batch factors claim
       = ((projectSelections r point eta batch factors
-            (projectGroups r point eta batch factors claim)).2.2.2,
+            (projectGroups r point eta batch factors claim)).batch,
           (projectSelections r point eta batch factors
-            (projectGroups r point eta batch factors claim)).1) := by
+            (projectGroups r point eta batch factors claim)).claim) := by
   unfold project
   simp only [Id.run, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     ← Array.forIn_toList, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
     List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, pure_bind]
-  rw [Lookup.forIn_eq_foldl _ _ _ (addGateGroup r point eta batch factors)]
-  · rfl
-  · intro group s
-    rw [Lookup.forIn_eq_foldl _ _ _
-      (addProduct r point batch (weigh eta factors group.degree
-        (s.2.1, s.2.2.1, s.2.2.2.1, #[])).2.2.2 group.degree s.2.2.2.2)
-      (by
-        intro index words
-        unfold addProduct
-        cases r.products[s.2.2.2.2 + index]? <;> rfl), pure_bind,
-      Lookup.forIn_eq_foldl _ _ _
-        (addRun point batch (weigh eta factors group.degree
-          (s.2.1, s.2.2.1, s.2.2.2.1, #[])).2.2.2)
-        (by
-          intro run state
-          unfold addRun
-          cases run.head? <;> rfl), map_pure]
-    by_cases hzero : group.bitGroups = 0
-    · simp only [addGateGroup, ne_eq, hzero, not_true_eq_false, ↓reduceIte]
+  rw [Lookup.forIn_eq_foldl _ _ _
+    (fun t group =>
+      (fun s : GroupsState => (s.words, s.claim, s.next, s.power, s.first))
+        (addGateGroup r point eta batch factors
+          { words := t.1, claim := t.2.1, next := t.2.2.1, power := t.2.2.2.1,
+            first := t.2.2.2.2 }
+          group))]
+  · rw [List.foldl_hom (fun s : GroupsState => (s.words, s.claim, s.next, s.power, s.first))
+      (g₁ := addGateGroup r point eta batch factors) (init := ⟨_, _, _, _, _⟩)]
+    · simp only [map_pure]
+      rw [List.foldl_hom (fun s : SelectionsState => (s.claim, s.next, s.power, s.batch))
+        (g₁ := addSelection point eta factors) (init := ⟨_, _, _, _⟩)]
+      · rfl
+      · intro _ _
+        rw [List.foldl_hom (fun s : WeighState => (s.claim, s.next, s.power, s.weights))
+          (g₁ := fun s _ => weighStep eta factors s) (init := ⟨_, _, _, _⟩)]
+        · rfl
+        · intro _ _
+          rfl
+    · intro _ _
       rfl
-    · simp only [addGateGroup, ne_eq, hzero, not_false_eq_true, ↓reduceIte]
+  · rintro group ⟨words, claim, next, power, first⟩
+    rw [List.foldl_hom (fun s : WeighState => (s.claim, s.next, s.power, s.weights))
+      (g₁ := fun s _ => weighStep eta factors s) (init := ⟨_, _, _, _⟩)]
+    · rw [Lookup.forIn_eq_foldl _ _ _
+        (addProduct r point batch (weigh eta factors group.degree
+          { claim := claim, next := next, power := power, weights := #[] }).weights group.degree
+          first)
+        (by
+          intro index words
+          unfold addProduct
+          cases r.products[first + index]? <;> rfl), pure_bind,
+        Lookup.forIn_eq_foldl _ _ _
+          (addRun point batch (weigh eta factors group.degree
+            { claim := claim, next := next, power := power, weights := #[] }).weights)
+          (by
+            intro run state
+            unfold addRun
+            cases run.head? <;> rfl), map_pure]
+      by_cases hzero : group.bitGroups = 0
+      · simp only [addGateGroup, ne_eq, hzero, not_true_eq_false, ↓reduceIte]
+        rfl
+      · simp only [addGateGroup, ne_eq, hzero, not_false_eq_true, ↓reduceIte]
+        rfl
+    · intro _ _
       rfl
 
 /-! ## Polynomials from their coefficients -/
@@ -195,10 +259,9 @@ theorem ofCoefficients_injective : ∀ {A B : List Fp}, A.length = B.length →
 /-! ## The weights of a group -/
 
 /-- Weighing `n + 1` values is one step and then weighing `n`. -/
-theorem weigh_succ (eta : Fp) (factors : Array Affine) (n : ℕ)
-    (s : Affine × ℕ × Fp × Array Fp) :
+theorem weigh_succ (eta : Fp) (factors : Array Affine) (n : ℕ) (s : WeighState) :
     weigh eta factors (n + 1) s = weigh eta factors n (weighStep eta factors s) := by
-  have key : ∀ (n start : ℕ) (s : Affine × ℕ × Fp × Array Fp),
+  have key : ∀ (n start : ℕ) (s : WeighState),
       (List.range' start n).foldl (fun s _ => weighStep eta factors s) s
         = (List.range' 0 n).foldl (fun s _ => weighStep eta factors s) s := by
     intro n
@@ -215,19 +278,26 @@ more, the power has `n` more factors `eta`, the weights are the powers on the wa
 claim has grown by the values with their weights. -/
 theorem of_weigh (eta : Fp) (factors : Array Affine) (pads : ℕ → Fp) :
     ∀ (n : ℕ) (claim : Affine) (next : ℕ) (power : Fp) (weights : Array Fp),
-      (weigh eta factors n (claim, next, power, weights)).2.1 = next + n
-        ∧ (weigh eta factors n (claim, next, power, weights)).2.2.1 = power * eta ^ n
-        ∧ (weigh eta factors n (claim, next, power, weights)).2.2.2.toList
+      (weigh eta factors n
+          { claim := claim, next := next, power := power, weights := weights }).next = next + n
+        ∧ (weigh eta factors n
+            { claim := claim, next := next, power := power, weights := weights }).power
+          = power * eta ^ n
+        ∧ (weigh eta factors n
+            { claim := claim, next := next, power := power, weights := weights }).weights.toList
           = weights.toList ++ ((List.range n).map fun i => power * eta ^ (i + 1))
-        ∧ (weigh eta factors n (claim, next, power, weights)).1.eval pads
+        ∧ (weigh eta factors n
+            { claim := claim, next := next, power := power, weights := weights }).claim.eval pads
           = claim.eval pads + power * eta * (ofCoefficients ((List.range n).map fun i =>
               (factors[next + i]?.getD (Affine.public 0)).eval pads)).eval eta
   | 0, claim, next, power, weights => by
     simp [weigh, ofCoefficients]
   | n + 1, claim, next, power, weights => by
-    have hstep : weighStep eta factors (claim, next, power, weights)
-        = (claim.addScaled (factors[next]?.getD (Affine.public 0)) (power * eta), next + 1,
-          power * eta, weights.push (power * eta)) := rfl
+    have hstep : weighStep eta factors
+          { claim := claim, next := next, power := power, weights := weights }
+        = { claim := claim.addScaled (factors[next]?.getD (Affine.public 0)) (power * eta),
+            next := next + 1, power := power * eta, weights := weights.push (power * eta) } :=
+      rfl
     rw [weigh_succ, hstep]
     obtain ⟨hnext, hpower, hweights, hclaim⟩ := of_weigh eta factors pads n
       (claim.addScaled (factors[next]?.getD (Affine.public 0)) (power * eta)) (next + 1)
@@ -519,59 +589,80 @@ theorem of_addGateGroup (r : Relation) (point : List Fp) (eta : Fp) (batch : Bat
     (hbits : group.bitGroups ≠ 0 →
       group.degree = 2 ∧ group.bitGroups = (bitRuns r).length)
     (hrows : group.terms + group.bitGroups ≤ 2 ^ point.length) :
-    (addGateGroup r point eta batch factors (words, claim, next, power, first) group).1.size
+    (addGateGroup r point eta batch factors
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).words.size
         = batch.words.size
-      ∧ (addGateGroup r point eta batch factors (words, claim, next, power, first) group).2.2.1
+      ∧ (addGateGroup r point eta batch factors
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).next
         = next + group.degree
-      ∧ (addGateGroup r point eta batch factors (words, claim, next, power, first) group).2.2.2.1
+      ∧ (addGateGroup r point eta batch factors
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).power
         = power * eta ^ group.degree
       ∧ (addGateGroup r point eta batch factors
-          (words, claim, next, power, first) group).2.2.2.2 = first + group.terms
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).first = first + group.terms
       ∧ (addGateGroup r point eta batch factors
-          (words, claim, next, power, first) group).2.1.eval pads
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).claim.eval pads
         = claim.eval pads + power * eta * (ofCoefficients ((List.range group.degree).map
             fun i => (factors[next + i]?.getD (Affine.public 0)).eval pads)).eval eta
       ∧ wordsValue (addGateGroup r point eta batch factors
-          (words, claim, next, power, first) group).1 slots
+          { words := words, claim := claim, next := next, power := power, first := first }
+          group).words slots
         = wordsValue words slots + power * eta * (ofCoefficients
             ((groupTables r batch.equations slots group first).map
               fun table => tableAt point table 0)).eval eta := by
   obtain ⟨hnext, hpower, hweights, hclaim⟩ :=
     of_weigh eta factors pads group.degree claim next power #[]
-  have hW : ∀ i < group.degree,
-      (weigh eta factors group.degree (claim, next, power, #[])).2.2.2.getD i 0
-        = power * eta ^ (i + 1) := by
+  generalize hweighed : weigh eta factors group.degree
+    { claim := claim, next := next, power := power, weights := #[] } = weighed
+    at hnext hpower hweights hclaim
+  have hW : ∀ i < group.degree, weighed.weights.getD i 0 = power * eta ^ (i + 1) := by
     intro i hi
     rw [← Lookup.getD_toList, hweights]
     simp [List.getD_eq_getElem?_getD, hi]
   obtain ⟨hsize2, hvalue2⟩ := wordsValue_foldl
-    (addProduct r point batch (weigh eta factors group.degree (claim, next, power, #[])).2.2.2
-      group.degree first)
-    (productDelta r point batch slots
-      (weigh eta factors group.degree (claim, next, power, #[])).2.2.2 group.degree first)
+    (addProduct r point batch weighed.weights group.degree first)
+    (productDelta r point batch slots weighed.weights group.degree first)
     (fun words index h => of_addProduct r point batch _ group.degree first hslots words index h)
     (List.range' 0 group.terms) words hsize
-  have hrange : ((List.range' 0 group.terms).map (productDelta r point batch slots
-        (weigh eta factors group.degree (claim, next, power, #[])).2.2.2 group.degree first)).sum
-      = ∑ x ∈ Finset.range group.terms, productDelta r point batch slots
-        (weigh eta factors group.degree (claim, next, power, #[])).2.2.2 group.degree first x := by
+  have hrange : ((List.range' 0 group.terms).map
+        (productDelta r point batch slots weighed.weights group.degree first)).sum
+      = ∑ x ∈ Finset.range group.terms,
+        productDelta r point batch slots weighed.weights group.degree first x := by
     rw [← List.range_eq_range', sum_map_range]
   rw [hrange] at hvalue2
-  obtain ⟨hsize3, hvalue3⟩ := of_foldl_addRun point batch
-    (weigh eta factors group.degree (claim, next, power, #[])).2.2.2 hslots (bitRuns r) _
+  obtain ⟨hsize3, hvalue3⟩ := of_foldl_addRun point batch weighed.weights hslots (bitRuns r) _
     group.terms hsize2
   have hsum := sum_deltas_eq r point batch slots group first _ power eta hW hproducts hbits hrows
-  have hfst : (addGateGroup r point eta batch factors (words, claim, next, power, first) group).1
+  have hfst : (addGateGroup r point eta batch factors
+        { words := words, claim := claim, next := next, power := power, first := first }
+        group).words
       = if group.bitGroups ≠ 0 then
-          ((bitRuns r).foldl (addRun point batch
-              (weigh eta factors group.degree (claim, next, power, #[])).2.2.2)
-            ((List.range' 0 group.terms).foldl (addProduct r point batch
-              (weigh eta factors group.degree (claim, next, power, #[])).2.2.2
-              group.degree first) words, group.terms)).1
-        else (List.range' 0 group.terms).foldl (addProduct r point batch
-          (weigh eta factors group.degree (claim, next, power, #[])).2.2.2
-          group.degree first) words := rfl
-  refine ⟨?_, hnext, hpower, rfl, hclaim, ?_⟩
+          ((bitRuns r).foldl (addRun point batch weighed.weights)
+            ((List.range' 0 group.terms).foldl
+              (addProduct r point batch weighed.weights group.degree first) words,
+              group.terms)).1
+        else (List.range' 0 group.terms).foldl
+          (addProduct r point batch weighed.weights group.degree first) words := by
+    rw [← hweighed]
+    rfl
+  have hrest : (addGateGroup r point eta batch factors
+        { words := words, claim := claim, next := next, power := power, first := first }
+        group).next = weighed.next
+      ∧ (addGateGroup r point eta batch factors
+        { words := words, claim := claim, next := next, power := power, first := first }
+        group).power = weighed.power
+      ∧ (addGateGroup r point eta batch factors
+        { words := words, claim := claim, next := next, power := power, first := first }
+        group).claim = weighed.claim := by
+    rw [← hweighed]
+    exact ⟨rfl, rfl, rfl⟩
+  refine ⟨?_, hrest.1.trans hnext, hrest.2.1.trans hpower, rfl,
+    (congrArg (·.eval pads) hrest.2.2).trans hclaim, ?_⟩
   · rw [hfst]
     by_cases hbit : group.bitGroups = 0
     · simp only [ne_eq, hbit, not_true_eq_false, ↓reduceIte]
@@ -607,19 +698,24 @@ theorem of_foldl_addGateGroup (r : Relation) (point : List Fp) (eta : Fp) (batch
       (∀ group ∈ groups, group.terms + group.bitGroups ≤ 2 ^ point.length) →
       words.size = batch.words.size →
       (groups.foldl (addGateGroup r point eta batch factors)
-          (words, claim, next, power, first)).1.size = batch.words.size
+          { words := words, claim := claim, next := next, power := power,
+            first := first }).words.size = batch.words.size
         ∧ (groups.foldl (addGateGroup r point eta batch factors)
-          (words, claim, next, power, first)).2.2.1 = next + (groups.map (·.degree)).sum
+          { words := words, claim := claim, next := next, power := power,
+            first := first }).next = next + (groups.map (·.degree)).sum
         ∧ (groups.foldl (addGateGroup r point eta batch factors)
-          (words, claim, next, power, first)).2.2.2.1
+          { words := words, claim := claim, next := next, power := power,
+            first := first }).power
             = power * eta ^ (groups.map (·.degree)).sum
         ∧ (groups.foldl (addGateGroup r point eta batch factors)
-          (words, claim, next, power, first)).2.1.eval pads
+          { words := words, claim := claim, next := next, power := power,
+            first := first }).claim.eval pads
             = claim.eval pads + power * eta * (ofCoefficients
               ((List.range (groups.map (·.degree)).sum).map fun i =>
                 (factors[next + i]?.getD (Affine.public 0)).eval pads)).eval eta
         ∧ wordsValue (groups.foldl (addGateGroup r point eta batch factors)
-          (words, claim, next, power, first)).1 slots
+          { words := words, claim := claim, next := next, power := power,
+            first := first }).words slots
             = wordsValue words slots + power * eta * (ofCoefficients
               ((groupTablesFrom r batch.equations slots first groups).flatten.map
                 fun table => tableAt point table 0)).eval eta
@@ -630,10 +726,16 @@ theorem of_foldl_addGateGroup (r : Relation) (point : List Fp) (eta : Fp) (batch
     obtain ⟨hsize1, hnext1, hpower1, hfirst1, hclaim1, hvalue1⟩ :=
       of_addGateGroup r point eta batch factors pads hslots group words claim next power first
         hsize hproducts (hbits group List.mem_cons_self) (hrows group List.mem_cons_self)
-    have heta : addGateGroup r point eta batch factors (words, claim, next, power, first) group
-        = ((addGateGroup r point eta batch factors (words, claim, next, power, first) group).1,
-          (addGateGroup r point eta batch factors (words, claim, next, power, first) group).2.1,
-          next + group.degree, power * eta ^ group.degree, first + group.terms) := by
+    have heta : addGateGroup r point eta batch factors
+          { words := words, claim := claim, next := next, power := power, first := first } group
+        = { words := (addGateGroup r point eta batch factors
+              { words := words, claim := claim, next := next, power := power, first := first }
+              group).words,
+            claim := (addGateGroup r point eta batch factors
+              { words := words, claim := claim, next := next, power := power, first := first }
+              group).claim,
+            next := next + group.degree, power := power * eta ^ group.degree,
+            first := first + group.terms } := by
       rw [← hnext1, ← hpower1, ← hfirst1]
     obtain ⟨hsizeR, hnextR, hpowerR, hclaimR, hvalueR⟩ :=
       of_foldl_addGateGroup r point eta batch factors pads hslots groups _ _
@@ -676,11 +778,13 @@ theorem of_foldl_addSelection (point : List Fp) (eta : Fp) (factors : Array Affi
       words.size = batch.words.size →
       ∃ words' : Array Fp,
         (selections.foldl (addSelection point eta factors)
-            (claim, next, power, { batch with words := words })).2.2.2
+            { claim := claim, next := next, power := power,
+              batch := { batch with words := words } }).batch
           = { batch with words := words' }
         ∧ words'.size = batch.words.size
         ∧ (selections.foldl (addSelection point eta factors)
-            (claim, next, power, { batch with words := words })).1.eval pads
+            { claim := claim, next := next, power := power,
+              batch := { batch with words := words } }).claim.eval pads
           = claim.eval pads + power * eta * (ofCoefficients
             ((List.range (3 * selections.length)).map fun i =>
               (factors[next + i]?.getD (Affine.public 0)).eval pads)).eval eta
@@ -692,39 +796,42 @@ theorem of_foldl_addSelection (point : List Fp) (eta : Fp) (factors : Array Affi
     ⟨words, rfl, hsize, by simp [ofCoefficients], by simp [ofCoefficients]⟩
   | selection :: selections, claim, next, power, words, hfit, hsize => by
     obtain ⟨hnext, hpower, hweights, hclaim⟩ := of_weigh eta factors pads 3 claim next power #[]
-    have hW : ∀ i < 3, (weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD i 0
-        = power * eta ^ (i + 1) := by
+    have hstep : addSelection point eta factors
+          { claim := claim, next := next, power := power, batch := { batch with words := words } }
+          selection
+        = { claim := (weigh eta factors 3
+              { claim := claim, next := next, power := power, weights := #[] }).claim,
+            next := (weigh eta factors 3
+              { claim := claim, next := next, power := power, weights := #[] }).next,
+            power := (weigh eta factors 3
+              { claim := claim, next := next, power := power, weights := #[] }).power,
+            batch := projectSelection selection point
+              ((weigh eta factors 3
+                { claim := claim, next := next, power := power, weights := #[] }).weights.getD 0 0)
+              ((weigh eta factors 3
+                { claim := claim, next := next, power := power, weights := #[] }).weights.getD 1 0)
+              ((weigh eta factors 3
+                { claim := claim, next := next, power := power, weights := #[] }).weights.getD 2 0)
+              { batch with words := words } } := rfl
+    generalize weigh eta factors 3
+      { claim := claim, next := next, power := power, weights := #[] } = weighed
+      at hnext hpower hweights hclaim hstep
+    have hW : ∀ i < 3, weighed.weights.getD i 0 = power * eta ^ (i + 1) := by
       intro i hi
       rw [← Lookup.getD_toList, hweights]
       simp [List.getD_eq_getElem?_getD, hi]
-    have hbatch : projectSelection selection point
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 0 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 1 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 2 0)
-          { batch with words := words }
-        = { batch with words := (projectSelection selection point
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 0 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 1 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 2 0)
+    have hbatch : projectSelection selection point (weighed.weights.getD 0 0)
+          (weighed.weights.getD 1 0) (weighed.weights.getD 2 0) { batch with words := words }
+        = { batch with words := (projectSelection selection point (weighed.weights.getD 0 0)
+          (weighed.weights.getD 1 0) (weighed.weights.getD 2 0)
           { batch with words := words }).words } := by
       rw [Lookup.projectSelection_eq]
-    have hstep : addSelection point eta factors
-          (claim, next, power, { batch with words := words }) selection
-        = ((weigh eta factors 3 (claim, next, power, #[])).1, next + 3, power * eta ^ 3,
-          { batch with words := (projectSelection selection point
-            ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 0 0)
-            ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 1 0)
-            ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 2 0)
-            { batch with words := words }).words }) := by
-      rw [← hnext, ← hpower, ← hbatch]
-      rfl
+    rw [hnext, hpower, hbatch] at hstep
     obtain ⟨words', hbatch', hsize', hclaim', hvalue'⟩ :=
       of_foldl_addSelection point eta factors batch tables pads hpoint selections
-        (weigh eta factors 3 (claim, next, power, #[])).1 (next + 3) (power * eta ^ 3)
-        (projectSelection selection point
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 0 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 1 0)
-          ((weigh eta factors 3 (claim, next, power, #[])).2.2.2.getD 2 0)
+        weighed.claim (next + 3) (power * eta ^ 3)
+        (projectSelection selection point (weighed.weights.getD 0 0)
+          (weighed.weights.getD 1 0) (weighed.weights.getD 2 0)
           { batch with words := words }).words
         (fun s hs => hfit s (List.mem_cons_of_mem _ hs))
         ((Lookup.projectSelection_same selection point _ _ _ _).2.2.2.trans hsize)
@@ -804,23 +911,23 @@ theorem of_project (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
       (fun group hgroup => hpoint ▸ rows_le_two_pow_gateRounds r hgroup) rfl
   obtain ⟨words', hbatch, hsizeS, hclaimS, hvalueS⟩ :=
     of_foldl_addSelection point eta factors batch tables pads hpoint r.selections.toList
-      (projectGroups r point eta batch factors linear).2.1
-      (projectGroups r point eta batch factors linear).2.2.1
-      (projectGroups r point eta batch factors linear).2.2.2.1
-      (projectGroups r point eta batch factors linear).1 hfit hsizeG
-  have hnext : (projectGroups r point eta batch factors linear).2.2.1
+      (projectGroups r point eta batch factors linear).claim
+      (projectGroups r point eta batch factors linear).next
+      (projectGroups r point eta batch factors linear).power
+      (projectGroups r point eta batch factors linear).words hfit hsizeG
+  have hnext : (projectGroups r point eta batch factors linear).next
       = (r.gateGroups.map (·.degree)).sum := by
     rw [projectGroups, hnextG, Nat.zero_add]
-  have hpower : (projectGroups r point eta batch factors linear).2.2.2.1
+  have hpower : (projectGroups r point eta batch factors linear).power
       = eta ^ (r.gateGroups.map (·.degree)).sum := by
     rw [projectGroups, hpowerG, one_mul]
-  have hclaimG' : (projectGroups r point eta batch factors linear).2.1.eval pads
+  have hclaimG' : (projectGroups r point eta batch factors linear).claim.eval pads
       = linear.eval pads + eta * (ofCoefficients ((List.range
         (r.gateGroups.map (·.degree)).sum).map fun i =>
           (factors[i]?.getD (Affine.public 0)).eval pads)).eval eta := by
     rw [projectGroups, hclaimG, one_mul]
     simp only [Nat.zero_add]
-  have hvalueG' : wordsValue (projectGroups r point eta batch factors linear).1 slots
+  have hvalueG' : wordsValue (projectGroups r point eta batch factors linear).words slots
       = wordsValue batch.words slots + eta * (ofCoefficients
         ((groupTablesFrom r batch.equations slots 0 r.gateGroups).flatten.map
           fun table => tableAt point table 0)).eval eta := by
@@ -830,10 +937,12 @@ theorem of_project (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
     exact hbatch
   have hsnd : (project r point eta batch factors linear).2
       = (r.selections.toList.foldl (addSelection point eta factors)
-        ((projectGroups r point eta batch factors linear).2.1,
-          (projectGroups r point eta batch factors linear).2.2.1,
-          (projectGroups r point eta batch factors linear).2.2.2.1,
-          { batch with words := (projectGroups r point eta batch factors linear).1 })).1 := by
+        { claim := (projectGroups r point eta batch factors linear).claim,
+          next := (projectGroups r point eta batch factors linear).next,
+          power := (projectGroups r point eta batch factors linear).power,
+          batch :=
+            { batch with
+              words := (projectGroups r point eta batch factors linear).words } }).claim := by
     rw [project_eq]
     rfl
   rw [hfst, hsnd]

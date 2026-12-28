@@ -591,8 +591,8 @@ theorem Mirror.layers (O : blake3.Tables) (masks leaves : ℕ → F128) :
       Mirror.bind (Mirror.layers O masks leaves counts _ _ _) fun _ => Mirror.pure O _
 
 /-- The challenges of each layer: those of its rounds, the sacrifice's, and the join. -/
-def layerChallenges (layers : List Layer) : List (List F128 × F128 × F128) :=
-  layers.map fun l => (l.rounds.map (·.challenge), l.tau, l.join)
+def layerChallenges (layers : List Layer) : List LayerChallenges :=
+  layers.map fun l => { rounds := l.rounds.map (·.challenge), tau := l.tau, join := l.join }
 
 /-- **The prover's layers are the honest layers** (`honestLayers`) for the challenges that the
 transcript gave, which have the shape that `ChallengesShaped` says, or the prover stops. -/

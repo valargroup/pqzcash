@@ -42,31 +42,44 @@ def scaleOf (grid : Grid) (t : TreeClaim) (lane : ℕ) : F128 :=
     * (eqTable (· * ·) (t.point.toList.take (grid.logColumns + 2))).getD
       (lane % (grid.columns * 4)) 0
 
+/-- **The state of the loop over the leaves of a tree**: the target, the weights of the pads,
+and the row of the leaf. -/
+structure LeafState where
+  /-- The target. -/
+  target : F128
+  /-- The weights of the pads. -/
+  padding : Array F128
+  /-- The row of the leaf. -/
+  row : ℕ
+
 /-- The body of the loop over the leaves of a tree, on the target, the weights of the pads and
 the row of the leaf: a leaf that is linear in a bit adds to the weight of its bit, and a
 constant leaf adds to the target. -/
-def leafStep (firstBit : ℕ) (scale : F128) (rows : Array F128) (st : F128 × Array F128 × ℕ)
-    (factor : Factor) : F128 × Array F128 × ℕ :=
+def leafStep (firstBit : ℕ) (scale : F128) (rows : Array F128) (st : LeafState)
+    (factor : Factor) : LeafState :=
   match factor.bit with
   | some bit =>
     if factor.coefficient ≠ 0 then
-      (st.1, st.2.1.modify (bit - firstBit)
-        (· + scale * rows.getD st.2.2 0 * factor.coefficient), st.2.2 + 1)
-    else (st.1, st.2.1, st.2.2 + 1)
+      { target := st.target,
+        padding := st.padding.modify (bit - firstBit)
+          (· + scale * rows.getD st.row 0 * factor.coefficient),
+        row := st.row + 1 }
+    else { target := st.target, padding := st.padding, row := st.row + 1 }
   | none =>
     if factor.coefficient ≠ 1 then
-      (st.1 + scale * rows.getD st.2.2 0 * (factor.coefficient + 1), st.2.1, st.2.2 + 1)
-    else (st.1, st.2.1, st.2.2 + 1)
+      { target := st.target + scale * rows.getD st.row 0 * (factor.coefficient + 1),
+        padding := st.padding, row := st.row + 1 }
+    else { target := st.target, padding := st.padding, row := st.row + 1 }
 
 /-- The body of the loop over the trees, on the target and the weights of the pads. -/
 def treeStep (layout : BitzLayout) (t : TreeClaim) (st : F128 × Array F128) (tree : Tree) :
     F128 × Array F128 :=
   ((tree.factors.toList.foldl
       (leafStep layout.firstBit (scaleOf layout.grid t tree.lane) (rowWeights layout.grid t))
-      (st.1, st.2, 0)).1,
+      { target := st.1, padding := st.2, row := 0 }).target,
     (tree.factors.toList.foldl
       (leafStep layout.firstBit (scaleOf layout.grid t tree.lane) (rowWeights layout.grid t))
-      (st.1, st.2, 0)).2.1)
+      { target := st.1, padding := st.2, row := 0 }).padding)
 
 /-- The target and the weights of the pads after the leaves of the trees. -/
 def leavesState (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Messages) (t : TreeClaim) :
@@ -101,19 +114,30 @@ def correctStep (layout : BitzLayout) (rows columns : Array F128) (st : Array F1
     (· + rows.getD ((layout.firstBit + st.2) % layout.grid.rows) 0
       * columns.getD ((layout.firstBit + st.2) / layout.grid.rows) 0), st.2 + 1)
 
+/-- **The state of the loop over the columns that the pads are in**: the terms, the column, the
+first row of the pads in it, and the number of bits of the pads so far. -/
+structure PadState where
+  /-- The terms. -/
+  terms : Array SumTerm
+  /-- The column. -/
+  column : ℕ
+  /-- The first row of the pads in the column. -/
+  row : ℕ
+  /-- The number of bits of the pads so far. -/
+  done : ℕ
+
 /-- The body of the loop over the columns that the pads are in, on the terms, the column, the
 first row of the pads in it, and the number of bits of the pads so far: a term for the weights
 of the pads in the column, if bits are left. -/
-def padStep (rows columns : ℕ) (padding : Array F128) (st : Array SumTerm × ℕ × ℕ × ℕ) :
-    Array SumTerm × ℕ × ℕ × ℕ :=
-  if st.2.2.2 < padding.size then
-    (st.1.push
-      { rows := Array.replicate st.2.2.1 (0 : F128)
-          ++ padding.extract st.2.2.2
-            (st.2.2.2 + min (rows - st.2.2.1) (padding.size - st.2.2.2))
-          ++ Array.replicate (rows - st.2.2.1 - min (rows - st.2.2.1) (padding.size - st.2.2.2)) 0
-        columns := (Array.replicate columns (0 : F128)).set! st.2.1 1 },
-      st.2.1 + 1, 0, st.2.2.2 + min (rows - st.2.2.1) (padding.size - st.2.2.2))
+def padStep (rows columns : ℕ) (padding : Array F128) (st : PadState) : PadState :=
+  if st.done < padding.size then
+    { terms := st.terms.push
+        { rows := Array.replicate st.row (0 : F128)
+            ++ padding.extract st.done (st.done + min (rows - st.row) (padding.size - st.done))
+            ++ Array.replicate (rows - st.row - min (rows - st.row) (padding.size - st.done)) 0
+          columns := (Array.replicate columns (0 : F128)).set! st.column 1 },
+      column := st.column + 1, row := 0,
+      done := st.done + min (rows - st.row) (padding.size - st.done) }
   else st
 
 /-- The weights of the pads: after the leaves of the trees, less what the tables of the witness
@@ -129,8 +153,9 @@ def padTerms (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Messages) (t :
     Array SumTerm :=
   ((padStep layout.grid.rows layout.grid.columns (padWeights p layout x m t))^[
       layout.grid.columns]
-    (#[{ rows := rowTable p layout x t, columns := columnTable layout t }],
-      layout.firstBit / layout.grid.rows, layout.firstBit % layout.grid.rows, 0)).1
+    { terms := #[{ rows := rowTable p layout x t, columns := columnTable layout t }],
+      column := layout.firstBit / layout.grid.rows, row := layout.firstBit % layout.grid.rows,
+      done := 0 }).terms
 
 /-- **The loops of `Bitz.claim` are folds.** -/
 theorem claim_eq (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Messages) :
@@ -148,12 +173,14 @@ theorem claim_eq (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Messages) 
     rw [forIn_range_eq_iterate
       (g := correctStep layout (rowTable p layout x t) (columnTable layout t))]
     · simp only [pure_bind]
-      rw [forIn_range_eq_iterate (g := padStep layout.grid.rows layout.grid.columns
-        ((correctStep layout (rowTable p layout x t) (columnTable layout t))^[
-          (ts.toList.foldl (treeStep layout t)
-            (t.target, Array.replicate (layout.endWord * 128 - layout.firstBit) 0)).2.size]
-          ((ts.toList.foldl (treeStep layout t)
-            (t.target, Array.replicate (layout.endWord * 128 - layout.firstBit) 0)).2, 0)).1)]
+      rw [forIn_range_image_eq_iterate
+        (fun st : PadState => (st.terms, st.column, st.row, st.done)) _ ⟨_, _, _, _⟩ _
+        (padStep layout.grid.rows layout.grid.columns
+          ((correctStep layout (rowTable p layout x t) (columnTable layout t))^[
+            (ts.toList.foldl (treeStep layout t)
+              (t.target, Array.replicate (layout.endWord * 128 - layout.firstBit) 0)).2.size]
+            ((ts.toList.foldl (treeStep layout t)
+              (t.target, Array.replicate (layout.endWord * 128 - layout.firstBit) 0)).2, 0)).1)]
       · rfl
       · intro _ st
         unfold padStep
@@ -161,9 +188,9 @@ theorem claim_eq (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Messages) 
     · intro _ _
       rfl
   · intro tree st
-    rw [← Array.forIn_toList, forIn_eq_foldl
-      (g := leafStep layout.firstBit (scaleOf layout.grid t tree.lane)
-        (rowWeights layout.grid t))]
+    rw [← Array.forIn_toList, forIn_image_eq_foldl
+      (fun st : LeafState => (st.target, st.padding, st.row)) _ ⟨_, _, _⟩ _
+      (leafStep layout.firstBit (scaleOf layout.grid t tree.lane) (rowWeights layout.grid t))]
     · rfl
     · intro factor st
       unfold leafStep
@@ -181,14 +208,14 @@ def padsValue (firstBit : ℕ) (bit : ℕ → Bool) (st : F128 × Array F128) : 
 
 /-- A leaf adds its value plus one, times its weight, if its bit is a bit of the pads. -/
 theorem padsValue_leafStep (firstBit : ℕ) (scale : F128) (rows : Array F128) (bit : ℕ → Bool)
-    (st : F128 × Array F128 × ℕ) (factor : Factor)
-    (hpad : ∀ b, factor.bit = some b → firstBit ≤ b ∧ b - firstBit < st.2.1.size) :
-    (leafStep firstBit scale rows st factor).2.1.size = st.2.1.size
-      ∧ (leafStep firstBit scale rows st factor).2.2 = st.2.2 + 1
-      ∧ padsValue firstBit bit ((leafStep firstBit scale rows st factor).1,
-          (leafStep firstBit scale rows st factor).2.1)
-        = padsValue firstBit bit (st.1, st.2.1)
-          + scale * rows.getD st.2.2 0 * (factor.value bit + 1) := by
+    (st : LeafState) (factor : Factor)
+    (hpad : ∀ b, factor.bit = some b → firstBit ≤ b ∧ b - firstBit < st.padding.size) :
+    (leafStep firstBit scale rows st factor).padding.size = st.padding.size
+      ∧ (leafStep firstBit scale rows st factor).row = st.row + 1
+      ∧ padsValue firstBit bit ((leafStep firstBit scale rows st factor).target,
+          (leafStep firstBit scale rows st factor).padding)
+        = padsValue firstBit bit (st.target, st.padding)
+          + scale * rows.getD st.row 0 * (factor.value bit + 1) := by
   obtain ⟨target, padding, row⟩ := st
   have h2 : (2 : F128) = 0 := CharTwo.two_eq_zero
   unfold leafStep Factor.value
@@ -229,15 +256,15 @@ theorem padsValue_leafStep (firstBit : ℕ) (scale : F128) (rows : Array F128) (
 /-- The leaves of a list add their values plus one, each times the weight of its row. -/
 theorem padsValue_foldl_leafStep (firstBit : ℕ) (scale : F128) (rows : Array F128)
     (bit : ℕ → Bool) :
-    ∀ (factors : List Factor) (st : F128 × Array F128 × ℕ),
+    ∀ (factors : List Factor) (st : LeafState),
       (∀ factor ∈ factors, ∀ b, factor.bit = some b →
-        firstBit ≤ b ∧ b - firstBit < st.2.1.size) →
-      (factors.foldl (leafStep firstBit scale rows) st).2.1.size = st.2.1.size
-        ∧ padsValue firstBit bit ((factors.foldl (leafStep firstBit scale rows) st).1,
-            (factors.foldl (leafStep firstBit scale rows) st).2.1)
-          = padsValue firstBit bit (st.1, st.2.1)
+        firstBit ≤ b ∧ b - firstBit < st.padding.size) →
+      (factors.foldl (leafStep firstBit scale rows) st).padding.size = st.padding.size
+        ∧ padsValue firstBit bit ((factors.foldl (leafStep firstBit scale rows) st).target,
+            (factors.foldl (leafStep firstBit scale rows) st).padding)
+          = padsValue firstBit bit (st.target, st.padding)
             + scale * ∑ j ∈ Finset.range factors.length,
-              rows.getD (st.2.2 + j) 0 * (((factors[j]?).map (·.value bit)).getD 1 + 1)
+              rows.getD (st.row + j) 0 * (((factors[j]?).map (·.value bit)).getD 1 + 1)
   | [], st, _ => by simp
   | factor :: rest, st, hpad => by
     obtain ⟨hsize, hrow, hvalue⟩ := padsValue_leafStep firstBit scale rows bit st factor
@@ -249,7 +276,7 @@ theorem padsValue_foldl_leafStep (firstBit : ℕ) (scale : F128) (rows : Array F
     rw [List.foldl_cons]
     refine ⟨hsize'.trans hsize, ?_⟩
     rw [hvalue', hvalue, hrow, List.length_cons, Finset.sum_range_succ']
-    have hnext : ∀ j, st.2.2 + 1 + j = st.2.2 + (j + 1) := fun j => by omega
+    have hnext : ∀ j, st.row + 1 + j = st.row + (j + 1) := fun j => by omega
     simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
       Option.getD_some, Nat.add_zero, hnext]
     ring
@@ -271,7 +298,8 @@ theorem padsValue_treeStep (layout : BitzLayout) (t : TreeClaim) (bit : ℕ → 
             * treeSum (rowWeights layout.grid t) bit tree.factors := by
   obtain ⟨hsize, hvalue⟩ := padsValue_foldl_leafStep layout.firstBit
     (scaleOf layout.grid t tree.lane) (rowWeights layout.grid t) bit tree.factors.toList
-    (st.1, st.2, 0) (fun factor hmem => hpad factor (Array.mem_toList_iff.mp hmem))
+    { target := st.1, padding := st.2, row := 0 }
+    (fun factor hmem => hpad factor (Array.mem_toList_iff.mp hmem))
   refine ⟨hsize, ?_⟩
   rw [treeStep, hvalue, treeSum, Array.length_toList]
   simp only [Nat.zero_add, factorAt, Array.getElem?_toList]
@@ -417,8 +445,9 @@ theorem getD_padRows (padding : Array F128) (row done length tail i : ℕ)
 /-- The terms, the column, the first row of the pads in it and the number of bits of the pads
 so far, after `n` steps of the loop over the columns that the pads are in. -/
 def padState (rows columns firstBit : ℕ) (padding : Array F128) (first : SumTerm) (n : ℕ) :
-    Array SumTerm × ℕ × ℕ × ℕ :=
-  (padStep rows columns padding)^[n] (#[first], firstBit / rows, firstBit % rows, 0)
+    PadState :=
+  (padStep rows columns padding)^[n]
+    { terms := #[first], column := firstBit / rows, row := firstBit % rows, done := 0 }
 
 /-- **The loop over the columns that the pads are in**, after `n` steps. The terms give a bit
 of the pads so far its weight more than the first term does, and no other bit more. And either
@@ -427,20 +456,20 @@ which is `n` columns on. -/
 theorem padState_spec {rows columns firstBit : ℕ} (padding : Array F128) (first : SumTerm)
     (hrows : 0 < rows) (hgrid : firstBit + padding.size ≤ rows * columns) :
     ∀ n : ℕ,
-      (padState rows columns firstBit padding first n).2.2.2 ≤ padding.size
+      (padState rows columns firstBit padding first n).done ≤ padding.size
         ∧ (∀ a, a / rows < columns →
-          termsWeight (padState rows columns firstBit padding first n).1 rows a
+          termsWeight (padState rows columns firstBit padding first n).terms rows a
             = termsWeight #[first] rows a
               + if firstBit ≤ a
-                    ∧ a < firstBit + (padState rows columns firstBit padding first n).2.2.2 then
+                    ∧ a < firstBit + (padState rows columns firstBit padding first n).done then
                   padding.getD (a - firstBit) 0
                 else 0)
-        ∧ ((padState rows columns firstBit padding first n).2.2.2 = padding.size
-          ∨ (firstBit + (padState rows columns firstBit padding first n).2.2.2
-                = (padState rows columns firstBit padding first n).2.1 * rows
-                  + (padState rows columns firstBit padding first n).2.2.1
-              ∧ (padState rows columns firstBit padding first n).2.2.1 < rows
-              ∧ firstBit / rows + n ≤ (padState rows columns firstBit padding first n).2.1))
+        ∧ ((padState rows columns firstBit padding first n).done = padding.size
+          ∨ (firstBit + (padState rows columns firstBit padding first n).done
+                = (padState rows columns firstBit padding first n).column * rows
+                  + (padState rows columns firstBit padding first n).row
+              ∧ (padState rows columns firstBit padding first n).row < rows
+              ∧ firstBit / rows + n ≤ (padState rows columns firstBit padding first n).column))
   | 0 => by
     refine ⟨Nat.zero_le _, fun a _ => ?_, Or.inr ⟨?_, Nat.mod_lt _ hrows, le_refl _⟩⟩
     · have hnone : ¬ (firstBit ≤ a ∧ a < firstBit) := by omega
@@ -513,7 +542,7 @@ theorem padTerms_eq (p : Powers) (layout : BitzLayout) (x : Inputs) (m : Message
       = (padState layout.grid.rows layout.grid.columns layout.firstBit
           (padWeights p layout x m t)
           { rows := rowTable p layout x t, columns := columnTable layout t }
-          layout.grid.columns).1 := rfl
+          layout.grid.columns).terms := rfl
 
 /-- **The weight that the terms of the claim give a bit of the grid**: what the tables of the
 witness give it, and for a bit of the pads its weight among the pads as well. -/

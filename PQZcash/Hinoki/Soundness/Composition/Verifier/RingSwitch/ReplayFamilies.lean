@@ -24,14 +24,12 @@ open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
 /-! ## The sacrifice -/
 
 /-- The replay of the lead of the sacrifice: its data at a state, if a run leads there. -/
-def tauReach? (c : Circuit) (s : Transcript) :
-    Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def tauReach? (c : Circuit) (s : Transcript) : Option ChildrenData :=
   workReach? 1 (tauLead c) (tauEntries c) (tauConsume c) (tauSpell c)
     (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the sacrifice finds the data of exactly the runs that lead to the state.** -/
-theorem tauReach?_iff (c : Circuit) (s : Transcript)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) :
+theorem tauReach?_iff (c : Circuit) (s : Transcript) (d : ChildrenData) :
     tauReach? c s = some d
       ↔ ∃ i : Reach 1 (tauLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
   workReach?_iff (LeadReplay.ofPlays (spells_tauLead c) (plays_tauLead c)) s d
@@ -78,15 +76,13 @@ theorem gatesAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Tran
 
 /-- The replay of the lead of round `j` over the products: its data at a state, if a run leads
 there. -/
-def productReach? (c : Circuit) (j : ℕ) (s : Transcript) :
-    Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def productReach? (c : Circuit) (j : ℕ) (s : Transcript) : Option ProductData :=
   workReach? 1 (productLead c j) (productEntries c j) (productConsume c j) (productSpell c j)
     (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of a round over the products finds the data of exactly the runs that lead to
 the state.** -/
-theorem productReach?_iff (c : Circuit) (j : ℕ) (s : Transcript)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) :
+theorem productReach?_iff (c : Circuit) (j : ℕ) (s : Transcript) (d : ProductData) :
     productReach? c j s = some d
       ↔ ∃ i : Reach 1 (productLead c j),
         afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
@@ -106,14 +102,12 @@ theorem productAcceptOf_eq (setup : Setup) (c : Circuit) (j : ℕ) (r : List F12
 /-! ## The join -/
 
 /-- The replay of the lead of the join: its data at a state, if a run leads there. -/
-def joinReach? (c : Circuit) (s : Transcript) :
-    Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
+def joinReach? (c : Circuit) (s : Transcript) : Option ChildrenData :=
   workReach? 1 (joinLead c) (joinEntries c) (joinConsume c) (joinSpell c)
     (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the join finds the data of exactly the runs that lead to the state.** -/
-theorem joinReach?_iff (c : Circuit) (s : Transcript)
-    (d : List F128 × F128 × List Bitz.Round × F128 × F128) :
+theorem joinReach?_iff (c : Circuit) (s : Transcript) (d : ChildrenData) :
     joinReach? c s = some d
       ↔ ∃ i : Reach 1 (joinLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
   workReach?_iff (LeadReplay.ofPlays (spells_joinLead c) (plays_joinLead c)) s d
@@ -131,13 +125,13 @@ theorem joinAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Trans
 /-! ## The block of four -/
 
 /-- The replay of the lead of the block of four: its data at a state, if a run leads there. -/
-def fourReach? (c : Circuit) (s : Transcript) : Option (List F128 × F128 × Bitz.Layer) :=
+def fourReach? (c : Circuit) (s : Transcript) : Option FourData :=
   workReach? 4 (fourLead c) (fourEntries c) (fourConsume c) (fourSpell c)
     (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the block of four finds the data of exactly the runs that lead to the
 state.** -/
-theorem fourReach?_iff (c : Circuit) (s : Transcript) (d : List F128 × F128 × Bitz.Layer) :
+theorem fourReach?_iff (c : Circuit) (s : Transcript) (d : FourData) :
     fourReach? c s = some d
       ↔ ∃ i : Reach 4 (fourLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
   workReach?_iff (LeadReplay.ofPlays (spells_fourLead c) (plays_fourLead c)) s d

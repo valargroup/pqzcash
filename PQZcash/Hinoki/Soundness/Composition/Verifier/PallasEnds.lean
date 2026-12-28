@@ -40,14 +40,31 @@ variable {scales : ℕ}
 
 /-! ## The parts of the exchange before the two challenges -/
 
+/-- **What the exchange has before the challenge of the projection**: the masked sum of the
+slots' values, and the point and the masked values that the gate sumcheck ended with. -/
+structure ProjectionData where
+  /-- The masked sum of the slots' values. -/
+  linear : Pallas.Affine
+  /-- The point of the gate sumcheck. -/
+  point : List Fp
+  /-- The masked values of the forms, which the gate sumcheck ended with. -/
+  factors : Array Pallas.Affine
+
+/-- **What the exchange has before its last challenge**: what it has before the challenge of
+the projection, and that challenge. -/
+structure FormsData where
+  /-- The sum, the point and the masked values before the challenge of the projection. -/
+  projection : ProjectionData
+  /-- The challenge of the projection. -/
+  eta : Fp
+
 /-- **The exchange before the challenge of the projection**: the masked sum of the slots'
 values, and the gate sumcheck. It returns the sum, the point and the masked values of the
 forms. -/
-def projectionPrefix (r : Relation) (batch : Pallas.Batch) :
-    Pallas.Step (Pallas.Affine × List Fp × Array Pallas.Affine) :=
+def projectionPrefix (r : Relation) (batch : Pallas.Batch) : Pallas.Step ProjectionData :=
   Pallas.message >>= fun linear =>
     Pallas.gateRounds r ((Pallas.Affine.public (-batch.constant)).addScaled linear (-1))
-      >>= fun found => Pure.pure (linear, found.1, found.2)
+      >>= fun found => Pure.pure { linear := linear, point := found.1, factors := found.2 }
 
 /-- The exchange before the challenge of the projection is recorded. -/
 theorem recorded_projectionPrefix (r : Relation) (batch : Pallas.Batch) :
@@ -58,10 +75,10 @@ theorem recorded_projectionPrefix (r : Relation) (batch : Pallas.Batch) :
 /-- **The exchange before its last challenge**: the part before the projection, the challenge
 of the projection, and the end of the exchange up to the batch of the forms. It returns what
 the first part does, with the challenge of the projection. -/
-def formsPrefix (r : Relation) (batch : Pallas.Batch) :
-    Pallas.Step ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp) :=
+def formsPrefix (r : Relation) (batch : Pallas.Batch) : Pallas.Step FormsData :=
   projectionPrefix r batch >>= fun found =>
-    Pallas.grind >>= fun eta => finishPrefix >>= fun _ => Pure.pure (found, eta)
+    Pallas.grind >>= fun eta =>
+      finishPrefix >>= fun _ => Pure.pure { projection := found, eta := eta }
 
 /-- The exchange before its last challenge is recorded. -/
 theorem recorded_formsPrefix (r : Relation) (batch : Pallas.Batch) :
@@ -79,7 +96,7 @@ variable {key : Key} {O : blake3.Tables} {publicInputs : List (List Fp)} {proof 
 theorem PallasRan.result_projectionPrefix (h : PallasRan key O publicInputs proof t output n) :
     (projectionPrefix key.relation ((key.relation.batch publicInputs t).runTables O).1).result O
         (Pallas.startOf key proof ((key.relation.batch publicInputs t).runTables O).2)
-      = .ok ((n.linear, n.point, n.factors), n.afterGate) := by
+      = .ok ({ linear := n.linear, point := n.point, factors := n.factors }, n.afterGate) := by
   unfold projectionPrefix
   rw [Step.result_bind, h.message]
   dsimp only
@@ -90,7 +107,9 @@ theorem PallasRan.result_projectionPrefix (h : PallasRan key O publicInputs proo
 theorem PallasRan.result_formsPrefix (h : PallasRan key O publicInputs proof t output n) :
     (formsPrefix key.relation ((key.relation.batch publicInputs t).runTables O).1).result O
         (Pallas.startOf key proof ((key.relation.batch publicInputs t).runTables O).2)
-      = .ok (((n.linear, n.point, n.factors), n.eta), n.before) := by
+      = .ok
+        ({ projection := { linear := n.linear, point := n.point, factors := n.factors },
+           eta := n.eta }, n.before) := by
   unfold formsPrefix
   rw [Step.result_bind, h.result_projectionPrefix]
   dsimp only
@@ -157,19 +176,19 @@ end Ran
 the set of the stage's lemma (`Pallas.projectionSet`), for the slots and the pads that the
 bits give, and the sum, the point and the masked values of the datum. -/
 def projectionSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Pallas.Affine × List Fp × Array Pallas.Affine)) : Set Fp :=
-  ↑(Pallas.projectionSet (d.result.1.eval (Bitz.Bridge.pallasPad layout bits))
-    (Pallas.sentValues d.result.2.2 (Bitz.Bridge.pallasPad layout bits)
+    (d : PallasData ProjectionData) : Set Fp :=
+  ↑(Pallas.projectionSet (d.result.linear.eval (Bitz.Bridge.pallasPad layout bits))
+    (Pallas.sentValues d.result.factors (Bitz.Bridge.pallasPad layout bits)
       key.relation.gateDegrees.sum)
     (Pallas.wordsValue d.batch.words (Bitz.Join.slotValues key.relation bits))
     (Pallas.tableValues key.relation d.batch.equations
       (Pallas.selectionTables d.batch (Bitz.Join.slotValues key.relation bits))
-      (Bitz.Join.slotValues key.relation bits) d.result.2.1))
+      (Bitz.Join.slotValues key.relation bits) d.result.point))
 
 /-- The set of the projection has at most as many elements as the terminal products have
 factors. -/
 theorem ncard_projectionSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Pallas.Affine × List Fp × Array Pallas.Affine)) :
+    (d : PallasData ProjectionData) :
     (projectionSets key layout bits d).ncard ≤ key.relation.gateDegrees.sum := by
   unfold projectionSets
   rw [Set.ncard_coe_finset]
@@ -180,26 +199,28 @@ datum: the set of the stage's lemma (`Pallas.batchSet`), for the slots and the p
 bits give, the projected claim and weights, and the forms of the datum. It is empty for a
 datum whose forms are not as many as the layout says. -/
 def formsSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp)) : Set Fp :=
+    (d : PallasData FormsData) : Set Fp :=
   {c | d.checks.size = Pallas.formCount key.relation.pallasLayout
     ∧ c ∈ Pallas.batchSet (Bitz.Bridge.pallasPad layout bits)
-      (Pallas.wordsValue (Pallas.project key.relation d.result.1.2.1 d.result.2 d.batch
-        d.result.1.2.2 d.result.1.1).1.words (Bitz.Join.slotValues key.relation bits))
-      (Pallas.project key.relation d.result.1.2.1 d.result.2 d.batch d.result.1.2.2
-        d.result.1.1).2
+      (Pallas.wordsValue (Pallas.project key.relation d.result.projection.point d.result.eta
+        d.batch d.result.projection.factors d.result.projection.linear).1.words
+        (Bitz.Join.slotValues key.relation bits))
+      (Pallas.project key.relation d.result.projection.point d.result.eta d.batch
+        d.result.projection.factors d.result.projection.linear).2
       d.checks.toList}
 
 /-- The set of the batch of the forms has at most as many elements as there are forms. -/
 theorem ncard_formsSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp)) :
+    (d : PallasData FormsData) :
     (formsSets key layout bits d).ncard ≤ Pallas.formCount key.relation.pallasLayout := by
   by_cases hsize : d.checks.size = Pallas.formCount key.relation.pallasLayout
   · have hset : formsSets key layout bits d
         = ↑(Pallas.batchSet (Bitz.Bridge.pallasPad layout bits)
-          (Pallas.wordsValue (Pallas.project key.relation d.result.1.2.1 d.result.2 d.batch
-            d.result.1.2.2 d.result.1.1).1.words (Bitz.Join.slotValues key.relation bits))
-          (Pallas.project key.relation d.result.1.2.1 d.result.2 d.batch d.result.1.2.2
-            d.result.1.1).2
+          (Pallas.wordsValue (Pallas.project key.relation d.result.projection.point
+            d.result.eta d.batch d.result.projection.factors
+            d.result.projection.linear).1.words (Bitz.Join.slotValues key.relation bits))
+          (Pallas.project key.relation d.result.projection.point d.result.eta d.batch
+            d.result.projection.factors d.result.projection.linear).2
           d.checks.toList) := by
       ext c
       exact ⟨fun h => h.2, fun h => ⟨hsize, h⟩⟩

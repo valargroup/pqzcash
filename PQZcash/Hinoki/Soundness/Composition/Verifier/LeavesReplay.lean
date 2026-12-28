@@ -13,7 +13,7 @@ Pallas stage may end, and each start of the history before it, it runs the start
 the proof read back from the absorbed messages after `p`, `bitsOf?`) against the oracles of `c`'s
 history, and keeps a run that leaves `c`.
 
-* `leaves?_eq_some_iff`: `leaves? key c = some (claim, terminal, bits)` exactly if
+* `leaves?_eq_some_iff`: `leaves? key c` is the claim, the terminal and the bits exactly if
   `Leaves key c claim terminal bits`.
 -/
 
@@ -47,11 +47,30 @@ theorem runTables_pallasReduction_of_reduce {O : blake3.Tables} {key : Key}
 /-- The proof with another part for the bit sumcheck. -/
 def proofWithBits (p : Proof) (bits : BitSumcheckProof) : Proof := { p with bits := bits }
 
+/-- **A run of the Pallas stage that the replay finds**: the public inputs, the proof with the
+Pallas stream rebuilt, and what the stage leaves. -/
+structure PallasRunData where
+  /-- The public inputs of the run. -/
+  publicInputs : List (List Fp)
+  /-- The proof, with the Pallas stream rebuilt from the absorbed reads. -/
+  proof : Proof
+  /-- What the Pallas stage leaves. -/
+  pallas : Pallas.Output
+
+/-- **What the third and the fourth stage left at a circuit transcript**: the claim of the
+Pallas stage, the terminal of the bit sumcheck, and the bit sumcheck's part of the proof. -/
+structure LeavesData where
+  /-- The claim of the Pallas stage. -/
+  claim : Pallas.Claim
+  /-- The terminal of the bit sumcheck. -/
+  terminal : BitSumcheck.Terminal
+  /-- The bit sumcheck's part of the proof. -/
+  bits : BitSumcheckProof
+
 /-- **The runs of the Pallas stage that end at place `p`** of a history, against its oracles:
 for each candidate start before it, the public inputs, the proof with the Pallas stream rebuilt,
 the start's transcript and what the stage leaves, if it leaves the history up to `p`. -/
-def pallasOutputs (key : Key) (hist : List Transcript.Entry) (p : ℕ) :
-    List (List (List Fp) × Proof × Pallas.Output) :=
+def pallasOutputs (key : Key) (hist : List Transcript.Entry) (p : ℕ) : List PallasRunData :=
   (pallasStarts key ⟨.circuitProof, hist.take p⟩).filterMap fun d0 =>
     match (Verifier.start key.header d0.publicInputs d0.proof).runTables (canon hist) with
     | none => none
@@ -61,30 +80,36 @@ def pallasOutputs (key : Key) (hist : List Transcript.Entry) (p : ℕ) :
           start).runTables (canon hist) with
       | .ok pallas =>
         if pallas.transcript = ⟨.circuitProof, hist.take p⟩ then
-          some (d0.publicInputs, proofWithPallas d0.proof (streamAfter (hist.take p)
-            ((key.relation.batch d0.publicInputs start).runTables (canon hist)).2), pallas)
+          some
+            { publicInputs := d0.publicInputs,
+              proof := proofWithPallas d0.proof (streamAfter (hist.take p)
+                ((key.relation.batch d0.publicInputs start).runTables (canon hist)).2),
+              pallas := pallas }
         else none
       | .error _ => none
 
 /-- **What the two stages left at the circuit transcript `c`, by the replay**: the claim of the
 Pallas stage, the terminal of the bit sumcheck, and the bit sumcheck's part of the proof, of the
 first run that the search finds. -/
-def leaves? (key : Key) (c : Transcript) :
-    Option (Pallas.Claim × BitSumcheck.Terminal × BitSumcheckProof) :=
+def leaves? (key : Key) (c : Transcript) : Option LeavesData :=
   (List.range (c.history.length + 1)).findSome? fun p =>
-    (pallasOutputs key c.history p).findSome? fun (_, proof, pallas) =>
+    (pallasOutputs key c.history p).findSome? fun run =>
       match bitsOf? ((c.history.drop p).filterMap absorbed?) with
       | none => none
       | some bits =>
-        match (key.bitSumcheck pallas.batch.words (proofWithBits proof bits)
-            pallas.transcript).runTables (canon c.history) with
-        | .ok out => if out.transcript = c then some (pallas.claim, out.terminal, bits) else none
+        match (key.bitSumcheck run.pallas.batch.words (proofWithBits run.proof bits)
+            run.pallas.transcript).runTables (canon c.history) with
+        | .ok out =>
+          if out.transcript = c then
+            some { claim := run.pallas.claim, terminal := out.terminal, bits := bits }
+          else none
         | .error _ => none
 
 /-- **What the replay finds was left by a run.** -/
 theorem leaves?_sound {key : Key} {c : Transcript} {claim : Pallas.Claim}
     {terminal : BitSumcheck.Terminal} {bits : BitSumcheckProof}
-    (h : leaves? key c = some (claim, terminal, bits)) : Leaves key c claim terminal bits := by
+    (h : leaves? key c = some { claim := claim, terminal := terminal, bits := bits }) :
+    Leaves key c claim terminal bits := by
   obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
   obtain ⟨⟨pubs, proof, pallas⟩, hmem, hrun⟩ := List.exists_of_findSome?_eq_some hp
   unfold pallasOutputs at hmem
@@ -95,7 +120,7 @@ theorem leaves?_sound {key : Key} {c : Transcript} {claim : Pallas.Claim}
     split at hd0
     · rename_i pallas' hpallas
       split at hd0
-      · rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hd0
+      · rw [Option.some.injEq, PallasRunData.mk.injEq] at hd0
         obtain ⟨rfl, rfl, rfl⟩ := hd0
         dsimp only at hrun
         split at hrun
@@ -105,7 +130,7 @@ theorem leaves?_sound {key : Key} {c : Transcript} {claim : Pallas.Claim}
           · rename_i out hout
             split at hrun
             · rename_i hc
-              rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hrun
+              rw [Option.some.injEq, LeavesData.mk.injEq] at hrun
               obtain ⟨rfl, rfl, rfl⟩ := hrun
               exact ⟨canon c.history, d0.publicInputs, proofWithBits (proofWithPallas d0.proof
                 (streamAfter (c.history.take p) ((key.relation.batch d0.publicInputs
@@ -154,7 +179,8 @@ theorem exists_pallasStart {key : Key} {O : blake3.Tables} {pubs : List (List Fp
 /-- **What a run left is what the replay finds.** -/
 theorem leaves?_complete {key : Key} {c : Transcript} {claim : Pallas.Claim}
     {terminal : BitSumcheck.Terminal} {bits : BitSumcheckProof}
-    (h : Leaves key c claim terminal bits) : leaves? key c = some (claim, terminal, bits) := by
+    (h : Leaves key c claim terminal bits) :
+    leaves? key c = some { claim := claim, terminal := terminal, bits := bits } := by
   have h' := h
   obtain ⟨O, pubs, proof, start, pallas, out, hstart, hpallas, hbits, hc, hclaim, hterm,
     hbitsEq⟩ := h'
@@ -229,8 +255,10 @@ theorem leaves?_complete {key : Key} {c : Transcript} {claim : Pallas.Claim}
       (publicInputs := d0.publicInputs) (proof := proofWithPallas d0.proof proof.pallas)
       (t := start) (by rw [hbatch0]; exact hred0) hlastBytes
     rw [this, ← hpt]
-  have hmem : (d0.publicInputs, proofWithPallas d0.proof (streamAfter (c.history.take p) B.2),
-      pallas) ∈ pallasOutputs key c.history p := by
+  have hmem :
+      ({ publicInputs := d0.publicInputs,
+         proof := proofWithPallas d0.proof (streamAfter (c.history.take p) B.2),
+         pallas := pallas } : PallasRunData) ∈ pallasOutputs key c.history p := by
     unfold pallasOutputs
     refine List.mem_filterMap.mpr ⟨d0, hd0, ?_⟩
     rw [hstart0]
@@ -285,7 +313,8 @@ theorem leaves?_complete {key : Key} {c : Transcript} {claim : Pallas.Claim}
 /-- **The replay decides what the two stages left at a circuit transcript.** -/
 theorem leaves?_eq_some_iff {key : Key} {c : Transcript} {claim : Pallas.Claim}
     {terminal : BitSumcheck.Terminal} {bits : BitSumcheckProof} :
-    leaves? key c = some (claim, terminal, bits) ↔ Leaves key c claim terminal bits :=
+    leaves? key c = some { claim := claim, terminal := terminal, bits := bits }
+      ↔ Leaves key c claim terminal bits :=
   ⟨leaves?_sound, leaves?_complete⟩
 
 end PQZcash.Hinoki.Composition

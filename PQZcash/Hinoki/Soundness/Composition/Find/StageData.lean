@@ -57,7 +57,7 @@ def gateFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
 /-- **The finder of the class of the challenge of the projection** (`projectionWay`), from a
 function that gives the datum at every valid state. -/
 def projectionFinder (scales : ℕ) (key : Key) (P : KeyParts key)
-    (datum? : Transcript → Option (PallasData (Affine × List Fp × Array Affine)))
+    (datum? : Transcript → Option (PallasData ProjectionData))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (projectionPrefix key.relation) 2 s d) :
     Finder (projectionWay scales key P).Bad :=
@@ -68,7 +68,7 @@ def projectionFinder (scales : ℕ) (key : Key) (P : KeyParts key)
 /-- **The finder of the class of the challenge of the batch of the forms** (`formsWay`), from a
 function that gives the datum at every valid state. -/
 def formsFinder (scales : ℕ) (key : Key) (P : KeyParts key)
-    (datum? : Transcript → Option (PallasData ((Affine × List Fp × Array Affine) × Fp)))
+    (datum? : Transcript → Option (PallasData FormsData))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (formsPrefix key.relation) 2 s d) :
     Finder (formsWay scales key P).Bad :=
@@ -90,7 +90,7 @@ def batchMixFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
 /-- **The finder of the class of round `i` of the batch's sumcheck** (`batchRoundWay`), from a
 function that gives the datum at every valid state. -/
 def batchRoundFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
-    (datum? : Transcript → Option (PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)))
+    (datum? : Transcript → Option (PallasData BatchCheckData))
     (hdatum : ∀ s, s.Valid → ∀ d, datum? s = some d
       ↔ PallasAt key (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0
         s d) :

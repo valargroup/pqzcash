@@ -59,70 +59,84 @@ def signedAt (complemented : ℕ) (current : Coordinates) (offset : ℕ) : Coord
     ({ constant := 0, root := 0 } : Coordinates).sub current
   else current
 
+/-- **The state of the loop of `CoordinateTerms.append`**: the terms of the two coordinates, and
+the weight of the next bit. -/
+structure AppendState where
+  /-- The terms of the first coordinate. -/
+  constant : Array BitTerm
+  /-- The terms of the second coordinate. -/
+  root : Array BitTerm
+  /-- The weight of the next bit. -/
+  current : Coordinates
+
 /-- One step of the loop of `CoordinateTerms.append`, on the terms of the two coordinates and
 the weight of the bit. -/
-def appendStep (bit complemented : ℕ) (s : Array BitTerm × Array BitTerm × Coordinates)
-    (offset : ℕ) : Array BitTerm × Array BitTerm × Coordinates :=
-  if (signedAt complemented s.2.2 offset).constant.val ≠ 0 then
-    if (signedAt complemented s.2.2 offset).root.val ≠ 0 then
-      (s.1.push
-          { bit := bit + offset, coefficient := (signedAt complemented s.2.2 offset).constant.val },
-        s.2.1.push
-          { bit := bit + offset, coefficient := (signedAt complemented s.2.2 offset).root.val },
-        s.2.2.add s.2.2)
+def appendStep (bit complemented : ℕ) (s : AppendState) (offset : ℕ) : AppendState :=
+  if (signedAt complemented s.current offset).constant.val ≠ 0 then
+    if (signedAt complemented s.current offset).root.val ≠ 0 then
+      { constant := s.constant.push
+          { bit := bit + offset
+            coefficient := (signedAt complemented s.current offset).constant.val },
+        root := s.root.push
+          { bit := bit + offset, coefficient := (signedAt complemented s.current offset).root.val },
+        current := s.current.add s.current }
     else
-      (s.1.push
-          { bit := bit + offset, coefficient := (signedAt complemented s.2.2 offset).constant.val },
-        s.2.1, s.2.2.add s.2.2)
+      { constant := s.constant.push
+          { bit := bit + offset
+            coefficient := (signedAt complemented s.current offset).constant.val },
+        root := s.root, current := s.current.add s.current }
   else
-    if (signedAt complemented s.2.2 offset).root.val ≠ 0 then
-      (s.1,
-        s.2.1.push
-          { bit := bit + offset, coefficient := (signedAt complemented s.2.2 offset).root.val },
-        s.2.2.add s.2.2)
-    else (s.1, s.2.1, s.2.2.add s.2.2)
+    if (signedAt complemented s.current offset).root.val ≠ 0 then
+      { constant := s.constant,
+        root := s.root.push
+          { bit := bit + offset, coefficient := (signedAt complemented s.current offset).root.val },
+        current := s.current.add s.current }
+    else { constant := s.constant, root := s.root, current := s.current.add s.current }
 
 /-- **`CoordinateTerms.append`, as a loop over a list.** -/
 theorem append_eq_foldl (t : CoordinateTerms) (bit width : ℕ) (weight : Coordinates)
     (complemented : ℕ) :
     t.append bit width weight complemented
       = { constant := ((List.range' 0 width).foldl (appendStep bit complemented)
-            (t.constant, t.root, weight)).1
+            { constant := t.constant, root := t.root, current := weight }).constant
           root := ((List.range' 0 width).foldl (appendStep bit complemented)
-            (t.constant, t.root, weight)).2.1 } := by
+            { constant := t.constant, root := t.root, current := weight }).root } := by
   unfold CoordinateTerms.append
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', List.forIn_pure_yield_eq_foldl, pure_bind,
     ite_pure_yield, Std.Legacy.Range.size, Id.run_pure, Nat.sub_zero, Nat.add_sub_cancel,
     Nat.div_one]
-  rfl
+  rw [List.foldl_hom (fun s : AppendState => (s.constant, s.root, s.current))
+    (g₁ := appendStep bit complemented) (init := ⟨_, _, _⟩)]
+  intro _ _
+  unfold appendStep signedAt
+  dsimp only
+  split_ifs <;> rfl
 
 /-- A step adds a term to the first coordinate if its coefficient is not zero. -/
-theorem appendStep_fst (bit complemented : ℕ) (s : Array BitTerm × Array BitTerm × Coordinates)
-    (offset : ℕ) :
-    (appendStep bit complemented s offset).1
-      = if (signedAt complemented s.2.2 offset).constant.val ≠ 0 then
-          s.1.push
+theorem appendStep_constant (bit complemented : ℕ) (s : AppendState) (offset : ℕ) :
+    (appendStep bit complemented s offset).constant
+      = if (signedAt complemented s.current offset).constant.val ≠ 0 then
+          s.constant.push
             { bit := bit + offset
-              coefficient := (signedAt complemented s.2.2 offset).constant.val }
-        else s.1 := by
+              coefficient := (signedAt complemented s.current offset).constant.val }
+        else s.constant := by
   unfold appendStep
   split_ifs <;> rfl
 
 /-- A step adds a term to the second coordinate if its coefficient is not zero. -/
-theorem appendStep_snd (bit complemented : ℕ) (s : Array BitTerm × Array BitTerm × Coordinates)
-    (offset : ℕ) :
-    (appendStep bit complemented s offset).2.1
-      = if (signedAt complemented s.2.2 offset).root.val ≠ 0 then
-          s.2.1.push
-            { bit := bit + offset, coefficient := (signedAt complemented s.2.2 offset).root.val }
-        else s.2.1 := by
+theorem appendStep_root (bit complemented : ℕ) (s : AppendState) (offset : ℕ) :
+    (appendStep bit complemented s offset).root
+      = if (signedAt complemented s.current offset).root.val ≠ 0 then
+          s.root.push
+            { bit := bit + offset
+              coefficient := (signedAt complemented s.current offset).root.val }
+        else s.root := by
   unfold appendStep
   split_ifs <;> rfl
 
 /-- A step doubles the weight. -/
-theorem appendStep_weight (bit complemented : ℕ)
-    (s : Array BitTerm × Array BitTerm × Coordinates) (offset : ℕ) :
-    (appendStep bit complemented s offset).2.2 = s.2.2.add s.2.2 := by
+theorem appendStep_current (bit complemented : ℕ) (s : AppendState) (offset : ℕ) :
+    (appendStep bit complemented s offset).current = s.current.add s.current := by
   unfold appendStep
   split_ifs <;> rfl
 
@@ -183,33 +197,34 @@ bits so far add to a masked integer. -/
 theorem foldl_appendStep (bitOf : ℕ → Bool) (t : CoordinateTerms) (bit : ℕ) (weight : Coordinates)
     (complemented width : ℕ) :
     ((setSum bitOf ((List.range' 0 width).foldl (appendStep bit complemented)
-        (t.constant, t.root, weight)).1.toList : ℕ) : Fq)
+        { constant := t.constant, root := t.root, current := weight }).constant.toList : ℕ) : Fq)
         = (setSum bitOf t.constant.toList : ℕ)
           + weight.constant * ((correction bitOf bit width complemented : ℤ) : Fq)
       ∧ ((setSum bitOf ((List.range' 0 width).foldl (appendStep bit complemented)
-        (t.constant, t.root, weight)).2.1.toList : ℕ) : Fq)
+        { constant := t.constant, root := t.root, current := weight }).root.toList : ℕ) : Fq)
         = (setSum bitOf t.root.toList : ℕ)
           + weight.root * ((correction bitOf bit width complemented : ℤ) : Fq) := by
   have h := foldl_range'_induction (appendStep bit complemented)
-    (fun j s => s.2.2.constant = 2 ^ j * weight.constant ∧ s.2.2.root = 2 ^ j * weight.root
-      ∧ ((setSum bitOf s.1.toList : ℕ) : Fq) = (setSum bitOf t.constant.toList : ℕ)
+    (fun j s => s.current.constant = 2 ^ j * weight.constant
+      ∧ s.current.root = 2 ^ j * weight.root
+      ∧ ((setSum bitOf s.constant.toList : ℕ) : Fq) = (setSum bitOf t.constant.toList : ℕ)
         + weight.constant * ((correction bitOf bit j complemented : ℤ) : Fq)
-      ∧ ((setSum bitOf s.2.1.toList : ℕ) : Fq) = (setSum bitOf t.root.toList : ℕ)
+      ∧ ((setSum bitOf s.root.toList : ℕ) : Fq) = (setSum bitOf t.root.toList : ℕ)
         + weight.root * ((correction bitOf bit j complemented : ℤ) : Fq))
-    (t.constant, t.root, weight) width ?_ ?_
+    { constant := t.constant, root := t.root, current := weight } width ?_ ?_
   · exact ⟨h.2.2.1, h.2.2.2⟩
   · refine ⟨by rw [pow_zero, one_mul], by rw [pow_zero, one_mul], ?_, ?_⟩ <;>
       simp [correction]
   · intro j _ s ⟨hconstant, hroot, hfirst, hsecond⟩
     refine ⟨?_, ?_, ?_, ?_⟩
-    · rw [appendStep_weight, Coordinates.add, hconstant]
+    · rw [appendStep_current, Coordinates.add, hconstant]
       ring
-    · rw [appendStep_weight, Coordinates.add, hroot]
+    · rw [appendStep_current, Coordinates.add, hroot]
       ring
-    · rw [appendStep_fst, cast_setSum_pushIf, hfirst, signedAt_constant, hconstant,
+    · rw [appendStep_constant, cast_setSum_pushIf, hfirst, signedAt_constant, hconstant,
         correction_succ, Int.cast_add, step_eq]
       ring
-    · rw [appendStep_snd, cast_setSum_pushIf, hsecond, signedAt_root, hroot,
+    · rw [appendStep_root, cast_setSum_pushIf, hsecond, signedAt_root, hroot,
         correction_succ, Int.cast_add, step_eq]
       ring
 
@@ -232,10 +247,10 @@ theorem small_append {t : CoordinateTerms} (h : Small t) (bit width : ℕ) (weig
     (complemented : ℕ) : Small (t.append bit width weight complemented) := by
   rw [append_eq_foldl]
   exact foldl_range'_induction (appendStep bit complemented)
-    (fun _ s => (∀ term ∈ s.1, term.coefficient < fp64Modulus)
-      ∧ ∀ term ∈ s.2.1, term.coefficient < fp64Modulus)
-    (t.constant, t.root, weight) width h fun j _ s hs => by
-      rw [appendStep_fst, appendStep_snd]
+    (fun _ s => (∀ term ∈ s.constant, term.coefficient < fp64Modulus)
+      ∧ ∀ term ∈ s.root, term.coefficient < fp64Modulus)
+    { constant := t.constant, root := t.root, current := weight } width h fun j _ s hs => by
+      rw [appendStep_constant, appendStep_root]
       exact ⟨coefficient_lt_of_mem_pushIf hs.1, coefficient_lt_of_mem_pushIf hs.2⟩
 
 /-! ## The three loops of the equation -/
@@ -249,13 +264,22 @@ def foldWeight (layout : BitzLayout) (x : Inputs) (index : ℕ) : Coordinates :=
     (x.columns.getD (index % layout.activeColumns) { constant := 0, root := 0 }).mul
       { constant := 0, root := 1 }
 
+/-- **The state of the loop over the folds**: the target, the terms, and the index of the next
+fold. -/
+structure FoldsState where
+  /-- The target. -/
+  target : Coordinates
+  /-- The terms. -/
+  terms : CoordinateTerms
+  /-- The index of the next fold. -/
+  index : ℕ
+
 /-- One step of the loop over the folds: on the target, the terms and the index. -/
-def foldsStep (layout : BitzLayout) (x : Inputs) (s : Coordinates × CoordinateTerms × ℕ)
-    (masked : ℕ) : Coordinates × CoordinateTerms × ℕ :=
-  (s.1.sub ((foldWeight layout x s.2.2).scale (masked : Fq)),
-    s.2.1.append (layout.firstBit + 128 * s.2.2) layout.foldBits (foldWeight layout x s.2.2)
-      masked,
-    s.2.2 + 1)
+def foldsStep (layout : BitzLayout) (x : Inputs) (s : FoldsState) (masked : ℕ) : FoldsState :=
+  { target := s.target.sub ((foldWeight layout x s.index).scale (masked : Fq)),
+    terms := s.terms.append (layout.firstBit + 128 * s.index) layout.foldBits
+      (foldWeight layout x s.index) masked,
+    index := s.index + 1 }
 
 /-- One step of the loop over the weights of the rounds' coefficients. -/
 def roundsStep (layout : BitzLayout) (s : CoordinateTerms × ℕ) (weight : Coordinates) :
@@ -276,12 +300,18 @@ theorem fp64Equation_eq_foldl (layout : BitzLayout) (x : Inputs) (folds : List �
       = { terms := ((x.bridgeWeights.zip x.announcedColumns).foldl (bridgeStep layout)
             ((x.roundWeights.foldl (roundsStep layout)
               ((folds.foldl (foldsStep layout x)
-                (x.terminal, { constant := #[], root := #[] }, 0)).2.1, 0)).1, 0)).1
+                { target := x.terminal, terms := { constant := #[], root := #[] },
+                  index := 0 }).terms, 0)).1, 0)).1
           target := (folds.foldl (foldsStep layout x)
-            (x.terminal, { constant := #[], root := #[] }, 0)).1 } := by
+            { target := x.terminal, terms := { constant := #[], root := #[] },
+              index := 0 }).target } := by
   unfold fp64Equation
   simp only [List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
-  rfl
+  rw [List.foldl_hom (fun s : FoldsState => (s.target, s.terms, s.index))
+    (g₁ := foldsStep layout x) (init := ⟨_, _, _⟩)]
+  · rfl
+  · intro _ _
+    rfl
 
 /-- **The pad of a coefficient of the rounds**, for the bits of the committed message: the
 element whose two coordinates are the integers of the 64 bits from the pad's place on, and of
@@ -306,22 +336,26 @@ theorem getD_of_getElem? {α : Type*} {l : List α} {k : ℕ} {a : α} (h : l[k]
 with its weight, and the terms have the value of what the pads of the folds add, each with its
 weight. -/
 theorem foldl_foldsStep (layout : BitzLayout) (x : Inputs) (bit : ℕ → Bool) (folds : List ℕ) :
-    (folds.foldl (foldsStep layout x) (x.terminal, { constant := #[], root := #[] }, 0)).1.toField
+    (folds.foldl (foldsStep layout x)
+          { target := x.terminal, terms := { constant := #[], root := #[] },
+            index := 0 }).target.toField
         = x.terminal.toField - ∑ i ∈ range folds.length,
           (foldWeight layout x i).toField * ((folds.getD i 0 : ℕ) : Fq2)
       ∧ termsValue bit
-          (folds.foldl (foldsStep layout x) (x.terminal, { constant := #[], root := #[] }, 0)).2.1
+          (folds.foldl (foldsStep layout x)
+            { target := x.terminal, terms := { constant := #[], root := #[] },
+              index := 0 }).terms
         = ∑ i ∈ range folds.length, (foldWeight layout x i).toField
           * ((correction bit (layout.firstBit + 128 * i) layout.foldBits (folds.getD i 0) : ℤ)
             : Fq2) := by
   have h := foldl_index_induction (foldsStep layout x)
-    (fun k s => s.2.2 = k
-      ∧ s.1.toField = x.terminal.toField - ∑ i ∈ range k,
+    (fun k s => s.index = k
+      ∧ s.target.toField = x.terminal.toField - ∑ i ∈ range k,
         (foldWeight layout x i).toField * ((folds.getD i 0 : ℕ) : Fq2)
-      ∧ termsValue bit s.2.1 = ∑ i ∈ range k, (foldWeight layout x i).toField
+      ∧ termsValue bit s.terms = ∑ i ∈ range k, (foldWeight layout x i).toField
         * ((correction bit (layout.firstBit + 128 * i) layout.foldBits (folds.getD i 0) : ℤ)
           : Fq2))
-    (x.terminal, { constant := #[], root := #[] }, 0) folds ?_ ?_
+    { target := x.terminal, terms := { constant := #[], root := #[] }, index := 0 } folds ?_ ?_
   · exact h.2
   · refine ⟨rfl, by rw [Finset.range_zero, Finset.sum_empty, sub_zero], ?_⟩
     rw [Finset.range_zero, Finset.sum_empty, termsValue]
@@ -421,7 +455,7 @@ theorem small_fp64Equation (layout : BitzLayout) (x : Inputs) (folds : List ℕ)
     fun s a h => small_append h _ _ _ _
   refine foldl_invariant (roundsStep layout) (fun s => Small s.1) _ _ ?_
     fun s a h => small_append (small_append h _ _ _ _) _ _ _ _
-  refine foldl_invariant (foldsStep layout x) (fun s => Small s.2.1) _ _ ?_
+  refine foldl_invariant (foldsStep layout x) (fun s => Small s.terms) _ _ ?_
     fun s a h => small_append h _ _ _ _
   exact ⟨fun term h => absurd h (by simp), fun term h => absurd h (by simp)⟩
 

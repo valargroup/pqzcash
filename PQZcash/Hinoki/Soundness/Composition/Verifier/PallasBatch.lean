@@ -58,14 +58,22 @@ theorem recorded_batchPrefix {α : Type} (r : Relation) {part : Pallas.Step α}
   recorded_pallasMessage.bind fun _ => (recorded_pallasGateRounds r _).bind fun _ =>
     recorded_pallasGrind.bind fun _ => hpart
 
+/-- **What the check of the products in one batch has before the challenge of a round of its
+sumcheck**: the mix, and what the sumcheck has before the challenge (`BatchRoundData`). -/
+structure BatchCheckData where
+  /-- The mix of the batch. -/
+  mix : Array Fp
+  /-- The claim before the round, the challenges before it and the round's two masked
+  coefficients. -/
+  round : BatchRoundData
+
 /-- **The exchange of the check before the challenge of round `i` of its sumcheck**: the mix,
 the rounds before, and the round's two masked coefficients. It returns the mix, the claim
 before the round with the challenges before it, and the coefficients. -/
-def batchRoundPart (layout : PallasLayout) (i : ℕ) :
-    Pallas.Step (Array Fp × (Affine × Array Fp) × Affine × Affine) :=
+def batchRoundPart (layout : PallasLayout) (i : ℕ) : Pallas.Step BatchCheckData :=
   batchMix (arity layout.products) >>= fun mix =>
     batchRoundPrefix layout (Pallas.batchClaim layout mix.toList) i >>= fun data =>
-      Pure.pure (mix, data)
+      Pure.pure { mix := mix, round := data }
 
 /-- The exchange of the check before the challenge of a round is recorded. -/
 theorem recorded_batchRoundPart (layout : PallasLayout) (i : ℕ) :
@@ -175,24 +183,26 @@ the mix, the claim before the round, the challenges before it and the round's tw
 coefficients of the datum. It is empty for a datum with as many challenges before the round as
 the mix has coordinates. -/
 def batchRoundSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)) : Set Fp :=
-  {c | d.result.2.1.2.size < d.result.1.size
+    (d : PallasData BatchCheckData) : Set Fp :=
+  {c | d.result.round.earlier.size < d.result.mix.size
     ∧ c ∈ batchRoundSetAt key.relation.pallasLayout (Bitz.Bridge.pallasPad layout bits)
-      d.result.1.toList d.result.2.1.1 d.result.2.1.2.toList d.result.2.2}
+      d.result.mix.toList d.result.round.claim d.result.round.earlier.toList
+      d.result.round.constant d.result.round.quadratic}
 
 /-- The set of a round of the batch's sumcheck has at most 2 elements. -/
 theorem ncard_batchRoundSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)) :
+    (d : PallasData BatchCheckData) :
     (batchRoundSets key layout bits d).ncard ≤ 2 := by
-  by_cases hsize : d.result.2.1.2.size < d.result.1.size
+  by_cases hsize : d.result.round.earlier.size < d.result.mix.size
   · have hset : batchRoundSets key layout bits d
         = ↑(batchRoundSetAt key.relation.pallasLayout (Bitz.Bridge.pallasPad layout bits)
-          d.result.1.toList d.result.2.1.1 d.result.2.1.2.toList d.result.2.2) := by
+          d.result.mix.toList d.result.round.claim d.result.round.earlier.toList
+          d.result.round.constant d.result.round.quadratic) := by
       ext c
       exact ⟨fun h => h.2, fun h => ⟨hsize, h⟩⟩
     rw [hset, Set.ncard_coe_finset]
     exact card_batchRoundSetAt_le _ _ _
-      (by rw [Array.length_toList, Array.length_toList]; exact hsize) _
+      (by rw [Array.length_toList, Array.length_toList]; exact hsize) _ _
   · have hempty : batchRoundSets key layout bits d = ∅ :=
       Set.eq_empty_of_forall_notMem fun c hc => hsize hc.1
     rw [hempty, Set.ncard_empty]
@@ -283,7 +293,7 @@ theorem batchRound_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
     ⟨mid, after, hpart, hchallenge, hafter, hasked⟩, hdata, hmem⟩ := hwrong
   obtain ⟨hx, hto, hquery⟩ := pallasChallenge_state O hchallenge
   have hwhole : (batchRoundPart key.relation.pallasLayout i).result O n.afterProjection
-      = .ok ((mix, data), mid) := by
+      = .ok ({ mix := mix, round := data }, mid) := by
     unfold batchRoundPart
     rw [Step.result_bind, hmix]
     dsimp only

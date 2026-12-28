@@ -41,22 +41,22 @@ of the message and a datum: the datum is of a round of the sumcheck, the coeffic
 round's polynomial are not those of the honest polynomial of the triples' pads, and the two
 have the same value at the challenge. -/
 def batchRoundSetsTest (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)) (c : Fp) : Bool :=
-  decide (d.result.snd.fst.snd.size < d.result.fst.size)
+    (d : PallasData BatchCheckData) (c : Fp) : Bool :=
+  decide (d.result.round.earlier.size < d.result.mix.size)
     && Pallas.agreeCoefficientsTest
       (Pallas.quadraticCoefficients
-        (d.result.snd.fst.fst.eval (Bitz.Bridge.pallasPad layout bits))
-        (d.result.snd.snd.fst.eval (Bitz.Bridge.pallasPad layout bits),
-          d.result.snd.snd.snd.eval (Bitz.Bridge.pallasPad layout bits)))
-      (Pallas.productRound d.result.fst.toList.length
+        (d.result.round.claim.eval (Bitz.Bridge.pallasPad layout bits))
+        { constant := d.result.round.constant.eval (Bitz.Bridge.pallasPad layout bits),
+          quadratic := d.result.round.quadratic.eval (Bitz.Bridge.pallasPad layout bits) })
+      (Pallas.productRound d.result.mix.toList.length
         (Pallas.triplePad key.relation.pallasLayout (Bitz.Bridge.pallasPad layout bits) 0)
-        (fun j => (Pallas.eqTable d.result.fst.toList).getD j 0
+        (fun j => (Pallas.eqTable d.result.mix.toList).getD j 0
           * Pallas.triplePad key.relation.pallasLayout (Bitz.Bridge.pallasPad layout bits) 1 j)
-        d.result.snd.fst.snd.toList) c
+        d.result.round.earlier.toList) c
 
 /-- **The test decides the set of a round of the batch's sumcheck**, for every datum. -/
 theorem batchRoundSetsTest_iff (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
-    (d : PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)) (c : Fp) :
+    (d : PallasData BatchCheckData) (c : Fp) :
     batchRoundSetsTest key layout bits d c = true ↔ c ∈ batchRoundSets key layout bits d := by
   unfold batchRoundSetsTest batchRoundSets batchRoundSetAt
   rw [Set.mem_ofPred_eq, Bool.and_eq_true, decide_eq_true_eq, Pallas.agreeCoefficientsTest_iff,

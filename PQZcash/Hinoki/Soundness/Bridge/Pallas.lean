@@ -54,14 +54,26 @@ def columnStep (start masked : ℕ) (s : Array BitTerm × ℕ) (j : ℕ) : Array
           if masked.testBit j then (pallasModulus - s.2) % pallasModulus else s.2 },
     s.2 * 2 % pallasModulus)
 
+/-- **The state of the loop over the columns**: the terms, the target, the weight of the next
+column, and its index. -/
+structure ColumnsState where
+  /-- The terms. -/
+  terms : Array BitTerm
+  /-- The target. -/
+  target : ℕ
+  /-- The weight of the next column. -/
+  weight : ℕ
+  /-- The index of the next column. -/
+  index : ℕ
+
 /-- A step of the loop over the columns: the state is the terms, the target, the weight of the
 next column, and its index. -/
-def columnsStep (layout : BitzLayout) (s : Array BitTerm × ℕ × ℕ × ℕ) (masked : ℕ) :
-    Array BitTerm × ℕ × ℕ × ℕ :=
-  ((List.foldl (columnStep (layout.columnStart + 64 * s.2.2.2) masked) (s.1, s.2.2.1)
-      (List.range' 0 layout.columnBits)).1,
-    (s.2.1 + pallasModulus - s.2.2.1 * (masked % pallasModulus) % pallasModulus) % pallasModulus,
-    s.2.2.1 * 2 ^ 20 % pallasModulus, s.2.2.2 + 1)
+def columnsStep (layout : BitzLayout) (s : ColumnsState) (masked : ℕ) : ColumnsState :=
+  { terms := (List.foldl (columnStep (layout.columnStart + 64 * s.index) masked)
+      (s.terms, s.weight) (List.range' 0 layout.columnBits)).1,
+    target := (s.target + pallasModulus - s.weight * (masked % pallasModulus) % pallasModulus)
+      % pallasModulus,
+    weight := s.weight * 2 ^ 20 % pallasModulus, index := s.index + 1 }
 
 /-- A step of the loop over the bits of a Pallas pad. -/
 def padStep (start : ℕ) (s : Array BitTerm × ℕ) (j : ℕ) : Array BitTerm × ℕ :=
@@ -88,15 +100,21 @@ weights of the Pallas pads. -/
 theorem pallasBridge_eq_foldl (layout : BitzLayout) (x : Inputs) :
     pallasBridge layout x
       = { terms := (List.foldl (padsStep layout)
-            ((List.foldl (columnsStep layout) (#[], x.pallasTarget % pallasModulus, 1, 0)
-              x.announcedColumns).1, 0) x.pallasWeights).1
-          target := (List.foldl (columnsStep layout) (#[], x.pallasTarget % pallasModulus, 1, 0)
-            x.announcedColumns).2.1 } := by
+            ((List.foldl (columnsStep layout)
+              { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1, index := 0 }
+              x.announcedColumns).terms, 0) x.pallasWeights).1
+          target := (List.foldl (columnsStep layout)
+            { terms := #[], target := x.pallasTarget % pallasModulus, weight := 1, index := 0 }
+            x.announcedColumns).target } := by
   unfold pallasBridge
   simp only [Std.Legacy.Range.forIn_eq_forIn_range', List.forIn_pure_yield_eq_foldl, pure_bind,
     ite_pure_yield, Std.Legacy.Range.size, Id.run_pure, Nat.sub_zero, Nat.add_sub_cancel,
     Nat.div_one]
-  rfl
+  rw [List.foldl_hom (fun s : ColumnsState => (s.terms, s.target, s.weight, s.index))
+    (g₁ := columnsStep layout) (init := ⟨_, _, _, _⟩)]
+  · rfl
+  · intro _ _
+    rfl
 
 /-! ## What the loops keep -/
 
@@ -140,11 +158,12 @@ field, the target is the first one less the announced columns, column `k` with t
 `2 ^ (20 k)`, and the set bits sum to what the pads add to the columns, with the same weights. -/
 theorem foldl_columnsStep (layout : BitzLayout) (bit : ℕ → Bool) (target : ℕ)
     (columns : List ℕ) :
-    let last := List.foldl (columnsStep layout) (#[], target % pallasModulus, 1, 0) columns
-    (∀ term ∈ last.1, term.coefficient < pallasModulus) ∧ last.2.1 < pallasModulus
-      ∧ ((last.2.1 : ℕ) : Fp)
+    let last := List.foldl (columnsStep layout)
+      { terms := #[], target := target % pallasModulus, weight := 1, index := 0 } columns
+    (∀ term ∈ last.terms, term.coefficient < pallasModulus) ∧ last.target < pallasModulus
+      ∧ ((last.target : ℕ) : Fp)
         = (target : Fp) - ∑ k ∈ range columns.length, (2 ^ 20 : Fp) ^ k * (columns.getD k 0 : Fp)
-      ∧ ((setSum bit last.1.toList : ℕ) : Fp)
+      ∧ ((setSum bit last.terms.toList : ℕ) : Fp)
         = ∑ k ∈ range columns.length, (2 ^ 20 : Fp) ^ k
           * (correction bit (layout.columnStart + 64 * k) layout.columnBits
             (columns.getD k 0) : Fp) := by
@@ -153,27 +172,27 @@ theorem foldl_columnsStep (layout : BitzLayout) (bit : ℕ → Bool) (target : �
     unfold pallasModulus
     norm_num
   have h := foldl_index_induction (columnsStep layout)
-    (fun k s => s.2.2.2 = k ∧ s.2.2.1 < pallasModulus ∧ ((s.2.2.1 : ℕ) : Fp) = (2 ^ 20 : Fp) ^ k
-      ∧ (∀ term ∈ s.1, term.coefficient < pallasModulus) ∧ s.2.1 < pallasModulus
-      ∧ ((s.2.1 : ℕ) : Fp)
+    (fun k s => s.index = k ∧ s.weight < pallasModulus ∧ ((s.weight : ℕ) : Fp) = (2 ^ 20 : Fp) ^ k
+      ∧ (∀ term ∈ s.terms, term.coefficient < pallasModulus) ∧ s.target < pallasModulus
+      ∧ ((s.target : ℕ) : Fp)
         = (target : Fp) - ∑ i ∈ range k, (2 ^ 20 : Fp) ^ i * (columns.getD i 0 : Fp)
-      ∧ ((setSum bit s.1.toList : ℕ) : Fp)
+      ∧ ((setSum bit s.terms.toList : ℕ) : Fp)
         = ∑ i ∈ range k, (2 ^ 20 : Fp) ^ i
           * (correction bit (layout.columnStart + 64 * i) layout.columnBits
             (columns.getD i 0) : Fp))
-    (#[], target % pallasModulus, 1, 0) columns
+    { terms := #[], target := target % pallasModulus, weight := 1, index := 0 } columns
     ⟨rfl, hone, by simp, by simp, Nat.mod_lt _ hpos, by simp [cast_mod], by simp⟩ ?_
   · exact ⟨h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2⟩
   · rintro k masked hmasked s ⟨hindex, hlt, hweight, hres, htarget, hcast, hsum⟩
     have hget : columns.getD k 0 = masked := by
       rw [List.getD_eq_getElem?_getD, hmasked, Option.getD_some]
-    obtain ⟨hres', hsum'⟩ := foldl_columnStep bit (layout.columnStart + 64 * s.2.2.2) masked
-      layout.columnBits s.1 s.2.2.1 hres hlt
+    obtain ⟨hres', hsum'⟩ := foldl_columnStep bit (layout.columnStart + 64 * s.index) masked
+      layout.columnBits s.terms s.weight hres hlt
     refine ⟨by rw [columnsStep, hindex], Nat.mod_lt _ hpos, ?_, hres', Nat.mod_lt _ hpos, ?_, ?_⟩
     · rw [columnsStep, cast_mod, Nat.cast_mul, hweight, pow_succ]
       push_cast
       ring
-    · have hle : s.2.2.1 * (masked % pallasModulus) % pallasModulus ≤ s.2.1 + pallasModulus :=
+    · have hle : s.weight * (masked % pallasModulus) % pallasModulus ≤ s.target + pallasModulus :=
         Nat.le_trans (Nat.le_of_lt (Nat.mod_lt _ hpos)) (Nat.le_add_left _ _)
       rw [columnsStep, cast_mod, Nat.cast_sub hle, Nat.cast_add, cast_pallasModulus, cast_mod,
         Nat.cast_mul, cast_mod, hcast, hweight, Finset.sum_range_succ, hget]

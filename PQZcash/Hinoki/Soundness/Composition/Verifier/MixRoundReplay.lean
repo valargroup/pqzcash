@@ -30,7 +30,8 @@ theorem exists_mem_pallasOutputs {key : Key} {O : blake3.Tables} {pubs : List (L
     (hstart : (Verifier.start key.header pubs proof).runTables O = some start)
     (hpallas : (key.pallasReduction pubs proof start).runTables O = .ok pallas)
     {hist : List Transcript.Entry} (hprefix : pallas.transcript.history <+: hist) :
-    ∃ proof', (pubs, proof', pallas) ∈ pallasOutputs key hist pallas.transcript.history.length
+    ∃ proof', ({ publicInputs := pubs, proof := proof', pallas := pallas } : PallasRunData)
+        ∈ pallasOutputs key hist pallas.transcript.history.length
       ∧ pallas.transcript.context = .circuitProof := by
   obtain ⟨last, hred, hlastBytes, hpt⟩ := Pallas.reduce_of_pallasReduction hpallas
   set B := (key.relation.batch pubs start).runTables O with hB
@@ -155,16 +156,16 @@ theorem filterMap_absorbed?_sampled (failed : List (List UInt8)) :
 /-- **The datum of mix `j` at the state `s`, by the replay.** -/
 def mixAt? (key : Key) (j : ℕ) (s : Transcript) : Option MixData :=
   (List.range (s.history.length + 1)).findSome? fun p =>
-    (pallasOutputs key s.history p).findSome? fun (_, _, pallas) =>
+    (pallasOutputs key s.history p).findSome? fun run =>
       match bitsOf? ((s.history.drop p).filterMap absorbed?) with
       | none => none
       | some bits =>
         match (mixPrefix BitSumcheck.sampleAttempts bits j).result (canon s.history)
-            pallas.transcript with
+            run.pallas.transcript with
         | .ok (earlier, mid) =>
           if s.context = mid.context ∧ mid.history <+: s.history
               ∧ allSampled (s.history.drop mid.history.length) = true then
-            some { words := pallas.batch.words, columns := bits.columns, earlier := earlier }
+            some { words := run.pallas.batch.words, columns := bits.columns, earlier := earlier }
           else none
         | .error _ => none
 
@@ -181,7 +182,7 @@ theorem mixAt?_sound {key : Key} {j : ℕ} {s : Transcript} {d : MixData}
     split at hd0
     · rename_i pallas' hpallas
       split at hd0
-      · rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hd0
+      · rw [Option.some.injEq, PallasRunData.mk.injEq] at hd0
         obtain ⟨rfl, rfl, rfl⟩ := hd0
         dsimp only at hrun
         split at hrun
@@ -296,17 +297,17 @@ theorem roundPrefix_take (attempts : ℕ) (bits : BitSumcheckProof) (i : ℕ) :
 /-- **The datum of round `i` at the state `s`, by the replay.** -/
 def roundAt? (key : Key) (i : ℕ) (s : Transcript) : Option RoundData :=
   (List.range (s.history.length + 1)).findSome? fun p =>
-    (pallasOutputs key s.history p).findSome? fun (_, _, pallas) =>
+    (pallasOutputs key s.history p).findSome? fun run =>
       match bitsOf? ((s.history.drop p).filterMap absorbed?) with
       | none => none
       | some bits =>
         match (roundPrefix BitSumcheck.sampleAttempts bits i).result (canon s.history)
-            pallas.transcript with
+            run.pallas.transcript with
         | .ok ((mixes, earlier), work) =>
           if bits.rounds.length = i + 1 ∧ s.context = work.context ∧ work.history <+: s.history
               ∧ allSampled (s.history.drop work.history.length) = true then
-            some { words := pallas.batch.words, columns := bits.columns, rounds := bits.rounds,
-                   mixes := mixes, earlier := earlier }
+            some { words := run.pallas.batch.words, columns := bits.columns,
+                   rounds := bits.rounds, mixes := mixes, earlier := earlier }
           else none
         | .error _ => none
 
@@ -323,7 +324,7 @@ theorem roundAt?_sound {key : Key} {i : ℕ} {s : Transcript} {d : RoundData}
     split at hd0
     · rename_i pallas' hpallas
       split at hd0
-      · rw [Option.some.injEq, Prod.mk.injEq, Prod.mk.injEq] at hd0
+      · rw [Option.some.injEq, PallasRunData.mk.injEq] at hd0
         obtain ⟨rfl, rfl, rfl⟩ := hd0
         dsimp only at hrun
         split at hrun

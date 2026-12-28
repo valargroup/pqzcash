@@ -232,8 +232,9 @@ theorem workTestHit_prob_le {α : Type} {C : blake3.Log → Transcript → Blake
       ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((2 ^ bits : ℝ≥0∞)⁻¹ * d) := by
   refine (MeasureTheory.measure_mono ?_).trans
     ((tests_prob_le
-      (fun p : blake3.Log × Transcript × UInt64 =>
-        workThen (C p.1 (afterWork p.2.1 p.2.2)) p.1.keys bits p.2.1 p.2.2)
+      (fun p : WorkStart =>
+        workThen (C p.log (afterWork p.transcript p.nonce)) p.log.keys bits p.transcript
+          p.nonce)
       (workStarts bits count)
       (δ := fun _ => (2 ^ bits : ℝ≥0∞)⁻¹ * d)
       (Excl := fun log => log.HasProjCollision .transcript Transcript.half)
@@ -247,7 +248,7 @@ theorem workTestHit_prob_le {α : Type} {C : blake3.Log → Transcript → Blake
       · exact hdigest
       · exact hwork
       · exact htest x hx
-    refine ⟨hcollision, (before, t, nonce), ?_, ?_⟩
+    refine ⟨hcollision, { log := before, transcript := t, nonce := nonce }, ?_, ?_⟩
     · rw [hlog]
       refine mem_startedBy_append _ after e before
         (mem_workStarts ht hcontext htouches huntouched fun hbefore => hcollision ?_)

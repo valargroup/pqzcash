@@ -191,7 +191,8 @@ theorem roundReplay (setup : Setup) (j : ℕ) :
     LeadReplay (openingRoundLead setup j) (switchEntries setup (roundRest j))
       (switchConsume setup (roundRestConsume j)) (openingRoundSpell setup j)
       (switchTables setup (roundRest j)) (switchParam setup (roundRest j)) :=
-  switchReplay setup (next := fun b => roundLead j >>= fun d => Pure.pure (b, d)) (fun _ => rfl)
+  switchReplay (D := OpeningRoundData) setup (next := fun b => roundLead j >>= fun d =>
+      Pure.pure { binary := b, round := d }) (fun _ => rfl)
     (fun _ => Plays.bind (plays_roundLead j) fun _ => Plays.pure _)
     ((spells_openingRoundLead setup j).of_eq (by
       unfold roundEntries firstEntries switchEntries bindingLeadEntries
@@ -201,16 +202,14 @@ theorem roundReplay (setup : Setup) (j : ℕ) :
 
 /-- The replay of the lead of a round of the opening's sumcheck: its data at a state, if a run
 leads there. -/
-def roundReach? (setup : Setup) (j : ℕ) (s : Transcript) :
-    Option (Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) :=
+def roundReach? (setup : Setup) (j : ℕ) (s : Transcript) : Option OpeningRoundData :=
   workReach? 1 (openingRoundLead setup j) (switchEntries setup (roundRest j))
     (switchConsume setup (roundRestConsume j)) (openingRoundSpell setup j)
     (switchTables setup (roundRest j)) (switchParam setup (roundRest j)) s
 
 /-- **The replay of a round of the opening's sumcheck finds the data of exactly the runs that
 lead to the state.** -/
-theorem roundReach?_iff (setup : Setup) (j : ℕ) (s : Transcript)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128) :
+theorem roundReach?_iff (setup : Setup) (j : ℕ) (s : Transcript) (d : OpeningRoundData) :
     roundReach? setup j s = some d
       ↔ ∃ i : Reach 1 (openingRoundLead setup j),
         afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
@@ -259,8 +258,9 @@ theorem deltaReplay (setup : Setup) :
     LeadReplay (deltaLead setup) (switchEntries setup (deltaRest setup))
       (switchConsume setup (deltaRestConsume setup)) (deltaSpell setup)
       (switchTables setup (deltaRest setup)) (switchParam setup (deltaRest setup)) :=
-  switchReplay setup (next := fun b => Bitz.rounds setup.grid.logBits >>= fun rounds =>
-      traceValues 128 >>= fun values => Pure.pure (b, rounds, values)) (fun _ => rfl)
+  switchReplay (D := DeltaData) setup (next := fun b =>
+      Bitz.rounds setup.grid.logBits >>= fun rounds => traceValues 128 >>= fun values =>
+        Pure.pure { binary := b, rounds := rounds, values := values }) (fun _ => rfl)
     (fun _ => Plays.bind (plays_rounds _) fun _ =>
       Plays.bind (plays_traceValues 128) fun _ => Plays.pure _)
     ((spells_deltaLead setup).of_eq (by
@@ -271,16 +271,14 @@ theorem deltaReplay (setup : Setup) :
 
 /-- The replay of the lead of the block of 128 weights: its data at a state, if a run leads
 there. -/
-def deltaReach? (setup : Setup) (s : Transcript) :
-    Option (Option (BinaryMessages × F128) × List Bitz.Round × List F128) :=
+def deltaReach? (setup : Setup) (s : Transcript) : Option DeltaData :=
   workReach? 128 (deltaLead setup) (switchEntries setup (deltaRest setup))
     (switchConsume setup (deltaRestConsume setup)) (deltaSpell setup)
     (switchTables setup (deltaRest setup)) (switchParam setup (deltaRest setup)) s
 
 /-- **The replay of the block of 128 weights finds the data of exactly the runs that lead to the
 state.** -/
-theorem deltaReach?_iff (setup : Setup) (s : Transcript)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128) :
+theorem deltaReach?_iff (setup : Setup) (s : Transcript) (d : DeltaData) :
     deltaReach? setup s = some d
       ↔ ∃ i : Reach 128 (deltaLead setup),
         afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
@@ -312,9 +310,13 @@ theorem etaReplay (setup : Setup) :
     LeadReplay (etaLead setup) (switchEntries setup (etaRest setup))
       (switchConsume setup (etaRestConsume setup)) (etaSpell setup)
       (switchTables setup (etaRest setup)) (switchParam setup (etaRest setup)) :=
-  switchReplay setup (next := fun b => Bitz.rounds setup.grid.logBits >>= fun rounds =>
-      traceValues 128 >>= fun values => Bitz.challenge 128 >>= fun delta =>
-        Bitz.field >>= fun blinded => Pure.pure (b, rounds, values, delta, blinded))
+  switchReplay (D := EtaData) setup (next := fun b =>
+      Bitz.rounds setup.grid.logBits >>= fun rounds =>
+        traceValues 128 >>= fun values => Bitz.challenge 128 >>= fun delta =>
+          Bitz.field >>= fun blinded =>
+            Pure.pure
+              { binary := b, rounds := rounds, values := values, delta := delta,
+                blinded := blinded })
     (fun _ => rfl)
     (fun _ => Plays.bind (plays_rounds _) fun _ =>
       Plays.bind (plays_traceValues 128) fun _ => Plays.bind (plays_challenge 128) fun _ =>
@@ -326,16 +328,14 @@ theorem etaReplay (setup : Setup) :
       · simp [binaryOf, etaRest, challengeEntries]; omega))
 
 /-- The replay of the lead of the last scalar: its data at a state, if a run leads there. -/
-def etaReach? (setup : Setup) (s : Transcript) :
-    Option (Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128) :=
+def etaReach? (setup : Setup) (s : Transcript) : Option EtaData :=
   workReach? 1 (etaLead setup) (switchEntries setup (etaRest setup))
     (switchConsume setup (etaRestConsume setup)) (etaSpell setup)
     (switchTables setup (etaRest setup)) (switchParam setup (etaRest setup)) s
 
 /-- **The replay of the last scalar finds the data of exactly the runs that lead to the
 state.** -/
-theorem etaReach?_iff (setup : Setup) (s : Transcript)
-    (d : Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128) :
+theorem etaReach?_iff (setup : Setup) (s : Transcript) (d : EtaData) :
     etaReach? setup s = some d
       ↔ ∃ i : Reach 1 (etaLead setup), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
   workReach?_iff (etaReplay setup) s d

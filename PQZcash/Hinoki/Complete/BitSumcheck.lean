@@ -417,15 +417,25 @@ theorem challenges_outcome (O : blake3.Tables) (attempts : ℕ) :
       dsimp only
       rw [Step.result_bind, hs]
 
+/-- **What the honest prover of the fourth stage ends with**: the mixes of the columns, the
+rounds that it sent, and the challenges of the rounds. -/
+structure BitSent where
+  /-- The mixes of the columns. -/
+  mixes : List Fq2
+  /-- The rounds that the prover sent. -/
+  rounds : List BitRound
+  /-- The challenges of the rounds. -/
+  point : List Fq2
+
 /-- **The honest prover of what goes through the transcript** (`BitSumcheck.exchange`): the
 columns, the mixes, and the honest rounds for the mixes. -/
 noncomputable def honestBitExchange (O : blake3.Tables) (attempts : ℕ)
     (columns : Vector UInt64 25) (constant quadratic : List Fq2 → List Fq2 → Fq2)
-    (logBits : ℕ) : BitSumcheck.Step (List Fq2 × List BitRound × List Fq2) :=
+    (logBits : ℕ) : BitSumcheck.Step BitSent :=
   BitSumcheck.absorbAll (columns.toList.map encode) >>= fun _ =>
     BitSumcheck.challenges attempts 25 >>= fun mixes =>
       honestBitRounds O attempts (constant mixes) (quadratic mixes) [] logBits >>=
-        fun ⟨rounds, point⟩ => Pure.pure (mixes, rounds, point)
+        fun ⟨rounds, point⟩ => Pure.pure { mixes := mixes, rounds := rounds, point := point }
 
 /-- **The verifier's exchange accepts the honest prover's**, for columns below the bound: the
 prover stops where an honest prover can be stopped, or the exchange accepts the columns and the
@@ -441,7 +451,7 @@ theorem honestBitExchange_complete (O : blake3.Tables) (attempts columnBits logB
     (hcolumns : ∀ column ∈ columns.toList, column.toNat < 2 ^ columnBits) (t : Transcript) :
     (∃ (mixes : List Fq2) (rounds : List BitRound) (point : List Fq2) (t' : Transcript),
       (honestBitExchange O attempts columns constant quadratic logBits).result O t
-          = .ok ((mixes, rounds, point), t')
+          = .ok ({ mixes := mixes, rounds := rounds, point := point }, t')
         ∧ (BitSumcheck.exchange attempts columnBits logBits
             { columns := columns, rounds := rounds }).result O t
           = .ok ({ mixes := mixes, point := point }, t')
@@ -520,8 +530,7 @@ noncomputable def honestQuadratic (r : Relation) (words : Array Fp) (layout : Bi
 
 /-- **The honest prover of the fourth stage**, for the slots' weights and the committed message. -/
 noncomputable def honestBitSumcheck (O : blake3.Tables) (key : Key) (words : Array Fp)
-    (layout : BitzLayout) (bit : ℕ → Bool) :
-    BitSumcheck.Step (List Fq2 × List BitRound × List Fq2) :=
+    (layout : BitzLayout) (bit : ℕ → Bool) : BitSumcheck.Step BitSent :=
   honestBitExchange O BitSumcheck.sampleAttempts (honestColumns key.relation words layout bit)
     (honestConstant key.relation words layout bit) (honestQuadratic key.relation words layout bit)
     key.logBits
@@ -588,7 +597,7 @@ theorem bitSumcheck_complete (O : blake3.Tables) (key : Key) (layout : BitzLayou
     (∃ (mixes : List Fq2) (rounds : List BitRound) (point : List Fq2) (t' : Transcript)
         (out : BitSumcheck.Output),
       (honestBitSumcheck O key pallas.batch.words layout bit).result O pallas.transcript
-          = .ok ((mixes, rounds, point), t')
+          = .ok ({ mixes := mixes, rounds := rounds, point := point }, t')
         ∧ (key.bitSumcheck pallas.batch.words
             { proof with bits := honestBits key.relation pallas.batch.words layout bit rounds }
             pallas.transcript).runTables O = .ok out

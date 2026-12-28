@@ -121,15 +121,28 @@ theorem checkBatchedProducts_eq :
     Nat.add_sub_cancel, Nat.div_one]
   rfl
 
+/-- **What the batch's sumcheck has before the challenge of a round**: the claim before the
+round, the challenges of the rounds before it, and the round's two masked coefficients. -/
+structure BatchRoundData where
+  /-- The claim before the round. -/
+  claim : Affine
+  /-- The challenges of the rounds before. -/
+  earlier : Array Fp
+  /-- The round's masked constant coefficient. -/
+  constant : Affine
+  /-- The round's masked quadratic coefficient. -/
+  quadratic : Affine
+
 /-- The exchange of the batch's sumcheck before the challenge of round `i`: the rounds
 before, and the round's two masked coefficients. It returns the claim before the round with
 the challenges before it, and the coefficients. -/
 def batchRoundPrefix (layout : PallasLayout) (claim : Affine) (i : ℕ) :
-    Pallas.Step ((Affine × Array Fp) × Affine × Affine) :=
+    Pallas.Step BatchRoundData :=
   batchRoundsBefore layout claim i >>= fun state =>
     Pallas.maskAt (layout.productStart layout.products + 2 * i) >>= fun constant =>
       Pallas.maskAt (layout.productStart layout.products + 2 * i + 1) >>= fun quadratic =>
-        Pure.pure (state, constant, quadratic)
+        Pure.pure
+          { claim := state.1, earlier := state.2, constant := constant, quadratic := quadratic }
 
 /-- The first coordinates of the mix are recorded. -/
 theorem recorded_batchMix (n : ℕ) : pallasFrame.Recorded (batchMix n) := by
@@ -264,23 +277,25 @@ theorem batchRoundsBefore_sound (S : Sumcheck Fp 2) (hS : S.IsSum) (pads : ℕ �
     (h : (batchRoundsBefore layout claim n).result O e = .ok (found, last))
     (hfound : found.1.eval pads = S.claim found.2.toList) :
     claim.eval pads = S.claim []
-      ∨ ∃ i < n, ∃ (data : (Affine × Array Fp) × Affine × Affine) (x : Fp),
+      ∨ ∃ i < n, ∃ (data : BatchRoundData) (x : Fp),
         SampledAfter (batchRoundPrefix layout claim i) O e last
             (asked (batchRoundsBefore layout claim n) O e) data x
-          ∧ data.1.2.size = i
+          ∧ data.earlier.size = i
           ∧ x ∈ agreeSet
-            (quadraticRound (data.1.1.eval pads) (data.2.1.eval pads, data.2.2.eval pads))
-            (S.poly data.1.2.toList) := by
+            (quadraticRound (data.claim.eval pads)
+              { constant := data.constant.eval pads, quadratic := data.quadratic.eval pads })
+            (S.poly data.earlier.toList) := by
   have hloop := result_forIn_cut (O := O)
     (P := fun k (b : Affine × Array Fp) (s : Exchange) => b.2.size = k
       ∧ (b.1.eval pads = S.claim b.2.toList → claim.eval pads = S.claim []
-        ∨ ∃ i < k, ∃ (data : (Affine × Array Fp) × Affine × Affine) (x : Fp),
+        ∨ ∃ i < k, ∃ (data : BatchRoundData) (x : Fp),
           SampledAfter (batchRoundPrefix layout claim i) O e s
               (asked (batchRoundsBefore layout claim n) O e) data x
-            ∧ data.1.2.size = i
+            ∧ data.earlier.size = i
             ∧ x ∈ agreeSet
-              (quadraticRound (data.1.1.eval pads) (data.2.1.eval pads, data.2.2.eval pads))
-              (S.poly data.1.2.toList)))
+              (quadraticRound (data.claim.eval pads)
+                { constant := data.constant.eval pads, quadratic := data.quadratic.eval pads })
+              (S.poly data.earlier.toList)))
     (fun round state => batchRound layout round state) (List.range' 0 n) ?_ ?_ h
   · rw [List.length_range'] at hloop
     exact hloop.2 hfound
@@ -301,7 +316,8 @@ theorem batchRoundsBefore_sound (S : Sumcheck Fp 2) (hS : S.IsSum) (pads : ℕ �
     dsimp only at hnext
     rw [Pallas.batchRoundClaim, Pallas.Affine.eval_addScaled, Pallas.Affine.eval_addScaled,
       Pallas.Affine.eval_scale, Array.toList_push] at hnext
-    have hpoly : (quadraticRound (b.1.eval pads) (constant.eval pads, quadratic.eval pads)).eval x
+    have hpoly : (quadraticRound (b.1.eval pads)
+          { constant := constant.eval pads, quadratic := quadratic.eval pads }).eval x
         = S.claim (b.2.toList ++ [x]) := by
       rw [eval_quadraticRound]
       linear_combination hnext
@@ -312,7 +328,9 @@ theorem batchRoundsBefore_sound (S : Sumcheck Fp 2) (hS : S.IsSum) (pads : ℕ �
     · rcases hsound hclaim with hfirst | ⟨i, hi, data, x', hran, hdata, hx'⟩
       · exact .inl hfirst
       · exact .inr ⟨i, by omega, data, x', hran.mono hgrows fun _ hq => hq, hdata, hx'⟩
-    · refine .inr ⟨k, by omega, (b, constant, quadratic), x, ⟨t2, s', ?_, hx,
+    · refine .inr ⟨k, by omega,
+        { claim := b.1, earlier := b.2, constant := constant, quadratic := quadratic }, x,
+        ⟨t2, s', ?_, hx,
         List.prefix_refl _, fun q hq => hasks q ?_⟩, hsize, hmem⟩
       · unfold batchRoundPrefix
         rw [Step.result_bind, hbefore']
@@ -369,8 +387,9 @@ the round, the challenges of the rounds before and the round's two masked coeffi
 points where the polynomial that the round sent agrees with the round's polynomial of the
 triples' pads without being it. -/
 noncomputable def batchRoundSetAt (layout : PallasLayout) (pads : ℕ → Fp) (mix : List Fp)
-    (claim : Affine) (earlier : List Fp) (masked : Affine × Affine) : Finset Fp :=
-  agreeSet (quadraticRound (claim.eval pads) (masked.1.eval pads, masked.2.eval pads))
+    (claim : Affine) (earlier : List Fp) (constant quadratic : Affine) : Finset Fp :=
+  agreeSet (quadraticRound (claim.eval pads)
+      { constant := constant.eval pads, quadratic := quadratic.eval pads })
     ((productSumcheck mix.length (triplePad layout pads 0)
       (fun j => (eqTable mix).getD j 0 * triplePad layout pads 1 j)).poly earlier)
 
@@ -378,8 +397,8 @@ noncomputable def batchRoundSetAt (layout : PallasLayout) (pads : ℕ → Fp) (m
 sumcheck. -/
 theorem card_batchRoundSetAt_le (layout : PallasLayout) (pads : ℕ → Fp) {mix : List Fp}
     (claim : Affine) {earlier : List Fp} (hearlier : earlier.length < mix.length)
-    (masked : Affine × Affine) :
-    (batchRoundSetAt layout pads mix claim earlier masked).card ≤ 2 :=
+    (constant quadratic : Affine) :
+    (batchRoundSetAt layout pads mix claim earlier constant quadratic).card ≤ 2 :=
   Sumcheck.card_agreeSet_poly_le _ hearlier (natDegree_quadraticRound_le _ _)
 
 /-- **A coordinate of the mix of the batch is in its set**, for the check that the exchange
@@ -403,11 +422,12 @@ def BatchRoundHit (O : blake3.Tables) (layout : PallasLayout) (e last : Exchange
   ∃ (mix : Array Fp) (mixed : Exchange),
     (batchMix (arity layout.products)).result O e = .ok (mix, mixed)
       ∧ mix.size = arity layout.products
-      ∧ ∃ i < arity layout.products, ∃ (data : (Affine × Array Fp) × Affine × Affine) (x : Fp),
+      ∧ ∃ i < arity layout.products, ∃ (data : BatchRoundData) (x : Fp),
         SampledAfter (batchRoundPrefix layout (Pallas.batchClaim layout mix.toList) i) O mixed
             last (asked Pallas.checkBatchedProducts O e) data x
-          ∧ data.1.2.size = i
-          ∧ x ∈ batchRoundSetAt layout pads mix.toList data.1.1 data.1.2.toList data.2
+          ∧ data.earlier.size = i
+          ∧ x ∈ batchRoundSetAt layout pads mix.toList data.claim data.earlier.toList
+            data.constant data.quadratic
 
 /-- **The challenge of the sacrifice of the batch's last product is in its set**, for the
 check that the exchange ran from `e` to `last`: the challenge is one that the exchange sampled
