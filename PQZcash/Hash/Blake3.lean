@@ -155,6 +155,16 @@ def counterLow (t : ℕ) : UInt32 := UInt32.ofNat t
 /-- The high word of a 64-bit counter. -/
 def counterHigh (t : ℕ) : UInt32 := UInt32.ofNat (t / 2 ^ 32)
 
+/-- **A counter below `2 ^ 64` is its two words.** Two numbers below `2 ^ 64` with the same low
+word and the same high word are the same. From `2 ^ 64` on the words repeat, so BLAKE3 has no
+block of output with such an index. -/
+theorem counter_inj {t t' : ℕ} (ht : t < 2 ^ 64) (ht' : t' < 2 ^ 64)
+    (hlow : counterLow t = counterLow t') (hhigh : counterHigh t = counterHigh t') : t = t' := by
+  have hl := congrArg UInt32.toNat hlow
+  have hh := congrArg UInt32.toNat hhigh
+  simp only [counterLow, counterHigh, UInt32.toNat_ofNat'] at hl hh
+  omega
+
 /-- The compression function (the draft, Section 3.3; `compress`). The state starts as the
 chaining value `h`, four words of `IV`, the two words of the counter `t`, the number `len` of
 input bytes in the block, and the flags. Seven rounds mix the block `m` into it. The first half of

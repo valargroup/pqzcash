@@ -672,7 +672,7 @@ def batchSets (gap : F128) (values weights : List F128) : List (F128 × Set F128
 order of the transcript, for the masks and a table of leaves: the challenges of the layers
 (`layersSets`), and those of the last block (`batchSets`). The masks past the tree's own count
 as zero. -/
-noncomputable def treeSets (grid : Grid) (root : F128) (m : Messages) (masks leaves : ℕ → F128) :
+def treeSets (grid : Grid) (root : F128) (m : Messages) (masks leaves : ℕ → F128) :
     List (F128 × Set F128) :=
   layersSets (clip (maskWords grid) masks) leaves { announced := root, terms := #[] }
       m.point.reverse 0 (2 * (layerRounds grid).sum) m.layers

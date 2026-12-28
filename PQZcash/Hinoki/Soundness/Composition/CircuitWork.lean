@@ -735,7 +735,7 @@ the circuit transcript**, whose sets, which `sets` gives for the log before the 
 and the state that the challenge is sampled from, have at most `n` elements. The challenge is
 the first of at most `attempts` samples that is an element. The log has no two answers that
 agree in their first 32 bytes. Its term has the 10 bits of the work. -/
-noncomputable def Way.ofCircuitWorkFq2 (sets : blake3.Log → Transcript → Set Fq2)
+def Way.ofCircuitWorkFq2 (sets : blake3.Log → Transcript → Set Fq2)
     (attempts n : ℕ) : Way :=
   ⟨fun log =>
     CircuitWorkHit (fun before => fq2Test (fun s c => decide (c ∈ sets before s)) attempts) log

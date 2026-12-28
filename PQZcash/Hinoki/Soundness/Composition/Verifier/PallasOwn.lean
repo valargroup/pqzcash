@@ -39,7 +39,7 @@ variable {scales : ℕ}
 /-- **The set of the challenge of the sacrifice of product `j`**, for the bits of the message:
 the set of the stage's lemma (`Pallas.sacrificeSet`), for the pads that the bits give and the
 product's triple. -/
-noncomputable def ownSets (key : Key) (layout : BitzLayout) (j : ℕ) (bits : ℕ → Bool) : Set Fp :=
+def ownSets (key : Key) (layout : BitzLayout) (j : ℕ) (bits : ℕ → Bool) : Set Fp :=
   ↑(Pallas.sacrificeSet (Bitz.Bridge.pallasPad layout bits)
     (key.relation.pallasLayout.productStart j))
 
@@ -53,7 +53,7 @@ theorem ncard_ownSets (key : Key) (layout : BitzLayout) (j : ℕ) (bits : ℕ �
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of the sacrifice of product `j`.** -/
-noncomputable def ownWay (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) : Way :=
+def ownWay (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) : Way :=
   Way.ofPallasStates (fun log state => ownSets key P.layout j (bitsAt scales key P log state)) 1
 
 /-! ## The ties -/
@@ -87,7 +87,7 @@ theorem own_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 
 /-- **The ties of the products' own sacrifices**: the `StageTies` of their class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def ownTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+def ownTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (ownClasses P.counts) (ownWrongOf scales key A P) where
   ways := (List.range P.counts.ownSacrifices).map (ownWay scales key P)
   terms_eq := by

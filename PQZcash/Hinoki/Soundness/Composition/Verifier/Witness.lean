@@ -13,8 +13,8 @@ exhibits what the build can check of that.
   cell, a bit product, a point selection, and a binary circuit of five gates). It derives its
   three layouts (`smallParts`), its domain is short, it passes the check of the conditions, and
   its indices are in range, each by evaluation in the kernel.
-  `smallKey_soundness_prob_le` is the theorem at this key: what is left of its hypotheses is
-  that the test of primality takes only primes, and the bound on the queries.
+  `smallKey_soundness_prob_le` is the theorem at this key: what is left of its hypotheses is that
+  the seven bases of the test of primality are enough, and the bound on the queries.
   `smallKey_extract_prob_le` is the form of it with the message that the extractor reads from
   the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`).
 * `falseKey`: such a key whose one equation is `1 = 0`. No message satisfies its relation
@@ -27,7 +27,7 @@ exhibits what the build can check of that.
 
 Neither key has the Recovery key's numbers (`Recovery.hasCounts`), which a key of 292 MB has:
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` computes that check, and the others, for the Recovery
-key itself. `Bitz.TakesOnlyPrimes` is not proved. The queries that the bound counts are the
+key itself. `Bitz.BasesSuffice` is not proved. The queries that the bound counts are the
 game's, the adversary's with the verifier's own, which are counted from the key
 (`Key.ownQueries`, in `PQZcash/Hinoki/Soundness/Composition/Verifier/OwnQueries.lean`).
 -/
@@ -112,8 +112,9 @@ def smallParts : KeyParts smallKey where
   policy_eq := (Option.some_get _).symm
 
 /-- **The verifier's theorem at the small key.** Every hypothesis about the key holds of it, so
-what is left is that the test of primality takes only primes and the bound on the queries. -/
-theorem smallKey_soundness_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
+what is left is that the seven bases of the test of primality are enough and the bound on the
+queries. -/
+theorem smallKey_soundness_prob_le (htest : Bitz.BasesSuffice) {A : Adversary}
     {q : Blake3Oracle → ℕ} (hq : (game scales smallKey A).QueryBound q) :
     ((game scales smallKey A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(smallKey.relation.acceptsInstance y.1.statement = true
@@ -122,12 +123,12 @@ theorem smallKey_soundness_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary
   verify_soundness_instance_prob_le smallParts smallKey_domain smallKey_conditions
     smallKey_inRange htest hq
 
-/-- **The verifier's knowledge soundness at the small key.** The form of
+/-- **The verifier's soundness with the extractor's message, at the small key.** The form of
 `smallKey_soundness_prob_le` with the message given: the adversary gets the verifier to accept
 public inputs that the small key does not take, or that the relation does not hold of with the
 message that the extractor reads from the log of the game and the proof's bytes
 (`Beep.Join.messageOfBytes`), with the same bound. -/
-theorem smallKey_extract_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
+theorem smallKey_extract_prob_le (htest : Bitz.BasesSuffice) {A : Adversary}
     {q : Blake3Oracle → ℕ} (hq : (game scales smallKey A).QueryBound q) :
     ((game scales smallKey A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(smallKey.relation.acceptsInstance y.1.statement = true
@@ -195,7 +196,7 @@ theorem falseKey_relation (publicInputs : List (List Fp)) :
 /-- **For the false key the theorem bounds the chance that the verifier accepts.** The event of
 the theorem is that the verifier accepts, as the statement is false of every public inputs. So
 the event is not one that cannot happen by its second part. -/
-theorem falseKey_accepts_prob_le (htest : Bitz.TakesOnlyPrimes) {A : Adversary}
+theorem falseKey_accepts_prob_le (htest : Bitz.BasesSuffice) {A : Adversary}
     {q : Blake3Oracle → ℕ} (hq : (game scales falseKey A).QueryBound q) :
     ((game scales falseKey A).runRandom []).toOuterMeasure {y | y.1.accepted = true}
       ≤ bound (verifierError falseKey (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by

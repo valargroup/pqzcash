@@ -222,7 +222,7 @@ theorem root_eq (p : Powers) (layout : BitzLayout) (m : Messages) :
 for the masks and a table of leaves: the coordinates of the root point, for the table of the
 products of the leaves of each lane plus the values that the verifier takes them to be, then
 the challenges of the layers and those of the last block (`treeSets`). -/
-noncomputable def forestSets (p : Powers) (layout : BitzLayout) (m : Messages)
+def forestSets (p : Powers) (layout : BitzLayout) (m : Messages)
     (masks leaves : ℕ → F128) : List (F128 × Set F128) :=
   pointSets
       (fun lane => subtree leaves m.layers.length (layout.grid.logColumns + 2) lane

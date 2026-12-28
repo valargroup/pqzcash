@@ -73,17 +73,23 @@ jobs:
       # their recorded provenance on every run, not only when a full regeneration executes.
       - name: Check the fixture provenance manifest
         run: ./scripts/check_fixture_manifest.sh
+      # The path filter below gates the key check, which runs nowhere else, so it must hold
+      # every module that the key check computes with. This follows the imports of
+      # `KeyCheck.lean` through the repository's modules and fails on one that the filter
+      # misses. It does not depend on the filter, and reads text only.
+      - name: Check that the filter covers the key check's modules
+        run: ./scripts/check_fixture_paths.sh
       # Regeneration builds Orchard and Halo 2 in release mode, so only run it when a
       # committed capture or a pin changes, or a module that the key check computes with: the
-      # key exists only in this job, so the key check runs nowhere else.
+      # key exists only in this job, so the key check runs nowhere else. The list holds every
+      # module of the key check's import closure (the step above checks it).
       #
-      # Deliberately absent from the list: what the captures import on the Lean side
-      # (`PQZcash/Hinoki/Capture.lean`, the lakefile globs). Regeneration cannot observe it.
-      # The `import` line and the data under it both come from the pinned Rust exporter, so a
-      # Lean-side change gives byte-identical output. Its risk is that a capture stops
-      # elaborating, and that is caught where the captures elaborate: `FixtureCheck`, in
-      # `lean.yml`. Anything that changes what the exporter emits must move a pin in the
-      # script, which is filtered.
+      # Deliberately absent from the list: the lakefile globs. Regeneration cannot observe
+      # them. The `import` line of a capture and the data under it both come from the pinned
+      # Rust exporter, so a Lean-side change gives byte-identical output. Its risk is that a
+      # capture stops elaborating, and that is caught where the captures elaborate:
+      # `FixtureCheck`, in `lean.yml`. Anything that changes what the exporter emits must move
+      # a pin in the script, which is filtered.
       - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
         id: filter
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -95,18 +101,25 @@ jobs:
               - 'PQZcash/Hinoki/Fixtures/KeyCheck.lean'
               - 'PQZcash/Hinoki/Fixtures/LayoutCases.lean'
               - 'PQZcash/Hash/**'
+              - 'PQZcash/Hinoki/Capture.lean'
               - 'PQZcash/Hinoki/Capture/Beep.lean'
               - 'PQZcash/Hinoki/Capture/Blake3.lean'
               - 'PQZcash/Hinoki/Capture/Key.lean'
               - 'PQZcash/Hinoki/Capture/Proof.lean'
+              - 'PQZcash/Hinoki/Capture/Replay.lean'
+              - 'PQZcash/Hinoki/Capture/Replay/**'
               - 'PQZcash/Hinoki/Capture/Verifier.lean'
               - 'PQZcash/Hinoki/Beep/**'
+              - 'PQZcash/Fields/Binary128.lean'
               - 'PQZcash/Fields/Binary128/**'
+              - 'PQZcash/Fields/Bytes.lean'
+              - 'PQZcash/Fields/Fp64.lean'
               - 'PQZcash/Fields/PowMod.lean'
               - 'PQZcash/Hinoki/BitSumcheck.lean'
               - 'PQZcash/Hinoki/Bitz.lean'
               - 'PQZcash/Hinoki/Bitz/**'
               - 'PQZcash/Hinoki/BitWeights.lean'
+              - 'PQZcash/Hinoki/Blake3.lean'
               - 'PQZcash/Hinoki/Key.lean'
               - 'PQZcash/Hinoki/Layout.lean'
               - 'PQZcash/Hinoki/Merkle.lean'
@@ -118,10 +131,16 @@ jobs:
               - 'PQZcash/Hinoki/RingSwitch/**'
               - 'PQZcash/Hinoki/Capture/RingSwitch.lean'
               - 'PQZcash/Hinoki/Step.lean'
+              - 'PQZcash/Hinoki/Transcript.lean'
+              - 'PQZcash/Hinoki/Verifier.lean'
               - 'PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean'
               - 'PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean'
+              - 'PQZcash/Oracle/Comp.lean'
+              - 'PQZcash/Oracle/Random.lean'
+              - 'PQZcash/Polynomial/MultilinearFold.lean'
               - 'scripts/regenerate-fingerprint-fixtures.sh'
               - 'scripts/check-layouts-against-halo2.py'
+              - 'scripts/check_fixture_paths.sh'
               - '.github/workflows/fixtures.yml'
 
   verify:

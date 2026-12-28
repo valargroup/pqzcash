@@ -46,7 +46,7 @@ local notation "Fp" => PallasBaseField
 /-- **The coefficient that the `k`-th message of a round carries**, for the round's polynomial
 `p`: the constant one first, then those of the powers from 2 on. The verifier gets the linear
 one from the claim. -/
-noncomputable def roundCoefficient (p : Polynomial Fp) (k : ℕ) : Fp :=
+def roundCoefficient (p : Polynomial Fp) (k : ℕ) : Fp :=
   if k = 0 then p.coeff 0 else p.coeff (k + 1)
 
 /-- The higher terms that the verifier builds from the coefficients of the powers from

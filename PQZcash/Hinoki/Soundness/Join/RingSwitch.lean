@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+import PQZcash.Hinoki.Soundness.RingSwitch.Dual
 
 /-!
 # The ring switch, joined to the binary circuit and to the product tree
@@ -44,10 +45,8 @@ before the challenge, and its size is bounded where it is defined.
 
 ## What is not proved
 
-The dual basis of the trace packing is assumed dual here (`Packing.IsDual`):
-`PQZcash/Hinoki/Soundness/RingSwitch/Dual.lean` proves it of the verifier's. Nothing is proved
-here about the chance that a challenge is in its set, nor that a run of the whole verifier gives
-the run of the stage that the theorem takes.
+Nothing is proved here about the chance that a challenge is in its set, nor that a run of the whole
+verifier gives the run of the stage that the theorem takes.
 -/
 
 namespace PQZcash.Hinoki.RingSwitch.Join
@@ -226,10 +225,11 @@ the claim of the BitZ reduction holds of the bits and the masks of the message, 
 and the bindings of the binary circuit hold of the bits, *or* a challenge of the stage is in its
 set (`Hit`).
 
-It is for a setup that fits, with a binary circuit that `Circuit.read?` returned, and a dual
-basis that is dual: the first two hold of what the stage takes from a key (`bitz_of_packed`). -/
+It is for a setup that fits, with a binary circuit that `Circuit.read?` returned: both hold of what
+the stage takes from a key (`bitz_of_packed`). That the verifier's dual basis is dual is
+`Dual.isDual_dualBasis`. -/
 theorem claims_of_ran {O : blake3.Tables} {setup : Setup} (hfits : Fits setup)
-    (hwell : ∀ c, setup.circuit = some c → WellFormed c) (hdual : IsDual (dualBasis (· * ·)))
+    (hwell : ∀ c, setup.circuit = some c → WellFormed c)
     {arithmetic : Bitz.SumClaim} {first : Bitz.Exchange} {output : Output} {s : Steps}
     (hran : Ran O setup arithmetic first output s) {message : List F128}
     (hpacked : PackedHolds output.packed.weights output.packed.target message) :
@@ -239,7 +239,7 @@ theorem claims_of_ran {O : blake3.Tables} {setup : Setup} (hfits : Fits setup)
         ∧ BinaryHolds setup.circuit setup.masks.witnessWords message)
       ∨ Hit (dualBasis (· * ·)) setup arithmetic output s message := by
   rw [hran.weights, hran.target] at hpacked
-  rcases claim_of_packed hfits hdual (isTable_of_reduces hwell hran.reduces)
+  rcases claim_of_packed hfits Dual.isDual_dualBasis (isTable_of_reduces hwell hran.reduces)
     (length_of_rounds hran.rounds) (of_traceExchange hran.trace) hpacked with hclaim | hhit
   · rcases claims_of_reduces hwell hran.reduces hclaim with hboth | ⟨b, hb, hbeta | hgates⟩
     · exact Or.inl hboth
@@ -255,11 +255,10 @@ message, as the sum over the witness grid that the product tree takes (`BitzHold
 gates and the bindings of the key's binary circuit hold of the bits (`BinaryHolds`), *or* a
 challenge of the stage is in its set (`Hit`).
 
-The layout is the key's layout of the BitZ reduction. It is for a dual basis that is dual, which the
-verifier's is (`RingSwitch.Dual.isDual_dualBasis`). -/
-theorem bitz_of_packed {O : blake3.Tables} {key : Key} (hdual : IsDual (dualBasis (· * ·)))
-    {layout : BitzLayout} (hlayout : key.bitz? = some layout) {reduction : Bitz.Reduction}
-    {proof : Proof} {output : Output}
+The layout is the key's layout of the BitZ reduction. -/
+theorem bitz_of_packed {O : blake3.Tables} {key : Key} {layout : BitzLayout}
+    (hlayout : key.bitz? = some layout) {reduction : Bitz.Reduction} {proof : Proof}
+    {output : Output}
     (h : (key.ringSwitch reduction proof).runTables O = some (.ok output)) :
     ∃ setup steps, key.ringSwitchSetup? = some setup
       ∧ Ran O setup reduction.claim
@@ -281,7 +280,7 @@ theorem bitz_of_packed {O : blake3.Tables} {key : Key} (hdual : IsDual (dualBasi
     refine ⟨setup, steps, rfl, hran, fun message hpacked => ?_⟩
     obtain ⟨-, -, hwords⟩ := setup_of_bitz? hsetup hlayout
     rcases claims_of_ran (fits_of_ringSwitchSetup? hsetup)
-      (fun c hc => wellFormed_of_ringSwitchSetup? hsetup hc) hdual hran hpacked with
+      (fun c hc => wellFormed_of_ringSwitchSetup? hsetup hc) hran hpacked with
       ⟨hbitz, hbinary⟩ | hhit
     · refine Or.inl ⟨(bitzHolds_iff_claimHolds hsetup hlayout _ _).mpr hbitz, ?_⟩
       rw [← hwords]

@@ -36,10 +36,10 @@ which is before the primes are sampled.
 
 ## What it rests on
 
-The verifier takes a prime by a test of primality that is not proved to take only primes
-(`Bitz.TakesOnlyPrimes` in `PQZcash/Hinoki/Bitz/Primality.lean`). The theorems that say that a
-prime of the stage is in the set take that as a hypothesis. That each of the three divides the
-residual needs no hypothesis (`dvd_residual_of_fingerprints`).
+The verifier takes a prime by a test of primality on seven bases, which are not proved to be enough
+(`Bitz.BasesSuffice` in `PQZcash/Hinoki/Bitz/Primality.lean`). The theorems that say that a prime of
+the stage is in the set take that as a hypothesis. That each of the three divides the residual needs
+no hypothesis (`dvd_residual_of_fingerprints`).
 
 How a prime comes out of the candidates that the transcript gives, and so the chance that three
 of them are in a set of four, is not stated here.
@@ -310,13 +310,13 @@ theorem ncard_primeSet_residual_le {O : blake3.Tables} {key : Key} {attempts : �
     (target_pallasBridge_lt layout _) hsize) ?_)
   exact pow_le_pow_right₀ (by norm_num) (by norm_num)
 
-/-- **The three primes: the fingerprints of an accepted stage.** Suppose that the test of
-primality takes only primes (`TakesOnlyPrimes`), and that the leaves of each of the three
-fingerprints multiply to 1. Then *either* the residual is zero, so the equation of the bridge
-holds between the integers, *or* each of the three primes is in `primeSet` of the residual. The
-residual is fixed before the primes are sampled, and the set has at most four elements
-(`ncard_primeSet_residual_le`). -/
-theorem residual_eq_zero_or_mem_primeSet (htest : TakesOnlyPrimes) {O : blake3.Tables}
+/-- **The three primes: the fingerprints of an accepted stage.** Suppose that the seven bases of the
+test of primality are enough (`BasesSuffice`), and that the leaves of each of the three fingerprints
+multiply to 1. Then *either* the residual is zero, so the equation of the bridge holds between the
+integers, *or* each of the three primes is in `primeSet` of the residual. The residual is fixed
+before the primes are sampled, and the set has at most four elements (`ncard_primeSet_residual_le`).
+-/
+theorem residual_eq_zero_or_mem_primeSet (htest : BasesSuffice) {O : blake3.Tables}
     {key : Key} {attempts : ℕ} {pallas : Pallas.Claim} {terminal : BitSumcheck.Terminal}
     {proof : Proof} {circuit : Transcript} {layout : BitzLayout} {reduction : Bitz.Reduction}
     (hlayout : key.bitz? = some layout)
@@ -339,14 +339,14 @@ theorem residual_eq_zero_or_mem_primeSet (htest : TakesOnlyPrimes) {O : blake3.T
   · obtain ⟨hread, -⟩ := Key.of_bitzReductionWithin hlayout h
     refine Or.inr fun prime hprime => ?_
     obtain ⟨hpasses, hlarge, hlt⟩ := hread.primes prime hprime
-    exact ⟨hzero, htest prime hlt hpasses, hlarge,
+    exact ⟨hzero, prime_of_isPrime htest hlarge hlt hpasses, hlarge,
       dvd_residual_of_fingerprints hlayout h bit hleaves prime hprime⟩
 
 /-- **The three primes, in the form of the reductions.** Under the hypotheses of
 `residual_eq_zero_or_mem_primeSet`, and for a proof whose columns the bit sumcheck took,
 *either* the hidden columns recompose the Pallas claim (`Recomposes`), which is the claim that
 the bridge is for, *or* each of the three primes is in `primeSet` of the residual. -/
-theorem recomposes_or_mem_primeSet (htest : TakesOnlyPrimes) {O : blake3.Tables}
+theorem recomposes_or_mem_primeSet (htest : BasesSuffice) {O : blake3.Tables}
     {key : Key} {attempts : ℕ} {pallas : Pallas.Claim} {terminal : BitSumcheck.Terminal}
     {proof : Proof} {circuit : Transcript} {layout : BitzLayout} {reduction : Bitz.Reduction}
     (hlayout : key.bitz? = some layout)

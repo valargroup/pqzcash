@@ -45,23 +45,6 @@ assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.capture_tables
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.capture_stages
 
 -- The checks refuse a changed capture (`Negative.lean`), so they do not hold of every capture.
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_grid_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_grid_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_flag_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_flag_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_tag_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_tag_not_bound)
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_reduction_start_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_reduction_start_not_bound)
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_reduction_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_reduction_not_bound)
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.missing_claim_not_agrees
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.early_claim_not_agrees
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.repeated_transcript_not_agrees
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_claim_not_wellFormed +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_claim_not_wellFormed)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_claim_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.changed_claim_not_wellFormed)

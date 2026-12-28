@@ -23,8 +23,8 @@ to be is the hypothesis `LeafProducts`.
 * **The three primes** (`Primes.lean`). Under the hypothesis, *either* the 25 columns that the
   pads hide recompose the Pallas claim (`Recomposes`), *or* each of the three primes is in
   `primeSet` of the residual of the bridge, which has at most four elements and is fixed before
-  the primes are sampled. That a prime of the stage is a prime rests on the test of primality,
-  which is the hypothesis `Bitz.TakesOnlyPrimes`.
+  the primes are sampled. That a prime of the stage is a prime rests on the hypothesis that the
+  seven bases of the test of primality are enough (`Bitz.BasesSuffice`).
 * **The 25 mixes** (`Columns.lean`). If the claim that the rounds of the bit sumcheck start
   from holds of the message, as a sum of columns (`MixedHolds`), then *either* each hidden
   column is the true one, so the claim of the masked Pallas reduction holds of the message
@@ -62,13 +62,13 @@ open PQZcash.Fields.Fp64 PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open CompElliptic.Fields.Pasta (PallasBaseField)
 
 /-- **Soundness of the BitZ bridge, from the products of the leaves.** Fix the committed
-message. Suppose that the bit sumcheck and the BitZ reduction accept, that the test of primality
-takes only primes, and that the products of the leaves are what the verifier takes them to be
-(`LeafProducts`). Then the terminal of the bit sumcheck holds of the message, and *either* the
+message. Suppose that the bit sumcheck and the BitZ reduction accept, that the seven bases of the
+test of primality are enough, and that the products of the leaves are what the verifier takes them
+to be (`LeafProducts`). Then the terminal of the bit sumcheck holds of the message, and *either* the
 hidden columns recompose the Pallas claim *or* each of the three primes is in `primeSet` of the
 residual of the bridge. The residual is fixed before the primes are sampled, and the set has at
 most four elements (`ncard_primeSet_residual_le`). -/
-theorem bridge_sound (htest : TakesOnlyPrimes) {O : blake3.Tables} {key : Key}
+theorem bridge_sound (htest : BasesSuffice) {O : blake3.Tables} {key : Key}
     {attempts tries : ℕ} {words : Array PallasBaseField} {t : Transcript}
     {output : BitSumcheck.Output} {pallas : Pallas.Claim} {terminal : BitSumcheck.Terminal}
     {proof : Proof} {circuit : Transcript} {layout : BitzLayout} {reduction : Bitz.Reduction}

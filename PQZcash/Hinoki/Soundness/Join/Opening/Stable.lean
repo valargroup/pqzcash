@@ -34,6 +34,15 @@ Not proved here: the chance of an unstable extraction. It is that of a collision
 each later query. The composition bounds it: an unstable extraction at a query that holds the root
 is one of the events of two queries (`Composition.events_of_unstable_of_root`), each with chance at
 most `pairError` of the budget (`Composition.pairEvents_le`).
+
+## The break as a property
+
+`Unstable` says that a break exists, and so do `Broken` of
+`PQZcash/Hinoki/Soundness/Join/Opening/Run.lean` and the conclusion of `Beep.opensWord_or_break`,
+though `Beep.breakOfOpening` computes one. What takes them is an event of the log, whose chance the
+composition bounds, and an event is a property. The break that the top theorem returns as data is
+not this one: `Composition.breakOf` finds the two queries again by a search through the log
+(`PQZcash/Hinoki/Soundness/Composition/Find/Break.lean`).
 -/
 
 namespace PQZcash.Hinoki.Beep.Join
@@ -123,7 +132,8 @@ theorem digestAt_append_or_break (O : blake3.Tables) {old new : blake3.Log}
 /-- **The extraction is unstable**, against the oracles `O`, for a log `old`, later queries
 `new` and a root: two queries of the two parts are a collision of rows or of inner nodes, or a
 query of `new` that is not in `old` has an answer among the digests that `old` and the root fix
-(`Beep.fixedDigests`). -/
+(`Beep.fixedDigests`). It says that a break exists, and is not the break as data
+(`§ The break as a property` in the module docstring). -/
 def Unstable (O : blake3.Tables) (old new : blake3.Log) (root : Digest) : Prop :=
   Nonempty
     (Collision O .merkleSaltedLeaf (old.keys ++ new.keys)

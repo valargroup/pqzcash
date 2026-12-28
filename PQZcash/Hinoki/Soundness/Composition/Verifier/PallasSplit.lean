@@ -64,7 +64,7 @@ theorem pallasRestClasses_eq (c : Counts) :
 
 /-- The challenge of a round of the gate sumcheck is in its set, for the slots and the pads
 that the committed message of the run gives. -/
-noncomputable def gateWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def gateWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   GateWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
@@ -72,14 +72,14 @@ noncomputable def gateWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : Ke
 
 /-- The challenge of a product's own sacrifice is in its set, for the pads that the committed
 message of the run gives. -/
-noncomputable def ownWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def ownWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   OwnWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
 
 /-- The challenge of the projection is in its set, for the slots and the pads that the
 committed message of the run gives. -/
-noncomputable def etaWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def etaWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   EtaWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
@@ -87,14 +87,14 @@ noncomputable def etaWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : Key
 
 /-- A challenge of the check of the products in one batch is in its set, for the pads that
 the committed message of the run gives. -/
-noncomputable def batchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
 
 /-- The challenge of the batch of the forms is in its set, for the slots and the pads that the
 committed message of the run gives. -/
-noncomputable def formsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def formsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   FormsWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
@@ -104,7 +104,7 @@ noncomputable def formsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : K
 
 /-- **The ties of the third stage's exchange, from those of its five kinds of classes**, in
 the order of the stage's classes. -/
-noncomputable def pallasRestTies (P : KeyParts key)
+def pallasRestTies (P : KeyParts key)
     (gate : StageTies scales key A (gateClasses P.counts) (gateWrongOf scales key A P))
     (own : StageTies scales key A (ownClasses P.counts) (ownWrongOf scales key A P))
     (projection : StageTies scales key A (projectionClasses P.counts) (etaWrongOf scales key A P))
@@ -133,28 +133,28 @@ theorem batchClasses_eq (c : Counts) :
 
 /-- A coordinate of the mix of the batch of the products is in its set, for the pads that the
 committed message of the run gives. -/
-noncomputable def batchMixWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchMixWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchMixWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
 
 /-- The challenge of a round of the sumcheck of the batch of the products is in its set, for
 the pads that the committed message of the run gives. -/
-noncomputable def batchRoundWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchRoundWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchRoundWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
 
 /-- The challenge of the sacrifice of the last product of the batch is in its set, for the
 pads that the committed message of the run gives. -/
-noncomputable def batchSacrificeWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchSacrificeWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchSacrificeWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
 
 /-- **The ties of the check of the products in one batch, from those of its three classes**,
 in the order of the stage's classes. -/
-noncomputable def batchTies (P : KeyParts key)
+def batchTies (P : KeyParts key)
     (mix : StageTies scales key A (batchMixClasses P.counts) (batchMixWrongOf scales key A P))
     (rounds : StageTies scales key A (batchRoundClasses P.counts) (batchRoundWrongOf scales key A
         P))

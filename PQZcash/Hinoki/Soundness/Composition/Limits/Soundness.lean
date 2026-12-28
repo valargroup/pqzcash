@@ -154,14 +154,14 @@ theorem limitMet_prob_le {α : Type} (key : Key)
 
 /-! ## The game -/
 
-/-- **Knowledge soundness: verify_soundness_or_limit_extract_prob_le**, the form of
-`verify_soundness_or_limit_prob_le` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_or_limit_prob_le`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_or_limit_extract_prob_le`**, the
+form of `verify_soundness_or_limit_prob_le` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_or_limit_prob_le`. -/
 theorem verify_soundness_or_limit_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true
@@ -189,7 +189,7 @@ a limit met, with probability at most the bound of that theorem plus the budget 
 theorem verify_soundness_or_limit_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message)
@@ -233,21 +233,21 @@ theorem logFrom_verifyWithin_of_not_limitMet {O : blake3.Tables} {limits : Sampl
       hnone (limitMet_of_meetsLimit (game limits.opening.scales key A)
         (keptByMore_meetsLimit key O _ _ hmeets fun x hx => mem_queries_game key A O hx))).2]
 
-/-- **Knowledge soundness of the verifier within any larger limits.** Take limits that are at
-least the model's on the three samples from an oracle, and the game in which the verifier within
-those limits decides. Under the hypotheses of `verify_soundness_tied_extract_prob_le`, for the
-game at the same limit on the reads of a scale: the adversary gets that verifier to accept
-public inputs for which the statement does not hold of the message that the extractor reads
-from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`), with the mask read
-within the same limit, with probability at most the bound of
-`verify_soundness_or_limit_extract_prob_le`. No limit on the reads of a scale is excluded: with
-no limit met, the two games have one log and one decision
+/-- **Soundness of the verifier within any larger limits, with the extractor's message.** Take
+limits that are at least the model's on the three samples from an oracle, and the game in which the
+verifier within those limits decides. Under the hypotheses of
+`verify_soundness_tied_extract_prob_le`, for the game at the same limit on the reads of a scale: the
+adversary gets that verifier to accept public inputs for which the statement does not hold of the
+message that the extractor reads from the log of the game and the proof's bytes
+(`Beep.Join.messageOfBytes`), with the mask read within the same limit, with probability at most the
+bound of `verify_soundness_or_limit_extract_prob_le`. No limit on the reads of a scale is excluded:
+with no limit met, the two games have one log and one decision
 (`logFrom_verifyWithin_of_not_limitMet`). -/
 theorem verifyWithin_soundness_extract_prob_le (P : KeyParts key) {limits : SamplingLimits}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
@@ -286,7 +286,7 @@ theorem verifyWithin_soundness_prob_le (P : KeyParts key) {limits : SamplingLimi
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}

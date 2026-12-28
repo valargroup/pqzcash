@@ -80,7 +80,7 @@ theorem toFn_ofFn {N : ℕ} {c : ℕ → F128} (hc : c ∈ sequences N) : toFn (
 
 /-- **The sums of a sequence with the rows of sampled points**, as a linear map: the entry `k`
 is the sum of the first `N` entries of the sequence with the row of the point `k`. -/
-noncomputable def samples (row : F128 → List F128) (N : ℕ) (z : List F128) :
+def samples (row : F128 → List F128) (N : ℕ) (z : List F128) :
     (ℕ → F128) →ₗ[F128] ℕ → F128 where
   toFun c := fun k =>
     if k < z.length then ∑ i ∈ Finset.range N, (row (z.getD k 0)).getD i 0 * c i else 0

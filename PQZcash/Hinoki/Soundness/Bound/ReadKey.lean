@@ -17,8 +17,8 @@ file. Reading gives the first and the third, and two of the three conditions of 
 Of the key: that it is read (`hread`), that it derives its layouts (`P`), that the bit sumcheck
 counts every bit of every slot (`hslots`), and that it passes the comparison with the numbers
 (`hcheck`). The last two are runs of a program on the key, and not theorems for the Recovery
-key, which is too large to commit: `PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports both. The
-others are that the test of primality takes only primes, and the bound on the queries.
+key, which is too large to commit: `PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports both. The others
+are that the seven bases of the test of primality are enough, and the bound on the queries.
 
 With `hread` the counts of the key's binary circuit, which its layouts are derived from, are
 those of its bytes (`Capture.KeyFile.binary_of_key`).
@@ -31,13 +31,13 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 variable {scales : ℕ}
 
-/-- **Knowledge soundness: verify_soundness_read_extract_prob_le_of_check**, the form of
-`verify_soundness_read_prob_le_of_check` with the message given: the extractor's, read from the log
-of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
-those of `verify_soundness_read_prob_le_of_check`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_read_extract_prob_le_of_check`**,
+the form of `verify_soundness_read_prob_le_of_check` with the message given: the extractor's, read
+from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the
+hypotheses are those of `verify_soundness_read_prob_le_of_check`. -/
 theorem verify_soundness_read_extract_prob_le_of_check {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
-    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -59,7 +59,7 @@ the numbers (`hcheck`). It follows from
 `verify_soundness_read_extract_prob_le_of_check`, whose event contains this one. -/
 theorem verify_soundness_read_prob_le_of_check {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
-    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure

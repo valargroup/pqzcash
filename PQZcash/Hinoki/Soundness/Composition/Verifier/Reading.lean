@@ -24,8 +24,8 @@ file relates the two, in the game that asks for the binding points first.
   proof's commitment, and the log of the game that asks for the binding points first, cut at
   that sample's entry. Then *either* the reading before the sample is the message of the whole
   log, *or* the Merkle extraction is unstable from the log before the sample
-  (`Beep.Join.Unstable`). This is the hypothesis `hvalues` of a tie, up to what the tie reads
-  from the message.
+  (`Beep.Join.Unstable`). The ties of the stages take it so: a set that is fixed from the reading
+  before the sample is the set of the message of the whole log.
 * `messageAt_eq_or_unstable_entry` is the same for a cut at any entry of the log whose query
   is a sample from such a state or the query for its digest. A block behind a proof of work can
   be first touched by the work's query, after the digest's: the cut is then at the digest's
@@ -62,13 +62,14 @@ commitment. -/
 def messageAt (scales : ℕ) (key : Key) (before : blake3.Log) (s : Transcript) : List
     F128 :=
   match key.policy?, commitment? s with
-  | some policy, some c => Beep.Join.messageOfLog scales policy before c.1 c.2.1 c.2.2
+  | some policy, some c =>
+    Beep.Join.messageOfLog scales policy before c.root c.mixerSeed c.bindingValues
   | _, _ => []
 
 /-- The state `s` holds the commitment of the proof: its root, its seed and its binding
 evaluations. -/
 def HoldsProof (proof : Proof) (s : Transcript) : Prop :=
-  commitment? s = some (proof.root, proof.mixerSeed, proof.bindingValues)
+  commitment? s = some ⟨proof.root, proof.mixerSeed, proof.bindingValues⟩
 
 /-- The reading at a state that holds the proof's commitment is the message of the proof by
 the log. -/

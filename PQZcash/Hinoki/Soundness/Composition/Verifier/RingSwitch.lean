@@ -169,7 +169,7 @@ variable {key : Key} {A : Adversary}
 
 /-- **A challenge of the binary circuit is in its set, or the scalar of the batch is**, for the
 committed message of the run: the first two cases of `Join.Hit`. -/
-noncomputable def binaryWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def binaryWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   ∃ steps : Steps,
     Ran O P.setup s.reduction.claim
@@ -188,7 +188,7 @@ noncomputable def binaryWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : 
 
 /-- **A challenge of the opening's sumcheck or of the trace packing is in its set**, for the
 committed message of the run: the last case of `Join.Hit`. -/
-noncomputable def switchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def switchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   ∃ steps : Steps,
     Ran O P.setup s.reduction.claim
@@ -210,7 +210,7 @@ theorem breaks_mono {ways ways' : List Way} {pairs pairs' : List (blake3.Log →
 those of the binary circuit and then those of the ring switch, and a challenge of the stage in
 its set is one of the first half or one of the second. The events of the second half are among
 those of the first, so that none is counted twice. -/
-noncomputable def ringSwitchTies (P : KeyParts key)
+def ringSwitchTies (P : KeyParts key)
     (binary : StageTies scales key A ((P.counts.binary.map BinaryCounts.classes).getD [])
       (binaryWrongOf scales key A P))
     (switch : StageTies scales key A P.counts.ringSwitch (switchWrongOf scales key A P))
@@ -359,7 +359,7 @@ theorem switchTies_stage (P : KeyParts key)
 
 /-- **The weights of the bound bits are in their hyperplane**, for the committed message of the
 run: the last case of `Gates.Hit`. -/
-noncomputable def weightsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def weightsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   ∃ steps : Steps,
     Ran O P.setup s.reduction.claim

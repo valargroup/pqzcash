@@ -156,7 +156,7 @@ end Ran
 /-- **The set of a coordinate of the mix of the batch**, for the bits of the message and a
 datum: the set of the stage's lemma (`Pallas.foldSet`), for the errors of the triples at the
 pads that the bits give, and the coordinates before of the datum. -/
-noncomputable def batchMixSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
+def batchMixSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
     (d : PallasData (Array Fp)) : Set Fp :=
   ↑(Pallas.foldSet (arity key.relation.pallasLayout.products - d.result.size - 1)
     (Pallas.tableAt d.result.toList
@@ -174,7 +174,7 @@ message and a datum: the round's set (`batchRoundSetAt`), for the pads that the 
 the mix, the claim before the round, the challenges before it and the round's two masked
 coefficients of the datum. It is empty for a datum with as many challenges before the round as
 the mix has coordinates. -/
-noncomputable def batchRoundSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
+def batchRoundSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
     (d : PallasData (Array Fp × (Affine × Array Fp) × Affine × Affine)) : Set Fp :=
   {c | d.result.2.1.2.size < d.result.1.size
     ∧ c ∈ batchRoundSetAt key.relation.pallasLayout (Bitz.Bridge.pallasPad layout bits)
@@ -201,7 +201,7 @@ theorem ncard_batchRoundSets_le (key : Key) (layout : BitzLayout) (bits : ℕ �
 /-- **The set of the challenge of the sacrifice of the batch's last product**, for the bits of
 the message: the set of the stage's lemma (`Pallas.sacrificeSet`), for the pads that the bits
 give and the last product's triple. -/
-noncomputable def batchSacrificeSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool) :
+def batchSacrificeSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool) :
     Set Fp :=
   ↑(Pallas.sacrificeSet (Bitz.Bridge.pallasPad layout bits)
     (Pallas.batchSacrificeStart key.relation.pallasLayout))
@@ -216,17 +216,17 @@ theorem ncard_batchSacrificeSets (key : Key) (layout : BitzLayout) (bits : ℕ �
 variable {key : Key} {A : Adversary}
 
 /-- **The class of coordinate `i` of the mix of the batch.** -/
-noncomputable def batchMixWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+def batchMixWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
   pallasWay key (batchPrefix key.relation (batchMix i)) 0 (batchMixSets key P.layout)
     (bitsAt scales key P) 1
 
 /-- **The class of the challenge of round `i` of the batch's sumcheck.** -/
-noncomputable def batchRoundWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+def batchRoundWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
   pallasWay key (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0
     (batchRoundSets key P.layout) (bitsAt scales key P) 2
 
 /-- **The class of the challenge of the sacrifice of the batch's last product.** -/
-noncomputable def batchSacrificeWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
+def batchSacrificeWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
   Way.ofPallasStates (fun log state => batchSacrificeSets key P.layout (bitsAt scales key P log
       state))
     1
@@ -326,7 +326,7 @@ theorem batchSacrifice_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages
 
 /-- **The ties of the coordinates of the mix of the batch**: the `StageTies` of their class,
 for a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def batchMixTies (P : KeyParts key)
+def batchMixTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (batchMixClasses P.counts) (batchMixWrongOf scales key A P) where
   ways := (List.range P.counts.batchRounds).map (batchMixWay scales key P)
@@ -349,7 +349,7 @@ noncomputable def batchMixTies (P : KeyParts key)
 
 /-- **The ties of the rounds of the batch's sumcheck**: the `StageTies` of their class, for a
 key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def batchRoundTies (P : KeyParts key)
+def batchRoundTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (batchRoundClasses P.counts) (batchRoundWrongOf scales key A P) where
   ways := (List.range P.counts.batchRounds).map (batchRoundWay scales key P)
@@ -373,7 +373,7 @@ noncomputable def batchRoundTies (P : KeyParts key)
 
 /-- **The ties of the sacrifice of the batch's last product**: the `StageTies` of its class,
 for a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def batchSacrificeTies (P : KeyParts key)
+def batchSacrificeTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (batchSacrificeClasses P.counts) (batchSacrificeWrongOf scales key A P)
         where

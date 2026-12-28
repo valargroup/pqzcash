@@ -51,7 +51,7 @@ theorem quadratic_eq (q : F128[X]) (hq : q.natDegree ≤ 2) :
 
 /-- **The endpoint that an honest round sends**, before its mask: the round polynomial's value
 at 1 if the coordinate is zero, and at 0 if not. -/
-noncomputable def honestEndpoint (q : F128[X]) (y : F128) : F128 :=
+def honestEndpoint (q : F128[X]) (y : F128) : F128 :=
   if y = 0 then q.eval 1 else q.eval 0
 
 /-- **The verifier rebuilds the honest round polynomial** from the claim before the round, the
@@ -81,7 +81,7 @@ theorem roundPolynomial_honest (q : F128[X]) (hq : q.natDegree ≤ 2) (y : F128)
 
 /-- **An honest round**, for the round polynomial `q`: its endpoint and its leading
 coefficient, each masked by its word, and the challenge. -/
-noncomputable def honestRound (masks : ℕ → F128) (q : F128[X]) (y x : F128) (word : ℕ) : Round :=
+def honestRound (masks : ℕ → F128) (q : F128[X]) (y x : F128) (word : ℕ) : Round :=
   { endpoint := honestEndpoint q y + masks word, high := q.coeff 2 + masks (word + 1),
     challenge := x }
 

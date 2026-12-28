@@ -138,7 +138,10 @@ def known_answers(source):
     context = re.search(r'def testContext : List UInt8 := "([^"]*)"\.toUTF8', section).group(1)
     examples = re.findall(
         r"^example : (.*?) =\n(.*?) := by decide \+kernel$", section, re.S | re.M)
-    return byte_list(key), context.encode(), examples, section.count(":= by decide +kernel")
+    # Every `example` of the section, however it is proved: the count that the examples read
+    # above are compared with, so that an example of another shape is not passed over.
+    stated = len(re.findall(r"^example\b", section, re.M))
+    return byte_list(key), context.encode(), examples, stated
 
 
 def compute(expression, key, context):
@@ -178,7 +181,7 @@ def check_official(path):
 
 
 def main(arguments):
-    key, context, examples, proofs = known_answers(LEAN.read_text(encoding="utf-8"))
+    key, context, examples, stated = known_answers(LEAN.read_text(encoding="utf-8"))
     ok = True
     for expression, written in examples:
         expression = " ".join(expression.split())
@@ -189,9 +192,12 @@ def main(arguments):
         elif computed != byte_list(written):
             ok = False
             print(f"differs: {expression}")
-    if len(examples) != proofs:
+    if len(examples) != stated:
         ok = False
-        print(f"read {len(examples)} examples, but the section has {proofs} proofs by decide")
+        print(f"read {len(examples)} examples, but the section states {stated}")
+    if not examples:
+        ok = False
+        print("the section states no example: nothing was computed again")
     print(f"known answers of {LEAN.relative_to(ROOT)}: {len(examples)} computed again")
     if "--official" in arguments:
         ok = check_official(arguments[arguments.index("--official") + 1]) and ok

@@ -83,10 +83,10 @@ is no such test here.
 An accepted exchange read folds and quotients in their ranges, congruences that fit, and three
 primes, no two of them the same, each of which passes the test of primality and is an integer of
 64 bits with its top bit set (`Read`, by `of_exchange` and `of_runExchange`). The test takes
-every prime below `2 ^ 64` (`isPrime_of_prime` in `PQZcash/Hinoki/Bitz/Primality.lean`). That it
-takes only primes is not proved: it is the Rust's test, on bases that the Rust says are enough
-for every integer below `2 ^ 64`, and what rests on it takes it as a hypothesis
-(`TakesOnlyPrimes`).
+every prime below `2 ^ 64` (`isPrime_of_prime` in `PQZcash/Hinoki/Bitz/Primality.lean`). That what
+it takes from `2 ^ 63` on is prime is not proved: it is the Rust's test, on seven bases that the
+Rust says are enough for every integer below `2 ^ 64`, and what rests on it takes that the bases are
+enough as a hypothesis (`BasesSuffice`).
 
 ## What it leaves
 

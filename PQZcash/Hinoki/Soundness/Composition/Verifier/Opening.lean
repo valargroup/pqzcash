@@ -269,7 +269,7 @@ theorem pairBad_of_broken {O : blake3.Tables} {offset : ℕ} {log : blake3.Log}
 /-- A state of the opening's transcript for a claim holds the claim's commitment. -/
 theorem commitment_of_hasHeader {p : Policy} {claim : PackedClaim} {extended : List F128}
     {s : Transcript} (hs : HasHeader p claim extended s) :
-    commitment? s = some (claim.root, claim.mixerSeed, claim.bindingValues) := by
+    commitment? s = some ⟨claim.root, claim.mixerSeed, claim.bindingValues⟩ := by
   obtain ⟨context, history⟩ := s
   obtain ⟨hcontext, trail, htrail⟩ := hs
   dsimp only at hcontext htrail

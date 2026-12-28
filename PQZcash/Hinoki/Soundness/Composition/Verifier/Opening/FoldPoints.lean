@@ -141,7 +141,7 @@ theorem ncard_tailAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : R
 /-- **The class of a round whose block is the tail of a block.** The run goes wrong when the
 tail of a block of `head + Round.length` elements, from a state that ends with a message, is
 in the round's set for the state after the head, for the log before the block was touched. -/
-noncomputable def tailWay {p : Policy} (read : Reading p)
+def tailWay {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (head : ℕ) : Way :=
   ⟨BlockHit (tailAccept read round parse head) (head + round.length p), roundTerm p round⟩
 
@@ -375,7 +375,7 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
 
 /-- **The class of the points of a fold**: the tails of the blocks that start with as many
 elements as the batch before the points has. -/
-noncomputable def pointsWay {p : Policy} (read : Reading p)
+def pointsWay {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) (tier : Tier) (index : ℕ) : Way :=
   tailWay read (.fold tier index .points) (parse (.fold tier index .points))
     ((batchBefore tier index).length p)

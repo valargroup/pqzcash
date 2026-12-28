@@ -111,11 +111,11 @@ holds a commitment (`commitmentOfQuery?`), which is a sample from a valid state 
 one, or the query for the digest of such a state: the two queries of the binding points of its
 root and seed, for the key's policy. Before any other query, and for a key without a policy:
 nothing. -/
-noncomputable def bindingPre (key : Key) : blake3.Query → Blake3Comp Unit
+def bindingPre (key : Key) : blake3.Query → Blake3Comp Unit
   | ⟨.transcript, input⟩ =>
     match key.policy?, commitmentOfQuery? input with
     | some policy, some c =>
-      Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+      Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed) >>= fun _ => Pure.pure ()
     | _, _ => Pure.pure ()
   | _ => Pure.pure ()
 
@@ -123,13 +123,13 @@ noncomputable def bindingPre (key : Key) : blake3.Query → Blake3Comp Unit
 and seed are asked for. -/
 theorem bindingPre_sampleQuery {key : Key} {policy : Beep.Policy}
     (hpolicy : key.policy? = some policy) {s : Transcript} (hs : s.Valid) {len : ℕ}
-    (hlen : len < 2 ^ 64) {c : Digest × Digest × Digest} (hc : commitment? s = some c) :
+    (hlen : len < 2 ^ 64) {c : Commitment} (hc : commitment? s = some c) :
     bindingPre key ⟨.transcript, s.sampleQuery len⟩
-      = Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)
+      = Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)
         >>= fun _ => Pure.pure () := by
   change (match key.policy?, commitmentOfQuery? (s.sampleQuery len) with
     | some policy, some c =>
-      Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+      Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed) >>= fun _ => Pure.pure ()
     | _, _ => (Pure.pure () : Blake3Comp Unit)) = _
   rw [commitmentOfQuery?_sampleQuery hs hlen hc, hpolicy]
 
@@ -137,13 +137,13 @@ theorem bindingPre_sampleQuery {key : Key} {policy : Beep.Policy}
 points of its root and seed are asked for. -/
 theorem bindingPre_digestQuery {key : Key} {policy : Beep.Policy}
     (hpolicy : key.policy? = some policy) {t : Transcript} (ht : t.Valid)
-    {c : Digest × Digest × Digest} (hc : commitment? t = some c) :
+    {c : Commitment} (hc : commitment? t = some c) :
     bindingPre key ⟨.transcript, t.digestQuery⟩
-      = Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)
+      = Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)
         >>= fun _ => Pure.pure () := by
   change (match key.policy?, commitmentOfQuery? t.digestQuery with
     | some policy, some c =>
-      Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+      Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed) >>= fun _ => Pure.pure ()
     | _, _ => (Pure.pure () : Blake3Comp Unit)) = _
   rw [commitmentOfQuery?_digestQuery ht hc, hpolicy]
 
@@ -157,7 +157,8 @@ theorem queryBound_bindingPre (key : Key) (x : blake3.Query) :
   case transcript =>
     change (match key.policy?, commitmentOfQuery? input with
       | some policy, some c =>
-        Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+        Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)
+          >>= fun _ => Pure.pure ()
       | _, _ => (Pure.pure () : Blake3Comp Unit)).QueryBound _
     split
     · refine (QueryBound.bind (queryBound_samplePoints 2 _) fun _ =>
@@ -178,7 +179,8 @@ theorem witnessBinding_of_mem_queries_bindingPre (key : Key) (O : blake3.Tables)
   case transcript =>
     change z ∈ (match key.policy?, commitmentOfQuery? input with
       | some policy, some c =>
-        Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+        Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)
+          >>= fun _ => Pure.pure ()
       | _, _ => (Pure.pure () : Blake3Comp Unit)).queries O at hz
     split at hz
     · rw [queries_bind, queries_pure, List.append_nil] at hz
@@ -190,7 +192,7 @@ theorem witnessBinding_of_mem_queries_bindingPre (key : Key) (O : blake3.Tables)
 
 /-- **The game of soundness that asks for the binding points first**: the game for the key, in
 which each query comes after the queries of `bindingPre` of it. -/
-noncomputable def pointsFirst (scales : ℕ) (key : Key) (A : Adversary) :
+def pointsFirst (scales : ℕ) (key : Key) (A : Adversary) :
     Blake3Comp (Outcome (List (List Fp)) (List UInt8)) :=
   intercept (bindingPre key) (game scales key A)
 
@@ -250,7 +252,8 @@ theorem chargeBound_bindingPre (key : Key) (x : blake3.Query) :
   case transcript =>
     change (match key.policy?, commitmentOfQuery? input with
       | some policy, some c =>
-        Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+        Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)
+          >>= fun _ => Pure.pure ()
       | _, _ => (Pure.pure () : Blake3Comp Unit)).ChargeBound Counted 0
     split
     · exact ChargeBound.bind (chargeBound_samplePoints 2 rfl) fun _ => ChargeBound.pure () 0
@@ -271,13 +274,13 @@ oracles, the two queries of the binding points of that root and seed have their 
 the entry of the sample. -/
 theorem bindingPoints_before {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {s : Transcript}
-    (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64) {c : Digest × Digest × Digest}
+    (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64) {c : Commitment}
     (hc : commitment? s = some c)
     (hx : (⟨.transcript, s.sampleQuery len⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {after before : blake3.Log} {r : Block}
     (hlog : (pointsFirst scales key A).logFrom O []
       = after ++ ⟨⟨.transcript, s.sampleQuery len⟩, r⟩ :: before) :
-    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
+    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)).queries O,
       z ∈ before.keys := by
   intro z hz
   refine pre_mem_keys_of_intercept (bindingPre key) (game scales key A) O hx ?_ hlog z ?_
@@ -298,12 +301,12 @@ asks for the binding points first, the two queries of the binding points of that
 have their entries before the entry of the digest's query. -/
 theorem bindingPoints_before_digest {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {t : Transcript}
-    (ht : t.Valid) {c : Digest × Digest × Digest} (hc : commitment? t = some c)
+    (ht : t.Valid) {c : Commitment} (hc : commitment? t = some c)
     (hx : (⟨.transcript, t.digestQuery⟩ : blake3.Query) ∈ (game scales key A).queries O)
     {after before : blake3.Log} {r : Block}
     (hlog : (pointsFirst scales key A).logFrom O []
       = after ++ ⟨⟨.transcript, t.digestQuery⟩, r⟩ :: before) :
-    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
+    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)).queries O,
       z ∈ before.keys := by
   intro z hz
   refine pre_mem_keys_of_intercept (bindingPre key) (game scales key A) O hx ?_ hlog z ?_
@@ -326,13 +329,13 @@ before it. The entry is not asked to be of a query of the game: an entry of the 
 query of the game is a query of the binding points, whose states hold no commitment. -/
 theorem bindingPoints_before_entry {key : Key} {A : Adversary} {O : blake3.Tables}
     {policy : Beep.Policy} (hpolicy : key.policy? = some policy) {t : Transcript}
-    (ht : t.Valid) {c : Digest × Digest × Digest} (hc : commitment? t = some c)
+    (ht : t.Valid) {c : Commitment} (hc : commitment? t = some c)
     {input : Context × List UInt8}
     (hinput : (∃ len, len < 2 ^ 64 ∧ input = t.sampleQuery len) ∨ input = t.digestQuery)
     {after before : blake3.Log} {r : Block}
     (hlog : (pointsFirst scales key A).logFrom O [] = after ++ ⟨⟨.transcript, input⟩, r⟩ ::
         before) :
-    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1)).queries O,
+    ∀ z ∈ (Beep.bindingPoints policy (Beep.Join.seededClaim c.root c.mixerSeed)).queries O,
       z ∈ before.keys := by
   have hcontext : input.1 = t.context := by
     rcases hinput with ⟨len, -, rfl⟩ | rfl <;> rfl
@@ -448,9 +451,9 @@ theorem breaks_of_accepts_committed (R : ReductionsAsking pre scales key A class
     · exact h
   · exact h
 
-/-- **Knowledge soundness, from the lemmas of the reductions in a game that asks more.** Under
-the hypotheses of `ReductionsAsking`, in the game that asks `pre` before each query, the
-verifier accepts a statement that does not hold of the committed message, read by `committed`
+/-- **Soundness with the extractor's message, from the lemmas of the reductions in a game that asks
+more.** Under the hypotheses of `ReductionsAsking`, in the game that asks `pre` before each query,
+the verifier accepts a statement that does not hold of the committed message, read by `committed`
 from the log of the run and from what the adversary output, with probability at most
 `classError` and `pairError budget` for each event of two answers. -/
 theorem committed_prob_le (R : ReductionsAsking pre scales key A classError budget Message) :

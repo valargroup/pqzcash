@@ -1,4 +1,3 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Locators
 import PQZcash.Hinoki.Soundness.Composition.Find.Search
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 
@@ -14,9 +13,8 @@ before it that is decided, so its finder is a search through the entries
 
 * `workGuessFinder`, `seedGuessFinder`: comparisons of bytes with the queries before.
 * `digestGuessFinder targetOf`: for a reading `targetOf` of a digest from a query. The readings
-  of the two halves are computed. The reading of the root names the state of a query by
-  existence; `rootRead` computes it with the readers of the transcript's queries
-  (`rootRead_eq`), and `rootGuessFinder` is the finder with it.
+  of the root and of the two halves are computed (`rootOf`, `leftOf`, `rightOf`), and
+  `rootGuessFinder`, `leftGuessFinder` and `rightGuessFinder` are the finders with them.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -166,43 +164,9 @@ def digestGuessFinder (targetOf : blake3.Query → Option Digest) :
     (fun _ s => digestTargetsTest (guessTargets targetOf s.before) s.entry.fst s.entry.snd = true)
     fun _ => digestGuess_iff
 
-/-- **The commitment that a query to the transcript oracle holds, computed**: that of the state
-that it samples from, and if it samples from none with a commitment, that of the state whose
-digest it asks for, with the states read from the query. -/
-def commitmentOfInput? (input : Context × List UInt8) : Option (Digest × Digest × Digest) :=
-  match ((Transcript.sampledState? input).map fun p => p.fst).bind commitment? with
-  | some c => some c
-  | none => (Transcript.digestState? input).bind commitment?
-
-/-- The computed commitment of a query is the one that `commitmentOfQuery?` names. -/
-theorem commitmentOfInput?_eq (input : Context × List UInt8) :
-    commitmentOfInput? input = commitmentOfQuery? input := by
-  rw [commitmentOfInput?, commitmentOfQuery?, stateOf?_eq, digestStateOf?_eq]
-  rfl
-
-/-- **The root that a query to the transcript oracle holds, computed**: `rootOf` with the state
-of the query read from its bytes. -/
-def rootRead : blake3.Query → Option Digest
-  | ⟨.transcript, input⟩ => (commitmentOfInput? input).map fun c => c.fst
-  | ⟨.merkleLeaf, _⟩ => none
-  | ⟨.merkleSaltedLeaf, _⟩ => none
-  | ⟨.merkleNode, _⟩ => none
-  | ⟨.bindingWeights, _⟩ => none
-
-/-- The computed root of a query is the one that `rootOf` names. -/
-theorem rootRead_eq (x : blake3.Query) : rootRead x = rootOf x := by
-  obtain ⟨i, input⟩ := x
-  cases i
-  case transcript =>
-    exact congrArg (Option.map fun c : Digest × Digest × Digest => c.fst)
-      (commitmentOfInput?_eq input)
-  all_goals rfl
-
 /-- **The finder of a Merkle hash that is a root which an earlier query held**: the search of
-`DigestGuess rootOf`, with the root of a query computed by `rootRead`. -/
-def rootGuessFinder : Finder (DigestGuess rootOf) :=
-  (digestGuessFinder rootRead).ofIff fun log => by
-    rw [show rootRead = rootOf from funext rootRead_eq]
+`DigestGuess rootOf`. -/
+def rootGuessFinder : Finder (DigestGuess rootOf) := digestGuessFinder rootOf
 
 /-- **The finder of a Merkle hash that is the left half of a node which an earlier query
 held**: the search of `DigestGuess leftOf`. -/

@@ -25,10 +25,11 @@ that every gate's output and every address is a bit of the circuit, and what a b
 Proved: `RingSwitch.read?_section`, for a circuit with `Relation.Binary.Circuit.Fits` and
 `RingSwitch.StageChecks`.
 
-Not proved: that the gates that a pass of the stage reads at values of the bits
-(`Gates.readGates`, over `Circuit.form`) are the structure's gates evaluated at those values, so
-`Gates.GatesHold` and `Gates.BindingsHold` are still stated over what the stage reads, not over
-the structure.
+Not here: that the gates that a pass of the stage reads at values of the bits (`Gates.readGates`,
+over `Circuit.form`) are the structure's gates evaluated at those values.
+`PQZcash/Hinoki/Soundness/BinaryGates/Written.lean` proves it (`RingSwitch.gatesHold_iff`,
+`RingSwitch.bindingsHold_iff`), so `Gates.GatesHold` and `Gates.BindingsHold` of what the stage
+reads say what the structure's gates and bindings say.
 -/
 
 namespace PQZcash.Hinoki.RingSwitch

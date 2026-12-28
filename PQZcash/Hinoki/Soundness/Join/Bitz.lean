@@ -46,8 +46,8 @@ are the challenges `c` of its exchange (`BitSumcheck.exchange`), which the hypot
 
 ## What is not proved
 
-* That the test of primality takes only primes (`Bitz.TakesOnlyPrimes`), and that the slots are
-  among the bits that the sumcheck counts (`Bridge.SlotsCounted`). Both stay hypotheses.
+* That the seven bases of the test of primality are enough (`Bitz.BasesSuffice`), and that the slots
+  are among the bits that the sumcheck counts (`Bridge.SlotsCounted`). Both stay hypotheses.
 * The chance that a challenge is in its set, which is the composition's.
 
 That an accepted `Key.verify` gives the three runs of the hypotheses is
@@ -99,11 +99,11 @@ def PallasClaim (r : Relation) (layout : BitzLayout) (output : Pallas.Output)
 /-! ## The fifth stage -/
 
 /-- **The fifth stage.** Fix the committed message. Suppose that the three stages accept, as the
-verifier chains them, and that the test of primality takes only primes. If the claim that the
-BitZ reduction leaves holds of the message, then *either* what the reduction establishes about
-the bit sumcheck holds of it, *or* a challenge of the product tree is in its set, *or* each of
+verifier chains them, and that the seven bases of the test of primality are enough. If the claim
+that the BitZ reduction leaves holds of the message, then *either* what the reduction establishes
+about the bit sumcheck holds of it, *or* a challenge of the product tree is in its set, *or* each of
 the three primes is in `Bridge.primeSet` of the residual of the bridge. -/
-theorem bitSumcheckClaim_or_mem (htest : TakesOnlyPrimes) {O : blake3.Tables} {key : Key}
+theorem bitSumcheckClaim_or_mem (htest : BasesSuffice) {O : blake3.Tables} {key : Key}
     {publicInputs : List (List PallasBaseField)} {proof : Proof} {t : Transcript}
     {pallas : Pallas.Output} {bits : BitSumcheck.Output} {layout : BitzLayout}
     {reduction : Reduction} (hlayout : key.bitz? = some layout)

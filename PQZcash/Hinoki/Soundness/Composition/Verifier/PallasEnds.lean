@@ -156,7 +156,7 @@ end Ran
 /-- **The set of the challenge of the projection**, for the bits of the message and a datum:
 the set of the stage's lemma (`Pallas.projectionSet`), for the slots and the pads that the
 bits give, and the sum, the point and the masked values of the datum. -/
-noncomputable def projectionSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
+def projectionSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
     (d : PallasData (Pallas.Affine × List Fp × Array Pallas.Affine)) : Set Fp :=
   ↑(Pallas.projectionSet (d.result.1.eval (Bitz.Bridge.pallasPad layout bits))
     (Pallas.sentValues d.result.2.2 (Bitz.Bridge.pallasPad layout bits)
@@ -179,7 +179,7 @@ theorem ncard_projectionSets_le (key : Key) (layout : BitzLayout) (bits : ℕ �
 datum: the set of the stage's lemma (`Pallas.batchSet`), for the slots and the pads that the
 bits give, the projected claim and weights, and the forms of the datum. It is empty for a
 datum whose forms are not as many as the layout says. -/
-noncomputable def formsSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
+def formsSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
     (d : PallasData ((Pallas.Affine × List Fp × Array Pallas.Affine) × Fp)) : Set Fp :=
   {c | d.checks.size = Pallas.formCount key.relation.pallasLayout
     ∧ c ∈ Pallas.batchSet (Bitz.Bridge.pallasPad layout bits)
@@ -213,12 +213,12 @@ theorem ncard_formsSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Boo
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of the projection.** -/
-noncomputable def projectionWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
+def projectionWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
   pallasWay key (projectionPrefix key.relation) 2 (projectionSets key P.layout)
     (bitsAt scales key P) P.counts.factors
 
 /-- **The class of the challenge of the batch of the forms.** -/
-noncomputable def formsWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
+def formsWay (scales : ℕ) (key : Key) (P : KeyParts key) : Way :=
   pallasWay key (formsPrefix key.relation) 2 (formsSets key P.layout) (bitsAt scales key P)
     P.counts.forms
 
@@ -274,7 +274,7 @@ theorem forms_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 
 /-- **The ties of the challenge of the projection**: the `StageTies` of its class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def projectionTies (P : KeyParts key)
+def projectionTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (projectionClasses P.counts) (etaWrongOf scales key A P) where
   ways := [projectionWay scales key P]
@@ -292,7 +292,7 @@ noncomputable def projectionTies (P : KeyParts key)
 
 /-- **The ties of the challenge of the batch of the forms**: the `StageTies` of its class, for
 a key whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def formsTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+def formsTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (formsClasses P.counts) (formsWrongOf scales key A P) where
   ways := [formsWay scales key P]
   terms_eq := rfl

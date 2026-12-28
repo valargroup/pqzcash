@@ -2,12 +2,11 @@ import PQZcash.Hinoki.Soundness.Bound.OwnQueries
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
 
 /-!
-# The top theorem as a reduction, and the chance of a break
+# The top theorem: a reduction, and the chance of a break
 
-`verifyWithin_soundness_read_extract_prob_le_of_adversary` (`PQZcash/Hinoki/Soundness/Bound/
-OwnQueries.lean`) bounds the chance that the verifier within larger limits accepts a statement
-that does not hold of the extractor's message. This file states the two parts it is made of, for
-a key that is read from its bytes.
+The top theorem bounds the chance that the verifier within larger limits accepts a statement
+that does not hold of the extractor's message, for a key that is read from its bytes and has the
+Recovery key's numbers. This file states the two parts it is made of, and proves it from them.
 
 * `verifyWithin_soundness_read_reduction_capstone`, the reduction: against any functions, with
   no bound on the queries and no chance, if the verifier accepts what the adversary output,
@@ -19,13 +18,27 @@ a key that is read from its bytes.
 * `verifyWithin_soundness_read_breaks_prob_le_of_adversary`, the chance: with at most `2 ^ bits`
   queries in all, the adversary's and the verifier's 37,238, that log has a break with
   probability at most `1 / 2 ^ (121 - bits)`.
-* `verifyWithin_soundness_read_extract_prob_le_of_reduction`: the statement of the top theorem,
-  from the two, by comparing the two games against the same functions and nothing else.
+* `verifyWithin_soundness_read_extract_prob_le_of_adversary`, the top theorem: the adversary
+  gets the verifier to accept a statement that does not hold of the extractor's message with
+  probability at most `1 / 2 ^ (121 - bits)`. It follows from the two, by comparing the two
+  games against the same functions and nothing else (`event_prob_le_of_tables_log`).
+  `verifyWithin_soundness_read_prob_le_of_adversary` is its form with some message.
 
 The break is in the log of the game that asks for the binding points first: the classes of the
 opening fix their sets from a log that holds those two queries. That game asks the queries of
 the verifier's game, and the two more of each query to the transcript, with the same answers;
 the extractor reads the same message from either log (`messageOfBytes_pointsFirst`).
+
+## What the top theorem rests on
+
+Of the key: that it is read (`hread`), that it derives its layouts (`P`), that the bit sumcheck
+counts every bit of every slot (`hslots`), and that it passes the two comparisons with the
+Recovery key's numbers (`hcheck`, `hbound`). The last three are runs of a program on the key,
+and no theorems for the Recovery key, which is too large to commit:
+`PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports them. Of the verifier: limits that are at least
+the model's (`hle`). One hypothesis is not proved: that the seven bases of the test of primality
+are enough (`htest`). The rest is the bound on the adversary's queries (`hA`, `hbits`,
+`hqueries`), where 37,238 is the verifier's own count at such a key (`sum_ownQueries_eq`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -46,12 +59,12 @@ in the set that one of the classes fixes for its query from the log before it (`
 of the events of two answers, or the samples of a limit that is met (`Limits.LimitMet`).
 
 The classes and the events are those of the soundness theorems (`classesOf`, `pairsOf`). No
-chance is in the statement and no bound on the queries. `htest`, that the test of primality
-takes only primes, is used by the fifth stage's step against fixed functions. -/
+chance is in the statement and no bound on the queries. `htest`, that the seven bases of the test of
+primality are enough, is used by the fifth stage's step against fixed functions. -/
 theorem verifyWithin_soundness_read_reduction_capstone {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
-    (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes) (O : blake3.Tables)
+    (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice) (O : blake3.Tables)
     (haccepted : ((soundnessGame A (key.verifyWithin limits)).runTables O).accepted = true) :
     (key.relation.acceptsInstance ((soundnessGame A (key.verifyWithin limits)).runTables O).statement
           = true
@@ -91,7 +104,7 @@ theorem verifyWithin_soundness_read_breaks_prob_le_of_adversary {key : Key} {A :
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (hbound : hasBoundBits key = true) (P : KeyParts key) {scales : ℕ}
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : (∑ i, qA i) + 37238 ≤ 2 ^ bits) :
     ((pointsFirst scales key A).runRandom []).toOuterMeasure
         {y | Breaks (classesOf scales A P (Capture.KeyFile.length_domain_of_key hread))
             (pairsOf scales A P (Capture.KeyFile.length_domain_of_key hread)) y.2
@@ -115,20 +128,24 @@ theorem verifyWithin_soundness_read_breaks_prob_le_of_adversary {key : Key} {A :
     simp only [Pi.add_apply] at hone ⊢
     omega)))
 
-/-- **The top theorem, from the reduction and the chance of a break.** The statement of
-`verifyWithin_soundness_read_extract_prob_le_of_adversary`, proved from
-`verifyWithin_soundness_read_reduction_capstone`, against each choice of the functions, and
-`verifyWithin_soundness_read_breaks_prob_le_of_adversary`, by comparing the verifier's game with
-the model's game that asks for the binding points first against the same functions
-(`event_prob_le_of_tables_log`). -/
-theorem verifyWithin_soundness_read_extract_prob_le_of_reduction {key : Key} {A : Adversary}
+/-- **Soundness of the verifier within any larger limits, with the extractor's message, for a key
+that is read and has the Recovery key's numbers.** An adversary that makes at most `qA i` queries
+to the oracle `i`, with `(∑ i, qA i) + 37238 ≤ 2 ^ bits` for `bits` up to 121, gets the verifier
+to accept public inputs that the key does not take, or of which the relation does not hold with
+the message that the extractor reads from the log of the game and the proof's bytes
+(`Beep.Join.messageOfBytes`), with probability at most `1 / 2 ^ (121 - bits)`.
+
+It follows from `verifyWithin_soundness_read_reduction_capstone`, against each choice of the
+functions, and `verifyWithin_soundness_read_breaks_prob_le_of_adversary`. The hypotheses are
+named in the module docstring, `§ What the top theorem rests on`. -/
+theorem verifyWithin_soundness_read_extract_prob_le_of_adversary {key : Key} {A : Adversary}
     {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (hbound : hasBoundBits key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
-    (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : (∑ i, qA i) + 37238 ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
@@ -141,5 +158,31 @@ theorem verifyWithin_soundness_read_extract_prob_le_of_reduction {key : Key} {A 
         hO.2)).trans
     (verifyWithin_soundness_read_breaks_prob_le_of_adversary hread hcheck hbound P hA hbits
       hqueries)
+
+/-- **Soundness of the verifier within any larger limits, for a key that is read and has the
+Recovery key's numbers.** Under the hypotheses of
+`verifyWithin_soundness_read_extract_prob_le_of_adversary`, the adversary gets the verifier to
+accept public inputs that the key does not take, or for which the relation holds of no message,
+with probability at most `1 / 2 ^ (121 - bits)`. The event is contained in that theorem's. -/
+theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Adversary}
+    {file : Capture.KeyFile}
+    (hread : file.key = .ok key) (hcheck : hasCounts key = true)
+    (hbound : hasBoundBits key = true) (P : KeyParts key)
+    {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
+    (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
+    {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
+    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : (∑ i, qA i) + 37238 ≤ 2 ^ bits) :
+    ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true
+          ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+            ∧ ∃ message, relationOf key P y.1.statement message)}
+      ≤ 1 / 2 ^ (121 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2⟩, -⟩
+    refine And.intro h1 ?_
+    rintro ⟨hacc, hrel⟩
+    exact h2 ⟨hacc, _, hrel⟩))
+    (verifyWithin_soundness_read_extract_prob_le_of_adversary hread hcheck hbound P hle hslots
+      htest hA hbits hqueries)
 
 end PQZcash.Hinoki.Composition.Recovery

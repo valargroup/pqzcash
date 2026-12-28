@@ -39,7 +39,7 @@ variable {key : Key} {A : Adversary}
 
 /-- **The ties of the third stage's exchange**: the `StageTies` of its seven classes, for a
 key whose domain is shorter than `2 ^ 64` bytes. -/
-noncomputable def pallasExchangeTies (P : KeyParts key)
+def pallasExchangeTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (pallasRestClasses P.counts) (pallasRestWrongOf scales key A P) :=
   pallasRestTies P (gateTies P hdomain) (ownTies P hdomain) (projectionTies P hdomain)
@@ -49,7 +49,7 @@ noncomputable def pallasExchangeTies (P : KeyParts key)
 
 /-- **The ties of the third stage**: the `StageTies` of its eight classes, for a key whose
 domain is shorter than `2 ^ 64` bytes. No hypothesis about a class is left. -/
-noncomputable def pallasStageTies (P : KeyParts key)
+def pallasStageTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P) :=
   pallasTies P hdomain (pallasExchangeTies P hdomain)
@@ -60,10 +60,10 @@ theorem length_extra_pallasStageTies (P : KeyParts key)
     (pallasStageTies (scales := scales) (A := A) P hdomain).extra.length = 0 :=
   rfl
 
-/-- **Knowledge soundness: `verify_soundness_tied_pallas_extract_prob_le`**, the form of
-`verify_soundness_tied_pallas_prob_le` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_tied_pallas_prob_le`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_tied_pallas_extract_prob_le`**, the
+form of `verify_soundness_tied_pallas_prob_le` with the message given: the extractor's, read from
+the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses
+are those of `verify_soundness_tied_pallas_prob_le`. -/
 theorem verify_soundness_tied_pallas_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
@@ -72,7 +72,7 @@ theorem verify_soundness_tied_pallas_extract_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
           (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
@@ -95,7 +95,7 @@ theorem verify_soundness_tied_pallas_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)

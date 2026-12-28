@@ -153,7 +153,8 @@ theorem level_error_bound_with_limits {key : Key} (hcheck : hasCounts key = true
 
 /-! ## The verifier -/
 
-/-- **Knowledge soundness: verify_soundness_or_limit_extract_prob_le_of_check**, the form of
+/-- **Soundness with the extractor's message:
+`verify_soundness_or_limit_extract_prob_le_of_check`**, the form of
 `verify_soundness_or_limit_prob_le_of_check` with the message given: the extractor's, read from the
 log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
 those of `verify_soundness_or_limit_prob_le_of_check`. -/
@@ -161,7 +162,7 @@ theorem verify_soundness_or_limit_extract_prob_le_of_check {key : Key} {A : Adve
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -187,7 +188,7 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -201,16 +202,16 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     (verify_soundness_or_limit_extract_prob_le_of_check hcheck P hdomain hkey hrange htest hq hbits
       hbudget)
 
-/-- **Knowledge soundness: verifyWithin_soundness_extract_prob_le_of_check**, the form of
-`verifyWithin_soundness_prob_le_of_check` with the message given: the extractor's, read from the log
-of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
-those of `verifyWithin_soundness_prob_le_of_check`. -/
+/-- **Soundness with the extractor's message: `verifyWithin_soundness_extract_prob_le_of_check`**,
+the form of `verifyWithin_soundness_prob_le_of_check` with the message given: the extractor's, read
+from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the
+hypotheses are those of `verifyWithin_soundness_prob_le_of_check`. -/
 theorem verifyWithin_soundness_extract_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key) {limits : SamplingLimits}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
@@ -240,7 +241,7 @@ theorem verifyWithin_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure

@@ -109,8 +109,8 @@ theorem digestGuess_prob_le {α : Type} (targetOf : blake3.Query → Option Dige
 
 /-- The root that a query to the transcript oracle holds: that of the commitment of the valid
 state that it samples from, or whose digest it asks for (`commitmentOfQuery?`). -/
-noncomputable def rootOf : blake3.Query → Option Digest
-  | ⟨.transcript, input⟩ => (commitmentOfQuery? input).map (·.1)
+def rootOf : blake3.Query → Option Digest
+  | ⟨.transcript, input⟩ => (commitmentOfQuery? input).map (·.root)
   | _ => none
 
 /-- The left half of the bytes of a query to the node oracle. -/
@@ -125,16 +125,16 @@ def rightOf : blake3.Query → Option Digest
 
 /-- The root of a sample from a valid state that holds a commitment is the commitment's. -/
 theorem rootOf_sampleQuery {s : Transcript} (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64)
-    {c : Digest × Digest × Digest} (hc : commitment? s = some c) :
-    rootOf ⟨.transcript, s.sampleQuery len⟩ = some c.1 := by
-  change (commitmentOfQuery? (s.sampleQuery len)).map (·.1) = _
+    {c : Commitment} (hc : commitment? s = some c) :
+    rootOf ⟨.transcript, s.sampleQuery len⟩ = some c.root := by
+  change (commitmentOfQuery? (s.sampleQuery len)).map (·.root) = _
   rw [commitmentOfQuery?_sampleQuery hs hlen hc, Option.map_some]
 
 /-- The root of the query for the digest of a valid state that holds a commitment is the
 commitment's. -/
-theorem rootOf_digestQuery {t : Transcript} (ht : t.Valid) {c : Digest × Digest × Digest}
-    (hc : commitment? t = some c) : rootOf ⟨.transcript, t.digestQuery⟩ = some c.1 := by
-  change (commitmentOfQuery? t.digestQuery).map (·.1) = _
+theorem rootOf_digestQuery {t : Transcript} (ht : t.Valid) {c : Commitment}
+    (hc : commitment? t = some c) : rootOf ⟨.transcript, t.digestQuery⟩ = some c.root := by
+  change (commitmentOfQuery? t.digestQuery).map (·.root) = _
   rw [commitmentOfQuery?_digestQuery ht hc, Option.map_some]
 
 /-! ## A seed that the keyed oracle was asked for before -/
@@ -197,7 +197,7 @@ theorem seedGuess_prob_le {α : Type} {A : Blake3Comp α} {q : Blake3Oracle → 
 
 /-- **The events of two queries of the verifier's bound**, as properties of a log, in the
 order of `pairs`. -/
-noncomputable def pairEvents : List (blake3.Log → Prop) :=
+def pairEvents : List (blake3.Log → Prop) :=
   [ fun log => log.HasProjCollision .transcript Transcript.half,
     WorkGuess,
     fun log => log.HasCollision .merkleSaltedLeaf,
@@ -381,14 +381,14 @@ theorem events_of_unstable_of_root {O : blake3.Tables} {input : Context × List 
 for a cut at the entry of a sample from a valid state that holds a commitment, and that
 commitment's root. -/
 theorem events_of_unstable {O : blake3.Tables} {s : Transcript} (hs : s.Valid) {len : ℕ}
-    (hlen : len < 2 ^ 64) {c : Digest × Digest × Digest} (hc : commitment? s = some c)
+    (hlen : len < 2 ^ 64) {c : Commitment} (hc : commitment? s = some c)
     {after before : blake3.Log} {block : Block}
     (hlog : ∀ e ∈ after
         ++ (⟨⟨.transcript, s.sampleQuery len⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
           :: before, O e.1.1 e.1.2 = e.2)
     (h : Beep.Join.Unstable O before
       (after ++ [(⟨⟨.transcript, s.sampleQuery len⟩, block⟩
-        : Σ x : blake3.Query, blake3.range x.1)]) c.1) :
+        : Σ x : blake3.Query, blake3.range x.1)]) c.root) :
     ∃ B ∈ pairEvents, B (after
       ++ (⟨⟨.transcript, s.sampleQuery len⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
         :: before) :=
@@ -398,7 +398,7 @@ theorem events_of_unstable {O : blake3.Tables} {s : Transcript} (hs : s.Valid) {
 for a cut at the entry of a sample from a valid state that holds a commitment, or of the query
 for that state's digest. -/
 theorem events_of_unstable_entry {O : blake3.Tables} {s : Transcript} (hs : s.Valid)
-    {c : Digest × Digest × Digest} (hc : commitment? s = some c)
+    {c : Commitment} (hc : commitment? s = some c)
     {input : Context × List UInt8}
     (hinput : (∃ len, len < 2 ^ 64 ∧ input = s.sampleQuery len) ∨ input = s.digestQuery)
     {after before : blake3.Log} {block : Block}
@@ -407,7 +407,7 @@ theorem events_of_unstable_entry {O : blake3.Tables} {s : Transcript} (hs : s.Va
           :: before, O e.1.1 e.1.2 = e.2)
     (h : Beep.Join.Unstable O before
       (after ++ [(⟨⟨.transcript, input⟩, block⟩
-        : Σ x : blake3.Query, blake3.range x.1)]) c.1) :
+        : Σ x : blake3.Query, blake3.range x.1)]) c.root) :
     ∃ B ∈ pairEvents, B (after
       ++ (⟨⟨.transcript, input⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
         :: before) := by

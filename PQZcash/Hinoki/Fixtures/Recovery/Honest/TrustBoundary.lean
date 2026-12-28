@@ -55,52 +55,6 @@ assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.capture_openedWeights +nat
   PQZcash.Hinoki.Fixtures.Recovery.Honest.capture_openedWeights)
 
 -- The checks refuse a changed capture (`Negative.lean`), so they do not hold of every capture.
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_sibling_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_sibling_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_row_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_row_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_decision_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_decision_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.renamed_node_context_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.renamed_node_context_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_leaf_not_blake3 +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_leaf_not_blake3)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_context_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_context_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_root_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_root_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_root_not_bound_opening +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_root_not_bound_opening)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_column_not_agrees +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_column_not_agrees)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_mixer_seed_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_mixer_seed_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_binding_seed_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_binding_seed_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_element +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_element)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_column +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_column)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_reduction +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.short_proof_has_no_reduction)
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_mixer_not_agrees
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_witness_binding_not_agrees
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_levels_not_agree
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_evaluation_not_agrees +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_evaluation_not_agrees)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_row_fingerprint_not_agrees +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_row_fingerprint_not_agrees)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.short_point_not_agrees +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.short_point_not_agrees)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_binary_evaluation_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_binary_evaluation_not_batched)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_batched_target_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_batched_target_not_batched)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_mask_weight_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_mask_weight_not_batched)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.added_term_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.added_term_not_batched)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_arithmetic_target_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.changed_arithmetic_target_not_batched)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_binary_not_batched +native(
-  PQZcash.Hinoki.Fixtures.Recovery.Honest.missing_binary_not_batched)

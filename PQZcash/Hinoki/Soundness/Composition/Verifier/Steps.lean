@@ -32,12 +32,11 @@ said in one line.
 
 ## What is proved, and what is not
 
-The four statements, under the hypotheses of the stages' lemmas, which stay named: the dual
-basis is dual, the test of primality takes only primes, the slots are among the bits that the
-bit sumcheck counts, every product of the relation has a form, the indices of the relation are
-in range, and the first equation of each query of a point selection is even. Nothing here is a
-chance, and no challenge is tied to a query: that is what turns `…Wrong` into a property of the
-log.
+The four statements, under the hypotheses of the stages' lemmas, which stay named: the seven bases
+of the test of primality are enough, the slots are among the bits that the bit sumcheck counts,
+every product of the relation has a form, the indices of the relation are in range, and the first
+equation of each query of a point selection is even. Nothing here is a chance, and no challenge is
+tied to a query: that is what turns `…Wrong` into a property of the log.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -341,9 +340,9 @@ open Bitz Bitz.Join RingSwitch.Join RingSwitch.Packing in
 /-- **The fifth stage, for the stages of an accepted verifier and a message.** If the claim of
 the BitZ reduction holds of the message, as the sum over the witness grid
 (`RingSwitch.Join.BitzHolds`), then *either* what the reduction establishes about the bit
-sumcheck holds of the message's bits, *or* a challenge of the stage is in its set. The test of
-primality is taken to take only primes. -/
-theorem bitSumcheckClaim_or_wrong (htest : TakesOnlyPrimes) {O : blake3.Tables} {key : Key}
+sumcheck holds of the message's bits, *or* a challenge of the stage is in its set. The seven bases
+of the test of primality are taken to be enough. -/
+theorem bitSumcheckClaim_or_wrong (htest : BasesSuffice) {O : blake3.Tables} {key : Key}
     {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
     (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {message : List F128}
@@ -379,10 +378,9 @@ open RingSwitch RingSwitch.Join RingSwitch.Packing in
 /-- **The sixth stage, for the stages of an accepted verifier and a message.** If the packed
 claim that the stage leaves holds of the message, then *either* the claim of the BitZ reduction
 holds of it, as the sum over the witness grid, and the gates and the bindings of the key's
-binary circuit hold of its bits, *or* a challenge of the stage is in its set. The dual basis is
-taken to be dual. -/
-theorem bitzHolds_or_wrong (hdual : IsDual (dualBasis (· * ·))) {O : blake3.Tables} {key : Key}
-    {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
+binary circuit hold of its bits, *or* a challenge of the stage is in its set. -/
+theorem bitzHolds_or_wrong {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
+    {bytes : List UInt8} {s : Stages}
     (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {setup : Setup}
     (hsetup : key.ringSwitchSetup? = some setup) {message : List F128}
@@ -390,7 +388,7 @@ theorem bitzHolds_or_wrong (hdual : IsDual (dualBasis (· * ·))) {O : blake3.Ta
     (BitzHolds layout s.reduction.claim message
         ∧ BinaryHolds setup.circuit layout.endWord message)
       ∨ RingSwitchWrong key setup O s message := by
-  obtain ⟨setup', steps, hsetup', hran, hall⟩ := bitz_of_packed hdual hlayout hrun.switched
+  obtain ⟨setup', steps, hsetup', hran, hall⟩ := bitz_of_packed hlayout hrun.switched
   obtain rfl : setup' = setup := Option.some.inj (hsetup'.symm.trans hsetup)
   rcases hall message hpacked with h | h
   · exact .inl h

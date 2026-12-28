@@ -216,11 +216,13 @@ The facts about the stages of a run and about its key digest are proved by `deci
 kernel evaluates: `capture_stagesAgree`, `capture_stages`, `capture_finalMessage`,
 `capture_keyDigest`, `capture_startReady`, `capture_instance`, and the tests of `stagesAgree` in
 `Negative.lean`.
-`capture_start` is derived from other facts of its fixture, and runs nothing. Every other check
-is proved by `native_decide`. Lean compiles the check and runs it, so such a proof trusts the
-compiler and the compiled code as well as the kernel. Each `TrustBoundary.lean` names the
-theorems of its directory, with `+native` on the ones that rest on such a proof, and its build
-fails if a theorem that it names does so without that. For each `native_decide`:
+`capture_start` is derived from other facts of its fixture, and runs nothing. The other tests of
+`Negative.lean` are `#guard`s: Lean evaluates each when it builds the file, and no theorem comes of
+it. Every other check of a capture is proved by `native_decide`. Lean compiles the check and runs
+it, so such a proof trusts the compiler and the compiled code as well as the kernel. Each
+`TrustBoundary.lean` names the theorems of its directory, with `+native` on the ones that rest on
+such a proof, and its build fails if a theorem that it names does so without that. For each
+`native_decide`:
 
 - **`decide` does not close it.** These checks decode the strings of a capture, megabytes of
   hexadecimal for a full run, and replay the transcripts over the bytes. The kernel evaluates
@@ -234,10 +236,8 @@ fails if a theorem that it names does so without that. For each `native_decide`:
   after five minutes. A full run also takes more than 15,000 compressions of BLAKE3,
   and the kernel takes a noticeable fraction of a second for one. What reads only short strings,
   the kernel does check: the key digest, and the known answers of `PQZcash/Hash/Blake3.lean`.
-- **It does not follow from other lemmas.** Each is a fact about the bytes of one capture. One
-  did follow: a capture that is not well formed does not replay, which
-  `Capture.replays_eq_false_of_not_wellFormed` now proves for `changed_claim_not_replays`. So
-  does a part of `capture_replaysBlake3`. A transcript hashes all that it has absorbed for each
+- **It does not follow from other lemmas.** Each is a fact about the bytes of one capture. A part of
+  `capture_replaysBlake3` does follow. A transcript hashes all that it has absorbed for each
   challenge, so the replay against BLAKE3 hashes every prefix of each stream, hundreds of
   megabytes for the accepted run. `Capture.replaysBlake3_eq` turns it into the same replay with
   the work of each stream shared between its prefixes (`Hash.Blake3.Prefixes.root_eq`), and

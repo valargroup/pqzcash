@@ -29,7 +29,7 @@ Nothing of the challenges. Of the key and the game:
 * `hdomain`, `hkey`, `hrange`: the key's domain is shorter than `2 ^ 64` bytes, the key passes
   the check of its conditions, and every index of its relation is in range. Each is a
   computation on a key.
-* `htest : Bitz.TakesOnlyPrimes`: the test of primality takes only primes.
+* `htest : Bitz.BasesSuffice`: the seven bases of the test of primality are enough.
 * `hq`: a bound on the queries of the game.
 
 ## With the rule of the public inputs, for a key that is read, and within larger limits
@@ -66,14 +66,14 @@ theorem length_extra_sixthTies (P : KeyParts key)
     (RingSwitchTie.sixthTies (scales := scales) (A := A) P hdomain).extra.length = 1 :=
   rfl
 
-/-- **Knowledge soundness: `verify_soundness_tied_extract_prob_le`**, the form of
+/-- **Soundness with the extractor's message: `verify_soundness_tied_extract_prob_le`**, the form of
 `verify_soundness_tied_prob_le` with the message given: the extractor's, read from the log of the
 game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those of
 `verify_soundness_tied_prob_le`. -/
 theorem verify_soundness_tied_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
           (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
@@ -101,7 +101,7 @@ from `verify_soundness_tied_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_tied_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=

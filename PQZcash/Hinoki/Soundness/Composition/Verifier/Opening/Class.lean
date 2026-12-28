@@ -160,7 +160,7 @@ theorem Gives.eq {p : Policy} {parse : List Transcript.Entry → Messages} {d d'
 /-- **The set of a round**, for a reading of the log and what a state fixes: the set of the
 analysis for the round (`Beep.Join.setsOf`), for the word and the binding points that the
 log gives the root and the seed, and for what the exchange read before the round. -/
-noncomputable def roundSet {p : Policy} (read : Reading p)
+def roundSet {p : Policy} (read : Reading p)
     (round : Round) (log : blake3.Log) (d : Fixed) : Set (List F128) :=
   (setsOf (read.first log d.root) d.root d.values d.target d.extended
       (read.points log d.root d.seed)).elements round
@@ -225,7 +225,7 @@ def roundTerm (p : Policy) (round : Round) : Term :=
 /-- **The class of a round whose block is behind a proof of work.** The run goes wrong when the
 work passes and the block is in the set of the state that it is sampled from, for the log
 before the block was touched, and no two digests agree in their first 32 bytes. -/
-noncomputable def workWay {p : Policy} (read : Reading p) (round : Round)
+def workWay {p : Policy} (read : Reading p) (round : Round)
     (parse : List Transcript.Entry → Messages) : Way :=
   ⟨(Way.ofWorkSets (roundAccept read round parse) (round.work p) (round.length p)
     (round.setSize p)).Bad, roundTerm p round⟩
@@ -253,7 +253,7 @@ theorem workWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read 
 /-- **The class of a round whose block has no proof of work**, and is sampled from a state that
 ends with a message. The run goes wrong when the block is in the set of that state, for the log
 before the block was touched. -/
-noncomputable def blockWay {p : Policy} (read : Reading p)
+def blockWay {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) : Way :=
   ⟨BlockHit (roundAccept read round parse) (round.length p), roundTerm p round⟩
 

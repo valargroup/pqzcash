@@ -98,7 +98,7 @@ the queries passes and the positions that the verifier's sampling finds, within 
 samples, are all in the set of the state that they are sampled from, for the log before the
 sampling was touched, and no two digests agree in their first 32 bytes. Its term is the
 round's. -/
-noncomputable def queriesWay {p : Policy} (read : Reading p)
+def queriesWay {p : Policy} (read : Reading p)
     (tier : Tier) (parse : List Transcript.Entry → Messages) (attempts : ℕ) : Way :=
   ⟨(Way.ofWorkPositions (queriesAccept read tier parse) p.queryWork (tier.positions p)
     (tier.queries p) attempts (tier.agreement p)).Bad, roundTerm p (.queries tier)⟩

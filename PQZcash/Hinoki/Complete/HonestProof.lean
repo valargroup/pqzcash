@@ -213,7 +213,7 @@ def reductionOf (q : Proof) : Option Bitz.Reduction :=
 the opening write, for what the verifier's fifth stage left and the extended weights of the packed
 claim of the ring switch's honest run. It is empty where the fifth stage refuses or the weights do
 not extend. -/
-noncomputable def withOpening (q : Proof) : Proof :=
+def withOpening (q : Proof) : Proof :=
   { q with
     opening :=
       match reductionOf O key publicInputs q with

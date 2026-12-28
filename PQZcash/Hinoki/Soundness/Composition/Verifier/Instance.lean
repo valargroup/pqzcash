@@ -55,14 +55,14 @@ theorem acceptsInstance_of_game {O : blake3.Tables}
   rw [game, runTables_soundnessGame] at h ⊢
   exact acceptsInstance_of_verify h
 
-/-- **Knowledge soundness: `verify_soundness_instance_extract_prob_le`**, the form of
-`verify_soundness_instance_prob_le` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_instance_prob_le`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_instance_extract_prob_le`**, the
+form of `verify_soundness_instance_prob_le` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_instance_prob_le`. -/
 theorem verify_soundness_instance_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof))}
@@ -82,7 +82,7 @@ The hypotheses are those of `verify_soundness_tied_prob_le`. It follows from
 theorem verify_soundness_instance_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)}

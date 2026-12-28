@@ -29,10 +29,10 @@ at most `1 / 2 ^ (121 - bits)`, for `bits` up to 121 (`verify_soundness_prob_le_
 ## What it rests on
 
 The hypotheses are those of `verify_soundness_tied_prob_le`, whose module docstring names
-them, and one more. None is about a challenge: they are computations on the key, that the test
-of primality takes only primes, and the bound on the queries. `hcheck` is a run of a program on
-the key, and not a theorem for the Recovery key, which is too large to commit. The ties add
-three events of two queries to the eight, and the eleven cost less than one term.
+them, and one more. None is about a challenge: they are computations on the key, that the seven
+bases of the test of primality are enough, and the bound on the queries. `hcheck` is a run of a
+program on the key, and not a theorem for the Recovery key, which is too large to commit. The ties
+add three events of two queries to the eight, and the eleven cost less than one term.
 
 `PQZcash/Hinoki/Soundness/Bound/Queries.lean` states the level in queries for a key that is read
 from its bytes, and for the verifier within any larger limits on its samples.
@@ -45,15 +45,15 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 variable {scales : ℕ}
 
-/-- **Knowledge soundness: verify_soundness_extract_prob_le_of_check**, the form of
-`verify_soundness_prob_le_of_check` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_prob_le_of_check`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_extract_prob_le_of_check`**, the
+form of `verify_soundness_prob_le_of_check` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_prob_le_of_check`. -/
 theorem verify_soundness_extract_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
@@ -80,7 +80,7 @@ theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
@@ -90,15 +90,15 @@ theorem verify_soundness_prob_le_of_check {key : Key} {A : Adversary}
     exact And.intro h1 fun h => h2 ⟨_, h⟩))
     (verify_soundness_extract_prob_le_of_check hcheck P hdomain hkey hrange htest hq hbits hbudget)
 
-/-- **Knowledge soundness: verify_soundness_extract_prob_le_of_queries**, the form of
-`verify_soundness_prob_le_of_queries` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_prob_le_of_queries`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_extract_prob_le_of_queries`**, the
+form of `verify_soundness_prob_le_of_queries` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_prob_le_of_queries`. -/
 theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
@@ -128,7 +128,7 @@ theorem verify_soundness_prob_le_of_queries {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}

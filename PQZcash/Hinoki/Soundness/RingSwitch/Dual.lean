@@ -1,4 +1,3 @@
-import PQZcash.Hinoki.Soundness.Join.RingSwitch
 import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
 
 /-!
@@ -6,9 +5,9 @@ import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
 
 The trace packing of Hinoki's verifier reads a bit of a committed word as a trace: the trace of
 the word times an element of the dual basis (`dualBasis` in
-`PQZcash/Hinoki/RingSwitch/Trace.lean`). The lemmas of the ring switch are proved for a basis
-that is dual to `1, X, …, X ^ 127` under the trace (`Packing.IsDual`), and take that of the
-verifier's basis as a hypothesis. This file proves it (`isDual_dualBasis`).
+`PQZcash/Hinoki/RingSwitch/Trace.lean`). The lemmas of the trace packing are proved for a basis that
+is dual to `1, X, …, X ^ 127` under the trace (`Packing.IsDual`). This file proves that the
+verifier's basis is (`isDual_dualBasis`).
 
 ## The proof
 
@@ -37,10 +36,10 @@ traces of the basis are checked where they are defined (`trace_basis`).
 
 ## What is proved
 
-`isDual_dualBasis`, with no hypothesis. So the lemmas of the sixth stage that take
-`Packing.IsDual` of the verifier's basis hold of it: `Packing.claim_of_packed` in
-`PQZcash/Hinoki/Soundness/RingSwitch.lean` and `Join.bitz_of_packed` in
-`PQZcash/Hinoki/Soundness/Join/RingSwitch.lean`. No chance is bounded here.
+`isDual_dualBasis`, with no hypothesis. So `Packing.claim_of_packed` in
+`PQZcash/Hinoki/Soundness/RingSwitch.lean`, which takes `Packing.IsDual` of a basis, holds of the
+verifier's, and `Join.claims_of_ran` in `PQZcash/Hinoki/Soundness/Join/RingSwitch.lean` uses it so.
+No chance is bounded here.
 -/
 
 namespace PQZcash.Hinoki.RingSwitch.Dual

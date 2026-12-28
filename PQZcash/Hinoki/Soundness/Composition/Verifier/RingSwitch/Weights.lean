@@ -248,7 +248,7 @@ theorem weightsHit_charged {accept : blake3.Log → Transcript → Array F128 �
 
 /-- **The class of the weights of a seed in their set**, for sets on hyperplanes. Its term is
 that of one field element. -/
-noncomputable def weightsWay (accept : blake3.Log → Transcript → Array F128 → Bool)
+def weightsWay (accept : blake3.Log → Transcript → Array F128 → Bool)
     (count : ℕ) : Way :=
   ⟨WeightsHit accept count, Term.bytes16 1⟩
 

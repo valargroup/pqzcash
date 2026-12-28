@@ -23,7 +23,7 @@ and two of the three conditions of the second
 * `hslots : key.slotsCounted = true`: the bit sumcheck counts every bit of every slot. It is a
   computation on the key, which no reader checks: halo2's compiler places the slots so, and
   tests nothing of it.
-* `htest : Bitz.TakesOnlyPrimes`: the test of primality takes only primes.
+* `htest : Bitz.BasesSuffice`: the seven bases of the test of primality are enough.
 * `hq`: a bound on the queries of the game.
 -/
 
@@ -36,12 +36,12 @@ variable {scales : ℕ}
 
 variable {key : Key} {A : Adversary}
 
-/-- **Knowledge soundness: `verify_soundness_read_extract_prob_le`**, the form of
+/-- **Soundness with the extractor's message: `verify_soundness_read_extract_prob_le`**, the form of
 `verify_soundness_read_prob_le` with the message given: the extractor's, read from the log of the
 game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those of
 `verify_soundness_read_prob_le`. -/
 theorem verify_soundness_read_extract_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
-    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
@@ -62,7 +62,7 @@ equations of the conditions. Of the key, `hslots` is left: the check of the slot
 computed. The module docstring names the other hypotheses. It follows from
 `verify_soundness_read_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_read_prob_le {file : Capture.KeyFile} (hread : file.key = .ok key)
-    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}

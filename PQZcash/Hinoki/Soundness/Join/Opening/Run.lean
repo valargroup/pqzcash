@@ -134,7 +134,9 @@ theorem second_width {O : blake3.Tables} {p : Policy} {first second : Security}
 level's code and the rows that the level opened. The queries of the log and of the Merkle check
 have a collision of rows or of inner nodes, or a query of the check that is not in the log has
 an answer among the digests that the log and the root fix (`Beep.fixedDigests`: the root, and
-the halves of the log's queries to the node oracle). -/
+the halves of the log's queries to the node oracle). It says that a break exists, and is not the
+break as data (`§ The break as a property` in `PQZcash/Hinoki/Soundness/Join/Opening/Stable.lean`).
+-/
 def Broken (O : blake3.Tables) (log : blake3.Log) (root : Digest) (code : Code)
     (opening : Merkle.Opening) : Prop :=
   Nonempty

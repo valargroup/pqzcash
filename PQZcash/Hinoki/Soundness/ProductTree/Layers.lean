@@ -66,7 +66,7 @@ def roundsClaim : Affine → List F128 → List Round → ℕ → Affine
 products, entry by entry, are the table that the claim before the rounds is about. The set of a
 round is for the polynomial of the round (`roundSum`) for the two tables with the coordinates of
 the rounds before it bound to their challenges. -/
-noncomputable def roundSets (masks : ℕ → F128) :
+def roundSets (masks : ℕ → F128) :
     Affine → (ℕ → F128) → (ℕ → F128) → List F128 → List Round → ℕ → List (F128 × Set F128)
   | claim, left, right, y :: ys, head :: rounds, word =>
     (head.challenge, roundBad (claim.eval masks) y (head.endpoint + masks word)
@@ -109,7 +109,7 @@ theorem rounds_sound (masks : ℕ → F128) :
 table `below` of the layer below: the challenges of the rounds, the sacrifice challenge, and the
 challenge that joins the two children. The two children have to be the extensions, at the
 challenges of the rounds, of the two halves of the table below. -/
-noncomputable def layerSets (masks : ℕ → F128) (claim : Affine) (ys : List F128) (layer : Layer)
+def layerSets (masks : ℕ → F128) (claim : Affine) (ys : List F128) (layer : Layer)
     (word start : ℕ) (below : ℕ → F128) : List (F128 × Set F128) :=
   roundSets masks claim below (fun i => below (i + 2 ^ ys.length)) ys layer.rounds word
     ++ [(layer.tau, (RingSwitch.Gates.sacrificeSet masks start : Set F128)),
@@ -201,7 +201,7 @@ theorem length_layersChecks :
 /-- **The challenges of the layers, each with its set**, in the order of the transcript, for a
 table of leaves. The table below a layer is that of the nodes of the product tree over the
 leaves, with as many layers below them as there are layers after this one. -/
-noncomputable def layersSets (masks : ℕ → F128) (leaves : ℕ → F128) :
+def layersSets (masks : ℕ → F128) (leaves : ℕ → F128) :
     Affine → List F128 → ℕ → ℕ → List Layer → List (F128 × Set F128)
   | _, _, _, _, [] => []
   | claim, ys, word, start, layer :: layers =>

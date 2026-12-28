@@ -140,7 +140,7 @@ inductive PallasClass
   | forms
 
 /-- The class that a name stands for. -/
-noncomputable def PallasClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
+def PallasClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
     PallasClass → Way
   | .point i => pointWay key (equationsAt scales key P) i
   | .gate i => gateWay scales key P i

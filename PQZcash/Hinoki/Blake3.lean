@@ -18,11 +18,16 @@ of each other. halo2's `writeups/PIOP.md` specifies the uses, and the Rust is in
   input, so it stands for seven hash functions.
 * `merkleLeaf`, `merkleSaltedLeaf` and `merkleNode` answer for the three kinds of Merkle hash.
 * `bindingWeights` answers for the keyed mode, which expands a 32-byte seed into a stream of bytes.
-  Each query names the seed and a 64-byte block of the stream. `bindingWeightBytes` reads the
-  weights from it, 16 bytes each.
+  Each query names the seed and a 64-byte block of the stream, by a natural number.
+  `bindingWeightBytes` reads the weights from it, 16 bytes each.
 
 `blake3Input` says which query to BLAKE3 each oracle query stands for, and `blake3Input_injective`
-that no two stand for the same one. So the five oracles never have to agree with each other.
+that no two name the same mode, input and block. So the five oracles never have to agree with each
+other. BLAKE3 counts the blocks of its output in 64 bits, and two blocks below `2 ^ 64` have
+different counters (`Hash.Blake3.counter_inj`). The verifier asks for block `k / 4` for the weight
+`k` of a bound bit (`queries_bindingWeightBytes`), of which the Recovery key has 16,732
+(`Composition.Recovery.boundBits`). A block from `2 ^ 64` on is a point that BLAKE3 does not have:
+the model answers it, so its adversary may ask more than BLAKE3 offers.
 
 BLAKE3 can return any number of bytes. Hinoki never samples more than 64 at once from a transcript,
 and those are the first output block, so one answer of the transcript oracle is a `Block`.
@@ -201,8 +206,9 @@ def blake3Input : blake3.Query → Blake3Mode × List UInt8 × ℕ
   | ⟨.merkleNode, input⟩ => (.derive "Halo2 BitZ codeword Merkle node v1", input, 0)
   | ⟨.bindingWeights, (seed, block)⟩ => (.keyed seed, [], block)
 
-/-- **The oracles are separate.** Different queries stand for different queries to BLAKE3: the
-context strings all differ, and the keyed mode is another mode. -/
+/-- **The oracles are separate.** Different queries name different modes, inputs or blocks of
+BLAKE3: the context strings all differ, and the keyed mode is another mode. Below `2 ^ 64`,
+different blocks are different blocks of BLAKE3's output (`Hash.Blake3.counter_inj`). -/
 theorem blake3Input_injective : Function.Injective blake3Input := by
   rintro ⟨i, x⟩ ⟨j, y⟩ h
   cases i <;> cases j

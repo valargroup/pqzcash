@@ -167,7 +167,7 @@ challenge is touched and the state that it is sampled from: the set of `roundSet
 layers and the rounds before that the state holds and the two masked fields of the round. It
 is empty unless the state is at the place of that round, after the messages before the tree
 that the layout counts. -/
-noncomputable def roundTargets (layer round : ℕ) (before : blake3.Log) (s : Transcript)
+def roundTargets (layer round : ℕ) (before : blake3.Log) (s : Transcript)
     (_ : List F128) : Set F128 :=
   dataSet (fun d => d.Shaped (layout.grid.logColumns + 2)
       ((Bitz.layerRounds layout.grid).take layer) round 2 ∧ d.Placed compact layout)
@@ -179,7 +179,7 @@ noncomputable def roundTargets (layer round : ℕ) (before : blake3.Log) (s : Tr
 
 /-- **The set of the sacrifice challenge of layer `layer`**, for the log before the challenge
 is touched and the state that it is sampled from. It takes only the words of the masks. -/
-noncomputable def tauTargets (layer : ℕ) (before : blake3.Log) (s : Transcript)
+def tauTargets (layer : ℕ) (before : blake3.Log) (s : Transcript)
     (_ : List F128) : Set F128 :=
   (RingSwitch.Gates.sacrificeSet (clip (maskWords layout.grid) (reading before s).masks)
     (2 * (Bitz.layerRounds layout.grid).sum + 6 * layer) : Set F128)

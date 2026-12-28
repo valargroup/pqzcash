@@ -429,7 +429,7 @@ def TriplesAt (layout : PallasLayout) (pads : ℕ → Fp) (first last : ℕ) : P
 /-- **The set of a sacrifice**, for the pads and the triple at `start`: the one challenge that
 lets a wrong triple pass, the quotient of the triple's error by the error of the sacrificed
 one. -/
-noncomputable def sacrificeSet (pads : ℕ → Fp) (start : ℕ) : Finset Fp :=
+def sacrificeSet (pads : ℕ → Fp) (start : ℕ) : Finset Fp :=
   {(pads (start + 2) - pads start * pads (start + 1))
     / (pads (start + 5) - pads (start + 3) * pads (start + 4))}
 

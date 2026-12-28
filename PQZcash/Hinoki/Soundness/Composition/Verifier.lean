@@ -3,7 +3,6 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 import PQZcash.Hinoki.Soundness.KeyConditions
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual
 
 /-!
 # The composition for Hinoki's verifier
@@ -49,13 +48,13 @@ Named, and not proved here:
 * The five `StageTies`, which are hypotheses of the theorem here. Each is built in a file of its
   own, and `verify_soundness_tied_prob_le` puts the five in
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`).
-* `Bitz.TakesOnlyPrimes`, the test of primality.
+* `Bitz.BasesSuffice`: the seven bases of the test of primality are enough.
 * `key.soundnessConditions = true`: three conditions on the key, which are computed for a key
   (`PQZcash/Hinoki/Soundness/KeyConditions.lean`). That the indices of the relation are in
   range is what `Relation.parse` checks.
 
-That the verifier's dual basis is dual is proved (`RingSwitch.Dual.isDual_dualBasis`), and is
-used here. The round-by-round soundness of the opening is proved for the policy of a key
+That the verifier's dual basis is dual is proved (`RingSwitch.Dual.isDual_dualBasis`), and the sixth
+stage's lemma uses it. The round-by-round soundness of the opening is proved for the policy of a key
 (`Beep.Analysis.roundByRound_of_policy?`), so the opening's ties can use it, and it is not a
 hypothesis here.
 
@@ -180,13 +179,12 @@ def pallasHolds (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key) (O
       ∧ RingSwitch.Join.BinaryHolds P.setup.circuit P.layout.endWord message
 
 /-- The log of the game that asks for the binding points first, against fixed oracles. -/
-noncomputable def logOf (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables) : blake3.Log :=
+def logOf (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables) : blake3.Log :=
   (pointsFirst scales key A).logFrom O []
 
 /-- The committed message of a run against fixed oracles: the message of the bytes that the
 adversary output, by the log of the game that asks for the binding points first. -/
-noncomputable def messageOfRun (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables) : List
-    F128 :=
+def messageOfRun (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables) : List F128 :=
   Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2
 
 /-- **The reading before a sample is that of the committed message of the run, or an event
@@ -226,7 +224,7 @@ theorem reading_or_pair {O : blake3.Tables} {policy : Beep.Policy}
 
 /-- A challenge of the third stage is in its set, for the slots and the pads that the
 committed message of the run gives. -/
-noncomputable def pallasWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def pallasWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   PallasWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
@@ -235,7 +233,7 @@ noncomputable def pallasWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : 
 /-- A challenge of the third stage's exchange is in its set, for the slots and the pads that
 the committed message of the run gives: the third stage but for the point that batches the
 equations. -/
-noncomputable def pallasRestWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def pallasRestWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   PallasRestWrong key O (A.runTables O).1 s.proof s.start s.pallas
     (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
@@ -246,20 +244,20 @@ coordinates of the point that batches the equations. -/
 def pallasRestClasses (c : Counts) : List Class := c.pallas.tail
 
 /-- A challenge of the fourth stage is in its set, for the bits of the committed message. -/
-noncomputable def bitSumcheckWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def bitSumcheckWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BitSumcheckWrong key P.layout O s (bitsOfMessage P (messageOfRun scales key A O))
 
 /-- A challenge of the fifth stage is in its set, for the bits and the masks of the committed
 message. -/
-noncomputable def bitzWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def bitzWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BitzWrong P.layout s (bitsOfMessage P (messageOfRun scales key A O))
     (RingSwitch.Packing.masksOf P.layout.endWord
       (RingSwitch.Packing.wordOf (messageOfRun scales key A O)))
 
 /-- A challenge of the sixth stage is in its set, for the committed message. -/
-noncomputable def ringSwitchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def ringSwitchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   RingSwitchWrong key P.setup O s (messageOfRun scales key A O)
 
@@ -268,7 +266,7 @@ committed message. For the opening this is the stage's whole lemma, since which 
 in its set depends on where the log is cut. The lemma takes the round-by-round soundness of
 the policy, which is proved for the policy of a key
 (`Beep.Analysis.roundByRound_of_policy?`). -/
-noncomputable def openingWrongOf (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables)
+def openingWrongOf (scales : ℕ) (key : Key) (A : Adversary) (O : blake3.Tables)
     (s : Stages) : Prop :=
   ¬RingSwitch.Packing.PackedHolds s.switched.packed.weights s.switched.packed.target
     (messageOfRun scales key A O)
@@ -570,9 +568,9 @@ claims, the classes of the ties, and the eight events of two queries with those 
 add. The chance of the classes is the verifier's error for the key without the events of two
 queries. The budget is the game's queries, and two more for each of its queries to the
 transcript oracle. -/
-noncomputable def reductions (P : KeyParts key) (T : Tied scales key A P)
+def reductions (P : KeyParts key) (T : Tied scales key A P)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ReductionsAsking (bindingPre key) scales key A
       (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) 0)
       ((∑ i, q i) + 2 * q .transcript) (List F128) where
@@ -620,7 +618,7 @@ noncomputable def reductions (P : KeyParts key) (T : Tied scales key A P)
     by_cases hbreaks : Breaks T.ways (pairEvents ++ T.extra) (logOf scales key A O)
     · exact .inr hbreaks
     · refine .inl fun s hrun => ?_
-      rcases bitzHolds_or_wrong RingSwitch.Dual.isDual_dualBasis hrun P.layout_eq P.setup_eq
+      rcases bitzHolds_or_wrong hrun P.layout_eq P.setup_eq
           (hclaim s hrun) with h | hwrong
       · exact h
       · exact absurd (T.ringSwitch O s hrun hwrong) hbreaks
@@ -631,13 +629,13 @@ noncomputable def reductions (P : KeyParts key) (T : Tied scales key A P)
       by_contra hwrong
       exact hbreaks (T.opening O s hrun hwrong)
 
-/-- **Knowledge soundness of Hinoki's verifier, from the ties of the verifier.** As
-`soundness_of_tied_prob_le`, with the message given: the adversary gets the verifier to accept
+/-- **Soundness of Hinoki's verifier with the extractor's message, from the ties of the verifier.**
+As `soundness_of_tied_prob_le`, with the message given: the adversary gets the verifier to accept
 public inputs for which the statement does not hold of the message that the extractor reads from
 the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`), with the same bound. -/
 theorem soundness_of_tied_extract_prob_le (P : KeyParts key) (T : Tied scales key A P)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
@@ -669,7 +667,7 @@ theorem soundness_of_tied_extract_prob_le (P : KeyParts key) (T : Tied scales ke
 `soundness_of_tied_extract_prob_le`, whose event contains this one. -/
 theorem soundness_of_tied_prob_le (P : KeyParts key) (T : Tied scales key A P)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)
@@ -677,7 +675,7 @@ theorem soundness_of_tied_prob_le (P : KeyParts key) (T : Tied scales key A P)
   (PMF.toOuterMeasure_mono _ fun _ hy => And.intro hy.1.1 fun h => hy.1.2 ⟨_, h⟩).trans
     (soundness_of_tied_extract_prob_le P T hkey hrange htest hq)
 
-/-- **Knowledge soundness of Hinoki's verifier, under the named hypotheses.** As
+/-- **Soundness of Hinoki's verifier with the extractor's message, under the named hypotheses.** As
 `verify_soundness_prob_le`, with the message that the extractor reads from the log of the game
 and the proof's bytes (`Beep.Join.messageOfBytes`), and the same bound.
 
@@ -690,8 +688,8 @@ the events of two queries that the ties of the five stages add to the eight of `
 
 The ties of each of the five stages (`StageTies`) are hypotheses here, with the charges of the
 ways of the fourth, the fifth and the sixth stage (`hbits`, `hbitz`, `hsixth`), and
-`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the test of
-primality takes only primes, and the conditions on the key, which are computed for a key. -/
+`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the seven bases of
+the test of primality are enough, and the conditions on the key, which are computed for a key. -/
 theorem verify_soundness_extract_prob_le (P : KeyParts key)
     (pallas : StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P))
     (bitSumcheck : StageTies scales key A P.counts.bitSumcheck (bitSumcheckWrongOf scales key A P))
@@ -702,7 +700,7 @@ theorem verify_soundness_extract_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
@@ -723,8 +721,8 @@ the events of two queries that the ties of the five stages add to the eight of `
 
 The ties of each of the five stages (`StageTies`) are hypotheses here, with the charges of the
 ways of the fourth, the fifth and the sixth stage (`hbits`, `hbitz`, `hsixth`), and
-`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the test of
-primality takes only primes, and the conditions on the key, which are computed for a key. It
+`verify_soundness_tied_prob_le` puts in the ties that are built. Not proved: that the seven bases of
+the test of primality are enough, and the conditions on the key, which are computed for a key. It
 follows from `verify_soundness_extract_prob_le`, whose event contains this one. -/
 theorem verify_soundness_prob_le (P : KeyParts key)
     (pallas : StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P))
@@ -736,7 +734,7 @@ theorem verify_soundness_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)

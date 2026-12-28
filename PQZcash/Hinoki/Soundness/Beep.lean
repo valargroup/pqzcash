@@ -149,7 +149,8 @@ For oracles that answer as a log says, and rows of the right width: if the check
 against a root accepts, then *either* the opened rows are rows of the word that the root commits
 to in the log, *or* there is a collision of two leaves or of two nodes, or a hit: a query that
 the log has not, answered with a digest that the log had fixed (`breakOfOpening`, which computes
-the break). -/
+the break). The conclusion says that a break exists: what takes it is an event of the log, and the
+break that the top theorem returns as data is found again in the log by `Composition.breakOf`. -/
 theorem opensWord_or_break (O : blake3.Tables) {log : blake3.Log}
     (hlog : ∀ e ∈ log, O e.1.1 e.1.2 = e.2) {root : Digest} {code : Code}
     {opening : Merkle.Opening}

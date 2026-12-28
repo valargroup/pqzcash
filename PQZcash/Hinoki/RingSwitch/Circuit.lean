@@ -782,11 +782,11 @@ structure TestCircuit where
   bindings : List Binding
   /-- The first witness bit after those of a circuit that is placed apart, if it is written as
   another than the one after the largest address. -/
-  stop : Option ℕ := none
+  stop : Option ℕ
   /-- The inputs that the bytes list, each four bytes. -/
-  inputs : List ℕ := []
+  inputs : List ℕ
   /-- The number of bindings to cells that the bytes list, each 32 bytes, which are zeros. -/
-  cells : ℕ := 0
+  cells : ℕ
 
 open PQZcash.Hinoki.Relation in
 /-- Append an affine form: its constant, the number of its wires, and the wires. -/
@@ -902,7 +902,8 @@ def testForm (bits derived k : ℕ) : TestForm where
         if derived = 0 then none else some (TestWire.derived ((k + 2 * i) % derived))
 
 /-- A circuit for the tests, of `gates` gates, `derived` derived wires and `inputs` bits that no
-gate gives. Two gates in three have a product. -/
+gate gives, which the bytes list as its inputs. Two gates in three have a product. It is not
+placed apart, and binds no cell. -/
 def testCircuit (inputs derived gates : ℕ) : TestCircuit where
   derived := (List.range derived).map fun d => testForm inputs d (7 * d + 2)
   bits := inputs + gates
@@ -916,6 +917,9 @@ def testCircuit (inputs derived gates : ℕ) : TestCircuit where
             right := testForm (inputs + g) derived (7 * g + 3) } }
   addresses := none
   bindings := []
+  stop := none
+  inputs := List.range inputs
+  cells := 0
 
 /-- Weights for the tests: equality tables of a point of `gateLog` coordinates for the gates and
 of `productLog` coordinates for the products. -/

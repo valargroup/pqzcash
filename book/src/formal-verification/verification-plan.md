@@ -102,26 +102,29 @@ of that order, or concurrently, where it makes sense.
   and `Key.decodeProof?` decodes a proof for a key.
   `Relation.acceptsInstance` is the verifier's first stage, its check of the public inputs
   against the key, and `Verifier.start` is its second: the header of the circuit transcript and
-  its first proof of work. `Key.startOfBytes` is the three together, for a key, and the key
-  check runs it on every recorded proof. `Key.pallasReduction` is the third stage, the masked
-  Pallas reduction, and `Key.pallasOfBytes` is the verifier through it: on the Recovery key it
-  has the transcript and the claim of every recorded run that got past it, and it refuses the
-  two runs that the Rust refused there. The weights that it gives the slots are the ones that
-  the recorded claim of the bit sumcheck is about. Its masking is proved to mean what it says: a
-  product through a triple, a sacrifice and the one challenge that a wrong triple passes for,
-  and the batch of the checks, so that an accepted end of the exchange leaves the value of the
-  form that the reduction ended with if the forms that it collected are zero. That its claim holds
-  of a committed message only if the equations of the compiled circuit do, or a challenge is in a
-  small set, is proved in the soundness lemma of the sumcheck, below.
-  `Key.bitSumcheck` is the fourth stage, the fp64 bit sumcheck, and `Key.bitSumcheckOfBytes` is
-  the verifier through it: on the Recovery key it has the transcript and the whole claim of
-  every recorded run that got past it, and it refuses the two runs that the Rust refused there.
-  The value that its rounds end with is proved to be linear in what the prover announced, with
-  the weights that its claim carries. It samples a challenge at most three times, where the
-  Rust samples until the bytes are an element. That bound only refuses: with a larger one the
-  stage accepts whatever it accepted, and leaves the same. What its claim says of a committed
-  message is proved in the soundness lemma of the sumcheck, below: the mixed claim of the bridge
-  columns holds of the message, or the challenge of a round is in a small set.
+  its first proof of work. With a declared shape the Rust also asks that no column of public inputs
+  is longer than the usable rows, and the model does not: the compiled circuit of a key with a shape
+  does not hold that number. Key generation refuses a shape that does not fit the usable rows, so
+  the two decide alike for every key that it builds, and the model takes more public inputs only for
+  a key that it cannot build. `Key.startOfBytes` is the three together, for a key, and the key check
+  runs it on every recorded proof. `Key.pallasReduction` is the third stage, the masked Pallas
+  reduction, and `Key.pallasOfBytes` is the verifier through it: on the Recovery key it has the
+  transcript and the claim of every recorded run that got past it, and it refuses the two runs that
+  the Rust refused there. The weights that it gives the slots are the ones that the recorded claim
+  of the bit sumcheck is about. Its masking is proved to mean what it says: a product through a
+  triple, a sacrifice and the one challenge that a wrong triple passes for, and the batch of the
+  checks, so that an accepted end of the exchange leaves the value of the form that the reduction
+  ended with if the forms that it collected are zero. That its claim holds of a committed message
+  only if the equations of the compiled circuit do, or a challenge is in a small set, is proved in
+  the soundness lemma of the sumcheck, below. `Key.bitSumcheck` is the fourth stage, the fp64 bit
+  sumcheck, and `Key.bitSumcheckOfBytes` is the verifier through it: on the Recovery key it has the
+  transcript and the whole claim of every recorded run that got past it, and it refuses the two runs
+  that the Rust refused there. The value that its rounds end with is proved to be linear in what the
+  prover announced, with the weights that its claim carries. It samples a challenge at most three
+  times, where the Rust samples until the bytes are an element. That bound only refuses: with a
+  larger one the stage accepts whatever it accepted, and leaves the same. What its claim says of a
+  committed message is proved in the soundness lemma of the sumcheck, below: the mixed claim of the
+  bridge columns holds of the message, or the challenge of a round is in a small set.
   `Key.bitzReduction` is the fifth stage, the BitZ reduction, and `Key.bitzOfBytes` is the
   verifier through it: on the Recovery key its two transcripts have the bytes of every recorded
   run that got to it, its claim is the recorded one, and it refuses the run that the Rust
@@ -129,17 +132,18 @@ of that order, or concurrently, where it makes sense.
   to be the field's product. It samples at most 4,500 candidates for a prime, where the Rust
   samples until one is prime, and that bound only refuses. An accepted stage read masked folds
   and quotients in their ranges, three primes, no two of them the same, each of which passes the
-  Rust's test of primality, and congruences that fit its product tree. The test is proved to
-  take every prime below `2^64`. That it takes only primes is not proved: it is a named
-  hypothesis of what rests on it.
-  What the stage's leaves mean is proved. `X` generates the multiplicative group of the field,
-  the image of an integer is the power of `X`, the leaves of a congruence multiply to 1 exactly
-  if its integer equation holds with the quotient that its mask hides, and the lane of an
-  integer fold multiplies to the image of the masked fold exactly if the witness's fold is what
-  the mask hides. A round of the product tree is proved to leave the value of the round's
-  polynomial at the challenge, and the end of a layer to check that the claim is the product of
-  the two children, if the triple that it sacrifices is a product. The soundness lemmas of the
-  bridge and of the product tree, below, put these together, and no chance is bounded.
+  Rust's test of primality, and congruences that fit its product tree. The test is proved to take
+  every prime below `2^64` (`Bitz.isPrime_of_prime`), and a number between `2^63` and `2^64` that it
+  takes is odd and a strong probable prime to each of its seven bases
+  (`Bitz.strongProbablePrime_of_isPrime`). That such a number is prime is not proved: it is a named
+  hypothesis of what rests on it (`Bitz.BasesSuffice`). What the stage's leaves mean is proved. `X`
+  generates the multiplicative group of the field, the image of an integer is the power of `X`, the
+  leaves of a congruence multiply to 1 exactly if its integer equation holds with the quotient that
+  its mask hides, and the lane of an integer fold multiplies to the image of the masked fold exactly
+  if the witness's fold is what the mask hides. A round of the product tree is proved to leave the
+  value of the round's polynomial at the challenge, and the end of a layer to check that the claim
+  is the product of the two children, if the triple that it sacrifices is a product. The soundness
+  lemmas of the bridge and of the product tree, below, put these together, and no chance is bounded.
   The pads of the Recovery key lie in columns that no integer fold is over, so the recorded runs
   do not test the weights that the claim takes away from the pads: a small case does, on a
   layout whose pads begin in a column that the folds are over.
@@ -191,7 +195,7 @@ of that order, or concurrently, where it makes sense.
   claim (`Beep.Folded.opens_honest`, `PQZcash/Hinoki/Beep/Complete.lean`): for the policy of every
   key and for any challenges, the messages of an honest prover that holds a message of which the
   packed claim holds pass the final test of the opening. That is the test of the final message
-  alone. The start of the verifier and four of its five later stages are proved to accept an honest
+  alone. The start of the verifier and each of its five later stages are proved to accept an honest
   prover, as statements about the verifier's own functions on the bytes of a proof
   (`PQZcash/Hinoki/Complete/`). The start accepts the bytes of an honest proof whose nonce passes
   the proof of work (`Complete.Key.startOfBytes_complete`). The third stage accepts an honest
@@ -370,25 +374,24 @@ of that order, or concurrently, where it makes sense.
     The three fingerprints say that the 25 hidden columns recompose the Pallas claim, or each of the
     three primes is in a set of at most four elements that is fixed before the primes are sampled:
     the primes of at least `2 ^ 63` that divide the residual of the bridge, which is below `2 ^ 280`
-    (`recomposes_or_mem_primeSet`). That a prime of the stage is a prime rests on the test of
-    primality (`Bitz.TakesOnlyPrimes`).
-    The true columns of the message recombine to the weighted sum of the slots' values and are below
-    the order of the fp64 field, and if the mixed sum of the hidden columns is that of the true
-    ones, each hidden column is the true one, or the mix of the last wrong column is in a set of at
-    most one element that is fixed before that mix (`columns_eq_or_mem_mixSet`). These give the
-    claim of the masked Pallas reduction (`pallasHolds_or_mem_mixSet`).
-    The weights of the bit sumcheck are followed through the loops of `BitWeights.weightColumns`: at
-    the vertex of a bit they are the digits and the limbs of the columns, so the sum over the bits
-    of the grid that the rounds of the bit sumcheck start from is that mixed sum
-    (`mixedHolds_of_vertices`), if the slots are among the bits that the sumcheck counts
-    (`SlotsCounted`, a hypothesis). The value of the data in the terminal is that of the multilinear
-    extension of its bits (`TerminalHolds.eval_extension`), so both ends of the rounds of the bit
-    sumcheck are stated over one table.
-    The product tree gives the products of the leaves, and the rounds of the bit sumcheck are joined
-    to both ends of the bridge (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`). Two hypotheses stay:
-    that the test of primality takes only primes, a published computation that is not reproduced,
-    and that the slots are among the bits that the bit sumcheck counts, which the key check computes
-    for the Recovery key (`Key.soundnessConditions`).
+    (`recomposes_or_mem_primeSet`). That a prime of the stage is a prime rests on the seven bases of
+    the test of primality being enough (`Bitz.BasesSuffice`). The true columns of the message
+    recombine to the weighted sum of the slots' values and are below the order of the fp64 field,
+    and if the mixed sum of the hidden columns is that of the true ones, each hidden column is the
+    true one, or the mix of the last wrong column is in a set of at most one element that is fixed
+    before that mix (`columns_eq_or_mem_mixSet`). These give the claim of the masked Pallas
+    reduction (`pallasHolds_or_mem_mixSet`). The weights of the bit sumcheck are followed through
+    the loops of `BitWeights.weightColumns`: at the vertex of a bit they are the digits and the
+    limbs of the columns, so the sum over the bits of the grid that the rounds of the bit sumcheck
+    start from is that mixed sum (`mixedHolds_of_vertices`), if the slots are among the bits that
+    the sumcheck counts (`SlotsCounted`, a hypothesis). The value of the data in the terminal is
+    that of the multilinear extension of its bits (`TerminalHolds.eval_extension`), so both ends of
+    the rounds of the bit sumcheck are stated over one table. The product tree gives the products of
+    the leaves, and the rounds of the bit sumcheck are joined to both ends of the bridge
+    (`PQZcash/Hinoki/Soundness/Join/Bitz.lean`). Two hypotheses stay: that the seven bases of the
+    test of primality are enough (`Bitz.BasesSuffice`), a published computation that is not
+    reproduced, and that the slots are among the bits that the bit sumcheck counts, which the key
+    check computes for the Recovery key (`Key.soundnessConditions`).
   - [x] the GKR product tree.
     The product tree of the BitZ reduction is proved sound
     (`PQZcash/Hinoki/Soundness/ProductTree.lean`), for a fixed committed message: if the fifth stage
@@ -599,10 +602,14 @@ of that order, or concurrently, where it makes sense.
   The ties are put into the verifier's theorem (`Composition.verify_soundness_tied_prob_le`,
   `PQZcash/Hinoki/Soundness/Composition/Verifier/Tied.lean`). Every stage's are built, so no
   hypothesis of the theorem is about a challenge. What it takes is of the key and the game: three
-  computations on the key, that the test of primality takes only primes (`Bitz.TakesOnlyPrimes`),
-  and the bound on the queries. The test is Miller–Rabin on seven bases: that it takes only primes
-  below `2^64` is known from a search of the pseudoprimes to the base 2, which is not reproduced
-  here. The formula has eleven events of two queries.
+  computations on the key, that the seven bases of the test of primality are enough
+  (`Bitz.BasesSuffice`), and the bound on the queries. The test is trial division and Miller–Rabin
+  on seven bases. The hypothesis is of numbers alone and names nothing of the model: an odd number
+  between `2^63` and `2^64` that is a strong probable prime to each of the seven bases is prime. It
+  is the published record for seven bases (Izykowski, [Deterministic variants of the Miller-Rabin
+  primality test](https://miller-rabin.appspot.com/), the record for 7 bases), which rests on a
+  search of the pseudoprimes to the base 2 below `2^64` and is not reproduced here. The formula has
+  eleven events of two queries.
 - [x] The Johnson analysis: at each BEEP level, the agreement threshold, the positions outside it,
   and the list bound of the interleaved Reed–Solomon code, derived from the Johnson bound at an
   explicit slack, as `johnson` computes them. They set the fold, batching, and binding challenge
@@ -720,12 +727,14 @@ of that order, or concurrently, where it makes sense.
   bits (`Recovery.hasBoundBits`, one more comparison that the key check reports)
   the count is 37,238 (`Recovery.sum_ownQueries_eq`). So the same bound holds for an adversary whose
   own queries, with 37,238 added, are at most `2^bits`
-  (`Recovery.verifyWithin_soundness_read_prob_le_of_adversary`). The relation of the composition's
-  theorem does not say that the key takes the public inputs, which the verifier checks first: an
-  accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
-  the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). The
-  theorems of the model's verifier also name the message
-  (`Composition.verify_soundness_tied_extract_prob_le` and those above it, to
+  (`Recovery.verifyWithin_soundness_read_prob_le_of_adversary`,
+  `PQZcash/Hinoki/Soundness/Bound/Reduction.lean`). The statement has the number 37,238 itself, and
+  `Recovery.sum_ownQueries_eq` is the one equation between it and the count. The relation of the
+  composition's theorem does not say that the key takes the public inputs, which the verifier checks
+  first: an accepted run is on public inputs that the key takes
+  (`Composition.acceptsInstance_of_verify`), so the theorem has the same bound for both
+  (`Composition.verify_soundness_instance_prob_le`). The theorems of the model's verifier also name
+  the message (`Composition.verify_soundness_tied_extract_prob_le` and those above it, to
   `Recovery.verify_soundness_or_limit_read_extract_prob_le_of_adversary`): it is
   `Beep.Join.messageOfBytes`, read from the log of the game and the bytes of the proof, and the
   verifier accepts while the relation does not hold of that message with the same probability at
@@ -741,38 +750,48 @@ of that order, or concurrently, where it makes sense.
   (`Limits.logFrom_verifyWithin_of_not_limitMet`). The extractor reads the whole log, and not the
   adversary's part alone: the two binding points are queries of the verifier. The theorem takes of
   the key that it is read, its layouts, the check of the slots and the comparison with the
-  numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event takes
-  nothing of the seed of the proof. That the hypotheses about a key hold
-  together of
-  a key, and that the event is not empty, is checked in the build on two small keys
-  (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled
-  circuit, and one whose equation is `1 = 0`, for which the theorem bounds the chance that the
-  verifier accepts at all. The top is also stated as a reduction and a chance apart. Against any
-  functions, with no chance and no bound on the queries, if the verifier within larger limits
-  accepts, the key takes the public inputs and the relation holds of them with the extractor's
-  message, or the log of the model's game that asks for the binding points first holds a break
+  numbers, and one hypothesis that is not proved, `Bitz.BasesSuffice`, and its event takes
+  nothing of the seed of the proof. No key in the build is shown to meet the hypotheses of this
+  theorem: the two comparisons with the Recovery key's numbers (`Recovery.hasCounts`,
+  `Recovery.hasBoundBits`) are for the key check to run on the Recovery key, and the test key is
+  checked to fail both. What the build checks is the theorem below it, which is for a key's own
+  numbers (`Composition.verify_soundness_tied_prob_le`): its hypotheses about a key hold together of
+  two small keys (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`), one with every part
+  of a compiled circuit, and one whose equation is `1 = 0`, for which that theorem bounds the chance
+  that the verifier accepts at all. No run in which the whole verifier accepts is in the build
+  either: the honest prover is not a program, and the theorem that the verifier accepts its proof
+  (`Complete.Key.verify_accepts_honest`) is applied to no key. A verifier that refused every proof
+  would meet every theorem of soundness, so that the model accepts an honest proof is shown by the
+  key check alone, which runs it on the accepted recorded run of the Recovery key. The top is also
+  stated as a reduction and a chance apart. Against any functions, with no chance and no bound on
+  the queries, if the verifier within larger limits accepts, the key takes the public inputs and the
+  relation holds of them with the extractor's message, or the log of the model's game that asks for
+  the binding points first holds a break
   (`Recovery.verifyWithin_soundness_read_reduction_capstone`). A break is an answer in the set that
   one of the classes fixes for its query from the log before it (`Log.Hits`), one of the events of
   two answers, or the samples of a limit that is met. The chance that that log holds a break is at
   most `1 / 2^(121 - bits)` (`Recovery.verifyWithin_soundness_read_breaks_prob_le_of_adversary`),
-  and the top theorem follows from the two by comparing the games against the same functions
-  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_reduction`). The break is also returned
+  and the top theorem is proved from the two, by comparing the games against the same functions
+  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_adversary`). The break is also returned
   as data. A function that is computed scans a log and returns the witness of the first class or
   event that the log breaks, with its place among them: the entry whose answer is bad, or the two
   entries (`Composition.breakOf`, `Composition.isSome_breakOf_iff`,
   `PQZcash/Hinoki/Soundness/Composition/Find/Break.lean`). If the verifier accepts, the statement
   holds of the extractor's message, or that function returns a break on the game's log, or the test
   of a limit that is met is true (`Recovery.verifyWithin_soundness_read_break_capstone`,
-  `limitMetTest_iff`); the theorem has the hypotheses of the reduction and no other. The function
-  joins a finder for every class of the five stages and every event of two answers, in the order of
-  the classes and then of the events (`Composition.Placed`,
-  `PQZcash/Hinoki/Soundness/Composition/Find/`). A finder searches the log with a test of the
-  class's set. A set says that some run of the steps before the challenge leaves the state, and that
-  the answer is in the set of that run's data. The second part has a test that is computed for every
-  class; the sets of the opening are the explicit sets of the analysis and not chosen
-  (`Beep.Join.setsOf`). The first part is decided by a replay: a run that is accepted against any
-  functions is accepted, with the same result, against the functions of the history that it leaves,
-  which answer each sample with the bytes that the history records (`Frame.ReplaysFrom`,
+  `limitMetTest_iff`); the theorem has the hypotheses of the reduction and no other. The lemmas of
+  the opening that compute a Merkle break from an accepted check (`Beep.breakOfOpening`) end in
+  statements that a break exists (`Beep.opensWord_or_break`, `Beep.Join.Unstable`,
+  `Beep.Join.Broken`), since what takes them is an event of the log, and nothing takes that break as
+  data: the function finds the two queries again in the log. The function joins a finder for every
+  class of the five stages and every event of two answers, in the order of the classes and then of
+  the events (`Composition.Placed`, `PQZcash/Hinoki/Soundness/Composition/Find/`). A finder searches
+  the log with a test of the class's set. A set says that some run of the steps before the challenge
+  leaves the state, and that the answer is in the set of that run's data. The second part has a test
+  that is computed for every class; the sets of the opening are the explicit sets of the analysis
+  and not chosen (`Beep.Join.setsOf`). The first part is decided by a replay: a run that is accepted
+  against any functions is accepted, with the same result, against the functions of the history that
+  it leaves, which answer each sample with the bytes that the history records (`Frame.ReplaysFrom`,
   `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The replay decides the runs of the third
   stage (`Composition.pallasAt?_eq_some_iff`), of the fourth (`Composition.mixAt?_eq_some_iff`,
   `Composition.roundAt?_eq_some_iff`), what the two leave at the circuit's transcript, from which
@@ -785,6 +804,33 @@ of that order, or concurrently, where it makes sense.
   (`Opening.reads_parse`). These are programs in Lean's sense and not ones to run at the key's
   sizes: several tests search through every message or every element of the field, as the
   extractor's does, and the replays search for where a stage starts in the history.
+  The log that the function scans is computed as well. The game that asks for the binding points
+  first (`Composition.pointsFirst`), its log (`Composition.logOf`) and the extractor's message
+  (`Composition.messageOfRun`) are plain definitions that the census pins as computed. Before each
+  query the game reads, from the bytes of the query, the state that the query samples from or asks
+  the digest of (`Transcript.sampledState?`, `Transcript.digestState?`), and from the state the
+  commitment whose binding points it asks for (`Composition.commitmentOfQuery?`,
+  `Composition.bindingPre`). So the break of `Recovery.verifyWithin_soundness_read_break_capstone`
+  is computed from the adversary and the functions of the oracles, with no step that is only known
+  to exist.
+  142 definitions are not programs and carry Lean's mark for that (`noncomputable`). Each was tried
+  without the mark, and the compiler refused it. 34 are the honest prover and its proof
+  (`PQZcash/Hinoki/Complete/`): its round messages are Mathlib's polynomials, and its nonce is
+  chosen where one exists (`Complete.honestNonce`). 29 are the polynomials of the analysis and the
+  encodings made of them, which are Mathlib's too (`Polynomial.roundPolynomial`, `Coding.encode`,
+  `Pallas.batchPolynomial`). 23 are the sets of answers that the classes fix, given by a property or
+  by the roots of a polynomial and not by a list (`Polynomial.Sumcheck.roundSet`,
+  `RingSwitch.Gates.gateSet`, `Beep.Join.setsOf`). 46 are the classes and the ties that the
+  reduction is stated with: they are built from those sets, and the state that a class starts from
+  is chosen where one exists (`Composition.classesOf`, `Composition.tiedOf`, `BitzTie.treeWays`,
+  `RingSwitchTie.sixthTies`, `Composition.blockStarts`). 9 are chances and charges, which are real
+  numbers or distributions (`Oracle.uniform`, `Composition.stageCharge`). One is the instance that
+  counts the elements of the field of `2 ^ 128` elements. They are specifications: they stand in the
+  statements and in the properties that a finder is proved to have, and nothing that is computed
+  runs one. The compiler holds that, since it refuses a definition that runs a marked one, and the
+  verifier, the extractor, the game, its log and the function that returns the break are each pinned
+  as computed. Where a finder needs a marked set, it uses a test that is computed and proved to
+  decide it.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

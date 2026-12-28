@@ -178,7 +178,7 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy}
 no hypothesis. The class of a level is `queriesWay`, for the reading of the opening's step and
 the verifier's bound on the samples. Its term is the round's, with the proof of work of the
 queries. -/
-noncomputable def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
+def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
     UntiedTies scales key A P.policy
       (secondRootOffset P.policy) where
   way tier := queriesWay (Reading.ofLog P.policy) tier

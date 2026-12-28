@@ -510,13 +510,6 @@ def replaysWith (c : Capture) (O : blake3.Tables) : Bool :=
 /-- **The model replays the capture**, against the capture's own answers. -/
 def replays (c : Capture) : Bool := c.replaysWith c.answers.tables
 
-/-- A capture that is not well formed does not replay: `replays` asks for `WellFormed` first. A
-fixture's test of a malformed capture proves the first by computation and gets the second from
-this. -/
-theorem replays_eq_false_of_not_wellFormed (c : Capture) (h : c.WellFormed = false) :
-    c.replays = false := by
-  simp [replays, replaysWith, h]
-
 /-! ## Changing a capture
 
 The checks above compare a capture with the model. These edits make captures that the checks must

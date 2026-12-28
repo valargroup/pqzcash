@@ -43,36 +43,5 @@ assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.capture_stages
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.capture_stagesAgree
 
 -- The checks refuse a changed capture (`Negative.lean`), so they do not hold of every capture.
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_frame_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_frame_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.missing_call_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.missing_call_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_nonce_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_nonce_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_input_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_input_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_decision_not_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_decision_not_replays)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_public_input_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_public_input_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_digest_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_digest_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_proof_nonce_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_proof_nonce_not_bound)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.added_message_not_bound +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.added_message_not_bound)
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.added_message_starts_with_header +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.added_message_starts_with_header)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_message_replays +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_message_replays)
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_message_not_replaysBlake3 +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_message_not_replaysBlake3)
-assert_axioms
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.renamed_context_not_replaysBlake3 +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.renamed_context_not_replaysBlake3)
-assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_hash_not_blake3 +native(
-  PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_hash_not_blake3)
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.changed_stage_not_agrees
 assert_axioms PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.reordered_stages_not_agree

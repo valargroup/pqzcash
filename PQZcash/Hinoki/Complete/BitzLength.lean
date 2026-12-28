@@ -9,7 +9,7 @@ The key fixes the length of the proof's reduction stream (`Key.proofShape?`):
 transcript with their nonces (`MaskLayout.proofLength` of `BitzLayout.gkr`). This file counts what
 the honest prover of the exchange (`BitzExchange.honestExchange`) writes when it accepts, with
 `Complete.Writes` for the invariant that the nonces keep their width, and shows that it is that
-number (`length_honestExchange`, `length_bitzSent`).
+number (`length_honestExchange`).
 
 An integer is its width in bytes, a field element 16 bytes, a nonce 2 or 8 bytes; a block of
 challenges has a nonce unless it is empty; the primes and the samples write nothing.

@@ -57,7 +57,7 @@ inductive BitSumcheckClass
   | round (i : ℕ)
 
 /-- The class that a name stands for. -/
-noncomputable def BitSumcheckClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
+def BitSumcheckClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
     BitSumcheckClass → Way
   | .mix j => mixWay key P.layout (bitsAt scales key P) j
   | .round i => roundWay key P.layout (bitsAt scales key P) i

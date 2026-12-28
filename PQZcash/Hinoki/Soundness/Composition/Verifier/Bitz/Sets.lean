@@ -60,7 +60,7 @@ def roundStep (st : RoundState) (head : Bitz.Round) : RoundState :=
 
 /-- **The set of the challenge of a round**, for the state before the round and the two masked
 fields that the round sent. -/
-noncomputable def roundSetAt (masks : ℕ → F128) (st : RoundState) (endpoint high : F128) :
+def roundSetAt (masks : ℕ → F128) (st : RoundState) (endpoint high : F128) :
     Set F128 :=
   match st.ys with
   | [] => ∅
@@ -143,7 +143,7 @@ def roundStart (leaves : ℕ → F128) (st : LayerState) (after : ℕ) : RoundSt
   word := st.word
 
 /-- **The set of the sacrifice challenge of a layer**, for the state before the layer. -/
-noncomputable def tauSetAt (masks : ℕ → F128) (st : LayerState) : Set F128 :=
+def tauSetAt (masks : ℕ → F128) (st : LayerState) : Set F128 :=
   (RingSwitch.Gates.sacrificeSet masks st.start : Set F128)
 
 /-- **The set of the challenge that joins the children of a layer**, for the state before the

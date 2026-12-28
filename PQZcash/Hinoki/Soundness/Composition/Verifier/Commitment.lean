@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Beep.Opening
+import PQZcash.Hinoki.Transcript.Decode
 
 /-!
 # The commitment that a transcript holds
@@ -10,21 +11,19 @@ three from a state of a transcript, so that a set of a challenge can be given fo
 that the challenge is sampled from.
 
 * `commitment? s` is the root, the seed and the binding evaluations that the header of the
-  state `s` holds, by the context of `s`: in the circuit transcript they come after the public
-  inputs, in the transcripts of the BitZ reduction and of the ring switch after the context of
-  the transcript before, and in the opening's transcript the root comes first.
+  state `s` holds (`Commitment`), by the context of `s`: in the circuit transcript they come
+  after the public inputs, in the transcripts of the BitZ reduction and of the ring switch after
+  the context of the transcript before, and in the opening's transcript the root comes first.
 * `commitment?_circuit`, `commitment?_bitz` and `commitment?_opening`: a state whose history
   starts with the header of the circuit transcript (`Verifier.header`), of the reduction's or
   the ring switch's (`Bitz.header`), or of the opening's (`Beep.header`) holds the root, the
   seed and the evaluations of the proof, or of the claim, that the header is of.
-* `stateOf? input` is the valid state that the input of a query samples from, if there is one,
-  and `stateOf?_sampleQuery` says that it is the state. `digestStateOf?` is the same for the
-  query of a state's digest, which a proof of work hashes.
 * `commitmentOfQuery? input` is the commitment that a query to the transcript oracle holds: of
-  the state that it samples from, or of the state whose digest it asks for
-  (`commitmentOfQuery?_sampleQuery`, `commitmentOfQuery?_digestQuery`). A query can be both
-  only for an empty sample, and then the two states hold the same commitment
-  (`commitment?_append`).
+  the valid state that it samples from, or of the valid state whose digest it asks for, which a
+  proof of work hashes (`commitmentOfQuery?_sampleQuery`, `commitmentOfQuery?_digestQuery`).
+  The two states are read from the bytes of the query (`Transcript.sampledState?`,
+  `Transcript.digestState?`). A query can be both only for an empty sample, and then the two
+  states hold the same commitment (`commitment?_append`).
 
 ## What is proved, and what is not
 
@@ -51,19 +50,30 @@ theorem digest?_toList (d : Digest) : digest? d.toList = some d := by
   simp only [digest?, h, ↓reduceDIte, Option.some.injEq]
   exact Vector.toArray_inj.mp (Array.toArray_toList (xs := d.toArray))
 
+/-- The commitment that a transcript holds: the root, the seed of the mask mixer and the binding
+evaluations of a proof. With the two binding points they fix the committed message. -/
+structure Commitment where
+  /-- The Merkle root of the witness commitment. -/
+  root : Digest
+  /-- The seed of the mask mixer. -/
+  mixerSeed : Digest
+  /-- The two binding evaluations, 16 bytes each. -/
+  bindingValues : Digest
+
 /-- The root, the seed and the binding evaluations that three steps of a transcript hold, if
 each absorbed 32 bytes. -/
-def commitmentOf (root seed values : Transcript.Entry) : Option (Digest × Digest × Digest) :=
+def commitmentOf (root seed values : Transcript.Entry) : Option Commitment :=
   match root, seed, values with
   | .absorbed root, .absorbed seed, .absorbed values =>
     (digest? root).bind fun root =>
-      (digest? seed).bind fun seed => (digest? values).map fun values => (root, seed, values)
+      (digest? seed).bind fun seed => (digest? values).map fun values =>
+        { root := root, mixerSeed := seed, bindingValues := values }
   | _, _, _ => none
 
 /-- Three absorbed digests are the commitment that they hold. -/
 theorem commitmentOf_absorbed (root seed values : Digest) :
     commitmentOf (.absorbed root.toList) (.absorbed seed.toList) (.absorbed values.toList)
-      = some (root, seed, values) := by
+      = some ⟨root, seed, values⟩ := by
   simp [commitmentOf, digest?_toList]
 
 /-! ## The commitment of a state -/
@@ -78,7 +88,7 @@ def isCell : Transcript.Entry → Bool
 circuit digest and the number of rows come the public inputs, in messages of 8 and of 32
 bytes, then the root, of 32 bytes, and the frame, of 6. The seed and the evaluations are two
 and three steps after the frame. -/
-def circuitCommitment? (history : List Transcript.Entry) : Option (Digest × Digest × Digest) :=
+def circuitCommitment? (history : List Transcript.Entry) : Option Commitment :=
   match ((history.drop 3).takeWhile isCell).getLast?, (history.drop 3).dropWhile isCell with
   | some root, _ :: _ :: seed :: values :: _ => commitmentOf root seed values
   | _, _ => none
@@ -86,7 +96,7 @@ def circuitCommitment? (history : List Transcript.Entry) : Option (Digest × Dig
 /-- **The root, the seed and the binding evaluations that the header of a state holds**, by
 the context of the state. The transcript of the witness binding and the proofs of work hold
 none. -/
-def commitment? (s : Transcript) : Option (Digest × Digest × Digest) :=
+def commitment? (s : Transcript) : Option Commitment :=
   match s.context, s.history with
   | .circuitProof, history => circuitCommitment? history
   | .fp64Reduction, _ :: root :: seed :: values :: _ => commitmentOf root seed values
@@ -107,7 +117,7 @@ theorem commitment?_circuit (key : Verifier.KeyHeader) (publicInputs : List (Lis
     (proof : Proof) (rest : List Transcript.Entry) :
     commitment? ⟨.circuitProof,
         (Verifier.header key publicInputs proof).map .absorbed ++ rest⟩
-      = some (proof.root, proof.mixerSeed, proof.bindingValues) := by
+      = some ⟨proof.root, proof.mixerSeed, proof.bindingValues⟩ := by
   -- After the first three messages: the public inputs and the root, then the frame.
   obtain ⟨columns, hcolumns⟩ : ∃ columns : List (List UInt8), columns
       = publicInputs.flatMap fun column =>
@@ -149,7 +159,7 @@ theorem commitment?_bitz {context : Context}
     (rest : List Transcript.Entry) :
     commitment? ⟨context,
         (Bitz.header sampled proof grid frame compactWork).map .absorbed ++ rest⟩
-      = some (proof.root, proof.mixerSeed, proof.bindingValues) := by
+      = some ⟨proof.root, proof.mixerSeed, proof.bindingValues⟩ := by
   rcases hcontext with rfl | rfl
   · exact commitmentOf_absorbed _ _ _
   · exact commitmentOf_absorbed _ _ _
@@ -159,59 +169,14 @@ seed and the binding evaluations of the packed claim, whatever follows the heade
 theorem commitment?_opening (p : Beep.Policy) (claim : RingSwitch.PackedClaim)
     (extended : List F128) (rest : List Transcript.Entry) :
     commitment? ⟨.opening, (Beep.header p claim extended).map .absorbed ++ rest⟩
-      = some (claim.root, claim.mixerSeed, claim.bindingValues) :=
+      = some ⟨claim.root, claim.mixerSeed, claim.bindingValues⟩ :=
   commitmentOf_absorbed _ _ _
-
-/-! ## The state of a query -/
-
-open Classical in
-/-- The valid state that the input of a query to the transcript oracle samples from, if there
-is one. There is one at most (`Transcript.sampleQuery_inj`). -/
-noncomputable def stateOf? (input : Context × List UInt8) : Option Transcript :=
-  if h : ∃ s : Transcript, s.Valid ∧ ∃ len, len < 2 ^ 64 ∧ s.sampleQuery len = input then
-    some h.choose
-  else none
-
-/-- The state of the query of a sample from a valid state is that state. -/
-theorem stateOf?_sampleQuery {s : Transcript} (hs : s.Valid) {len : ℕ} (hlen : len < 2 ^ 64) :
-    stateOf? (s.sampleQuery len) = some s := by
-  have h : ∃ s' : Transcript, s'.Valid ∧ ∃ len', len' < 2 ^ 64
-      ∧ s'.sampleQuery len' = s.sampleQuery len := ⟨s, hs, len, hlen, rfl⟩
-  simp only [stateOf?, h, ↓reduceDIte]
-  obtain ⟨hvalid, len', hlen', hquery⟩ := h.choose_spec
-  exact congrArg some (Transcript.sampleQuery_inj hvalid hs hlen' hlen hquery).1
-
-/-- What `stateOf?` gives is a valid state that the input samples from. -/
-theorem of_stateOf? {input : Context × List UInt8} {s : Transcript}
-    (h : stateOf? input = some s) :
-    s.Valid ∧ ∃ len, len < 2 ^ 64 ∧ s.sampleQuery len = input := by
-  unfold stateOf? at h
-  split at h
-  · rename_i hexists
-    rw [Option.some.injEq] at h
-    rw [← h]
-    exact hexists.choose_spec
-  · exact absurd h (by simp)
-
-open Classical in
-/-- The valid state whose digest the input of a query to the transcript oracle asks for, if
-there is one. There is one at most (`Transcript.digestQuery_inj`). -/
-noncomputable def digestStateOf? (input : Context × List UInt8) : Option Transcript :=
-  if h : ∃ t : Transcript, t.Valid ∧ t.digestQuery = input then some h.choose else none
-
-/-- The state of the query for the digest of a valid state is that state. -/
-theorem digestStateOf?_digestQuery {t : Transcript} (ht : t.Valid) :
-    digestStateOf? t.digestQuery = some t := by
-  have h : ∃ t' : Transcript, t'.Valid ∧ t'.digestQuery = t.digestQuery := ⟨t, ht, rfl⟩
-  simp only [digestStateOf?, h, ↓reduceDIte]
-  obtain ⟨hvalid, hquery⟩ := h.choose_spec
-  exact congrArg some (Transcript.digestQuery_inj hvalid ht hquery)
 
 /-! ## The commitment of a query -/
 
 /-- The commitment of a history of the circuit transcript is kept by one more step. -/
 theorem circuitCommitment?_append {history : List Transcript.Entry}
-    {c : Digest × Digest × Digest} (h : circuitCommitment? history = some c)
+    {c : Commitment} (h : circuitCommitment? history = some c)
     (e : Transcript.Entry) : circuitCommitment? (history ++ [e]) = some c := by
   unfold circuitCommitment? at h ⊢
   -- What follows the public inputs and the root is not empty, so the new step is after it.
@@ -257,7 +222,7 @@ theorem circuitCommitment?_append {history : List Transcript.Entry}
     · exact h
 
 /-- **The commitment of a state is kept by one more step.** -/
-theorem commitment?_append {s : Transcript} {c : Digest × Digest × Digest}
+theorem commitment?_append {s : Transcript} {c : Commitment}
     (h : commitment? s = some c) (e : Transcript.Entry) :
     commitment? ⟨s.context, s.history ++ [e]⟩ = some c := by
   obtain ⟨context, history⟩ := s
@@ -287,37 +252,39 @@ theorem commitment?_append {s : Transcript} {c : Digest × Digest × Digest}
     · exact h
   all_goals exact absurd h (by simp [commitment?])
 
-/-- **The commitment that a query to the transcript oracle holds**: that of the state that it
-samples from, and if it samples from none with a commitment, that of the state whose digest
-it asks for. A proof of work hashes the digest of a state, and its digest's query is the first
-that holds the state. -/
-noncomputable def commitmentOfQuery? (input : Context × List UInt8) :
-    Option (Digest × Digest × Digest) :=
-  match (stateOf? input).bind commitment? with
+/-- **The commitment that a query to the transcript oracle holds**: that of the valid state that
+it samples from (`Transcript.sampledState?`), and if it samples from none with a commitment, that
+of the valid state whose digest it asks for (`Transcript.digestState?`). A proof of work hashes
+the digest of a state, and its digest's query is the first that holds the state. -/
+def commitmentOfQuery? (input : Context × List UInt8) : Option Commitment :=
+  match ((Transcript.sampledState? input).map fun p => p.fst).bind commitment? with
   | some c => some c
-  | none => (digestStateOf? input).bind commitment?
+  | none => (Transcript.digestState? input).bind commitment?
 
 /-- The commitment of the query of a sample from a valid state is the state's. -/
 theorem commitmentOfQuery?_sampleQuery {s : Transcript} (hs : s.Valid) {len : ℕ}
-    (hlen : len < 2 ^ 64) {c : Digest × Digest × Digest} (hc : commitment? s = some c) :
+    (hlen : len < 2 ^ 64) {c : Commitment} (hc : commitment? s = some c) :
     commitmentOfQuery? (s.sampleQuery len) = some c := by
-  rw [commitmentOfQuery?, stateOf?_sampleQuery hs hlen, Option.bind_some, hc]
+  rw [commitmentOfQuery?, Transcript.sampledState?_eq_some_iff.mpr ⟨hs, hlen, rfl⟩,
+    Option.map_some, Option.bind_some, hc]
 
 /-- **The commitment of the query for the digest of a valid state is the state's.** If the
 query also samples no bytes from a state, the two states differ by an empty sample, and hold
 the same commitment. -/
 theorem commitmentOfQuery?_digestQuery {t : Transcript} (ht : t.Valid)
-    {c : Digest × Digest × Digest} (hc : commitment? t = some c) :
+    {c : Commitment} (hc : commitment? t = some c) :
     commitmentOfQuery? t.digestQuery = some c := by
   unfold commitmentOfQuery?
-  cases hsample : (stateOf? t.digestQuery).bind commitment? with
+  cases hsample : ((Transcript.sampledState? t.digestQuery).map fun p => p.fst).bind
+      commitment? with
   | none =>
     dsimp only
-    rw [digestStateOf?_digestQuery ht, Option.bind_some, hc]
+    rw [Transcript.digestState?_eq_some_iff.mpr ⟨ht, rfl⟩, Option.bind_some, hc]
   | some c' =>
     dsimp only
-    obtain ⟨s, hstate, hcommit⟩ := Option.bind_eq_some_iff.mp hsample
-    obtain ⟨hs, len, hlen, hquery⟩ := of_stateOf? hstate
+    obtain ⟨_, hstate, hcommit⟩ := Option.bind_eq_some_iff.mp hsample
+    obtain ⟨⟨s, len⟩, hread, rfl⟩ := Option.map_eq_some_iff.mp hstate
+    obtain ⟨hs, hlen, hquery⟩ := Transcript.sampledState?_eq_some_iff.mp hread
     have hzero : len = 0 := by
       by_contra hne
       exact Transcript.digestQuery_ne_sampleQuery ht hs hlen hne hquery.symm
@@ -336,7 +303,7 @@ theorem commitmentOfQuery?_digestQuery {t : Transcript} (ht : t.Valid)
         Transcript.Entry.bytes, Transcript.Entry.tag, Transcript.Entry.payload,
         Transcript.samplePrefix]
     have hstate' := Transcript.digestQuery_inj hvalid ht hdigest
-    have hkept := commitment?_append hcommit (.sampled [])
+    have hkept := commitment?_append (s := s) hcommit (.sampled [])
     rw [hstate', hc] at hkept
     exact hkept.symm
 

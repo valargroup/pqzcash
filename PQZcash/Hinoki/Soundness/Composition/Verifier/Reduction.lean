@@ -68,7 +68,7 @@ fixes for its query from the log before it, or one of the events of two answers.
 (`bitSumcheckClaim_or_wrong`): a prime that the test takes is a prime. -/
 theorem Tied.relation_or_breaks (P : KeyParts key) (T : Tied scales key A P)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {O : blake3.Tables} (haccepts : Accepts scales key A O) :
+    (htest : Bitz.BasesSuffice) {O : blake3.Tables} (haccepts : Accepts scales key A O) :
     relationOf key P (A.runTables O).1
         (Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2)
       ∨ Breaks T.ways (pairEvents ++ T.extra) (logOf scales key A O) := by
@@ -83,7 +83,7 @@ theorem Tied.relation_or_breaks (P : KeyParts key) (T : Tied scales key A P)
   have hbitz : bitzHolds scales key A P O
       (Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2) :=
     fun s hrun => by
-      rcases bitzHolds_or_wrong RingSwitch.Dual.isDual_dualBasis hrun P.layout_eq P.setup_eq
+      rcases bitzHolds_or_wrong hrun P.layout_eq P.setup_eq
           (hpacked s hrun) with h | hwrong
       · exact h
       · exact absurd (T.ringSwitch O s hrun hwrong) hbreaks

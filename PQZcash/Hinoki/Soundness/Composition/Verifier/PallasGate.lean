@@ -97,7 +97,7 @@ and a datum: the set of the stage's lemma (`gateRoundSetAt`), for the slots and 
 the bits give, and the claim before the round, the challenges before it and the round's masked
 coefficients of the datum. It is empty for a datum with all the challenges of the sumcheck
 before it, or with more coefficients than the degree. -/
-noncomputable def gateSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
+def gateSets (key : Key) (layout : BitzLayout) (bits : ℕ → Bool)
     (d : PallasData ((Pallas.Affine × Array Fp) × Array Pallas.Affine)) : Set Fp :=
   {c | d.result.1.2.size < key.relation.gateRounds
     ∧ d.result.2.size ≤ key.relation.gateDegree
@@ -130,7 +130,7 @@ theorem ncard_gateSets_le (key : Key) (layout : BitzLayout) (bits : ℕ → Bool
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of round `i` of the gate sumcheck.** -/
-noncomputable def gateWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
+def gateWay (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) : Way :=
   pallasWay key (gatePrefix key.relation i) 2 (gateSets key P.layout) (bitsAt scales key P)
     P.counts.gateDegree
 
@@ -163,7 +163,7 @@ theorem gate_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 
 /-- **The ties of the rounds of the gate sumcheck**: the `StageTies` of their class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-noncomputable def gateTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+def gateTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A (gateClasses P.counts) (gateWrongOf scales key A P) where
   ways := (List.range key.relation.gateRounds).map (gateWay scales key P)
   terms_eq := by

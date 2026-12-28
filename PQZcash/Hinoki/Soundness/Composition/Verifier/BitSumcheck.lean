@@ -276,7 +276,7 @@ theorem RoundAt.context {key : Key} {i : ℕ} {s : Transcript} {d : RoundData}
 /-- **The set of the challenge of round `i`**, for the state that it is sampled from and the
 log before its query: the set of the sumcheck's lemma (`BitSumcheck.roundSet`), for the datum
 at the state and the bits that `bits` reads from the log and the state. -/
-noncomputable def roundSets (key : Key) (layout : BitzLayout)
+def roundSets (key : Key) (layout : BitzLayout)
     (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) (log : blake3.Log) (s : Transcript) :
     Set Fq2 :=
   {c | ∃ d : RoundData, RoundAt key i s d
@@ -294,7 +294,7 @@ theorem ncard_roundSets_le (key : Key) (layout : BitzLayout)
 
 /-- **The class of the challenge of round `i`**, behind the round's proof of work: the
 challenge is the first of at most `BitSumcheck.sampleAttempts` samples that is an element. -/
-noncomputable def roundWay (key : Key) (layout : BitzLayout)
+def roundWay (key : Key) (layout : BitzLayout)
     (bits : blake3.Log → Transcript → ℕ → Bool) (i : ℕ) : Way :=
   Way.ofCircuitWorkFq2 (roundSets key layout bits i) BitSumcheck.sampleAttempts 2
 
@@ -503,7 +503,7 @@ theorem round_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 whose domain is shorter than `2 ^ 64` bytes. The ways are the classes of the 25 mixes and of
 the rounds' challenges, with the terms of `Counts.bitSumcheck`: the term of a round has the
 work of its proof of work. No event of two queries is added. -/
-noncomputable def bitSumcheckTies (P : KeyParts key)
+def bitSumcheckTies (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     StageTies scales key A P.counts.bitSumcheck (bitSumcheckWrongOf scales key A P) where
   ways := (List.range 25).map (mixWay key P.layout (bitsAt scales key P))
@@ -555,10 +555,10 @@ theorem bitSumcheckTies_stage (P : KeyParts key) (hdomain : key.header.domain.le
   · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
     exact roundWay_stage key P.layout (bitsAt scales key P) i
 
-/-- **Knowledge soundness: `verify_soundness_tied_bits_extract_prob_le`**, the form of
-`verify_soundness_tied_bits_prob_le` with the message given: the extractor's, read from the log of
-the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are those
-of `verify_soundness_tied_bits_prob_le`. -/
+/-- **Soundness with the extractor's message: `verify_soundness_tied_bits_extract_prob_le`**, the
+form of `verify_soundness_tied_bits_prob_le` with the message given: the extractor's, read from the
+log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses are
+those of `verify_soundness_tied_bits_prob_le`. -/
 theorem verify_soundness_tied_bits_extract_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (pallas : StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P))
@@ -568,7 +568,7 @@ theorem verify_soundness_tied_bits_extract_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬relationOf key P y.1.statement
           (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
@@ -594,7 +594,7 @@ theorem verify_soundness_tied_bits_prob_le (P : KeyParts key)
     (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
+    (htest : Bitz.BasesSuffice) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript)

@@ -46,8 +46,8 @@ less than `117 / 2 ^ 128` for a query, of the `128 / 2 ^ 128` that the level 121
 Of the key: that it is read (`hread`), that it derives its layouts (`P`), that the bit sumcheck
 counts every bit of every slot (`hslots`), and that it passes the comparison with the numbers
 (`hcheck`). The last two are runs of a program on the key, which
-`PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports for the Recovery key. One hypothesis is not
-proved: that the test of primality takes only primes (`htest`). The rest is the bound on the
+`PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports for the Recovery key. One hypothesis is not proved:
+that the seven bases of the test of primality are enough (`htest`). The rest is the bound on the
 queries (`hq`, `hqueries`).
 
 ## The reads of a scale
@@ -105,14 +105,15 @@ theorem queries_error_bound_with_limits {key : Key} (hcheck : hasCounts key = tr
 
 variable {key : Key} {A : Adversary}
 
-/-- **Knowledge soundness: verify_soundness_or_limit_read_extract_prob_le_of_queries**, the form of
+/-- **Soundness with the extractor's message:
+`verify_soundness_or_limit_read_extract_prob_le_of_queries`**, the form of
 `verify_soundness_or_limit_read_prob_le_of_queries` with the message given: the extractor's, read
 from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the
 hypotheses are those of `verify_soundness_or_limit_read_prob_le_of_queries`. -/
 theorem verify_soundness_or_limit_read_extract_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -143,13 +144,13 @@ holds of no message, *or* the log of the game has a limit met, with probability 
 `1 / 2 ^ (121 - bits)`.
 
 Of the key it takes that it is read, the check of the slots (`hslots`) and the comparison with
-the numbers (`hcheck`). That the test of primality takes only primes (`htest`) is not
-proved. It follows from
-`verify_soundness_or_limit_read_extract_prob_le_of_queries`, whose event contains this one. -/
+the numbers (`hcheck`). That the seven bases of the test of primality are enough (`htest`) is not
+proved. It follows from `verify_soundness_or_limit_read_extract_prob_le_of_queries`, whose event
+contains this one. -/
 theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -163,7 +164,8 @@ theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFil
     (verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest hq hbits
       hqueries)
 
-/-- **Knowledge soundness: verifyWithin_soundness_read_extract_prob_le_of_queries**, the form of
+/-- **Soundness with the extractor's message:
+`verifyWithin_soundness_read_extract_prob_le_of_queries`**, the form of
 `verifyWithin_soundness_read_prob_le_of_queries` with the message given: the extractor's, read from
 the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses
 are those of `verifyWithin_soundness_read_prob_le_of_queries`. -/
@@ -171,7 +173,7 @@ theorem verifyWithin_soundness_read_extract_prob_le_of_queries {file : Capture.K
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
@@ -224,7 +226,7 @@ theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes)
+    (htest : Bitz.BasesSuffice)
     {q : Blake3Oracle → ℕ} (hq : (game limits.opening.scales key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
