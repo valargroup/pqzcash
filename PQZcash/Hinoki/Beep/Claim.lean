@@ -727,7 +727,7 @@ def caseHonest (seed : ℕ) : Case :=
   { claim :=
       { root := zero
         mixerSeed := zero
-        bindingValues := Vector.ofFn fun i : Fin 32 => (values.flatMap fieldBytes).getD i.val 0
+        bindingValues := Vector.ofFn fun i : Fin 32 => (values.flatMap Bitz.fieldBytes).getD i.val 0
         context := zero
         weights := #[]
         target := dot mul extended message }

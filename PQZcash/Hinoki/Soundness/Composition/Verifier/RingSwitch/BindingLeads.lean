@@ -26,6 +26,7 @@ namespace PQZcash.Hinoki.Composition.RingSwitchTie
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+open Bitz (fieldBytes)
 open PQZcash.Hinoki.RingSwitch.Gates
 
 variable {π δ : Type}
@@ -280,14 +281,14 @@ theorem bindingLeadReplay {spell : List Transcript.Entry → δ}
         (entryBytes (bindingLeadEntries c nX nZ) (nX + bindingEntries c) e.transcript) = A p := by
       rw [entryBytes, hlast, hreord, show nX + bindingEntries c = (ex ++ eb).length by
         simp [hlx, hlb], getD_append_cons]
-      exact fieldOfBytes_fieldBytes' _
+      exact Bitz.fieldOfBytes_fieldBytes _
     have hxt : Bitz.fieldOfBytes
         (entryBytes (bindingLeadEntries c nX nZ) (nX + bindingEntries c + 1) e.transcript)
           = tgt m w := by
       rw [entryBytes, hlast, hreord', show nX + bindingEntries c + 1
         = (ex ++ eb ++ [Transcript.Entry.absorbed (fieldBytes (A p))]).length by
         simp [hlx, hlb]; omega, getD_append_cons]
-      exact fieldOfBytes_fieldBytes' _
+      exact Bitz.fieldOfBytes_fieldBytes _
     have hf : bindingTables c nX nZ sX tgt e.transcript
         = weightTables e.transcript.history (solveWeights c (c.boundConstant w)) := by
       unfold bindingTables

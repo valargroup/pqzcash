@@ -1,3 +1,4 @@
+import PQZcash.Hinoki.Soundness.BitSumcheck
 import PQZcash.Hinoki.Soundness.Bridge.Terminal
 import PQZcash.Hinoki.Soundness.Bridge.Weights
 import PQZcash.Polynomial.SchwartzZippel
@@ -21,7 +22,9 @@ which is the value of the extension of the table of those bits (`dataAt_eq_eval`
 ## What is proved, and what is not
 
 Proved: for a point with a coordinate for each of the grid's `logBits`, and no more active
-columns than the grid has, `dataAt` is the value of the multilinear extension of `dataTable`.
+columns than the grid has, `dataAt` is the value of the multilinear extension of
+`BitSumcheck.dataTable`, the table of the bit sumcheck's rounds
+(`PQZcash/Hinoki/Soundness/BitSumcheck.lean`).
 So a terminal that holds of the message holds with that value (`TerminalHolds.eval_extension`).
 The sum over the bits of the grid of the same bits of the data, each with the weight that the
 verifier computes at its vertex, gives the mixed claim of the bridge (`mixedHolds_of_data`), so
@@ -35,8 +38,8 @@ a layout (`PQZcash/Hinoki/Soundness/Join/Bitz/Runs.lean`).
 namespace PQZcash.Hinoki.Bitz.Bridge
 
 open Finset PQZcash.Fields.Fp64
-open PQZcash.Hinoki.BitWeights (Coordinates)
-open PQZcash.Hinoki.BitSumcheck (dot)
+open PQZcash.Hinoki.BitWeights (Coordinates vertex)
+open PQZcash.Hinoki.BitSumcheck (dot dataBit dataTable)
 open PQZcash.Polynomial (extension vertexPolynomial)
 open CompElliptic.Fields.Pasta (PallasBaseField)
 
@@ -68,9 +71,9 @@ theorem toField_getD_eqTable (point : List Coordinates) (i : ℕ) :
     by_cases hi : i < 1
     · have hnone : i = 0 := by omega
       rw [ite_eq_left hi, hnone, eqWeight, Finset.range_zero, Finset.prod_empty]
-      exact toField_one
+      exact Coordinates.toField_one
     · rw [ite_eq_right hi, Array.getD_eq_getD_getElem?,
-        Array.getElem?_eq_none (by rw [size_eqTable, List.length_nil, pow_zero]; omega),
+        Array.getElem?_eq_none (by rw [BitWeights.size_eqTable, List.length_nil, pow_zero]; omega),
         Option.getD_none]
       exact Coordinates.toField_zero
   | append_singleton l c ih =>
@@ -159,13 +162,6 @@ theorem sum_grid (f : ℕ → Fq2) (columns rows : ℕ) :
   · rename_i c ih
     rw [Nat.add_mul, Nat.one_mul, Finset.sum_range_add, ih, Finset.sum_range_succ]
 
-/-- **A bit of the data, as the folds take it**: 1 if the bit is set, is before the pads, and
-is in one of the layout's active columns, and 0 if not. The bit at `address` is in column
-`address / rows`. -/
-def dataBit (layout : BitzLayout) (bit : ℕ → Bool) (address : ℕ) : Fq2 :=
-  if address < layout.firstBit ∧ address / layout.grid.rows < layout.activeColumns
-      ∧ bit address = true then 1 else 0
-
 /-- **The value of the data at a point is a sum over the bits of the grid**: each bit of the
 data times the weight of its vertex at the point, for a point with a coordinate for each of the
 grid's `logBits` and no more active columns than the grid has. -/
@@ -213,12 +209,6 @@ theorem dataAt_eq_sum (layout : BitzLayout) (bit : ℕ → Bool) (point : List F
 
 /-! ## The multilinear extension -/
 
-/-- **The table of the bits of the data**, as the folds take them: the bits of the grid that
-are set, before the pads, and in one of the active columns. -/
-def dataTable (layout : BitzLayout) (bit : ℕ → Bool) :
-    CompPoly.CMlPolynomialEval Fq2 layout.grid.logBits :=
-  Vector.ofFn fun p => dataBit layout bit p.val
-
 /-- **The value of the data at a point is that of the multilinear extension of its bits**, for
 a point with a coordinate for each of the grid's `logBits` and no more active columns than the
 grid has. -/
@@ -261,10 +251,10 @@ theorem TerminalHolds.eval_extension {layout : BitzLayout} {bit : ℕ → Bool}
 
 /-- **The sum over the bits of the data gives the mixed claim.** For 25 mixes, and slots that
 are among the bits of the data in the active columns: if the columns that the pads hide, each
-times its mix, add up to the sum over the bits of the grid of the bit of the data (`dataBit`)
-times the weight that the verifier computes at the bit's vertex, then the mixed claim of the
-bridge holds of the committed message. The bits are those of `dataTable`, whose extension the
-terminal is about. -/
+times its mix, add up to the sum over the bits of the grid of the bit of the data
+(`BitSumcheck.dataBit`) times the weight that the verifier computes at the bit's vertex, then
+the mixed claim of the bridge holds of the committed message. The bits are those of
+`BitSumcheck.dataTable`, whose extension the terminal is about. -/
 theorem mixedHolds_of_data (r : Relation) (words : Array Fp) (layout : BitzLayout)
     (bit : ℕ → Bool) (columns : List ℕ) (mixes : List Fq2)
     (hslots : SlotsCounted r layout.grid.logBits fun a =>

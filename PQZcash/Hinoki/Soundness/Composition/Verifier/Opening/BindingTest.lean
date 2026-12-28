@@ -1,3 +1,4 @@
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
 import PQZcash.Hinoki.Soundness.Beep.Tests
 
@@ -22,29 +23,19 @@ open PQZcash.Fields
 open Beep (Policy bindingSet policyHeader)
 open Beep.Join (seededClaim)
 
-/-- **A digest from its bytes**, if there are 32 of them. -/
-def digestOf? (bytes : List UInt8) : Option Digest :=
-  if h : bytes.length = 32 then some ⟨bytes.toArray, by simp [h]⟩ else none
-
-/-- The bytes of a digest give the digest back. -/
-theorem digestOf?_toList (d : Digest) : digestOf? d.toList = some d := by
-  unfold digestOf?
-  simp only [Vector.length_toList, ↓reduceDIte, Option.some.injEq]
-  exact Vector.ext fun i hi => by simp
-
 /-- **The root and the seed of a state of the binding points**, read back from its history: the
 first and the fourth message that it absorbed, if it absorbed four and those have 32 bytes. -/
 def bindingRootSeed? (s : Transcript) : Option (Digest × Digest) :=
   match s.history with
   | [.absorbed root, _, _, .absorbed seed] =>
-    (digestOf? root).bind fun root => (digestOf? seed).map fun seed => (root, seed)
+    (digest? root).bind fun root => (digest? seed).map fun seed => (root, seed)
   | _ => none
 
 /-- The state of the binding points of a root and a seed gives them back. -/
 theorem bindingRootSeed?_bindingState (p : Policy) (root seed : Digest) :
     bindingRootSeed? (bindingState p root seed) = some (root, seed) := by
   simp [bindingRootSeed?, bindingState, Transcript.absorbAll, Transcript.new, policyHeader,
-    seededClaim, digestOf?_toList]
+    seededClaim, digest?_toList]
 
 /-- **Whether two points are in the binding set of the state that they are sampled from**,
 computed: the state is that of the binding points of the root and the seed that it holds, and

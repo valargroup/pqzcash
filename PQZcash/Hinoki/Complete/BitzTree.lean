@@ -24,7 +24,7 @@ gives the challenges is not here.
 * `claim_complete`: the claim of `Bitz.claim` holds of the committed message
   (`ProductTree.Holds`), through `ProductTree.holds_iff_leaves`.
 
-The masks must have right triples at the end of each layer (`MaskTriples`), which an honest
+The masks must have right triples at the end of each layer (`Bitz.TriplesHold`), which an honest
 prover puts there. The sacrifice challenge may be anything here; the verifier refuses zero,
 which is a stopping state of the honest prover where the transcript gives the challenges.
 
@@ -161,12 +161,6 @@ noncomputable def honestLayer (masks : ℕ → F128) (below : ℕ → F128) (ys 
   second := masks (start + 1) + masks (start + 4)
   join := join
 
-/-- **The two triples of the end of a layer are right** in the masks: the third word of each is
-the product of the first two. An honest prover puts right triples in its masks. -/
-def MaskTriples (masks : ℕ → F128) (start : ℕ) : Prop :=
-  masks (start + 2) = masks start * masks (start + 1)
-    ∧ masks (start + 5) = masks (start + 3) * masks (start + 4)
-
 /-- **A layer, for an honest prover.** If the claim before the layer is the extension of the
 table of products of the table below, and the triples of its end are right, the four forms of
 the end are zero and the claim after is the extension of the table below at the layer's point.
@@ -174,7 +168,7 @@ The converse of `ProductTree.layer_sound`. -/
 theorem layer_complete {masks : ℕ → F128} {claim : Affine} {below : ℕ → F128}
     {ys xs : List F128} (tau join : F128) (word start : ℕ) (hlength : xs.length = ys.length)
     (hclaim : claim.eval masks = extension (fun i => below i * below (i + 2 ^ ys.length)) ys)
-    (htriples : MaskTriples masks start) :
+    (htriples : TriplesHold masks start) :
     let layer := honestLayer masks below ys xs tau join word start
     (layerChecks (· * ·) (roundsClaim claim ys layer.rounds word) start layer).product.eval masks
         = 0
@@ -269,7 +263,7 @@ theorem layers_complete (masks leaves : ℕ → F128) :
       (word start : ℕ),
       ChallengesShaped ys.length challenges →
       claim.eval masks = extension (subtree leaves challenges.length ys.length) ys →
-      (∀ k < challenges.length, MaskTriples masks (start + 6 * k)) →
+      (∀ k < challenges.length, TriplesHold masks (start + 6 * k)) →
       (lastClaim claim start (honestLayers masks leaves ys word start challenges)).eval masks
           = extension leaves (lastPoint ys (honestLayers masks leaves ys word start challenges))
         ∧ ∀ check ∈ layersChecks claim ys word start
@@ -324,7 +318,7 @@ theorem tree_complete (grid : Grid) (root : F128) (m : Messages) (masks leaves :
     (hroot : root
       = extension (subtree leaves challenges.length (grid.logColumns + 2)) m.point.reverse)
     (htriples : ∀ k < challenges.length,
-      MaskTriples (clip (maskWords grid) masks) (2 * (layerRounds grid).sum + 6 * k)) :
+      TriplesHold (clip (maskWords grid) masks) (2 * (layerRounds grid).sum + 6 * k)) :
     (tree (· * ·) grid root m).target
         + ∑ word ∈ Finset.range (maskWords grid),
           (tree (· * ·) grid root m).maskWeights.getD word 0 * masks word
@@ -475,7 +469,7 @@ theorem claim_complete (layout : BitzLayout) (x : Inputs) (m : Messages) (bit : 
     (hlayers : m.layers = honestLayers (clip (maskWords layout.grid) masks)
       (leafTable (Powers.new (· * ·)) layout x m bit) m.point.reverse 0
       (2 * (layerRounds layout.grid).sum) challenges)
-    (htriples : ∀ k < challenges.length, MaskTriples (clip (maskWords layout.grid) masks)
+    (htriples : ∀ k < challenges.length, TriplesHold (clip (maskWords layout.grid) masks)
       (2 * (layerRounds layout.grid).sum + 6 * k)) :
     Holds (claim (· * ·) (Powers.new (· * ·)) layout x m) layout.grid.rows
       (layout.endWord * 128) bit masks := by

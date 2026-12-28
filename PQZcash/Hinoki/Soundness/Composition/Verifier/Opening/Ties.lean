@@ -46,7 +46,8 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
 open Beep (Exchange Messages Policy Round Tier Part RoundByRound exchange rounds header
-  policyHeader fieldBytes)
+  policyHeader)
+open Bitz (fieldBytes)
 
 /-! ## The opening's header -/
 

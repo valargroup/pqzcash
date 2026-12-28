@@ -75,7 +75,7 @@ message, the proof, the mixes and the challenges of the rounds before. -/
 def roundSetTest (r : Relation) (words : Array Fp) (layout : BitzLayout) (bit : ℕ → Bool)
     (proof : BitSumcheckProof) (mixes earlier : List Fq2) (x : Fq2) : Bool :=
   roundSetOfTest (BitSumcheck.weightTable r words mixes layout.grid.logBits)
-    (BitSumcheck.messageTable layout bit)
+    (BitSumcheck.dataTable layout bit)
     (BitSumcheck.dot mixes (BitSumcheck.clearColumns layout bit proof.columns.toList))
     (BitSumcheck.clearRounds proof.rounds (BitSumcheck.roundPads layout bit)) earlier x
 

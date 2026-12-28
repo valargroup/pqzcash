@@ -175,19 +175,6 @@ theorem cast_setSum_fingerprint (bit : ℕ → Bool) (bridge : Equation)
   simp only [Nat.cast_add, Nat.cast_mul, ZMod.natCast_mod, hhidden]
   ring
 
-/-- The coefficients of a fingerprint are residues of its prime. -/
-theorem coefficient_lt_fingerprintTerms {bridge : Equation} {pad announced prime : ℕ}
-    (hprime : 0 < prime) :
-    ∀ term ∈ fingerprintTerms bridge pad announced prime, term.coefficient < prime := by
-  intro term hterm
-  simp only [fingerprintTerms, Array.mem_append, Array.mem_map, Array.mem_range] at hterm
-  rcases hterm with ⟨t, -, rfl⟩ | ⟨j, -, rfl⟩
-  · exact Nat.mod_lt _ hprime
-  · dsimp only
-    split
-    · exact Nat.mod_lt _ hprime
-    · exact Nat.mod_lt _ hprime
-
 /-- A fingerprint has the bridge's terms and 24 more. -/
 theorem size_fingerprintTerms (bridge : Equation) (pad announced prime : ℕ) :
     (fingerprintTerms bridge pad announced prime).size = bridge.terms.size + 24 := by
@@ -466,7 +453,8 @@ theorem products_honest (layout : BitzLayout) (pallas : Pallas.Claim)
       obtain ⟨hpos, hle⟩ := hprimeBound prime (List.mem_of_getElem? hget)
       dsimp only
       rw [hbridge, hquotients, getD_honestQuotients_of_lt hget, fingerprintQuotient]
-      exact prod_congruence_honest bit hpos hle (coefficient_lt_fingerprintTerms hpos)
+      exact prod_congruence_honest bit hpos hle
+        (fun _ hterm => Bitz.coefficient_lt_of_mem_fingerprintTerms hpos hterm)
         (by rw [size_fingerprintTerms]; exact hbridgeSize) (Nat.mod_lt _ hpos)
         (cast_setSum_fingerprint bit bridge hpos (ofBits_lt _ _) hbridgeEq)
     · -- the two congruences of the terminal
@@ -504,8 +492,7 @@ theorem terminalHolds_of_holds {layout : BitzLayout} {bit : ℕ → Bool}
     (hrounds : t.roundWeights.length ≤ 2 * layout.grid.logBits) :
     Bridge.TerminalHolds layout bit t (columns.map (·.toNat)) := by
   unfold BitSumcheck.Terminal.Holds at h
-  rw [Join.dot_roundPads layout bit _ hrounds, Join.differences_eq, Join.dot_map_range,
-    ← Join.dataTable_eq] at h
+  rw [Join.dot_roundPads layout bit _ hrounds, Join.differences_eq, Join.dot_map_range] at h
   rw [Bridge.TerminalHolds, Bridge.dataAt_eq_eval layout bit t.point hpoint hactive]
   rw [List.length_map]
   exact h

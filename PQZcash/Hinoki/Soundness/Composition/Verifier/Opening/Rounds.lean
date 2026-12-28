@@ -484,14 +484,6 @@ theorem index_lt_of_mem_rounds {p : Policy} {tier : Tier} {index : ℕ} {part : 
   rcases h with ⟨i, hi, h⟩ | ⟨i, hi, h⟩ <;>
     rcases h with ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ | ⟨rfl, rfl, -⟩ <;> exact hi
 
-/-- The number of points that a fold samples, in the list of a level's numbers. -/
-theorem getD_foldSamples (security : Security) (log lanesLog : ℕ) {index : ℕ}
-    (hindex : index < lanesLog) :
-    (foldSamples security log lanesLog).getD index 0 = security.foldSamples (log - 1 - index) := by
-  rw [foldSamples, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hindex]
-  rfl
-
 /-- **The block of a round behind a proof of work.** Take an accepted exchange with two binding
 points, and a round whose block is behind a proof of work, with its challenge. Then the round
 has a station whose transcript grew from the start's, and the run asked for the digest of that
@@ -553,7 +545,8 @@ theorem worked_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts 
           fun h => absurd h (by simp [Round.afterRoot])⟩
       | batch =>
         rw [hfold]
-        rw [getD_foldSamples p.firstSecurity p.packedLog p.first.lanesLog hindex] at hblock'
+        rw [Beep.Analysis.getD_foldSamples p.firstSecurity p.packedLog
+          (lanesLog := p.first.lanesLog) hindex] at hblock'
         exact ⟨t', nonce', ⟨s, hat, hstation'⟩, hbatched.trans (hgrown.trans hgrown''), hblock',
           fun h => absurd h (by simp [Round.afterRoot])⟩
     | second =>
@@ -575,7 +568,8 @@ theorem worked_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts 
           fun _ => hrootedJoined.trans (hgrown.trans hgrown')⟩
       | batch =>
         rw [hfold]
-        rw [getD_foldSamples p.secondSecurity p.secondLog p.second.lanesLog hindex] at hblock'
+        rw [Beep.Analysis.getD_foldSamples p.secondSecurity p.secondLog
+          (lanesLog := p.second.lanesLog) hindex] at hblock'
         exact ⟨t', nonce', ⟨s, hat, hstation'⟩, hjoined.trans (hgrown.trans hgrown''), hblock',
           fun _ => hrootedJoined.trans (hgrown.trans hgrown'')⟩
 

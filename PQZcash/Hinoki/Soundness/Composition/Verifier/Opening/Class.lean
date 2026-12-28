@@ -65,7 +65,8 @@ namespace PQZcash.Hinoki.Composition.Opening
 open CompPoly PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
-open Beep (Policy Round Messages RoundByRound header policyHeader fieldBytes committedWord)
+open Beep (Policy Round Messages RoundByRound header policyHeader committedWord)
+open Bitz (fieldBytes)
 open Beep.Join (setsOf setsOf_bounded pointsOf)
 
 /-! ## What the log gives, and what the state fixes -/
@@ -124,7 +125,7 @@ def Gives (p : Policy) (parse : List Transcript.Entry → Messages) (d : Fixed)
 
 /-- The 16 bytes of an element determine it. -/
 theorem fieldBytes_injective : Function.Injective fieldBytes :=
-  Function.LeftInverse.injective Beep.fieldOfBytes_fieldBytes
+  Function.LeftInverse.injective Bitz.fieldOfBytes_fieldBytes
 
 /-- **A state gives one thing at most.** The header's messages are the root, the seed, the
 binding evaluations, the weights and the target, in places that the policy fixes. -/

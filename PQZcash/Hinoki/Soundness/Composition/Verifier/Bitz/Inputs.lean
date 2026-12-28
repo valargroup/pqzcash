@@ -96,30 +96,6 @@ def noInputs : Bitz.Inputs where
 
 /-! ## The circuit transcript of a run -/
 
-/-- Samples of 64 bytes keep the context. -/
-theorem context_afterChallenges (t : Transcript) (blocks : List Block) :
-    (afterChallenges t blocks).context = t.context := by
-  induction blocks generalizing t with
-  | nil => rfl
-  | cons block blocks ih => exact ih (afterChallenge t block)
-
-/-- **The masked Pallas reduction goes on from the start**: the transcript that an accepted
-reduction leaves has the context of the transcript that it took, and its history starts with
-that transcript's. -/
-theorem grows_pallasReduction {key : Key} {O : blake3.Tables} {publicInputs : List (List Fp)}
-    {proof : Proof} {start : Transcript} {output : Pallas.Output}
-    (h : (key.pallasReduction publicInputs proof start).runTables O = .ok output) :
-    output.transcript.context = start.context
-      ∧ start.history <+: output.transcript.history := by
-  obtain ⟨last, hreduce, -, htranscript⟩ := Pallas.reduce_of_pallasReduction h
-  have hgrows := (recorded_pallasReduce _ _).grows O _ _ last hreduce
-  rw [transcript_batch] at hgrows
-  rw [htranscript]
-  refine ⟨hgrows.1.trans (context_afterChallenges start _), ?_⟩
-  refine List.IsPrefix.trans ?_ ((List.prefix_append _ _).trans hgrows.2)
-  rw [history_afterChallenges]
-  exact List.prefix_append _ _
-
 /-- **The circuit transcript after the bit sumcheck, for the stages of an accepted run**, of a
 key whose domain is shorter than `2 ^ 64` bytes: it is valid, it is the circuit's, its history
 starts with that of the start, and it was left with the claim, the terminal and the announced
@@ -132,7 +108,7 @@ theorem circuit_of_run {key : Key} {O : blake3.Tables} {publicInputs : List (Lis
       ∧ Leaves key s.bits.transcript s.pallas.claim s.bits.terminal s.proof.bits := by
   obtain ⟨ch, hexchange, -⟩ := Key.exchange_of_bitSumcheckWithin hrun.bits
   have hgrows := grows_exchange _ _ _ _ O _ _ _ hexchange
-  have hpallas := grows_pallasReduction hrun.pallas
+  have hpallas := grows_of_pallasReduction hrun.pallas
   obtain ⟨seed, hcontext, -, -⟩ := Verifier.history_of_start hrun.starts
   refine ⟨valid_exchange _ _ _ _ O _ _ _ hexchange
       (valid_of_pallasReduction hdomain hrun.starts hrun.pallas),

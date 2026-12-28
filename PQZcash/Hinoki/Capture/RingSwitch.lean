@@ -165,19 +165,19 @@ the value of all the weights and the number of terms. A term has the recorded nu
 and of columns, the recorded weight of each column, the recorded six of its rows' weights, and
 the recorded value of all of them. -/
 def claimMatches (recorded : SumClaim) (claim : RingSwitch.Claim) (values : ClaimValues) : Bool :=
-  unhex? recorded.target == some (fieldBytes claim.target)
-    && unhex? recorded.maskWeights == some (claim.maskWeights.toList.flatMap fieldBytes)
-    && unhex? recorded.evaluation == some (fieldBytes values.value)
+  unhex? recorded.target == some (Bitz.fieldBytes claim.target)
+    && unhex? recorded.maskWeights == some (claim.maskWeights.toList.flatMap Bitz.fieldBytes)
+    && unhex? recorded.evaluation == some (Bitz.fieldBytes values.value)
     && recorded.terms.length == claim.terms.size
     && values.rowValues.size == claim.terms.size
     && (recorded.terms.zip (claim.terms.toList.zip values.rowValues.toList)).all
       fun (term, mine, rowValue) =>
         term.rows.length == mine.rows.size && term.columns.length == mine.columns.size
           && term.columns.entries.any (fun entries =>
-            unhex? entries == some (mine.columns.toList.flatMap fieldBytes))
+            unhex? entries == some (mine.columns.toList.flatMap Bitz.fieldBytes))
           && term.rows.samples.all (fun (index, value) =>
-            unhex? value == some (fieldBytes (mine.rows.getD index 0)))
-          && unhex? term.rows.evaluation == some (fieldBytes rowValue)
+            unhex? value == some (Bitz.fieldBytes (mine.rows.getD index 0)))
+          && unhex? term.rows.evaluation == some (Bitz.fieldBytes rowValue)
 
 /-- **Whether the weights of the bound bits are the ones that a run records**: the recorded
 stream has 16 bytes for each weight, and starts with the bytes of the first weights. A run
@@ -189,7 +189,7 @@ def bindingsMatch (c : Capture) (reduced : RingSwitch.Reduced) : Bool :=
   | some recorded =>
     recorded.length == 16 * weights.size
       && (unhex? recorded.start).any fun start =>
-        start == (weights.toList.take (start.length / 16)).flatMap fieldBytes
+        start == (weights.toList.take (start.length / 16)).flatMap Bitz.fieldBytes
   | none => weights.isEmpty
 
 /-- **Whether the packed claim is the one that a run records**: the root, the context, the
@@ -199,10 +199,10 @@ def packedMatches (c : Capture) (recorded : PackedClaim) (mine : RingSwitch.Pack
   unhex? recorded.root == some mine.root.toList
     && unhex? recorded.context == some mine.context.toList
     && recorded.weights == mine.weights.size
-    && unhex? recorded.target == some (fieldBytes mine.target)
+    && unhex? recorded.target == some (Bitz.fieldBytes mine.target)
     && c.mixerSeed == mine.mixerSeed.toList && c.bindingValues == mine.bindingValues.toList
     && c.openedWeights.drop (c.key.packedWords - c.key.dataWords)
-      == mine.weights.toList.map fieldBytes
+      == mine.weights.toList.map Bitz.fieldBytes
 
 /-- **Whether what the sixth stage leaves is what the run did**, for the shape of a proof, the
 number of bytes of the opening stream that the key's layouts say the stage reads, the stage's

@@ -36,6 +36,7 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+open Bitz (fieldBytes length_fieldBytes)
 open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
 
 variable {α β : Type} {O : blake3.Tables} {Q : List blake3.Query}
@@ -220,10 +221,6 @@ theorem keeps_bindingStep (c : Circuit) : Keeps (bindingStep c) := by
         Keeps.bind keeps_sampleContext fun _ => Keeps.bind (Keeps.lift _) fun _ => Keeps.pure _)
       fun _ => Keeps.pure _
   · exact Keeps.pure _
-
-/-- The bytes of a field element are 16. -/
-theorem length_fieldBytes (x : F128) : (fieldBytes x).length = 16 := by
-  simp [fieldBytes]
 
 /-- The batch of the two claims keeps the transcript. -/
 theorem keeps_batchExchange (arithmetic binary : F128) :

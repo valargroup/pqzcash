@@ -118,17 +118,6 @@ theorem queries_batch (O : blake3.Tables) (r : Relation) (publicInputs : List (L
   rw [queries_bind_of_noQuery _ _ fun _ => by no_query]
   exact hqueries
 
-/-- The transcript that the batch leaves is the state after its samples. -/
-theorem batch_state (O : blake3.Tables) (r : Relation) (publicInputs : List (List Fp))
-    (t : Transcript) : ((r.batch publicInputs t).runTables O).2
-      = afterChallenges t (challengeBlocks O t (arity r.equations.size)) := by
-  obtain ⟨hstate, -, -⟩ := sampleLoop O (by decide) (List.range' 0 (arity r.equations.size)) t #[]
-  rw [List.length_range'] at hstate
-  unfold Relation.batch
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
-    Nat.add_sub_cancel, Nat.div_one, runTables_bind, runTables_pure]
-  exact hstate
-
 /-- **The batch of the equations replays**: against the oracles of a history that its transcript
 at the end is a start of, it gives what it gave against any oracles. -/
 theorem runTables_batch_canon (O : blake3.Tables) (r : Relation) (publicInputs : List (List Fp))
@@ -137,7 +126,7 @@ theorem runTables_batch_canon (O : blake3.Tables) (r : Relation) (publicInputs :
     (r.batch publicInputs t).runTables (canon hist) = (r.batch publicInputs t).runTables O := by
   refine runTables_congr _ O (canon hist) fun q hq => ?_
   rw [queries_batch] at hq
-  rw [batch_state] at hprefix
+  rw [transcript_batch] at hprefix
   exact canon_challengeQueries O _ t hctx hist hprefix q hq
 
 /-- **The start of the verifier replays**: its header is absorbed with no oracle, and its proof

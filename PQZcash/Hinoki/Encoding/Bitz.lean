@@ -17,7 +17,7 @@ which it did not read. So the stream is not what the transcript absorbed, but it
 * `reads_bitzRead`, `reads_bitzNonce`, `reads_sampleField`, `reads_absorb`: a read consumes
   the message that it absorbed, a nonce consumes the bytes that spell the absorbed nonce in its
   width, and a sample or an absorb of a value consumes nothing. `bytes_of_bitzField`: a field
-  element read consumed its 16 bytes (`RingSwitch.fieldBytes`), so two streams that a read
+  element read consumed its 16 bytes (`Bitz.fieldBytes`), so two streams that a read
   takes to the same element start with the same 16 bytes.
 * `reads_bitzExchange`: the whole exchange, through its integers, primes, blocks and layers.
 * `reduction_eq_of_runExchange`: **two runs of the stage that accept from the same circuit
@@ -89,24 +89,11 @@ theorem reads_bitzRead (n : ℕ) : BitzReads (Bitz.read n) := by
     obtain ⟨rest', -, rfl⟩ := of_bitzRead h'
     exact ⟨htranscript, hagree.2⟩
 
-/-- An element has one spelling: the 16 bytes of the element that 16 bytes spell are those
-bytes. -/
-theorem fieldBytes_fieldOfBytes {bytes : List UInt8} (hlength : bytes.length = 16) :
-    RingSwitch.fieldBytes (Bitz.fieldOfBytes bytes) = bytes := by
-  have hlt : ofListLE bytes < 2 ^ 128 := by
-    have h := ofListLE_lt bytes
-    rw [hlength] at h
-    exact h.trans_eq (by norm_num)
-  have hlist := toListLE_ofListLE bytes
-  rw [hlength] at hlist
-  change toListLE 16 (BitVec.ofNat 128 (ofListLE bytes)).toNat = bytes
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, hlist]
-
 /-- **A field element read consumed its 16 bytes.** An accepted read of an element leaves the
 stream without the 16 bytes of the element that it returned. -/
 theorem bytes_of_bitzField {O : blake3.Tables} {e last : Bitz.Exchange} {x : F128}
     (h : Bitz.field.result O e = .ok (x, last)) :
-    e.bytes = RingSwitch.fieldBytes x ++ last.bytes := by
+    e.bytes = Bitz.fieldBytes x ++ last.bytes := by
   unfold Bitz.field at h
   obtain ⟨m, mid, hread, h⟩ := Step.of_result_bind h
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
@@ -125,7 +112,7 @@ theorem bytes_of_bitzField {O : blake3.Tables} {e last : Bitz.Exchange} {x : F12
       exact (eq_append_of_readBytes hreadBytes).2
     · rw [Step.result_refuse] at hread
       exact absurd hread (by simp)
-  rw [← h.1, ← h.2, fieldBytes_fieldOfBytes hlength, hbytes]
+  rw [← h.1, ← h.2, Bitz.fieldBytes_fieldOfBytes hlength, hbytes]
 
 /-- **The nonce of a block of challenges** (the start of `Bitz.challenge`): the next nonce of the
 stream, in the width of the exchange, behind a proof of work of `bits` bits. -/

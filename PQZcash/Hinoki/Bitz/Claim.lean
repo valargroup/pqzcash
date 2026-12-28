@@ -1032,6 +1032,13 @@ theorem eval_third_layerChecks {claim : Affine} {start : ℕ} {layer : Layer} {m
   linear_combination (layer.second + masks (start + 4)) * hfirst - masks start * hsecond
     - (layer.tau * masks (start + 3) * masks (start + 4)) * h2
 
+/-- **The two triples of the masks at the end of a layer are triples of a product**, for the
+six words from `start` on: the third word of each is the product of the first two. An honest
+prover commits to such triples. -/
+def TriplesHold (masks : ℕ → F128) (start : ℕ) : Prop :=
+  masks (start + 2) = masks start * masks (start + 1)
+    ∧ masks (start + 5) = masks (start + 3) * masks (start + 4)
+
 /-- **What the end of a layer checks.** If the four forms are zero, and the triple that is
 sacrificed is a product, then the claim before the layer's end is the product of the two
 children. That the sacrificed triple is a product is not checked: an error in it, and one in the

@@ -41,7 +41,7 @@ compared here with the Rust's prover.
 ## The conditions
 
 `claimHolds_honestBinary` takes of the committed masks that the two triples are triples of a
-product (`TriplesHold`): `c = a b` and `c' = a' b'`. An honest prover commits to such triples,
+product (`Bitz.TriplesHold`): `c = a b` and `c' = a' b'`. An honest prover commits to such triples,
 and the verifier's forms of the end are zero only for them. It takes of the challenges what the
 verifier refuses otherwise or what its sampling gives: a point with a coordinate for each bit of
 the index of a gate, a challenge for each round, a sacrifice challenge that is not zero, and four
@@ -88,13 +88,6 @@ def honestBinary (c : Circuit) (bit masks : ℕ → F128) (point challenges : Li
   layer := honestLayer c bit masks point challenges tau join
   batch := batch
 
-/-- **The two triples of the masks after the rounds are triples of a product**, for the six
-words from `start` on: the third word of each is the product of the first two. An honest prover
-commits to such triples. -/
-def TriplesHold (masks : ℕ → F128) (start : ℕ) : Prop :=
-  masks (start + 2) = masks start * masks (start + 1)
-    ∧ masks (start + 5) = masks (start + 3) * masks (start + 4)
-
 /-! ## The linear term -/
 
 /-- **If the gates hold, the linear term is the sum of the products**: the batch of the gates'
@@ -121,7 +114,7 @@ theorem checkValues_honestBinary (c : Circuit) (bit : ℕ → F128) {masks : ℕ
     {point challenges : List F128}
     (hlinear : linearAt c bit point
       = total (leftAt c bit) (rightAt c bit point) challenges.length)
-    (htriples : TriplesHold masks (1 + 2 * challenges.length)) (tau join : F128)
+    (htriples : Bitz.TriplesHold masks (1 + 2 * challenges.length)) (tau join : F128)
     (batch : List F128) (i : Fin 4) :
     checkValues (honestBinary c bit masks point challenges tau join batch).linear
       (honestBinary c bit masks point challenges tau join batch).layer masks i = 0 := by
@@ -225,7 +218,7 @@ theorem claimHolds_honestBinary {setup : Setup} {c : Circuit} {bit mask : ℕ �
     (gkrWords : ℕ) (hcircuit : setup.circuit = some c) (hc : WellFormed c)
     (hstop : c.stop ≤ 2 ^ setup.grid.logBits) (hgates : GatesHold c bit)
     (hbindings : BindingsHold c bit)
-    (htriples : TriplesHold (fun k => mask (gkrWords + k)) (1 + 2 * arity c.products))
+    (htriples : Bitz.TriplesHold (fun k => mask (gkrWords + k)) (1 + 2 * arity c.products))
     {point challenges : List F128} (hpoint : point.length = arity c.gates)
     (hchallenges : challenges.length = arity c.products) {tau : F128} (htau : tau ≠ 0)
     (join : F128) {batch : List F128} (hbatch : batch.length = 4) (weights : Array F128) :

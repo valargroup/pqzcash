@@ -46,11 +46,6 @@ theorem mapM_cellOf?_cellBytes (column : List Fp) :
   | nil => rfl
   | cons x xs ih => simp [List.mapM_cons, cellOf?_cellBytes, ih]
 
-/-- The messages of the public inputs in a header: each column's length in 8 bytes, then its
-cells. -/
-def inputsMessages (publicInputs : List (List Fp)) : List (List UInt8) :=
-  publicInputs.flatMap fun column => encodeU64 column.length :: column.map Verifier.cellBytes
-
 /-- **The public inputs that some messages can spell**, with `fuel` columns at most. A column's
 length is known modulo `2 ^ 64` from its 8 bytes, so each length that fits is tried: a search. -/
 def inputsParses : ℕ → List (List UInt8) → List (List (List Fp))

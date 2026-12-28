@@ -101,16 +101,17 @@ theorem sum_vertices_eq_columnSum (r : Relation) (words : Array Fp) (bit : ℕ �
     (mixes : List Fq2) (n : ℕ) (counted : ℕ → Prop) [DecidablePred counted]
     (hslots : Bridge.SlotsCounted r n counted) (hmixes : mixes.length = 25) :
     ∑ p ∈ range (2 ^ n),
-        dot mixes ((BitWeights.weightColumns r words (Bridge.vertex n p)).toList.map (·.toField))
+        dot mixes
+            ((BitWeights.weightColumns r words (BitWeights.vertex n p)).toList.map (·.toField))
           * (if counted p ∧ bit p = true then 1 else 0)
       = dot mixes ((List.range 25).map fun k => ((Bridge.columnSum r words bit k : ℕ) : Fq2)) := by
   have hterm : ∀ p ∈ range (2 ^ n),
-      dot mixes ((BitWeights.weightColumns r words (Bridge.vertex n p)).toList.map (·.toField))
+      dot mixes ((BitWeights.weightColumns r words (BitWeights.vertex n p)).toList.map (·.toField))
           * (if counted p ∧ bit p = true then 1 else 0)
         = ∑ k ∈ range 25, mixes.getD k 0
           * ((if (decide (counted p) && bit p) = true then 1 else 0)
             * Bridge.columnAt (fun q => if q = p then 1 else 0) r words k) := fun p hp => by
-    have hweights : Bridge.tableWeight (Bridge.vertex n p) = fun q => if q = p then 1 else 0 :=
+    have hweights : Bridge.tableWeight (BitWeights.vertex n p) = fun q => if q = p then 1 else 0 :=
       funext fun q => Bridge.tableWeight_vertex (Finset.mem_range.mp hp) q
     have hbit : (if counted p ∧ bit p = true then (1 : Fq2) else 0)
         = if (decide (counted p) && bit p) = true then 1 else 0 := by
@@ -209,11 +210,10 @@ theorem batched_honest (r : Relation) (words : Array Fp) (layout : BitzLayout) (
     fun k hk => by rw [hiddenColumn_honest r words layout bit hle hbits (List.mem_range.mp hk)]]
   rw [← sum_vertices_eq_columnSum r words bit mixes layout.grid.logBits _ hslots hmixes,
     Fin.sum_univ_eq_sum_range (fun p => BitSumcheck.bitWeight r words mixes layout.grid.logBits p
-      * BitSumcheck.messageBit layout bit p)]
+      * BitSumcheck.dataBit layout bit p)]
   refine Finset.sum_congr rfl fun p _ => ?_
   rw [BitSumcheck.bitWeight_eq_dot]
-  simp only [BitSumcheck.messageBit, and_assoc]
-  rfl
+  simp only [BitSumcheck.dataBit, and_assoc]
 
 /-- The proof of work of a round of the bit sumcheck passes after the transcript `t` on the
 nonce. -/
@@ -501,7 +501,7 @@ noncomputable def bitSumcheckOf (r : Relation) (words : Array Fp) (layout : Bitz
     (bit : ℕ → Bool) (mixes : List Fq2) : Sumcheck Fq2 2 :=
   Sumcheck.ofMvPolynomial
     (PQZcash.Polynomial.extension (BitSumcheck.weightTable r words mixes layout.grid.logBits)
-      * PQZcash.Polynomial.extension (BitSumcheck.messageTable layout bit))
+      * PQZcash.Polynomial.extension (BitSumcheck.dataTable layout bit))
     (degreeOf_extension_mul_le _ _)
 
 /-- The constant coefficient that the honest prover sends: the honest polynomial's, plus its
@@ -546,12 +546,12 @@ theorem terminal_holds_honest (r : Relation) (words : Array Fp) (layout : BitzLa
     show PQZcash.Polynomial.partialSum _ _ [] = _
     rw [PQZcash.Polynomial.partialSum_nil, PQZcash.Polynomial.sum_extension_mul]
     exact Finset.sum_congr rfl fun p _ => by
-      rw [BitSumcheck.weightTable, BitSumcheck.messageTable, Vector.get_ofFn, Vector.get_ofFn]
+      rw [BitSumcheck.weightTable, BitSumcheck.dataTable, Vector.get_ofFn, Vector.get_ofFn]
   have hlast : (bitSumcheckOf r words layout bit mixes).claim point
       = MvPolynomial.eval (fun j : Fin layout.grid.logBits => point.getD j 0)
           (PQZcash.Polynomial.extension (BitSumcheck.weightTable r words mixes layout.grid.logBits))
         * MvPolynomial.eval (fun j : Fin layout.grid.logBits => point.getD j 0)
-          (PQZcash.Polynomial.extension (BitSumcheck.messageTable layout bit)) := by
+          (PQZcash.Polynomial.extension (BitSumcheck.dataTable layout bit)) := by
     show PQZcash.Polynomial.partialSum _ _ point = _
     rw [PQZcash.Polynomial.partialSum_eq_eval _ _ hpoint, map_mul]
   have hstep := BitSumcheck.claimAfter_clearRounds

@@ -18,7 +18,7 @@ takes it (`RingSwitch.Join.BitzHolds`, which `Complete.RingSwitch.packed_of_hold
   messages and leaves a claim that holds of the message.
 
 The masks of the message must have right triples at the end of each layer of the product tree
-(`MaskTriples`), which an honest prover puts there when it commits to the message.
+(`Bitz.TriplesHold`), which an honest prover puts there when it commits to the message.
 
 ## What is not proved here
 
@@ -79,7 +79,7 @@ theorem bitzReduction_complete (O : blake3.Tables) {key : Key} {layout : BitzLay
     (hclaim : Join.BitSumcheckClaim layout pallas terminal proof.bits.columns.toList
       (RingSwitch.Join.bitOf layout.endWord message))
     (htriples : ∀ k < layout.grid.logRows + 1,
-      MaskTriples (clip (maskWords layout.grid)
+      TriplesHold (clip (maskWords layout.grid)
           (RingSwitch.Packing.masksOf layout.endWord (RingSwitch.Packing.wordOf message)))
         (2 * (layerRounds layout.grid).sum + 6 * k)) :
     (∃ m last, (honestExchange O primeAttempts layout

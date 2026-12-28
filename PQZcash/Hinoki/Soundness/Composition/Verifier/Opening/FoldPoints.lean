@@ -15,7 +15,8 @@ A block is counted from the state that starts it (`BlockHit`), and the state bef
 does not start one. So the class of the points is a class of the whole block, with no proof of
 work: `tailAccept` says of a block whether its tail is in the round's set, for the state after
 its head. The state after the head is a function of the head, since 16 bytes spell one field
-element and an element has one spelling (`fieldBytes_fieldOfBytes`, `afterBlock_eq_sampledWith`).
+element and an element has one spelling (`Bitz.fieldBytes_fieldOfBytes`,
+`afterBlock_eq_sampledWith`).
 
 Each head has `Round.setSize` tails at most, so a state has `(2 ^ 128) ^ head * Round.setSize`
 accepted blocks at most (`ncard_tailAccept_le`), of the `(2 ^ 128) ^ (head + length)` blocks.
@@ -36,23 +37,11 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
 open Beep (Exchange Fold Messages Policy Security Round Tier Part RoundByRound exchange rounds
-  header fieldBytes points work fields fold folds foldSamples result_refuseFor)
+  header points work fields fold folds foldSamples result_refuseFor)
+open Bitz (fieldBytes)
 open scoped ENNReal NNRat
 
 /-! ## A block in two parts -/
-
-/-- **An element has one spelling**: the 16 bytes of the element that 16 bytes spell are those
-bytes. -/
-theorem fieldBytes_fieldOfBytes (v : Vector UInt8 16) :
-    fieldBytes (Bitz.fieldOfBytes v.toList) = v.toList := by
-  have hlt : ofListLE v.toList < 2 ^ 128 := by
-    have h := ofListLE_lt v.toList
-    rw [Vector.length_toList] at h
-    exact h.trans_eq (by norm_num)
-  have hlist := toListLE_ofListLE v.toList
-  rw [Vector.length_toList] at hlist
-  change toListLE 16 (BitVec.ofNat 128 (ofListLE v.toList)).toNat = v.toList
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, hlist]
 
 /-- The transcript after more samples, by the elements that they gave. -/
 def sampledWith (u : Transcript) (elements : List F128) : Transcript :=
@@ -71,7 +60,7 @@ theorem afterBlock_eq_sampledWith (O : blake3.Tables) : ∀ (count : ℕ) (u : T
         ++ _⟩ : Transcript)
       = ⟨u.context, u.history ++ (.sampled (fieldBytes
           (Bitz.fieldOfBytes ((u.sample 16).runTables O).1.toList)) :: _)⟩
-    rw [fieldBytes_fieldOfBytes, List.append_assoc]
+    rw [Bitz.fieldBytes_fieldOfBytes Vector.length_toList, List.append_assoc]
     rfl
 
 /-- A block of `head + count` elements is a block of `head`, and then one of `count` from the
@@ -312,7 +301,8 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
       rw [hf, Option.map_some, Option.some.injEq] at hchallenge
       exact hchallenge.symm
     subst hfold
-    rw [getD_foldSamples p.firstSecurity p.packedLog p.first.lanesLog hindex] at hsampled
+    rw [Beep.Analysis.getD_foldSamples p.firstSecurity p.packedLog
+      (lanesLog := p.first.lanesLog) hindex] at hsampled
     cases index with
     | zero =>
       obtain rfl := hzero rfl
@@ -328,8 +318,8 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
           (congrArg (fun u => afterBlock O u 3) hstate), hsampled⟩
     | succ i =>
       obtain ⟨t, nonce, g, hg, hgrown', hbatch, hstate⟩ := hsucc i rfl
-      rw [getD_foldSamples p.firstSecurity p.packedLog p.first.lanesLog
-        (Nat.lt_of_succ_lt hindex)] at hbatch hstate
+      rw [Beep.Analysis.getD_foldSamples p.firstSecurity p.packedLog
+        (lanesLog := p.first.lanesLog) (Nat.lt_of_succ_lt hindex)] at hbatch hstate
       exact ⟨t, s, nonce, g.batch, hbatched.trans hgrown', fun h => absurd h (by decide),
         hbatched.trans hgrown, ⟨s, hat, rfl⟩, hbatch, hstate, hsampled⟩
   | second =>
@@ -344,7 +334,8 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
       rw [hf, Option.map_some, Option.some.injEq] at hchallenge
       exact hchallenge.symm
     subst hfold
-    rw [getD_foldSamples p.secondSecurity p.secondLog p.second.lanesLog hindex] at hsampled
+    rw [Beep.Analysis.getD_foldSamples p.secondSecurity p.secondLog
+      (lanesLog := p.second.lanesLog) hindex] at hsampled
     cases index with
     | zero =>
       obtain rfl := hzero rfl
@@ -365,8 +356,8 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
           (congrArg (fun u => afterBlock O u (Round.length p .join)) hstate), hsampled⟩
     | succ i =>
       obtain ⟨t, nonce, g, hg, hgrown', hbatch, hstate⟩ := hsucc i rfl
-      rw [getD_foldSamples p.secondSecurity p.secondLog p.second.lanesLog
-        (Nat.lt_of_succ_lt hindex)] at hbatch hstate
+      rw [Beep.Analysis.getD_foldSamples p.secondSecurity p.secondLog
+        (lanesLog := p.second.lanesLog) (Nat.lt_of_succ_lt hindex)] at hbatch hstate
       exact ⟨t, s, nonce, g.batch, hjoined.trans hgrown',
         fun _ => hrootedJoined.trans hgrown', hjoined.trans hgrown, ⟨s, hat, rfl⟩, hbatch,
         hstate, hsampled⟩

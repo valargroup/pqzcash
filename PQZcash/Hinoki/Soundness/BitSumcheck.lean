@@ -75,7 +75,7 @@ namespace PQZcash.Hinoki
 open CompPoly CompPoly.Extension CompElliptic.Fields.Pasta
 open PQZcash.Fields.Fp64 PQZcash.Polynomial
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open BitWeights (Coordinates eqTable weightColumns weightAt)
+open BitWeights (Coordinates eqTable size_eqTable getD_eqTable_append weightColumns weightAt)
 
 /-- The 64-bit prime field of the bit sumcheck. -/
 local notation "Fq" => PQZcash.Fields.Fp64.Fq
@@ -259,30 +259,25 @@ def clearColumns (layout : BitzLayout) (bit : ℕ → Bool) (columns : List UInt
   columns.zipIdx.map fun (column, j) =>
     ((Bitz.unmasked bit (layout.columnStart + 64 * j) layout.columnBits column.toNat : ℕ) : Fq2)
 
-/-- **A bit of the committed message, as the sumcheck takes it**: 1 if the bit is set, is a bit
-of the witness, and is in one of the layout's active columns, and 0 if not. A bit of the witness
-is one before `firstBit`, where the pads begin. These are the bits that the integer folds of the
-BitZ reduction are over. The bit at `address` is in column `address / rows`. -/
-def messageBit (layout : BitzLayout) (bit : ℕ → Bool) (address : ℕ) : Fq2 :=
+/-- **A bit of the data, as the sumcheck takes it**: 1 if the bit is set, is a bit of the
+witness, and is in one of the layout's active columns, and 0 if not. A bit of the witness is one
+before `firstBit`, where the pads begin. These are the bits that the integer folds of the BitZ
+reduction are over. The bit at `address` is in column `address / rows`. -/
+def dataBit (layout : BitzLayout) (bit : ℕ → Bool) (address : ℕ) : Fq2 :=
   if address < layout.firstBit ∧ address / layout.grid.rows < layout.activeColumns
       ∧ bit address = true then 1 else 0
 
 /-- The table of the sumcheck: the bits of the layout's grid, as the sumcheck takes them. -/
-def messageTable (layout : BitzLayout) (bit : ℕ → Bool) :
+def dataTable (layout : BitzLayout) (bit : ℕ → Bool) :
     CMlPolynomialEval Fq2 layout.grid.logBits :=
-  Vector.ofFn fun p => messageBit layout bit p.val
-
-/-- The vertex of the cube of `n` coordinates at the address of a bit, in coordinates:
-coordinate `j` is bit `j` of the address. -/
-def vertexPoint (n address : ℕ) : List Coordinates :=
-  List.ofFn fun j : Fin n => Coordinates.ofField (if address.testBit j then 1 else 0)
+  Vector.ofFn fun p => dataBit layout bit p.val
 
 /-- **The weight of a witness bit**, for the weights `words` of the slots and the mixes: the
 value that the verifier's `BitWeights.weightAt` has at the bit's vertex of the cube of `n`
 coordinates. -/
 def bitWeight (r : Relation) (words : Array PallasBaseField) (mixes : List Fq2) (n address : ℕ) :
     Fq2 :=
-  (BitWeights.weightAt r words (mixes.map .ofField) (vertexPoint n address)).toField
+  (BitWeights.weightAt r words (mixes.map .ofField) (BitWeights.vertex n address)).toField
 
 /-- The weight of a witness bit is the sum of the mixes, each times the value at the bit's
 vertex of its coefficient (`BitWeights.weightColumns`). -/
@@ -290,7 +285,8 @@ theorem bitWeight_eq_dot (r : Relation) (words : Array PallasBaseField) (mixes :
     (n address : ℕ) :
     bitWeight r words mixes n address
       = dot mixes
-        ((BitWeights.weightColumns r words (vertexPoint n address)).toList.map (·.toField)) := by
+        ((BitWeights.weightColumns r words (BitWeights.vertex n address)).toList.map
+          (·.toField)) := by
   rw [bitWeight, BitWeights.toField_weightAt, dot, List.zipWith_map_left, List.zipWith_map_right]
   simp only [BitWeights.Coordinates.toField_ofField]
 
@@ -308,7 +304,7 @@ def Terminal.Holds (t : Terminal) (layout : BitzLayout) (bit : ℕ → Bool)
     (columns : List UInt64) : Prop :=
   t.value
     = t.weight * MvPolynomial.eval (fun j : Fin layout.grid.logBits => t.point.getD j 0)
-        (extension (messageTable layout bit))
+        (extension (dataTable layout bit))
       + dot t.roundWeights (roundPads layout bit)
       + dot t.bridgeWeights
         (List.zipWith (· - ·) (clearColumns layout bit columns) (columnValues columns))
@@ -321,7 +317,7 @@ def Batched (r : Relation) (words : Array PallasBaseField) (layout : BitzLayout)
     (bit : ℕ → Bool) (columns : List UInt64) (mixes : List Fq2) : Prop :=
   dot mixes (clearColumns layout bit columns)
     = ∑ p : Fin (2 ^ layout.grid.logBits),
-      bitWeight r words mixes layout.grid.logBits p.val * messageBit layout bit p.val
+      bitWeight r words mixes layout.grid.logBits p.val * dataBit layout bit p.val
 
 /-! ## The weight at a point
 
@@ -334,26 +330,6 @@ none in the others, and likewise for the high half, so a product of the two has 
 that the loops count with do not depend on the point. -/
 
 section Weights
-
-/-! ### Coordinates -/
-
-/-- The difference of coordinates is the difference of the extension field. -/
-theorem toField_sub (x y : Coordinates) : (x.sub y).toField = x.toField - y.toField := by
-  simp only [Coordinates.toField, Coordinates.sub, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase,
-    map_sub]
-  ring
-
-/-- The product of coordinates with an element of the prime field is the field's. -/
-theorem toField_scale (x : Coordinates) (c : Fq) :
-    (x.scale c).toField = algebraMap Fq Fq2 c * x.toField := by
-  simp only [Coordinates.toField, Coordinates.scale, ofCoordinates_eq,
-    ← Ext.algebraMap_eq_ofBase, map_mul]
-  ring
-
-/-- The coordinates one and zero are of the one of the extension field. -/
-theorem toField_one : ({ constant := 1, root := 0 } : Coordinates).toField = 1 := by
-  rw [Coordinates.toField, ofCoordinates_eq]
-  simp
 
 variable {n : ℕ}
 
@@ -391,7 +367,7 @@ theorem InWindow.sub {first count : ℕ} {f g : (Fin n → Fq2) → Coordinates}
   obtain ⟨P, hP, hf⟩ := hf
   obtain ⟨Q, hQ, hg⟩ := hg
   exact ⟨P - Q, fun j => (MvPolynomial.degreeOf_sub_le j P Q).trans (max_le (hP j) (hQ j)),
-    fun x => by rw [toField_sub, hf, hg, map_sub]⟩
+    fun x => by rw [Coordinates.toField_sub, hf, hg, map_sub]⟩
 
 /-- A multiple of such a polynomial by an element of the prime field is one. -/
 theorem InWindow.scale {first count : ℕ} {f : (Fin n → Fq2) → Coordinates}
@@ -399,7 +375,7 @@ theorem InWindow.scale {first count : ℕ} {f : (Fin n → Fq2) → Coordinates}
   obtain ⟨P, hP, hf⟩ := hf
   exact ⟨MvPolynomial.C (algebraMap Fq Fq2 c) * P,
     fun j => (MvPolynomial.degreeOf_C_mul_le P j _).trans (hP j),
-    fun x => by rw [toField_scale, hf, map_mul, MvPolynomial.eval_C]⟩
+    fun x => by rw [Coordinates.toField_scale, hf, map_mul, MvPolynomial.eval_C]⟩
 
 /-- A polynomial in the coordinates of a window is one in those of a window with one more. -/
 theorem InWindow.mono {first count : ℕ} {f : (Fin n → Fq2) → Coordinates}
@@ -440,45 +416,6 @@ theorem InWindow.mul {half : ℕ} {f g : (Fin n → Fq2) → Coordinates}
 
 /-! ### The tables of a point -/
 
-/-- The table of a point with one more coordinate, from the table of the point. -/
-theorem eqTable_append (l : List Coordinates) (c : Coordinates) :
-    eqTable (l ++ [c])
-      = Array.zipWith Coordinates.sub (eqTable l) ((eqTable l).map (·.mul c))
-        ++ (eqTable l).map (·.mul c) := by
-  simp [eqTable, List.foldl_append]
-
-/-- The table of a point of `k` coordinates has `2 ^ k` entries. -/
-theorem size_eqTable (l : List Coordinates) : (eqTable l).size = 2 ^ l.length := by
-  induction l using List.reverseRec with
-  | nil => rfl
-  | append_singleton l c ih =>
-    rw [eqTable_append]
-    simp only [Array.size_append, Array.size_zipWith, Array.size_map, ih, min_self,
-      List.length_append, List.length_cons, List.length_nil, pow_succ]
-    omega
-
-/-- An entry of the table of a point with one more coordinate `c`: the entry of the point's
-table times `1 - c` in the lower half, and times `c` in the upper half. -/
-theorem getD_eqTable_append (l : List Coordinates) (c : Coordinates) (i : ℕ) :
-    (eqTable (l ++ [c])).getD i { constant := 0, root := 0 }
-      = if i < 2 ^ l.length then
-          ((eqTable l).getD i { constant := 0, root := 0 }).sub
-            (((eqTable l).getD i { constant := 0, root := 0 }).mul c)
-        else ((eqTable l).getD (i - 2 ^ l.length) { constant := 0, root := 0 }).mul c := by
-  rw [eqTable_append]
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_append, Array.size_zipWith,
-    Array.size_map, size_eqTable, min_self, Array.getElem?_zipWith, Array.getElem?_map]
-  split
-  · rename_i hi
-    cases hget : (eqTable l)[i]? with
-    | none =>
-      rw [Array.getElem?_eq_none_iff, size_eqTable] at hget
-      omega
-    | some v => rfl
-  · cases (eqTable l)[i - 2 ^ l.length]? with
-    | none => simp [Coordinates.mul]
-    | some v => rfl
-
 /-- A window of the point within its coordinates has its length. -/
 theorem length_window (x : Fin n → Fq2) {first count : ℕ} (h : first + count ≤ n) :
     (((pointOf x).drop first).take count).length = count := by
@@ -497,7 +434,7 @@ theorem inWindow_eqTable (first count : ℕ) (h : first + count ≤ n) (i : ℕ)
     | zero =>
       refine ⟨1, fun j => by simp, fun x => ?_⟩
       rw [map_one]
-      exact toField_one
+      exact Coordinates.toField_one
     | succ i => exact InWindow.zero _ _
   | succ count ih =>
     have hlt : first + count < n := by omega
@@ -764,7 +701,7 @@ coefficients without their pads agrees with the honest polynomial without being 
 polynomial is of the product of the extensions of the bits' weights and of the bits. -/
 noncomputable def roundSet (r : Relation) (words : Array PallasBaseField) (layout : BitzLayout)
     (bit : ℕ → Bool) (proof : BitSumcheckProof) (mixes earlier : List Fq2) : Finset Fq2 :=
-  roundSetOf (weightTable r words mixes layout.grid.logBits) (messageTable layout bit)
+  roundSetOf (weightTable r words mixes layout.grid.logBits) (dataTable layout bit)
     (dot mixes (clearColumns layout bit proof.columns.toList))
     (clearRounds proof.rounds (roundPads layout bit)) earlier
 
@@ -801,12 +738,12 @@ theorem batched_or_mem (r : Relation) (words : Array PallasBaseField) (layout : 
   simp only at h
   rw [weightAt_eq_extension r words c.mixes c.point hpoint] at h
   have hsound := dot_eq_or_mem (weightTable r words c.mixes layout.grid.logBits)
-    (messageTable layout bit) c.mixes (columnValues proof.columns.toList)
+    (dataTable layout bit) c.mixes (columnValues proof.columns.toList)
     (clearColumns layout bit proof.columns.toList) (roundPads layout bit) proof.rounds c.point
     (by simp [clearColumns, columnValues]) hrounds hpoint (by simp [roundPads]) h
   refine hsound.imp (fun hsum => ?_) id
   rw [Batched, hsum]
-  exact Finset.sum_congr rfl fun p _ => by rw [weightTable, messageTable, Vector.get_ofFn,
+  exact Finset.sum_congr rfl fun p _ => by rw [weightTable, dataTable, Vector.get_ofFn,
     Vector.get_ofFn]
 
 /-- An accepted exchange has a round for each coordinate of a bit. -/
@@ -898,14 +835,5 @@ theorem Key.batched_or_mem_of_bitSumcheck {O : blake3.Tables} {key : Key}
                 c.point[i] ∈ roundSet key.relation words layout bit proof.bits c.mixes
                   (c.point.take i) :=
   Key.batched_or_mem_of_bitSumcheckWithin h hgrid
-
-/-- The layout of the BitZ reduction for a key is on the key's grid. -/
-theorem Key.logBits_of_bitz? {key : Key} {layout : BitzLayout} (h : key.bitz? = some layout) :
-    layout.grid.logBits = key.logBits := by
-  unfold Key.bitz? at h
-  dsimp only at h
-  split at h
-  · simpa using (Option.filter_eq_some_iff.mp h).2
-  · exact absurd h (by simp)
 
 end PQZcash.Hinoki

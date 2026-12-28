@@ -26,7 +26,8 @@ namespace PQZcash.Hinoki.Composition.Opening
 
 open CompPoly PQZcash.Fields BF128Ghash
 open RingSwitch (PackedClaim)
-open Beep (Policy Round Tier Messages header policyHeader fieldBytes)
+open Beep (Policy Round Tier Messages header policyHeader)
+open Bitz (fieldBytes)
 open Beep.Join (setsOf claimOf)
 
 /-! ## The sets of `setsOf` -/
@@ -114,8 +115,8 @@ exchange read from the parse of the history; if the state is the opening's heade
 followed by more entries. -/
 def fixedOf? (p : Policy) (parse : List Transcript.Entry → Messages) (s : Transcript) :
     Option Fixed :=
-  match digestOf? (absorbedAt s.history 0), digestOf? (absorbedAt s.history 3),
-      digestOf? (absorbedAt s.history 4), digestOf? (absorbedAt s.history 5) with
+  match digest? (absorbedAt s.history 0), digest? (absorbedAt s.history 3),
+      digest? (absorbedAt s.history 4), digest? (absorbedAt s.history 5) with
   | some root, some seed, some values, some context =>
     if s = openingState p (fixedOfParts p parse s root seed values) context
         (s.history.drop (7 + 2 ^ p.packedLog)) then
@@ -162,7 +163,7 @@ theorem fixedOf?_eq_some_iff (p : Policy) (parse : List Transcript.Entry → Mes
       · simp only [List.length_append, List.length_cons, List.length_nil]
         have : 6 + i - (4 + 2) = i := by omega
         simp only [this]
-        exact Beep.fieldOfBytes_fieldBytes _
+        exact Bitz.fieldOfBytes_fieldBytes _
     have htarget' : absorbedAt (openingState p d context trail).history (6 + 2 ^ p.packedLog)
         = fieldBytes d.target := by
       rw [htarget]
@@ -172,13 +173,13 @@ theorem fixedOf?_eq_some_iff (p : Policy) (parse : List Transcript.Entry → Mes
       simp [hlength]
     have hd : fixedOfParts p parse (openingState p d context trail) d.root d.seed d.values = d := by
       unfold fixedOfParts
-      rw [hext, htarget', Beep.fieldOfBytes_fieldBytes, ← hbefore]
+      rw [hext, htarget', Bitz.fieldOfBytes_fieldBytes, ← hbefore]
     have htrail : (openingState p d context trail).history.drop (7 + 2 ^ p.packedLog) = trail := by
       rw [← hheader]
       simp [openingState]
     unfold fixedOf?
     rw [h0, h3, h4, h5]
-    simp only [digestOf?_toList, hd, htrail, ite_true]
+    simp only [digest?_toList, hd, htrail, ite_true]
 
 /-! ## The twins -/
 

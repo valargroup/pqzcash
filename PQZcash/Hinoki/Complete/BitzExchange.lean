@@ -273,16 +273,6 @@ theorem Outcome.integers (O : blake3.Tables) (width bound : ℕ) :
       h w (List.mem_cons_of_mem _ hwm)) fun rest e2 hrest =>
         Outcome.of_ok (Step.result_pure _ O e2) (by rw [hrest])
 
-/-- The 16 bytes of a field element, least significant first (`F128::to_bytes`). -/
-def fieldBytes (v : F128) : List UInt8 := toListLE 16 v.toBitVec.toNat
-
-/-- The 16 bytes of a field element spell it (`Bitz.fieldOfBytes`). -/
-theorem fieldOfBytes_fieldBytes (v : F128) : fieldOfBytes (fieldBytes v) = v := by
-  unfold fieldOfBytes fieldBytes
-  rw [ofListLE_toListLE_of_lt (by have := v.toBitVec.isLt; norm_num at this ⊢; omega)]
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  rfl
-
 /-- The prover sends a field element. -/
 def honestField (v : F128) : Bitz.Step F128 :=
   honestBytes (fieldBytes v) >>= fun bytes => Pure.pure (fieldOfBytes bytes)
@@ -370,20 +360,6 @@ theorem Mirror.challenge (O : blake3.Tables) (coordinates : ℕ) :
 @[simp] theorem stream_stuck (O : blake3.Tables) (s : Exchange) :
     Mirrored.stuck O s = BitzStuck O s := rfl
 
-/-- Sampling `k` field elements gives `k` of them. -/
-theorem length_of_fields {O : blake3.Tables} :
-    ∀ (k : ℕ) {e e' : Exchange} {r : List F128}, (Bitz.fields k).result O e = .ok (r, e') →
-      r.length = k
-  | 0, _, _, _, h => by
-    rw [Bitz.fields, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1]; rfl
-  | k + 1, e, e', r, h => by
-    obtain ⟨⟨bytes, sampled⟩, hs⟩ : ∃ p, (e.transcript.sample 16).runTables O = p := ⟨_, rfl⟩
-    rw [result_fields_succ O k e hs] at h
-    obtain ⟨rest, s, hrest, h⟩ := Step.of_result_bind h
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, List.length_cons, length_of_fields k hrest]
-
 /-- Sampling field elements never refuses. -/
 theorem fields_ok (O : blake3.Tables) :
     ∀ (k : ℕ) (e : Exchange), ∃ r e', (Bitz.fields k).result O e = .ok (r, e')
@@ -413,7 +389,7 @@ theorem Outcome.challenge (O : blake3.Tables) (coordinates : ℕ) (e : Exchange)
         refine Outcome.bind (Outcome.of_ok (Pallas.result_set _ e) (post := fun _ _ => True)
           trivial) fun _ e1 _ => ?_
         obtain ⟨r, e2, hr⟩ := fields_ok O coordinates e1
-        exact Outcome.of_ok hr (length_of_fields coordinates hr)
+        exact Outcome.of_ok hr (length_of_fields hr)
       · rename_i hnone
         exfalso
         unfold WorkPasses at hpass

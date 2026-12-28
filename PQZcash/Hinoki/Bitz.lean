@@ -142,6 +142,36 @@ that they are, least significant byte first, is the coefficient of `X ^ i` (`F12
 def fieldOfBytes (bytes : List UInt8) : F128 :=
   BF128Ghash.ofBitVec (BitVec.ofNat 128 (ofListLE bytes))
 
+/-- The 16 bytes of an element of the field with `2 ^ 128` elements, least significant first
+(`F128::to_bytes`). -/
+def fieldBytes (x : F128) : List UInt8 := toListLE 16 x.toBitVec.toNat
+
+/-- An element of the field is written in 16 bytes. -/
+theorem length_fieldBytes (x : F128) : (fieldBytes x).length = 16 := length_toListLE _ _
+
+/-- The 16 bytes of an element spell the element. -/
+theorem fieldOfBytes_fieldBytes (x : F128) : fieldOfBytes (fieldBytes x) = x := by
+  have hlt : x.toBitVec.toNat < 256 ^ 16 := by
+    have h := x.toBitVec.isLt
+    have h256 : (256 : ℕ) ^ 16 = 2 ^ 128 := by norm_num
+    rw [h256]
+    exact h
+  rw [fieldOfBytes, fieldBytes, ofListLE_toListLE_of_lt hlt, BitVec.ofNat_toNat,
+    BitVec.setWidth_eq, BF128Ghash.ofBitVec_toBitVec]
+
+/-- An element has one spelling: the 16 bytes of the element that 16 bytes spell are those
+bytes. -/
+theorem fieldBytes_fieldOfBytes {bytes : List UInt8} (hlength : bytes.length = 16) :
+    fieldBytes (fieldOfBytes bytes) = bytes := by
+  have hlt : ofListLE bytes < 2 ^ 128 := by
+    have h := ofListLE_lt bytes
+    rw [hlength] at h
+    exact h.trans_eq (by norm_num)
+  have hlist := toListLE_ofListLE bytes
+  rw [hlength] at hlist
+  change toListLE 16 (BitVec.ofNat 128 (ofListLE bytes)).toNat = bytes
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, hlist]
+
 /-- Read a field element: a message of 16 bytes (`Exchange::field`). -/
 def field : Step F128 := read 16 >>= fun bytes => Pure.pure (fieldOfBytes bytes)
 
@@ -494,6 +524,61 @@ theorem exchange_mono {few many : ℕ} (h : few ≤ many) (layout : BitzLayout)
   exact Step.Extends.bind (primes_mono h 3 []) fun _ => Step.Extends.refl _
 
 /-! ## What an accepted exchange read -/
+
+/-- Sampled field elements are as many as were asked for. -/
+theorem length_of_fields {O : blake3.Tables} {count : ℕ} {e last : Exchange}
+    {sampled : List F128} (h : (fields count).result O e = .ok (sampled, last)) :
+    sampled.length = count := by
+  induction count generalizing e sampled last with
+  | zero =>
+    rw [fields, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.1]
+    rfl
+  | succ count ih =>
+    rw [fields] at h
+    obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
+    obtain ⟨⟨bytes, drawn⟩, state, -, h⟩ := Step.of_result_bind h
+    dsimp only at h
+    obtain ⟨done, state, -, h⟩ := Step.of_result_bind h
+    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
+    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.1, List.length_cons, ih hrest]
+
+/-- A block of challenges is as long as was asked for. -/
+theorem length_of_challenge {O : blake3.Tables} {coordinates : ℕ} {e last : Exchange}
+    {block : List F128} (h : (challenge coordinates).result O e = .ok (block, last)) :
+    block.length = coordinates := by
+  rw [challenge] at h
+  split at h
+  · rename_i hzero
+    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.1, hzero]
+    rfl
+  · obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
+    split at h
+    · obtain ⟨checked, state, -, h⟩ := Step.of_result_bind h
+      split at h
+      · obtain ⟨done, state, -, h⟩ := Step.of_result_bind h
+        exact length_of_fields h
+      · exact absurd h (by intro h'; cases h')
+    · rw [Step.result_refuse] at h
+      exact absurd h (by simp)
+
+/-- Rounds that were read are as many as were asked for. -/
+theorem length_of_rounds {O : blake3.Tables} {count : ℕ} {e last : Exchange}
+    {read : List Round} (h : (rounds count).result O e = .ok (read, last)) :
+    read.length = count := by
+  induction count generalizing e read last with
+  | zero =>
+    rw [rounds, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.1]
+    rfl
+  | succ count ih =>
+    rw [rounds] at h
+    obtain ⟨first, state, -, h⟩ := Step.of_result_bind h
+    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
+    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+    rw [← h.1, List.length_cons, ih hrest]
 
 /-- A prime that was sampled is none of the earlier ones, passes the test, and is an integer of
 64 bits with its top bit set. -/

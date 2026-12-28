@@ -73,8 +73,8 @@ def openingOf (run : Option (Except Pallas.Exchange Beep.Run)) :
 the running claim, and the positions of the queries. -/
 def levelMatches (recorded : LevelClaim) (level : Beep.LevelClaim) : Bool :=
   unhex? recorded.root == some level.root.toList
-    && unhex? recorded.foldPoint == some (level.foldPoint.flatMap Beep.fieldBytes)
-    && unhex? recorded.claim == some (Beep.fieldBytes level.claim)
+    && unhex? recorded.foldPoint == some (level.foldPoint.flatMap Bitz.fieldBytes)
+    && unhex? recorded.claim == some (Bitz.fieldBytes level.claim)
     && recorded.positions == level.positions
 
 /-- **Whether a Merkle check is the recorded one**: the root, the number of leaves, the positions,
@@ -86,7 +86,7 @@ def checkMatches (recorded : OpeningCapture) (check : Beep.Check) : Bool :=
     && recorded.positions == check.opening.rows.map (·.position)
     && check.opening.rows.all (·.row.length == recorded.width)
     && unhex? recorded.rows
-      == some (check.opening.rows.flatMap fun row => row.row.flatMap Beep.fieldBytes)
+      == some (check.opening.rows.flatMap fun row => row.row.flatMap Bitz.fieldBytes)
     && unhex? recorded.salts == some (check.opening.rows.flatMap (·.salt.toList))
     && unhex? recorded.siblings == some (check.opening.siblings.flatMap (·.toList))
     && recorded.accepted == check.accepted

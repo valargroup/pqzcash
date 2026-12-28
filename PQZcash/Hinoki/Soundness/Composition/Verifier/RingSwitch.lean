@@ -198,14 +198,6 @@ def switchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
       ∧ SwitchHit (dualBasis (· * ·)) P.setup s.switched.reduced.batched steps.rounds
         s.switched.trace (messageOfRun scales key A O)
 
-/-- A run that went wrong for some ways and events went wrong for more. -/
-theorem breaks_mono {ways ways' : List Way} {pairs pairs' : List (blake3.Log → Prop)}
-    {log : blake3.Log} (h : Breaks ways pairs log) (hways : ∀ w ∈ ways, w ∈ ways')
-    (hpairs : ∀ B ∈ pairs, B ∈ pairs') : Breaks ways' pairs' log := by
-  rcases h with ⟨w, hw, hbad⟩ | ⟨B, hB, hevent⟩
-  · exact Or.inl ⟨w, hways w hw, hbad⟩
-  · exact Or.inr ⟨B, hpairs B hB, hevent⟩
-
 /-- **The ties of the sixth stage, from those of its two halves.** The classes of the stage are
 those of the binary circuit and then those of the ring switch, and a challenge of the stage in
 its set is one of the first half or one of the second. The events of the second half are among
@@ -227,13 +219,13 @@ def ringSwitchTies (P : KeyParts key)
     rintro O s hrun ⟨steps, hran, hhit⟩
     cases hhit with
     | gates b hb h =>
-      exact breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inl h⟩)
+      exact Breaks.mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inl h⟩)
         (fun w hw => List.mem_append_left _ hw) fun B hB => hB
     | batch b hb h =>
-      exact breaks_mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inr h⟩)
+      exact Breaks.mono (binary.bad O s hrun ⟨steps, hran, b, hb, Or.inr h⟩)
         (fun w hw => List.mem_append_left _ hw) fun B hB => hB
     | switch h =>
-      refine breaks_mono (switch.bad O s hrun ⟨steps, hran, h⟩)
+      refine Breaks.mono (switch.bad O s hrun ⟨steps, hran, h⟩)
         (fun w hw => List.mem_append_right _ hw) fun B hB => ?_
       rcases List.mem_append.mp hB with hB | hB
       · exact List.mem_append_left _ hB
@@ -624,7 +616,7 @@ noncomputable def binaryTies (P : KeyParts key)
           simp [binaryWays]
         · refine Or.inl ⟨_, hways _ ?_, hbad⟩
           simp [binaryWays]
-        · refine breaks_mono (weights.bad O s hrun ⟨steps, hran, b, hb, hbind⟩)
+        · refine Breaks.mono (weights.bad O s hrun ⟨steps, hran, b, hb, hbind⟩)
             (fun w hw => hways w ?_) hless
           simp only [binaryWays, List.mem_append]
           exact Or.inl (Or.inr hw)

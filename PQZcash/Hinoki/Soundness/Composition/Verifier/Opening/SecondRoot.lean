@@ -41,7 +41,8 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
 open Beep (Exchange Fold Policy points work pieces fields fold folds foldSamples header
-  policyHeader fieldBytes result_refuseFor)
+  policyHeader result_refuseFor)
+open Bitz (fieldBytes)
 
 /-! ## The bytes that a step adds -/
 

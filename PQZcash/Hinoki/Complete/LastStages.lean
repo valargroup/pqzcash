@@ -95,7 +95,7 @@ theorem Key.lastStages_accept (O : blake3.Tables) (nonce : Transcript → ℕ �
       (masksOf setup.masks.witnessWords (wordOf message)))
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      Complete.RingSwitch.TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : Complete.RingSwitch.BlindSquared setup message) (pad : ℕ → F128) {proof : Proof}

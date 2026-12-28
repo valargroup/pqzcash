@@ -16,7 +16,7 @@ The specification, `writeups/PIOP.md` of halo2, says of the code only that the p
 
 | Here | The Rust |
 | --- | --- |
-| `Beep.fieldOfNat`, `Beep.fieldBytes` | `F128::from_bits`, `F128::to_bytes` in `binary_field.rs` |
+| `Beep.fieldOfNat` | `F128::from_bits` in `binary_field.rs` |
 | `Beep.dot`, `Beep.interpolate` | `dot`, `interpolate` in `binary_field.rs` |
 | `Beep.bindLow` | `bind_low` in `pcs/beep/mod.rs` |
 | `Beep.NovelBasis.new` | `NovelBasis::new` in `pcs/commitment.rs` |
@@ -68,19 +68,6 @@ open PQZcash.Fields BF128Ghash
 /-- The element of the field whose bits are those of an integer: bit `i` is the coefficient of
 `X ^ i` (`F128::from_bits`). -/
 def fieldOfNat (n : ℕ) : F128 := ofBitVec (BitVec.ofNat 128 n)
-
-/-- The 16 bytes of an element of the field, least significant first (`F128::to_bytes`). -/
-def fieldBytes (x : F128) : List UInt8 := toListLE 16 x.toBitVec.toNat
-
-/-- The 16 bytes of an element spell the element. -/
-theorem fieldOfBytes_fieldBytes (x : F128) : Bitz.fieldOfBytes (fieldBytes x) = x := by
-  have hlt : x.toBitVec.toNat < 256 ^ 16 := by
-    have h := x.toBitVec.isLt
-    have h256 : (256 : ℕ) ^ 16 = 2 ^ 128 := by norm_num
-    rw [h256]
-    exact h
-  rw [Bitz.fieldOfBytes, fieldBytes, ofListLE_toListLE_of_lt hlt, BitVec.ofNat_toNat,
-    BitVec.setWidth_eq, ofBitVec_toBitVec]
 
 section Product
 

@@ -27,20 +27,6 @@ open PQZcash.Hinoki.BitWeights (Coordinates)
 
 /-! ## Coordinates -/
 
-/-- The difference of coordinates is the difference of the extension field. -/
-theorem toField_sub (x y : Coordinates) : (x.sub y).toField = x.toField - y.toField := by
-  simp only [Coordinates.toField, Coordinates.sub, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase,
-    map_sub]
-  ring
-
-/-- The multiple of coordinates by an element of the prime field is the multiple in the
-extension field. -/
-theorem toField_scale (x : Coordinates) (c : Fq) :
-    (x.scale c).toField = algebraMap Fq Fq2 c * x.toField := by
-  simp only [Coordinates.toField, Coordinates.scale, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase,
-    map_mul]
-  ring
-
 /-- The coordinates zero and one are of `u`, the square root of 2. -/
 theorem toField_root : ({ constant := 0, root := 1 } : Coordinates).toField = (Ext.gen : Fq2) := by
   simp only [Coordinates.toField, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase, map_zero, map_one,
@@ -344,7 +330,8 @@ theorem foldl_foldsStep (layout : BitzLayout) (x : Inputs) (bit : ℕ → Bool) 
     have hget := getD_of_getElem? ha 0
     refine ⟨rfl, ?_, ?_⟩
     · simp only [foldsStep]
-      rw [toField_sub, toField_scale, htarget, Finset.sum_range_succ, hget, map_natCast]
+      rw [Coordinates.toField_sub, Coordinates.toField_scale, htarget, Finset.sum_range_succ, hget,
+        map_natCast]
       ring
     · simp only [foldsStep]
       rw [termsValue_append, hterms, Finset.sum_range_succ, hget]

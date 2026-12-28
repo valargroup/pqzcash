@@ -152,7 +152,7 @@ theorem Key.verify_accepts_of_bitSumcheck (O : blake3.Tables) (nonce : Transcrip
     {message : List F128} (hdata : message.length = p.dataWords)
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      Complete.RingSwitch.TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : Complete.RingSwitch.BlindSquared setup message) (pad : ℕ → F128)
@@ -224,7 +224,7 @@ theorem Key.verify_accepts_of_start (O : blake3.Tables) (nonce : Transcript → 
     {message : List F128} (hdata : message.length = p.dataWords)
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      Complete.RingSwitch.TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : Complete.RingSwitch.BlindSquared setup message) (pad : ℕ → F128)
@@ -317,7 +317,7 @@ theorem Key.verify_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → U
     (hpads : PallasTriples key.relation.pallasLayout
       (Bitz.Bridge.pallasPad P.layout (Composition.bitsOfMessage P message)))
     (htriples : ∀ c, P.setup.circuit = some c →
-      Complete.RingSwitch.TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf P.setup.masks.witnessWords (wordOf message) (P.setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : Complete.RingSwitch.BlindSquared P.setup message) (pad : ℕ → F128)

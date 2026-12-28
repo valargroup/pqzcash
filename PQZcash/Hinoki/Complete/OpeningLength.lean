@@ -31,7 +31,7 @@ theorem length_fields (xs : List F128) (e : Exchange) :
   simp only [BeepStream.Prover.fields]
   rw [length_flatten (width := 16) _ (fun m hm => by
     obtain ⟨x, -, rfl⟩ := List.mem_map.mp hm
-    exact Stream.length_fieldBytes x), List.length_map]
+    exact Bitz.length_fieldBytes x), List.length_map]
   ring
 
 /-- Digests are 32 bytes each. -/
@@ -120,7 +120,7 @@ theorem length_finalRows {foldBasis : List F128} {omitted : ℕ} {expected : Lis
   simp only [Prover.finalRows]
   rw [length_flatten (width := 16) _ (fun m hm => by
     obtain ⟨x, -, rfl⟩ := List.mem_map.mp hm
-    exact Stream.length_fieldBytes x), List.length_map, length_flatten' _ hrow]
+    exact Bitz.length_fieldBytes x), List.length_map, length_flatten' _ hrow]
   ring
 
 /-- **The second part of the exchange writes the second level's folds, the final message, and

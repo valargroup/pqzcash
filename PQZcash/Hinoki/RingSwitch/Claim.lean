@@ -729,7 +729,7 @@ theorem of_switch {O : blake3.Tables} {mul : F128 → F128 → F128} {setup : Se
     rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     rw [← h.1]
     refine ⟨by simpa using hsize, ?_, of_traceExchange htrace, rfl, ?_⟩
-    · simp [length_of_rounds hrounds]
+    · simp [Bitz.length_of_rounds hrounds]
     · intro found hfound
       simp only [Claim.ask, Option.mem_toList, Option.map_eq_some_iff] at hfound
       obtain ⟨weights, -, rfl⟩ := hfound

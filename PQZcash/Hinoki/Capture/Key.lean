@@ -506,9 +506,6 @@ theorem bitSumcheckRun_eq_map_bitzRun (c : Capture) (O : blake3.Tables) (key : K
       | error exchange => rfl
       | ok through => rfl
 
-/-- The 16 bytes of an element of the field with `2 ^ 128` elements, least significant first. -/
-def fieldBytes (x : Fields.F128) : List UInt8 := Bytes.toListLE 16 x.toBitVec.toNat
-
 /-- **Whether a sum claim is the one that a run records**, at the capture's table point. The
 target and the weight of each mask are the recorded ones, and so is the number of terms. A term
 has the recorded numbers of rows and of columns, and the recorded weight of each column. A run
@@ -518,21 +515,21 @@ the recorded ones too. A table whose columns the run does not record in full is 
 one. -/
 def sumClaimMatches (recorded : SumClaim) (point : List Fields.F128) (logRows : ℕ)
     (claim : Bitz.SumClaim) : Bool :=
-  unhex? recorded.target == some (fieldBytes claim.target)
-    && unhex? recorded.maskWeights == some (claim.maskWeights.toList.flatMap fieldBytes)
+  unhex? recorded.target == some (Bitz.fieldBytes claim.target)
+    && unhex? recorded.maskWeights == some (claim.maskWeights.toList.flatMap Bitz.fieldBytes)
     && recorded.terms.length == claim.terms.size
     && ((recorded.terms.zip claim.terms.toList).all fun (term, mine) =>
       term.rows.length == mine.rows.size && term.columns.length == mine.columns.size
       && term.columns.entries.any (fun entries =>
-        unhex? entries == some (mine.columns.toList.flatMap fieldBytes))
+        unhex? entries == some (mine.columns.toList.flatMap Bitz.fieldBytes))
       && term.rows.samples.all fun (index, value) =>
-        unhex? value == some (fieldBytes (mine.rows.getD index 0)))
+        unhex? value == some (Bitz.fieldBytes (mine.rows.getD index 0)))
     && (let weights := Bitz.eqTable Fields.F128.mulFast (point.take logRows)
       (recorded.terms.zip claim.terms.toList).all fun (term, mine) =>
         let value := (mine.rows.zip weights).foldl
           (fun sum (entry, weight) =>
             if entry = 0 then sum else sum + Fields.F128.mulFast entry weight) 0
-        unhex? term.rows.evaluation == some (fieldBytes value))
+        unhex? term.rows.evaluation == some (Bitz.fieldBytes value))
 
 /-- **Whether what the fifth stage leaves is what the run did.**
 

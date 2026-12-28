@@ -30,6 +30,7 @@ namespace PQZcash.Hinoki.Complete.Opening
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Merkle PQZcash.Hinoki.Beep
+open PQZcash.Hinoki.Bitz (fieldBytes fieldOfBytes_fieldBytes)
 open PQZcash.Hinoki.Complete.BeepStream
 
 /-! ## The digests of the climb -/
@@ -356,14 +357,14 @@ theorem honest_finalRows (O : blake3.Tables) {foldBasis : List F128} {omitted : 
       = expected.length * (foldBasis.length - 1) * 16 := by
     rw [length_flatten (width := 16) _ (fun m hm => by
       obtain ⟨x, -, rfl⟩ := List.mem_map.mp hm
-      exact Stream.length_fieldBytes x), List.length_map, hflat]
+      exact Bitz.length_fieldBytes x), List.length_map, hflat]
   have hread := readBytes_append ((sent.flatten.map fieldBytes).flatten) rest
   rw [hbytes] at hread
   have hfields : (cut 16 (expected.length * (foldBasis.length - 1))
       (sent.flatten.map fieldBytes).flatten).map Bitz.fieldOfBytes = sent.flatten := by
     have := cut_flatten (width := 16) (sent.flatten.map fieldBytes) (fun m hm => by
       obtain ⟨x, -, rfl⟩ := List.mem_map.mp hm
-      exact Stream.length_fieldBytes x)
+      exact Bitz.length_fieldBytes x)
     rw [List.length_map, hflat] at this
     rw [this, List.map_map]
     have hback : (Bitz.fieldOfBytes ∘ fieldBytes) = id := funext fieldOfBytes_fieldBytes

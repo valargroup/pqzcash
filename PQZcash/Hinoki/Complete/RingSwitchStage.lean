@@ -35,8 +35,8 @@ of the sumcheck over the products are those of a layer of the circuit's rounds (
 `BinaryMasks.ofLayout` makes them for a key.
 
 Of the committed message, what an honest prover commits to: the two triples of the masks of the
-sumcheck over the products are triples of a product (`TriplesHold`), and the second blind of the
-trace packing is the square of the first (`BlindSquared`).
+sumcheck over the products are triples of a product (`Bitz.TriplesHold`), and the second blind of
+the trace packing is the square of the first (`BlindSquared`).
 
 Of the challenges, what the verifier samples or refuses: the point and the rounds have their
 lengths, the sacrifice challenge is not zero, and four challenges batch the forms of the end. A
@@ -149,7 +149,7 @@ theorem packed_of_holds {setup : Setup} (hfits : Fits setup) {dual : Array F128}
       (masksOf setup.masks.witnessWords (wordOf message)))
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : BlindSquared setup message) {x : BinaryChallenges}

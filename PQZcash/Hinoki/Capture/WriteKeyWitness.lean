@@ -25,7 +25,7 @@ Proved: the three conditions of the small key (`smallKey_exportable`, `smallKey_
 Its binary circuit is given as halo2 holds it (`smallBinary`), and its section is what halo2's
 writer writes of it (`smallBinary_section`), so the key meets `Relation.WrittenCompiled`
 (`smallKey_written`) and the count of its binary section is a theorem
-(`smallKey_exportKey_written`). A binary circuit with a word addition, a binding and a placement,
+(`smallKey_compiled`). A binary circuit with a word addition, a binding and a placement,
 which the small key lacks, is given too (`placedBinary`, `placedBinary_section`,
 `placedBinary_fits`): it is that of `Relation.testPlaced`. The two meet what the sixth stage
 checks, `placedBinary` with an address for each bit (`smallBinary_stage`,
@@ -236,13 +236,6 @@ theorem smallKey_exportKey :
     ∃ file, Capture.KeyFile.parse (Capture.exportKey smallKey) = some file
       ∧ file.key = .ok smallKey :=
   Capture.key_of_exportKey smallKey_exportable smallKey_compiled smallKey_fits
-
-/-- **The small key's file reads back to the small key**, in the form for a binary circuit that
-halo2 wrote. -/
-theorem smallKey_exportKey_written :
-    ∃ file, Capture.KeyFile.parse (Capture.exportKey smallKey) = some file
-      ∧ file.key = .ok smallKey :=
-  Capture.key_of_exportKey_of_written smallKey_exportable smallKey_written smallKey_fits
 
 /-! ## The gates and the bindings of a written circuit, at the instances -/
 

@@ -301,7 +301,7 @@ absorbed lanes, cut into `count` rows of `lanes`, each without the lane `omitted
 each. -/
 def finalConsumed (lanes count omitted : ℕ) (entries : List Transcript.Entry) : List UInt8 :=
   ((Beep.cut lanes count (entries.map fun e => Bitz.fieldOfBytes e.payload)).map fun row =>
-    ((row.eraseIdx omitted).map Beep.fieldBytes).flatten).flatten
+    ((row.eraseIdx omitted).map Bitz.fieldBytes).flatten).flatten
 
 /-- A row with its left-out lane put back, without that lane, is the row that was sent. -/
 theorem eraseIdx_reconstruct (mul : F128 → F128 → F128) (foldBasis : List F128) {omitted : ℕ}
@@ -352,11 +352,6 @@ theorem flatten_map_flatten {α β : Type} (f : α → List β) :
     rw [List.map_cons, List.flatten_cons, flatten_map_flatten f rows, List.flatten_cons,
       List.map_append, List.flatten_append]
 
-/-- The 16 bytes of the element that 16 bytes spell, in the opening, are those bytes. -/
-theorem beepFieldBytes_fieldOfBytes {bytes : List UInt8} (hlength : bytes.length = 16) :
-    Beep.fieldBytes (Bitz.fieldOfBytes bytes) = bytes :=
-  fieldBytes_fieldOfBytes hlength
-
 /-- **What accepted rows of the final level consumed**: the lanes that were sent, 16 bytes
 each, and the transcript absorbed the rows with the left-out lane put back. -/
 theorem of_beepFinalRows {O : blake3.Tables} {mul : F128 → F128 → F128}
@@ -368,7 +363,7 @@ theorem of_beepFinalRows {O : blake3.Tables} {mul : F128 → F128 → F128}
         (Beep.cut (foldBasis.length - 1) expected.length
           ((Beep.cut 16 (expected.length * (foldBasis.length - 1)) read).map Bitz.fieldOfBytes))
       ∧ last = { e with bytes := rest,
-                        transcript := e.transcript.absorbAll (rows.flatten.map Beep.fieldBytes) }
+                        transcript := e.transcript.absorbAll (rows.flatten.map Bitz.fieldBytes) }
     := by
   unfold Beep.finalRows at h
   cases homitted : Beep.omittedLane foldBasis with
@@ -422,15 +417,15 @@ theorem reads_beepFinalRows (mul : F128 → F128 → F128) (foldBasis expected :
       obtain ⟨a, b, hb, rfl⟩ := exists_of_mem_zipWith _ hrow
       rw [length_reconstruct _ _ _ (by rw [hsentRows b hb]; omega), hsentRows b hb]
       omega
-    have hdecode : (rows.flatten.map Beep.fieldBytes).map (fun m => Bitz.fieldOfBytes m)
+    have hdecode : (rows.flatten.map Bitz.fieldBytes).map (fun m => Bitz.fieldOfBytes m)
         = rows.flatten := by
       rw [List.map_map]
       conv_rhs => rw [← List.map_id rows.flatten]
-      exact List.map_congr_left fun x _ => Beep.fieldOfBytes_fieldBytes x
+      exact List.map_congr_left fun x _ => Bitz.fieldOfBytes_fieldBytes x
     have hcut : Beep.cut foldBasis.length expected.length rows.flatten = rows := by
       rw [← hrowsLength]
       exact cut_flatten hrowLanes
-    refine ⟨(rows.flatten.map Beep.fieldBytes).map .absorbed, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨(rows.flatten.map Bitz.fieldBytes).map .absorbed, ?_, ?_, ?_, ?_, ?_⟩
     · rw [List.length_map, List.length_map, List.length_flatten, ← hrowsLength]
       have hmap : rows.map List.length = rows.map fun _ => foldBasis.length :=
         List.map_congr_left hrowLanes
@@ -440,22 +435,22 @@ theorem reads_beepFinalRows (mul : F128 → F128 → F128) (foldBasis expected :
     · rw [hlast]
       rfl
     · rw [List.map_map]
-      change rows = Beep.cut _ _ ((rows.flatten.map Beep.fieldBytes).map
+      change rows = Beep.cut _ _ ((rows.flatten.map Bitz.fieldBytes).map
         fun m => Bitz.fieldOfBytes m)
       rw [hdecode, hcut]
     · rw [homitted, Option.getD_some, hlast, hbytes]
       congr 1
       unfold finalConsumed
       rw [List.map_map]
-      change read = (List.map _ (Beep.cut _ _ ((rows.flatten.map Beep.fieldBytes).map
+      change read = (List.map _ (Beep.cut _ _ ((rows.flatten.map Bitz.fieldBytes).map
         fun m => Bitz.fieldOfBytes m))).flatten
       have hid : (Beep.cut 16 (expected.length * (foldBasis.length - 1)) read).map
-          (Beep.fieldBytes ∘ Bitz.fieldOfBytes)
+          (Bitz.fieldBytes ∘ Bitz.fieldOfBytes)
           = Beep.cut 16 (expected.length * (foldBasis.length - 1)) read := by
         conv_rhs => rw [← List.map_id (Beep.cut 16 _ read)]
-        exact List.map_congr_left fun c hc => beepFieldBytes_fieldOfBytes (hchunks c hc)
+        exact List.map_congr_left fun c hc => Bitz.fieldBytes_fieldOfBytes (hchunks c hc)
       rw [hdecode, hcut, hrows, map_zipWith_right _ _ (fun others => (others.map
-        Beep.fieldBytes).flatten) hsentLength.symm fun a others hothers => by
+        Bitz.fieldBytes).flatten) hsentLength.symm fun a others hothers => by
           rw [eraseIdx_reconstruct _ _ _ (by rw [hsentRows others hothers]; omega)],
         flatten_map_flatten, hsent, flatten_cut (by rw [List.length_map, Beep.length_cut]),
         List.map_map, hid, flatten_cut hlength]

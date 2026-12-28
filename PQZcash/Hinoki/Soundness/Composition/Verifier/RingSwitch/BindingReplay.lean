@@ -30,19 +30,10 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+open Bitz (fieldBytes)
 open PQZcash.Hinoki.RingSwitch.Gates
 
 /-! ## The oracles of a history with the answers of given weights -/
-
-/-- The 16 bytes of an element spell it. -/
-theorem fieldOfBytes_fieldBytes' (x : F128) : Bitz.fieldOfBytes (fieldBytes x) = x := by
-  unfold Bitz.fieldOfBytes fieldBytes
-  rw [ofListLE_toListLE_of_lt (by have := x.toBitVec.isLt; norm_num at this ⊢; omega)]
-  rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
-  rfl
-
-/-- An element has 16 bytes. -/
-theorem length_fieldBytes' (x : F128) : (fieldBytes x).length = 16 := length_toListLE _ _
 
 /-- The block of the keyed expansion that holds the weights `4 * block` to `4 * block + 3` of
 `f`, 16 bytes each. -/
@@ -74,7 +65,7 @@ theorem bindingWeight_weightTables (hist : List Transcript.Entry) (f : ℕ → F
       = fieldBytes (f k) := by
     rw [hrun, Vector.toList_ofFn]
     apply List.ext_getElem
-    · rw [List.length_ofFn, length_fieldBytes']
+    · rw [List.length_ofFn, Bitz.length_fieldBytes]
     · intro i hi _
       rw [List.getElem_ofFn]
       simp only [weightBlock, Vector.getElem_ofFn]
@@ -84,7 +75,7 @@ theorem bindingWeight_weightTables (hist : List Transcript.Entry) (f : ℕ → F
       have hk : 4 * (k / 4) + k % 4 = k := by omega
       rw [hdiv, hmod, hk, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem]
       rfl
-  rw [hlist, fieldOfBytes_fieldBytes']
+  rw [hlist, Bitz.fieldOfBytes_fieldBytes]
 
 /-- **The weights read from the oracles with the answers of `f` are those of `f`.** -/
 theorem weightsFrom_weightTables (hist : List Transcript.Entry) (f : ℕ → F128) (seed : Digest)

@@ -12,9 +12,9 @@ hypothesis of `Bridge.mixedHolds_of_data`). This file shows that the words agree
 * **The end that the fifth stage proves** (`holds_of_terminalHolds`). For a terminal whose
   point has a coordinate for each of the grid's `logBits` and whose rounds have at most two
   weights for each, what the bridge proves of the terminal is what the bit sumcheck's lemma
-  takes. The two write the same three sums: the bits of the data are the same table
-  (`dataTable_eq`), the pads of the rounds are the same integers (`dot_roundPads`), and the
-  integers that the pads of the columns hide are the same (`clearColumns_eq`).
+  takes. The two write the same three sums: the bits of the data are one table
+  (`BitSumcheck.dataTable`), the pads of the rounds are the same integers (`dot_roundPads`), and
+  the integers that the pads of the columns hide are the same (`clearColumns_eq`).
 * **The end that the fourth stage proves** (`mixedHolds_of_batched`). For 25 mixes and 25
   announced columns, and slots that are among the bits that the sumcheck counts
   (`Bridge.SlotsCounted`), the claim that the rounds start from is the mixed claim of the
@@ -33,10 +33,6 @@ open CompElliptic.Fields.Pasta (PallasBaseField)
 local notation "Fp" => PallasBaseField
 
 /-! ## The same readings -/
-
-/-- The bits of the data are the same table for the bridge and for the bit sumcheck. -/
-theorem dataTable_eq (layout : BitzLayout) (bit : ℕ → Bool) :
-    Bridge.dataTable layout bit = BitSumcheck.messageTable layout bit := rfl
 
 /-- **The columns that the pads hide**, as the bit sumcheck lists them, are the hidden columns
 of the bridge, for the announced columns as integers. -/
@@ -121,7 +117,7 @@ theorem holds_of_terminalHolds {layout : BitzLayout} {bit : ℕ → Bool}
   have hvalue := h.eval_extension hpoint hactive
   rw [List.length_map] at hvalue
   unfold BitSumcheck.Terminal.Holds
-  rw [dot_roundPads layout bit _ hrounds, differences_eq, dot_map_range, ← dataTable_eq]
+  rw [dot_roundPads layout bit _ hrounds, differences_eq, dot_map_range]
   exact hvalue
 
 /-! ## The end that the fourth stage proves -/
@@ -137,16 +133,15 @@ theorem sum_of_batched {r : Relation} {words : Array Fp} {layout : BitzLayout}
         ((Bridge.hiddenColumn layout bit (columns.map (·.toNat)) k : ℕ) : Fq2))
       = ∑ p ∈ range (2 ^ layout.grid.logBits),
         dot mixes ((BitWeights.weightColumns r words
-            (Bridge.vertex layout.grid.logBits p)).toList.map (·.toField))
-          * Bridge.dataBit layout bit p := by
+            (BitWeights.vertex layout.grid.logBits p)).toList.map (·.toField))
+          * BitSumcheck.dataBit layout bit p := by
   unfold BitSumcheck.Batched at h
   rw [clearColumns_eq, hcolumns] at h
   rw [h, Fin.sum_univ_eq_sum_range (fun p =>
     BitSumcheck.bitWeight r words mixes layout.grid.logBits p
-      * BitSumcheck.messageBit layout bit p)]
+      * BitSumcheck.dataBit layout bit p)]
   refine Finset.sum_congr rfl fun p _ => ?_
   rw [BitSumcheck.bitWeight_eq_dot]
-  rfl
 
 /-- **The claim that the rounds start from is the mixed claim of the bridge.** For 25 mixes and
 25 announced columns, and slots that are among the bits that the sumcheck counts

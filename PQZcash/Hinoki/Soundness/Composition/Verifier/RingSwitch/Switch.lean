@@ -429,7 +429,7 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
     -- A round of the opening's sumcheck: the round, what leads to it, and its scalar.
     obtain ⟨j, round, hget, hmem⟩ := exists_of_roundHit hround
     have hj : j < setup.grid.logBits := by
-      rw [← length_of_rounds hran.rounds]
+      rw [← Bitz.length_of_rounds hran.rounds]
       exact (List.getElem?_eq_some_iff.mp hget).1
     obtain ⟨round', before, after, hget', hlead, hscalar⟩ :=
       scalar_of_rounds (Q := Q) ⟨hran.rounds, hasks.rounds⟩ hj
@@ -448,7 +448,7 @@ theorem bad_of_switchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.
         steps.rounds.take j, round.endpoint, round.high)
         ⟨message, arithmetic, weightsOf steps.binary⟩ block := by
       simp only [RoundMem]
-      rw [← hbatched, hhead, ← length_of_rounds hran.rounds]
+      rw [← hbatched, hhead, ← Bitz.length_of_rounds hran.rounds]
       exact hmem
     rcases bad_of_challenge (m := 2) one_ne_zero (openingRoundLead setup j) (RoundMem setup j)
       reading G hreach (hblock.mono hQ) (hkept.valid hvalid)

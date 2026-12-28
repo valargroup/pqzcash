@@ -51,6 +51,7 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+open Bitz (fieldBytes length_fieldBytes)
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
 open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
 open scoped ENNReal NNReal NNRat

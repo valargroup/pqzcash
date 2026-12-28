@@ -16,11 +16,13 @@ and the coordinates before fix. This file ties that class to the log of the game
   `blocks`, and `challengeBlocks O t count` and `challengeQueries O t count` are the answers
   and the queries of `count` such samples in turn against `O`. `batch_of_challengeBlocks` says
   that the weights of `Relation.batch` are those of the point that these answers give, and
-  that these queries are queries of the batch. `pointState O t i` is the state that coordinate
-  `i` is sampled from.
+  that these queries are queries of the batch, and `transcript_batch` that the batch leaves the
+  transcript after these samples. `pointState O t i` is the state that coordinate `i` is
+  sampled from.
 * `startState` is the circuit transcript that an accepted start leaves, by its header, the seed
-  that the proof of work sampled, and the nonce (`start_eq_startState`). `pointData_eq`: the
-  state of a coordinate determines the public inputs and the answers before it.
+  that the proof of work sampled, and the nonce (`start_eq_startState`), and `inputsMessages`
+  is the part of the header that spells the public inputs. `pointData_eq`: the state of a
+  coordinate determines the public inputs and the answers before it.
 * `pointSets key table i` gives a state the set of coordinate `i`, for values of the equations
   that `table` gives from the log before the query, the state and the public inputs.
   `ncard_pointSets_le`: it has at most one element. `pointWay key table i` is the class, and
@@ -104,6 +106,13 @@ theorem valid_afterChallenges {t : Transcript} (ht : t.Valid) (blocks : List Blo
   induction blocks generalizing t with
   | nil => exact ht
   | cons block blocks ih => exact ih (valid_afterChallenge ht block)
+
+/-- Samples of 64 bytes keep the context. -/
+theorem context_afterChallenges (t : Transcript) (blocks : List Block) :
+    (afterChallenges t blocks).context = t.context := by
+  induction blocks generalizing t with
+  | nil => rfl
+  | cons block blocks ih => exact ih (afterChallenge t block)
 
 /-- Samples of 64 bytes add their outputs to the history. -/
 theorem history_afterChallenges (t : Transcript) (blocks : List Block) :
@@ -215,7 +224,26 @@ theorem batch_of_challengeBlocks (O : blake3.Tables) (r : Relation)
     rw [← hqueries] at hx
     exact hx
 
+/-- The transcript that the batch of the equations leaves: the transcript that it took, after
+the samples of its point. -/
+theorem transcript_batch (O : blake3.Tables) (r : Relation) (publicInputs : List (List Fp))
+    (t : Transcript) :
+    ((r.batch publicInputs t).runTables O).2
+      = afterChallenges t (challengeBlocks O t (arity r.equations.size)) := by
+  obtain ⟨hstate, -, -⟩ :=
+    sampleLoop O (le_refl 64) (List.range' 0 (arity r.equations.size)) t #[]
+  rw [List.length_range'] at hstate
+  unfold Relation.batch
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
+    Nat.add_sub_cancel, Nat.div_one, runTables_bind, runTables_pure]
+  exact hstate
+
 /-! ## The state of a coordinate, and what it determines -/
+
+/-- The messages of the public inputs in the header of the circuit transcript: for each
+column its length in 8 bytes, and then its cells. -/
+def inputsMessages (publicInputs : List (List Fp)) : List (List UInt8) :=
+  publicInputs.flatMap fun column => encodeU64 column.length :: column.map Verifier.cellBytes
 
 /-- The circuit transcript that an accepted start leaves: the header, the 32 bytes that the
 proof of work sampled, and the nonce. -/

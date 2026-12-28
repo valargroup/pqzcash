@@ -178,12 +178,12 @@ theorem leaves?_complete {key : Key} {c : Transcript} {claim : Pallas.Claim}
     rw [hstartOf]
     exact List.prefix_append _ _
   have hstartB : start.history <+: B.2.history := by
-    rw [hB, batch_state, history_afterChallenges]
+    rw [hB, transcript_batch, history_afterChallenges]
     exact List.prefix_append _ _
   obtain ⟨seed, hseed⟩ := start_eq_startState hstart
   have hctxStart : start.context = .circuitProof := by rw [hseed]; rfl
   have hctxB : B.2.context = start.context := by
-    rw [hB, batch_state, context_afterChallenges]
+    rw [hB, transcript_batch, context_afterChallenges]
   have hctxL : last.transcript.context = .circuitProof := by
     have : last.transcript.context = (Pallas.startOf key proof B.2).transcript.context := hctxLast
     rw [this]

@@ -33,7 +33,7 @@ theorem bytes_bind {α β : Type} (P : Prover α) (Q : α → Prover β) (t : Tr
 
 /-- A field element is 16 bytes. -/
 theorem length_field (x : F128) (t : Transcript) : (Prover.field x t).bytes.length = 16 :=
-  length_fieldBytes x
+  Bitz.length_fieldBytes x
 
 /-- A block of challenges writes a nonce, unless it is empty. -/
 theorem length_challenge_bytes (O : blake3.Tables) (cw : Bool) (nonce : Transcript → ℕ → UInt64)

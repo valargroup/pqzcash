@@ -52,15 +52,6 @@ theorem bitz?_of_ringSwitchSetup? {key : Key} {setup : RingSwitch.Setup}
     · obtain ⟨c, -, hc⟩ := Option.map_eq_some_iff.mp h
       rw [← hc]
 
-/-- The grid of a key's BitZ layout has as many bits as the key says. -/
-theorem logBits_of_bitz? {key : Key} {layout : BitzLayout} (h : key.bitz? = some layout) :
-    layout.grid.logBits = key.logBits := by
-  unfold Key.bitz? at h
-  dsimp only at h
-  split at h
-  · exact of_decide_eq_true (Option.filter_eq_some_iff.mp h).2
-  · cases h
-
 /-- **The verifier's own queries at the Recovery key's numbers**: a key that passes the
 comparison with the Recovery key's numbers and has its bound bits has the verifier's own count
 37,238 in all. It is the one place that ties the number in the top theorems to the count of the
@@ -79,7 +70,7 @@ theorem sum_ownQueries_eq {key : Key} (hcheck : hasCounts key = true)
       obtain ⟨⟨⟨⟨⟨⟨hequations, hrounds⟩, -⟩, hleft⟩, hfactors⟩, hpolicy⟩, hgrid,
         ⟨hgates, hproducts⟩, -⟩ := hcheck
       obtain ⟨layout, hbitz, hlayout⟩ := bitz?_of_ringSwitchSetup? hsetup
-      have hlog := logBits_of_bitz? hbitz
+      have hlog := Key.logBits_of_bitz? hbitz
       rw [← hlayout, hgrid] at hlog
       simp only [Key.ownQueries, Key.ownQueriesWithin, pallasReductionQueries,
         Pallas.reduceQueries, bitSumcheckQueries, bitzQueries, hbitz, ringSwitchQueries, hsetup,

@@ -86,58 +86,6 @@ theorem Shape.shaped {grid : Grid} {m : Messages} (h : Shape grid m) :
 
 /-! ## An accepted exchange -/
 
-/-- A block of sampled fields has as many as were asked for. -/
-theorem length_of_fields {O : blake3.Tables} :
-    ∀ {count : ℕ} {e last : Exchange} {out : List F128},
-      (fields count).result O e = .ok (out, last) → out.length = count
-  | 0, e, last, out, h => by
-    rw [fields, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1]
-    rfl
-  | count + 1, e, last, out, h => by
-    rw [fields] at h
-    obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨sampled, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨_, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, List.length_cons, length_of_fields hrest]
-
-/-- A block of challenges has as many as were asked for. -/
-theorem length_of_challenge {O : blake3.Tables} {count : ℕ} {e last : Exchange}
-    {out : List F128} (h : (challenge count).result O e = .ok (out, last)) :
-    out.length = count := by
-  rw [challenge] at h
-  split at h
-  · rename_i hzero
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, hzero]
-    rfl
-  · obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
-    split at h
-    · obtain ⟨checked, state, -, h⟩ := Step.of_result_bind h
-      split at h
-      · obtain ⟨_, state, -, h⟩ := Step.of_result_bind h
-        exact length_of_fields h
-      · exact absurd h (by intro h'; cases h')
-    · rw [Step.result_refuse] at h
-      exact absurd h (by simp)
-
-/-- There are as many rounds as were asked for. -/
-theorem length_of_rounds {O : blake3.Tables} :
-    ∀ {count : ℕ} {e last : Exchange} {out : List Round},
-      (rounds count).result O e = .ok (out, last) → out.length = count
-  | 0, e, last, out, h => by
-    rw [rounds, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1]
-    rfl
-  | count + 1, e, last, out, h => by
-    rw [rounds] at h
-    obtain ⟨first, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, List.length_cons, length_of_rounds hrest]
-
 /-- A layer has as many rounds as were asked for. -/
 theorem rounds_of_layer {O : blake3.Tables} {count : ℕ} {e last : Exchange} {out : Layer}
     (h : (layer count).result O e = .ok (out, last)) : out.rounds.length = count := by

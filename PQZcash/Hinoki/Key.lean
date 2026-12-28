@@ -105,6 +105,15 @@ def bitz? (key : Key) : Option BitzLayout :=
         (·.grid.logBits = key.logBits)
   else none
 
+/-- The layout of the BitZ reduction for a key is on the key's grid. -/
+theorem logBits_of_bitz? {key : Key} {layout : BitzLayout} (h : key.bitz? = some layout) :
+    layout.grid.logBits = key.logBits := by
+  unfold Key.bitz? at h
+  dsimp only at h
+  split at h
+  · simpa using (Option.filter_eq_some_iff.mp h).2
+  · exact absurd h (by simp)
+
 /-- What the committed message of the key holds after the witness (`BinaryMasks::new`). -/
 def masks? (key : Key) : Option BinaryMasks :=
   key.bitz?.map fun layout => BinaryMasks.ofLayout layout key.relation.binaryArity

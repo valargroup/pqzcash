@@ -96,6 +96,18 @@ theorem toField_add (x y : Coordinates) : (x.add y).toField = x.toField + y.toFi
   simp only [toField, add, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase, map_add]
   ring
 
+/-- The difference of coordinates is the difference of the extension field. -/
+theorem toField_sub (x y : Coordinates) : (x.sub y).toField = x.toField - y.toField := by
+  simp only [toField, sub, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase, map_sub]
+  ring
+
+/-- The multiple of coordinates by an element of the prime field is the multiple in the
+extension field. -/
+theorem toField_scale (x : Coordinates) (c : Fq) :
+    (x.scale c).toField = algebraMap Fq Fq2 c * x.toField := by
+  simp only [toField, scale, ofCoordinates_eq, ← Ext.algebraMap_eq_ofBase, map_mul]
+  ring
+
 end Coordinates
 
 /-- The weights of the points of a Boolean cube at a point of the extension field, in coordinates
@@ -104,6 +116,46 @@ def eqTable (point : List Coordinates) : Array Coordinates :=
   point.foldl (fun table coordinate =>
     let high := table.map (·.mul coordinate)
     Array.zipWith Coordinates.sub table high ++ high) #[{ constant := 1, root := 0 }]
+
+/-- The table of a point with one more coordinate, from the table of the point. -/
+theorem eqTable_append (l : List Coordinates) (c : Coordinates) :
+    eqTable (l ++ [c])
+      = Array.zipWith Coordinates.sub (eqTable l) ((eqTable l).map (·.mul c))
+        ++ (eqTable l).map (·.mul c) := by
+  simp [eqTable, List.foldl_append]
+
+/-- The table of a point of `k` coordinates has `2 ^ k` entries. -/
+theorem size_eqTable (l : List Coordinates) : (eqTable l).size = 2 ^ l.length := by
+  induction l using List.reverseRec with
+  | nil => rfl
+  | append_singleton l c ih =>
+    rw [eqTable_append]
+    simp only [Array.size_append, Array.size_zipWith, Array.size_map, ih, min_self,
+      List.length_append, List.length_cons, List.length_nil, pow_succ]
+    omega
+
+/-- An entry of the table of a point with one more coordinate `c`, in coordinates: the entry of
+the point's table less its product with `c` in the lower half, and the product in the upper
+half. -/
+theorem getD_eqTable_append (l : List Coordinates) (c : Coordinates) (i : ℕ) :
+    (eqTable (l ++ [c])).getD i { constant := 0, root := 0 }
+      = if i < 2 ^ l.length then
+          ((eqTable l).getD i { constant := 0, root := 0 }).sub
+            (((eqTable l).getD i { constant := 0, root := 0 }).mul c)
+        else ((eqTable l).getD (i - 2 ^ l.length) { constant := 0, root := 0 }).mul c := by
+  rw [eqTable_append]
+  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_append, Array.size_zipWith,
+    Array.size_map, size_eqTable, min_self, Array.getElem?_zipWith, Array.getElem?_map]
+  split
+  · rename_i hi
+    cases hget : (eqTable l)[i]? with
+    | none =>
+      rw [Array.getElem?_eq_none_iff, size_eqTable] at hget
+      omega
+    | some v => rfl
+  · cases (eqTable l)[i - 2 ^ l.length]? with
+    | none => simp [Coordinates.mul]
+    | some v => rfl
 
 /-- **The coefficient of each of the 25 mixes in the value of the bit sumcheck's weights at a
 point** (`projection` and `evaluate_weights`), for the weights `words` of the slots.
@@ -168,6 +220,11 @@ theorem Coordinates.toField_zero : ({ constant := 0, root := 0 } : Coordinates).
   rw [Coordinates.toField, ofCoordinates_eq]
   simp
 
+/-- The coordinates one and zero are of the one of the extension field. -/
+theorem Coordinates.toField_one : ({ constant := 1, root := 0 } : Coordinates).toField = 1 := by
+  rw [Coordinates.toField, ofCoordinates_eq]
+  simp
+
 /-- A sum of products of coordinates, taken one pair after another, is the sum of the products
 in the extension field. -/
 private theorem toField_foldl (pairs : List (Coordinates × Coordinates)) (sum : Coordinates) :
@@ -191,6 +248,11 @@ theorem toField_weightAt (r : Relation) (words : Array PallasBaseField)
         (weightColumns r words point).toList).sum := by
   rw [weightAt, toField_foldl, Coordinates.toField_zero, zero_add, List.zip_eq_zipWith,
     List.map_zipWith]
+
+/-- **The vertex of the cube of `n` coordinates at an address**, in coordinates: coordinate `j`
+is bit `j` of the address. -/
+def vertex (n address : ℕ) : List Coordinates :=
+  List.ofFn fun j : Fin n => Coordinates.ofField (if address.testBit j then 1 else 0)
 
 /-- **Whether a claim of the bit sumcheck is about these weights of the slots**: its `weight` is
 the value at `point` of the weights that the mixes give, where the claim has the mixes as

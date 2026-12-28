@@ -392,7 +392,7 @@ def finalRows (foldBasis expected : List F128) : Step (List (List F128)) :=
           ((cut 16 (expected.length * (foldBasis.length - 1)) read).map Bitz.fieldOfBytes)
         let rows := List.zipWith (reconstruct mul foldBasis omitted) expected sent
         set { e with bytes := rest
-                     transcript := e.transcript.absorbAll (rows.flatten.map fieldBytes) }
+                     transcript := e.transcript.absorbAll (rows.flatten.map Bitz.fieldBytes) }
           >>= fun _ => Pure.pure rows
 
 end Product
@@ -515,7 +515,7 @@ message, the context, each weight of the claim as extended to the committed mess
 target. -/
 def header (p : Policy) (claim : PackedClaim) (extended : List F128) : List (List UInt8) :=
   policyHeader p claim ++ [claim.bindingValues.toList, claim.context.toList]
-    ++ extended.map fieldBytes ++ [fieldBytes claim.target]
+    ++ extended.map Bitz.fieldBytes ++ [Bitz.fieldBytes claim.target]
 
 /-- The points at which the proof's two evaluations bind the witness, with the transcript that
 they were sampled from. -/
@@ -1365,7 +1365,7 @@ and 2, the constant coefficient 3 and the leading coefficient 4, the challenge 9
 challenges 9 and 9 of its batch. -/
 example :
     (match (fold 0 0 1 false).result (testTables 0 fun _ => 9)
-        (start ((List.range 4).flatMap (fun k => fieldBytes (fieldOfNat (k + 1)))
+        (start ((List.range 4).flatMap (fun k => Bitz.fieldBytes (fieldOfNat (k + 1)))
           ++ List.replicate 16 0)) with
       | .ok (read, _) =>
         read
@@ -1466,7 +1466,7 @@ the rows are made to fold to 7 and 9: they are 5 with 7 and 6 with 9, and the tr
 all four field elements. Fold weights that are all zero have no lane to leave out, and a stream
 that is a byte short is refused with nothing read. -/
 example :
-    let stream := fieldBytes (fieldOfNat 5) ++ fieldBytes (fieldOfNat 6)
+    let stream := Bitz.fieldBytes (fieldOfNat 5) ++ Bitz.fieldBytes (fieldOfNat 6)
     let oracles := testTables 0 fun _ => 0
     (match (finalRows F128.mulFast [0, 1] [fieldOfNat 7, fieldOfNat 9]).result oracles
         (start stream) with

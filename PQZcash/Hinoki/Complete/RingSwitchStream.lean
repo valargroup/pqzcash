@@ -227,8 +227,8 @@ theorem honest_binding (O : blake3.Tables) (cw : Bool) (c : Circuit) :
 /-- **A prover for the scalar of the batch**: nothing, for the targets that the verifier absorbs
 and the field element that the transcript samples after them. -/
 def Prover.batchScalar (O : blake3.Tables) (arithmetic binary : F128) : Prover F128 :=
-  (Prover.absorb (fieldBytes arithmetic)).bind fun _ =>
-    (Prover.absorb (fieldBytes binary)).bind fun _ =>
+  (Prover.absorb (Bitz.fieldBytes arithmetic)).bind fun _ =>
+    (Prover.absorb (Bitz.fieldBytes binary)).bind fun _ =>
       (Prover.sample O 1).bind fun sampled => Prover.pure (sampled.headD 0)
 
 /-- **The verifier samples the scalar of the batch.** -/
@@ -559,7 +559,7 @@ theorem run_accepts {O : blake3.Tables} {nonce : Transcript → ℕ → UInt64} 
       (masksOf setup.masks.witnessWords (wordOf message)))
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : BlindSquared setup message) {frame : Vector UInt8 6} {cw : Bool} {proof : Proof}
@@ -650,7 +650,7 @@ theorem Key.ringSwitch_accepts {O : blake3.Tables} {nonce : Transcript → ℕ �
       (masksOf setup.masks.witnessWords (wordOf message)))
     (hbinary : RingSwitch.Join.BinaryHolds setup.circuit setup.masks.witnessWords message)
     (htriples : ∀ c, setup.circuit = some c →
-      TriplesHold
+      Bitz.TriplesHold
         (fun k => masksOf setup.masks.witnessWords (wordOf message) (setup.masks.gkr.words + k))
         (1 + 2 * arity c.products))
     (hsquare : BlindSquared setup message) {proof : Proof} {rest : List UInt8}

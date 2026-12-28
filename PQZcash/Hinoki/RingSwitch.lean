@@ -93,11 +93,7 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Step (refuse)
-open Bitz (Exchange)
-
-/-- The 16 bytes of an element of the field with `2 ^ 128` elements, least significant first
-(`F128::to_bytes`). -/
-def fieldBytes (x : F128) : List UInt8 := toListLE 16 x.toBitVec.toNat
+open Bitz (Exchange fieldBytes)
 
 /-! ## The parts of the exchange -/
 
@@ -225,62 +221,6 @@ theorem result_modify {σ : Type} (f : σ → σ) (O : blake3.Tables) (s : σ) :
 theorem result_throw {σ α : Type} (stopped : σ) (O : blake3.Tables) (s : σ) :
     (throw stopped : Hinoki.Step σ α).result O s = .error stopped := rfl
 
-/-- Sampled field elements are as many as were asked for. -/
-theorem length_of_fields {O : blake3.Tables} {count : ℕ} {e last : Exchange}
-    {sampled : List F128} (h : (Bitz.fields count).result O e = .ok (sampled, last)) :
-    sampled.length = count := by
-  induction count generalizing e sampled last with
-  | zero =>
-    rw [Bitz.fields, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1]
-    rfl
-  | succ count ih =>
-    rw [Bitz.fields] at h
-    obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨⟨bytes, drawn⟩, state, -, h⟩ := Step.of_result_bind h
-    dsimp only at h
-    obtain ⟨done, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, List.length_cons, ih hrest]
-
-/-- A block of challenges is as long as was asked for. -/
-theorem length_of_challenge {O : blake3.Tables} {coordinates : ℕ} {e last : Exchange}
-    {block : List F128} (h : (Bitz.challenge coordinates).result O e = .ok (block, last)) :
-    block.length = coordinates := by
-  unfold Bitz.challenge at h
-  split at h
-  · rename_i hzero
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, hzero]
-    rfl
-  · obtain ⟨current, state, -, h⟩ := Step.of_result_bind h
-    split at h
-    · obtain ⟨checked, state, -, h⟩ := Step.of_result_bind h
-      split at h
-      · obtain ⟨done, state, -, h⟩ := Step.of_result_bind h
-        exact length_of_fields h
-      · rw [result_throw] at h
-        exact absurd h (by simp)
-    · rw [Step.result_refuse] at h
-      exact absurd h (by simp)
-
-/-- Rounds that were read are as many as were asked for. -/
-theorem length_of_rounds {O : blake3.Tables} {count : ℕ} {e last : Exchange}
-    {rounds : List Bitz.Round} (h : (Bitz.rounds count).result O e = .ok (rounds, last)) :
-    rounds.length = count := by
-  induction count generalizing e rounds last with
-  | zero =>
-    rw [Bitz.rounds, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1]
-    rfl
-  | succ count ih =>
-    rw [Bitz.rounds] at h
-    obtain ⟨first, state, -, h⟩ := Step.of_result_bind h
-    obtain ⟨rest, state, hrest, h⟩ := Step.of_result_bind h
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-    rw [← h.1, List.length_cons, ih hrest]
-
 /-- An accepted layer has as many rounds as were asked for, and its sacrifice challenge is not
 zero. -/
 theorem of_layer {O : blake3.Tables} {count : ℕ} {e last : Exchange} {layer : Bitz.Layer}
@@ -300,7 +240,7 @@ theorem of_layer {O : blake3.Tables} {count : ℕ} {e last : Exchange} {layer : 
     obtain ⟨join, state, -, h⟩ := Step.of_result_bind h
     rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     rw [← h.1]
-    exact ⟨length_of_rounds hrounds, htau⟩
+    exact ⟨Bitz.length_of_rounds hrounds, htau⟩
 
 /-- **What an accepted sumcheck over the products read**, for a circuit of `gates` gates of which
 `products` have a product. -/
@@ -329,10 +269,10 @@ theorem of_binaryExchange {O : blake3.Tables} {gates products : ℕ} {e last : E
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   rw [← h.1]
   exact
-    { point_length := length_of_challenge hpoint
+    { point_length := Bitz.length_of_challenge hpoint
       rounds_length := (of_layer hlayer).1
       tau_ne_zero := (of_layer hlayer).2
-      batch_length := length_of_challenge hbatch }
+      batch_length := Bitz.length_of_challenge hbatch }
 
 /-- **The sumcheck over the products reads the masks that the layout counts**: a mask for the
 linear term and two for each round are the masks of the rounds that the layout has, and the
@@ -431,7 +371,7 @@ theorem of_traceExchange {O : blake3.Tables} {e last : Exchange} {m : TraceMessa
     { values_length := (of_traceValues hvalues).1
       values_trace := fun value hvalue =>
         (traceZero_iff value).mp ((of_traceValues hvalues).2 value hvalue)
-      delta_length := length_of_challenge hdelta }
+      delta_length := Bitz.length_of_challenge hdelta }
 
 /-! ## Small cases
 

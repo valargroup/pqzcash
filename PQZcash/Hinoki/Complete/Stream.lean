@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.RingSwitch
-import PQZcash.Hinoki.Beep.Basis
 
 /-!
 # An honest prover on the stream of a stage
@@ -126,11 +125,6 @@ theorem result_monadLift {σ α : Type} (x : Blake3Comp α) (O : blake3.Tables) 
   | pure a => rfl
   | query i t k ih => exact ih (O i t)
 
-/-- A computation of the oracles alone, lifted as a step, leaves the state as it is. -/
-theorem result_liftM {σ α : Type} (x : Blake3Comp α) (O : blake3.Tables) (s : σ) :
-    Step.result (liftM x : Hinoki.Step σ α) O s = .ok (x.runTables O, s) :=
-  result_monadLift x O s
-
 /-- A prover that sends nothing and gives the result of a computation of the oracles. -/
 def Prover.lift {α : Type} (O : blake3.Tables) (x : Blake3Comp α) : Prover α := fun t =>
   { bytes := [], transcript := t, value := x.runTables O, ok := True }
@@ -167,23 +161,19 @@ theorem honest_read (O : blake3.Tables) (cw : Bool) (message : List UInt8) :
 
 /-- A prover that writes a field element in 16 bytes. -/
 def Prover.field (x : F128) : Prover F128 := fun t =>
-  { bytes := RingSwitch.fieldBytes x, transcript := t.absorb (RingSwitch.fieldBytes x), value := x
+  { bytes := Bitz.fieldBytes x, transcript := t.absorb (Bitz.fieldBytes x), value := x
     ok := True }
-
-/-- A field element is written in 16 bytes. -/
-theorem length_fieldBytes (x : F128) : (RingSwitch.fieldBytes x).length = 16 := by
-  simp [RingSwitch.fieldBytes]
 
 /-- **The reader of a field element reads back what was written.** -/
 theorem honest_field (O : blake3.Tables) (cw : Bool) (x : F128) :
     Honest O cw Bitz.field (Prover.field x) := by
   intro t _ rest
   unfold Bitz.field
-  have hread := honest_read O cw (RingSwitch.fieldBytes x) t trivial rest
-  rw [length_fieldBytes] at hread
+  have hread := honest_read O cw (Bitz.fieldBytes x) t trivial rest
+  rw [Bitz.length_fieldBytes] at hread
   simp only [Prover.write] at hread
   simp only [Prover.field]
-  have h : Bitz.fieldOfBytes (RingSwitch.fieldBytes x) = x := Beep.fieldOfBytes_fieldBytes x
+  have h : Bitz.fieldOfBytes (Bitz.fieldBytes x) = x := Bitz.fieldOfBytes_fieldBytes x
   rw [Step.result_bind, hread]
   dsimp only
   rw [Step.result_pure, h]
@@ -220,7 +210,7 @@ theorem honest_fields (O : blake3.Tables) (cw : Bool) :
     unfold Bitz.fields
     rw [Step.result_bind, Step.result_get]
     dsimp only
-    rw [Step.result_bind, result_liftM]
+    rw [Step.result_bind, RingSwitch.result_lift]
     dsimp only
     rw [Step.result_bind, result_set]
     dsimp only
@@ -287,7 +277,7 @@ theorem honest_challenge (O : blake3.Tables) (cw : Bool) (nonce : Transcript →
   rw [hread]
   dsimp only
   rw [hnonce]
-  rw [Step.result_bind, result_liftM, hchecked]
+  rw [Step.result_bind, RingSwitch.result_lift, hchecked]
   dsimp only
   rw [Step.result_bind, result_set]
   dsimp only
@@ -360,7 +350,7 @@ theorem honest_context (O : blake3.Tables) (cw : Bool) :
   unfold RingSwitch.sampleContext
   rw [Step.result_bind, Step.result_get]
   dsimp only
-  rw [Step.result_bind, result_liftM]
+  rw [Step.result_bind, RingSwitch.result_lift]
   dsimp only
   rw [Step.result_bind, result_set]
   dsimp only

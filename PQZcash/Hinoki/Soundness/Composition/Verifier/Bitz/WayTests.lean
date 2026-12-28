@@ -28,6 +28,7 @@ polynomials, is tested without them.
 namespace PQZcash.Hinoki.Composition.BitzTie
 
 open PQZcash.Fields
+open PQZcash.Fields.F128 (generator)
 open PQZcash.Oracle
 open PQZcash.Hinoki.Bitz.ProductTree
 open _root_.Polynomial
@@ -133,9 +134,6 @@ theorem sacrificeSetTest_iff (masks : ℕ → F128) (start : ℕ) (tau : F128) :
     Finset.mem_univ, true_and]
 
 /-! ## The set of a round -/
-
-/-- The generator of the field, an element that is neither `0` nor `1`. -/
-def generator : F128 := BF128Ghash.ofBitVec 2
 
 /-- The generator is not `0`. -/
 theorem generator_ne_zero : generator ≠ 0 := by decide +kernel

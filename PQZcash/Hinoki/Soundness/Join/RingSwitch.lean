@@ -241,7 +241,7 @@ theorem claims_of_ran {O : blake3.Tables} {setup : Setup} (hfits : Fits setup)
       ∨ Hit (dualBasis (· * ·)) setup arithmetic output s message := by
   rw [hran.weights, hran.target] at hpacked
   rcases claim_of_packed hfits Dual.isDual_dualBasis (isTable_of_reduces hwell hran.reduces)
-    (length_of_rounds hran.rounds) (of_traceExchange hran.trace) hpacked with hclaim | hhit
+    (Bitz.length_of_rounds hran.rounds) (of_traceExchange hran.trace) hpacked with hclaim | hhit
   · rcases claims_of_reduces hwell hran.reduces hclaim with hboth | ⟨b, hb, hbeta | hgates⟩
     · exact Or.inl hboth
     · exact Or.inr (Hit.batch b hb hbeta)

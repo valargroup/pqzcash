@@ -40,7 +40,7 @@ sumcheck are not followed here: the claim that they start from is a hypothesis o
 namespace PQZcash.Hinoki.Bitz.Bridge
 
 open Finset PQZcash.Fields.Fp64
-open PQZcash.Hinoki.BitWeights (Coordinates)
+open PQZcash.Hinoki.BitWeights (Coordinates vertex)
 open PQZcash.Hinoki.BitSumcheck (dot)
 open CompElliptic.Fields.Pasta (PallasBaseField)
 
@@ -205,7 +205,7 @@ theorem suffixTable_spec (low : Array Coordinates) {i : ℕ} (hi : i ≤ low.siz
     by_cases hrow : low.size - 1 - s = i
     · have hnext := suffixSum_succ (fun j => (low.getD j zero).toField) (size := low.size)
         (i := low.size - 1 - s) (by omega)
-      rw [ite_eq_left hrow, Coordinates.toField_add, toField_scale,
+      rw [ite_eq_left hrow, Coordinates.toField_add, Coordinates.toField_scale,
         hvalue _ (by omega) (by omega), map_ofNat, ← hrow, hnext]
     · rw [ite_eq_right hrow]
       exact hvalue i (by omega) hhigh
@@ -248,10 +248,11 @@ theorem weightLoop_spec (high suffix : Array Coordinates) (lowAt : ℕ → Fq2) 
       have hrow : s.2.1 % size < size := Nat.mod_lt _ hsize
       have hlength : s.2.1 % size + min s.2.2.1 (size - s.2.1 % size) ≤ size := by omega
       refine ⟨by omega, by omega, by omega, ?_⟩
-      rw [Coordinates.toField_add, toField_scale, Coordinates.toField_mul, toField_sub,
-        toField_scale, hsuffix _ (Nat.le_of_lt hrow), hsuffix _ hlength, hweight, map_natCast,
-        map_natCast, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, suffixSum_sub lowAt hlength,
-        Finset.sum_range_add, Finset.mul_sum, Finset.mul_sum]
+      rw [Coordinates.toField_add, Coordinates.toField_scale, Coordinates.toField_mul,
+        Coordinates.toField_sub, Coordinates.toField_scale, hsuffix _ (Nat.le_of_lt hrow),
+        hsuffix _ hlength, hweight, map_natCast, map_natCast, Nat.cast_pow, Nat.cast_pow,
+        Nat.cast_ofNat, suffixSum_sub lowAt hlength, Finset.sum_range_add, Finset.mul_sum,
+        Finset.mul_sum]
       refine congrArg (_ + ·) (Finset.sum_congr rfl fun t ht => ?_)
       obtain ⟨hdiv, hmod⟩ := div_mod_add (p := s.2.1) (size := size) (j := t)
         (by rw [Finset.mem_range] at ht; omega)
@@ -288,8 +289,8 @@ theorem digitLoop_spec (weight : Coordinates) (slotDigits : Array ℕ) (limb : �
     · have hout : ¬(limb ≤ κ ∧ κ < limb + j) := by omega
       have hin : limb ≤ κ ∧ κ < limb + (j + 1) := by omega
       have hdigit : κ - limb = j := by omega
-      rw [ite_eq_left hplace, Coordinates.toField_add, toField_scale, map_natCast, hvalue κ hκ,
-        ite_eq_right hout, ite_eq_left hin, add_zero, hdigit]
+      rw [ite_eq_left hplace, Coordinates.toField_add, Coordinates.toField_scale, map_natCast,
+        hvalue κ hκ, ite_eq_right hout, ite_eq_left hin, add_zero, hdigit]
       ring
     · rw [ite_eq_right hplace, hvalue κ hκ]
       by_cases hin : limb ≤ κ ∧ κ < limb + j
@@ -507,51 +508,6 @@ theorem columnSum_congr {r : Relation} {words : Array Fp} {b c : ℕ → Bool}
 
 /-! ## The tables of a vertex of the cube -/
 
-/-- The coordinates one and zero are of the one of the extension field. -/
-theorem toField_one : ({ constant := 1, root := 0 } : Coordinates).toField = 1 := by
-  rw [Coordinates.toField, ofCoordinates_eq]
-  simp
-
-/-- The table of a point with one more coordinate, from the table of the point. -/
-theorem eqTable_append (l : List Coordinates) (c : Coordinates) :
-    BitWeights.eqTable (l ++ [c])
-      = Array.zipWith Coordinates.sub (BitWeights.eqTable l)
-          ((BitWeights.eqTable l).map (·.mul c))
-        ++ (BitWeights.eqTable l).map (·.mul c) := by
-  simp [BitWeights.eqTable, List.foldl_append]
-
-/-- The table of a point of `k` coordinates has `2 ^ k` entries. -/
-theorem size_eqTable (l : List Coordinates) : (BitWeights.eqTable l).size = 2 ^ l.length := by
-  induction l using List.reverseRec with
-  | nil => rfl
-  | append_singleton l c ih =>
-    rw [eqTable_append]
-    simp only [Array.size_append, Array.size_zipWith, Array.size_map, ih, min_self,
-      List.length_append, List.length_cons, List.length_nil, pow_succ]
-    omega
-
-/-- An entry of the table of a point with one more coordinate `c`, in coordinates: the entry of
-the point's table less its product with `c` in the lower half, and the product in the upper
-half. -/
-theorem getD_eqTable_append (l : List Coordinates) (c : Coordinates) (i : ℕ) :
-    (BitWeights.eqTable (l ++ [c])).getD i zero
-      = if i < 2 ^ l.length then
-          ((BitWeights.eqTable l).getD i zero).sub (((BitWeights.eqTable l).getD i zero).mul c)
-        else ((BitWeights.eqTable l).getD (i - 2 ^ l.length) zero).mul c := by
-  rw [eqTable_append]
-  simp only [Array.getD_eq_getD_getElem?, Array.getElem?_append, Array.size_zipWith,
-    Array.size_map, size_eqTable, min_self, Array.getElem?_zipWith, Array.getElem?_map]
-  split
-  · rename_i hi
-    cases hget : (BitWeights.eqTable l)[i]? with
-    | none =>
-      rw [Array.getElem?_eq_none_iff, size_eqTable] at hget
-      omega
-    | some v => rfl
-  · cases (BitWeights.eqTable l)[i - 2 ^ l.length]? with
-    | none => simp [Coordinates.mul]
-    | some v => rfl
-
 /-- An entry of the table of a point with one more coordinate `c`: the entry of the point's
 table times `1 - c` in the lower half, and times `c` in the upper half. -/
 theorem toField_getD_eqTable_append (l : List Coordinates) (c : Coordinates) (i : ℕ) :
@@ -559,9 +515,9 @@ theorem toField_getD_eqTable_append (l : List Coordinates) (c : Coordinates) (i 
       = if i < 2 ^ l.length then
           ((BitWeights.eqTable l).getD i zero).toField * (1 - c.toField)
         else ((BitWeights.eqTable l).getD (i - 2 ^ l.length) zero).toField * c.toField := by
-  rw [getD_eqTable_append]
+  rw [BitWeights.getD_eqTable_append]
   by_cases hi : i < 2 ^ l.length
-  · rw [ite_eq_left hi, ite_eq_left hi, toField_sub, Coordinates.toField_mul]
+  · rw [ite_eq_left hi, ite_eq_left hi, Coordinates.toField_sub, Coordinates.toField_mul]
     ring
   · rw [ite_eq_right hi, ite_eq_right hi, Coordinates.toField_mul]
 
@@ -579,9 +535,9 @@ theorem toField_getD_eqTable_bits (point : List Coordinates) (b : ℕ → Bool) 
     rw [List.length_nil, hnone]
     by_cases hi : i = 0
     · rw [ite_eq_left hi, hi]
-      exact toField_one
+      exact Coordinates.toField_one
     · rw [ite_eq_right hi, Array.getD_eq_getD_getElem?,
-        Array.getElem?_eq_none (by rw [size_eqTable, List.length_nil, pow_zero]; omega),
+        Array.getElem?_eq_none (by rw [BitWeights.size_eqTable, List.length_nil, pow_zero]; omega),
         Option.getD_none]
       exact Coordinates.toField_zero
   | append_singleton l c ih =>
@@ -633,7 +589,7 @@ theorem tableWeight_of_bits (point : List Coordinates) (b : ℕ → Bool)
       exact hpoint (half + j) (by omega)) i
     rwa [List.length_drop] at h
   have hsize : (BitWeights.eqTable (point.take half)).size = 2 ^ half := by
-    rw [size_eqTable, List.length_take, Nat.min_eq_left hle]
+    rw [BitWeights.size_eqTable, List.length_take, Nat.min_eq_left hle]
   have hsplit : integerAt b 0 point.length
       = integerAt b 0 half + 2 ^ half * integerAt b half (point.length - half) := by
     have h := integerAt_add b 0 half (point.length - half)
@@ -655,11 +611,6 @@ theorem tableWeight_of_bits (point : List Coordinates) (b : ℕ → Bool)
         omega)
       rw [ite_eq_left hdiv, ite_eq_right hmod, mul_zero]
     · rw [ite_eq_right hdiv, zero_mul]
-
-/-- **The vertex of the cube of `n` coordinates at an address**, in coordinates: coordinate `j`
-is bit `j` of the address. -/
-def vertex (n address : ℕ) : List Coordinates :=
-  List.ofFn fun j : Fin n => Coordinates.ofField (if address.testBit j then 1 else 0)
 
 /-- A vertex of the cube of `n` coordinates has `n` coordinates. -/
 theorem length_vertex (n address : ℕ) : (vertex n address).length = n := List.length_ofFn

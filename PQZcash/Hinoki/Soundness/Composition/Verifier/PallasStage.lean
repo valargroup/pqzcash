@@ -18,7 +18,7 @@ file shows that the transcript at the end of the stage fixes what the stage leav
 * `start_eq_of_prefixes`: two accepted starts of the verifier whose histories are prefixes of
   one list left the same transcript.
 * `batch_eq_of_blocks`: the batch of the equations is a function of the answers to the samples
-  of its point. `transcript_batch` is the transcript that it leaves.
+  of its point.
 * `pallasReduction_recorded`: take two accepted third stages of one key, each from an accepted
   start, against any oracles. If the histories that they leave are prefixes of one list, they
   have the same public inputs and left the same claim, the same batch and the same transcript.
@@ -44,11 +44,6 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 /-! ## The header -/
 
-/-- The messages of the public inputs in the header of the circuit transcript: for each
-column its length, and then its cells. -/
-def columnMessages (publicInputs : List (List Fp)) : List (List UInt8) :=
-  publicInputs.flatMap fun column => encodeU64 column.length :: column.map Verifier.cellBytes
-
 /-- **The public inputs and the root, read from a history of the circuit transcript**: after
 the first three messages, the messages of 8 and of 32 bytes are those of the public inputs and
 then the root, whatever follows the header. -/
@@ -56,16 +51,16 @@ theorem cells_of_header (key : Verifier.KeyHeader) (publicInputs : List (List Fp
     (proof : Proof) (rest : List Transcript.Entry) :
     (((Verifier.header key publicInputs proof).map Transcript.Entry.absorbed
         ++ rest).drop 3).takeWhile isCell
-      = (columnMessages publicInputs).map .absorbed ++ [.absorbed proof.root.toList] := by
+      = (inputsMessages publicInputs).map .absorbed ++ [.absorbed proof.root.toList] := by
   have hdrop : ((Verifier.header key publicInputs proof).map Transcript.Entry.absorbed
         ++ rest).drop 3
-      = ((columnMessages publicInputs).map Transcript.Entry.absorbed
+      = ((inputsMessages publicInputs).map Transcript.Entry.absorbed
           ++ [.absorbed proof.root.toList])
         ++ (.absorbed key.frame.toList :: .absorbed "masked binary reduction v1".toUTF8.toList
           :: .absorbed proof.mixerSeed.toList :: .absorbed proof.bindingValues.toList
           :: .absorbed "Halo2 BitZ masked Akita bridge v1".toUTF8.toList :: rest) := by
-    simp [Verifier.header, columnMessages]
-  have hcells : ∀ e ∈ (columnMessages publicInputs).map Transcript.Entry.absorbed
+    simp [Verifier.header, inputsMessages]
+  have hcells : ∀ e ∈ (inputsMessages publicInputs).map Transcript.Entry.absorbed
       ++ [.absorbed proof.root.toList], isCell e = true := by
     intro e he
     rcases List.mem_append.mp he with he | he
@@ -181,20 +176,6 @@ theorem batch_eq_of_blocks {O O' : blake3.Tables} (r : Relation)
   rw [runTables_bind, runTables_bind, Pallas.runTables_forIn_yield,
     Pallas.runTables_forIn_yield, runTables_pure, runTables_pure]
 
-/-- The transcript that the batch of the equations leaves: the transcript that it took, after
-the samples of its point. -/
-theorem transcript_batch (O : blake3.Tables) (r : Relation) (publicInputs : List (List Fp))
-    (t : Transcript) :
-    ((r.batch publicInputs t).runTables O).2
-      = afterChallenges t (challengeBlocks O t (arity r.equations.size)) := by
-  obtain ⟨hstate, -, -⟩ :=
-    sampleLoop O (le_refl 64) (List.range' 0 (arity r.equations.size)) t #[]
-  rw [List.length_range'] at hstate
-  unfold Relation.batch
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
-    Nat.add_sub_cancel, Nat.div_one, runTables_bind, runTables_pure]
-  exact hstate
-
 /-- Two lists of answers that leave histories which are prefixes of one list, and that are as
 many, are the same. -/
 theorem blocks_eq_of_prefixes {t : Transcript} {blocks blocks' : List Block}
@@ -270,13 +251,6 @@ theorem pallasReduction_recorded {key : Key} {O O' : blake3.Tables}
     hreduce' (whole := whole) hlast hlast'
   rw [Prod.mk.injEq] at hresult
   exact ⟨rfl, rfl, hresult.1, hresult.2, by rw [htranscript, htranscript', hends.1]⟩
-
-/-- Samples of 64 bytes keep the context. -/
-theorem context_afterChallenges (t : Transcript) (blocks : List Block) :
-    (afterChallenges t blocks).context = t.context := by
-  induction blocks generalizing t with
-  | nil => rfl
-  | cons block blocks ih => exact ih (afterChallenge t block)
 
 /-- **The third stage only extends the history**: the transcript that an accepted masked
 Pallas reduction leaves has the context of the one that it took, and a history that starts
