@@ -16,8 +16,10 @@ key whose equation is `1 = 0`), each by evaluation in the kernel (`smallKey_meet
 The checks of the key. The other hypotheses of the theorem are not discharged here for this key:
 the conditions of the honest prover's run (the nonces that pass, the challenges that are not
 refused, the samples that find their positions) are about the oracles' tables, which are
-functions on all queries and which the kernel cannot search; the lengths of the honest streams
-are not counted; and the fifth stage's completeness is a hypothesis.
+functions on all queries and which the kernel cannot search.
+
+The theorem also takes that the key's streams fit their 4 bytes of length (`shapeFits`), which the
+small key meets too (`smallKey_shapeFits`).
 -/
 
 namespace PQZcash.Hinoki.Complete
@@ -42,5 +44,9 @@ theorem smallKey_meets :
   · have h := smallKey_circuitCheck
     rw [smallParts.setup_eq, Option.map_some, Option.some.injEq] at h
     exact h
+
+/-- **The small key's streams fit their 4 bytes of length** (`shapeFits` of its shape). -/
+theorem smallKey_shapeFits : smallKey.proofShape?.map shapeFits = some true := by
+  decide +kernel
 
 end PQZcash.Hinoki.Complete

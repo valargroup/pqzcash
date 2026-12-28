@@ -37,6 +37,7 @@ import PQZcash.Hinoki.Complete.BeepStream
 import PQZcash.Hinoki.Complete.BitSumcheck
 import PQZcash.Hinoki.Complete.BitzExchange
 import PQZcash.Hinoki.Complete.BitzIntegers
+import PQZcash.Hinoki.Complete.BitzLength
 import PQZcash.Hinoki.Complete.BitzStage
 import PQZcash.Hinoki.Complete.BitzTree
 import PQZcash.Hinoki.Complete.HonestProof
@@ -54,6 +55,7 @@ import PQZcash.Hinoki.Complete.OpeningStream
 import PQZcash.Hinoki.Complete.Pallas
 import PQZcash.Hinoki.Complete.PallasBatch
 import PQZcash.Hinoki.Complete.PallasGate
+import PQZcash.Hinoki.Complete.PallasLength
 import PQZcash.Hinoki.Complete.PallasProver
 import PQZcash.Hinoki.Complete.PallasStage
 import PQZcash.Hinoki.Complete.RingSwitchBinary
@@ -5022,6 +5024,88 @@ assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.exchange
 assert_axioms PQZcash.Hinoki.Complete.bitzHolds_of_holds
 assert_computable PQZcash.Hinoki.Complete.honestStart +choice
 assert_axioms PQZcash.Hinoki.Complete.bitzReduction_complete
+
+-- What an accepted step of an honest prover leaves, and how many bytes it writes
+-- (`Complete/Mirror.lean`).
+assert_axioms PQZcash.Hinoki.Complete.Ensures.pure
+assert_axioms PQZcash.Hinoki.Complete.Ensures.refuse
+assert_axioms PQZcash.Hinoki.Complete.Ensures.of_ok
+assert_axioms PQZcash.Hinoki.Complete.Ensures.mono
+assert_axioms PQZcash.Hinoki.Complete.Ensures.apply
+assert_axioms PQZcash.Hinoki.Complete.Ensures.bind
+assert_axioms PQZcash.Hinoki.Complete.Ensures.get_bind
+assert_axioms PQZcash.Hinoki.Complete.Ensures.ite
+assert_axioms PQZcash.Hinoki.Complete.Ensures.of_outcome
+assert_axioms PQZcash.Hinoki.Complete.Ensures.forIn
+assert_axioms PQZcash.Hinoki.Complete.Ensures.forIn_range
+assert_axioms PQZcash.Hinoki.Complete.Writes.pure
+assert_axioms PQZcash.Hinoki.Complete.Writes.refuse
+assert_axioms PQZcash.Hinoki.Complete.Writes.bind
+assert_axioms PQZcash.Hinoki.Complete.Writes.ite
+assert_axioms PQZcash.Hinoki.Complete.Writes.of_eq
+assert_axioms PQZcash.Hinoki.Complete.Writes.get_bind
+assert_axioms PQZcash.Hinoki.Complete.Writes.forIn
+assert_axioms PQZcash.Hinoki.Complete.Writes.forIn_range
+assert_axioms PQZcash.Hinoki.Complete.Writes.length
+
+-- The honest prover of the BitZ reduction writes the key's reduction stream
+-- (`Complete/BitzLength.lean`).
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.workWidth
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.fields_keeps
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.prime_keeps
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_primes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_bytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_integer
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_integers
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_field
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_challenge
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_scalar
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_round
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_rounds
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_layer
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_layers
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_exchange
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.honestStart_bytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.length_honestExchange
+
+-- The honest prover of the masked Pallas reduction writes the key's Pallas stream
+-- (`Complete/PallasLength.lean`).
+assert_axioms PQZcash.Hinoki.Complete.PWrites.pure
+assert_axioms PQZcash.Hinoki.Complete.PWrites.refuse
+assert_axioms PQZcash.Hinoki.Complete.PWrites.bind
+assert_axioms PQZcash.Hinoki.Complete.PWrites.of_eq
+assert_axioms PQZcash.Hinoki.Complete.PWrites.mono
+assert_axioms PQZcash.Hinoki.Complete.PWrites.ite
+assert_axioms PQZcash.Hinoki.Complete.PWrites.forIn
+assert_axioms PQZcash.Hinoki.Complete.PWrites.forIn_range
+assert_axioms PQZcash.Hinoki.Complete.PWrites.get_bind
+assert_axioms PQZcash.Hinoki.Complete.PWrites.forIn_zero
+assert_computable PQZcash.Hinoki.Complete.mulBytes
+assert_axioms PQZcash.Hinoki.Complete.pwrites_read
+assert_axioms PQZcash.Hinoki.Complete.pwrites_maskAt
+assert_axioms PQZcash.Hinoki.Complete.pwrites_message
+assert_axioms PQZcash.Hinoki.Complete.pwrites_challenge
+assert_axioms PQZcash.Hinoki.Complete.pwrites_grind
+assert_axioms PQZcash.Hinoki.Complete.pwrites_constrain
+assert_axioms PQZcash.Hinoki.Complete.pwrites_maskedProduct
+assert_axioms PQZcash.Hinoki.Complete.pwrites_sacrifice
+assert_axioms PQZcash.Hinoki.Complete.pwrites_mul
+assert_axioms PQZcash.Hinoki.Complete.sum_range'_const
+assert_axioms PQZcash.Hinoki.Complete.pwrites_gateRounds
+assert_axioms PQZcash.Hinoki.Complete.pwrites_checkBatchedProducts
+assert_axioms PQZcash.Hinoki.Complete.pwrites_batchChecks
+assert_computable PQZcash.Hinoki.Complete.finishBytes
+assert_axioms PQZcash.Hinoki.Complete.ensures_finish
+assert_axioms PQZcash.Hinoki.Complete.length_honestReduce
+assert_axioms PQZcash.Hinoki.Complete.length_honestPallasReduction
+
+-- The honest proof has the key's shape, and its streams fit their lengths where the key's shape
+-- does (`Complete/HonestProof.lean`, `Complete/SmallKey.lean`).
+assert_axioms PQZcash.Hinoki.Complete.Key.proofShape_of_parts
+assert_axioms PQZcash.Hinoki.Complete.honestProof_hasShape
+assert_computable PQZcash.Hinoki.Complete.shapeFits
+assert_axioms PQZcash.Hinoki.Complete.encodable_of_shape
+assert_axioms PQZcash.Hinoki.Complete.smallKey_shapeFits
 
 /-! ## An honest prover on the stream (`PQZcash/Hinoki/Complete/*Stream.lean`) -/
 

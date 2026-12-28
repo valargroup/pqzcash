@@ -225,16 +225,21 @@ of that order, or concurrently, where it makes sense.
   from the transcript that the stages before it leave, and each stage is proved to read its own
   stream and the fields before it only. The
   verifier accepts the bytes of that proof (`Complete.Key.verify_accepts_honest`) for a key that
-  passes four checks, which one of the small keys is proved to pass (`Complete.smallKey_meets`),
-  with no stage as a hypothesis. The theorem takes that the honest proof has the lengths of the key
-  and the conditions of the runs, that no honest prover is stopped. The lengths are proved for the
-  streams of the last two stages: the ring switch's stream has the bytes that the key counts
-  (`Complete.length_ringSwitchSent`), and the opening's is one that the key takes, since a Merkle
-  multiproof for sorted positions carries a number of siblings within the bounds of the key
-  (`Complete.Opening.siblingCount_mem_bounds`, `Complete.Opening.takes_exchange`). They are not
-  proved for the streams of the third, fourth and fifth stages, and no key is shown to meet the
-  conditions of the runs together. So
-  no theorem says yet, without those, that the verifier accepts an honest prover's proof. The
+  passes five checks, which one of the small keys is proved to pass (`Complete.smallKey_meets`,
+  `Complete.smallKey_shapeFits`), with no stage as a hypothesis. The honest proof has the lengths of
+  the key (`Complete.honestProof_hasShape`): the streams of the third and the fifth stage have the
+  bytes that the key counts, since an accepted step of the honest prover appends a known number of
+  bytes and the end of the third stage's exchange refuses unless every message and product was sent
+  (`Complete.length_honestPallasReduction`, `Complete.BitzExchange.length_honestExchange`); the ring
+  switch's stream has them too (`Complete.length_ringSwitchSent`); and the opening's is one that the
+  key takes, since a Merkle multiproof for sorted positions carries a number of siblings within the
+  bounds of the key (`Complete.Opening.siblingCount_mem_bounds`, `Complete.Opening.takes_exchange`).
+  The fifth check is that the lengths fit the 4 bytes that the encoding gives them
+  (`Complete.shapeFits`), which the key's conditions do not bound. What the theorem takes beyond the
+  key's checks and the honest masks is the conditions of the runs: that no honest prover is stopped.
+  No key is shown to meet them together, and their chance is not bounded. So the theorem says that
+  the verifier accepts an honest prover's proof whenever the prover is not stopped, and not how
+  often that is. The
   prover's program is a non-goal: the honest messages are defined from the
   committed message and from what the verifier samples. That a prover who is accepted holds a
   message with the

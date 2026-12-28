@@ -23,6 +23,9 @@ the BitZ reduction's exchange share.
 * `Outcome` says that a prover's step either accepts, with a property of what it leaves, or
   stops at a state where an honest prover can be stopped (`Mirrored.stuck`). `Outcome.bind` and
   `Outcome.forIn` carry it. `Outcome.mirror` joins the two.
+* `Ensures` says what an accepted step leaves, without the states where it can be stopped, and
+  `Writes` that an accepted step appends exactly `n` bytes to its stream. They count the honest
+  provers' streams: the count of a sequence is the sum, and that of a loop the sum of its turns.
 -/
 
 namespace PQZcash.Hinoki.Complete
@@ -229,5 +232,215 @@ theorem Outcome.mirror {p v : Hinoki.Step σ α} {e : σ} {post : α → σ → 
   · obtain ⟨sent, hbytes, hrun⟩ := hv e a e' hp
     exact .inl ⟨a, e', sent, hp, hbytes, hrun, hpost⟩
   · exact .inr hstuck
+
+/-! ## What a prover's step leaves when it accepts, and how many bytes it writes
+
+`Outcome` also says where a prover can be stopped. To count what a prover writes, only its
+accepted runs matter: `Ensures` says that what an accepted step leaves has a property, and
+`Writes` that an accepted step, from a state with an invariant, keeps it and has appended exactly
+`n` bytes to the stream. Both are carried through sequences, choices, reads of the state and loops
+(the count of a loop is the sum of the counts of its turns). -/
+
+/-- **What a prover's step leaves when it accepts**, from a state: the property `post` of its
+result and of the state that it leaves. -/
+def Ensures (O : blake3.Tables) (prover : Hinoki.Step σ α) (e : σ) (post : α → σ → Prop) :
+    Prop :=
+  ∀ a e', prover.result O e = .ok (a, e') → post a e'
+
+omit [Mirrored σ] in
+/-- A value that is returned leaves the state as it is. -/
+theorem Ensures.pure {e : σ} {post : α → σ → Prop} (a : α) (h : post a e) :
+    Ensures O (Pure.pure a : Hinoki.Step σ α) e post := by
+  intro b e' hp
+  rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hp
+  obtain ⟨rfl, rfl⟩ := hp
+  exact h
+
+omit [Mirrored σ] in
+/-- A refusal accepts nothing. -/
+theorem Ensures.refuse {e : σ} {post : α → σ → Prop} :
+    Ensures O (refuse : Hinoki.Step σ α) e post := by
+  intro a e' hp
+  rw [Step.result_refuse] at hp
+  exact absurd hp (by simp)
+
+omit [Mirrored σ] in
+/-- A step that accepts with a property ensures it. -/
+theorem Ensures.of_ok {p : Hinoki.Step σ α} {e : σ} {post : α → σ → Prop} {a : α} {e' : σ}
+    (h : p.result O e = .ok (a, e')) (hpost : post a e') : Ensures O p e post := by
+  intro b e'' hp
+  rw [h, Except.ok.injEq, Prod.mk.injEq] at hp
+  obtain ⟨rfl, rfl⟩ := hp
+  exact hpost
+
+omit [Mirrored σ] in
+/-- A weaker property is ensured too. -/
+theorem Ensures.mono {p : Hinoki.Step σ α} {e : σ} {post post' : α → σ → Prop}
+    (h : Ensures O p e post) (himp : ∀ a e', post a e' → post' a e') : Ensures O p e post' :=
+  fun a e' hp => himp a e' (h a e' hp)
+
+omit [Mirrored σ] in
+/-- What a step ensures holds of an accepted run. -/
+theorem Ensures.apply {p : Hinoki.Step σ α} {e : σ} {post : α → σ → Prop} (h : Ensures O p e post)
+    {a : α} {e' : σ} (hp : p.result O e = .ok (a, e')) : post a e' :=
+  h a e' hp
+
+omit [Mirrored σ] in
+/-- **Two steps in sequence**: if the first ensures a property, and the second ensures another
+from every state with it, the sequence ensures the second. -/
+theorem Ensures.bind {p : Hinoki.Step σ α} {q : α → Hinoki.Step σ β} {e : σ}
+    {mid : α → σ → Prop} {post : β → σ → Prop} (hp : Ensures O p e mid)
+    (hq : ∀ a e', mid a e' → Ensures O (q a) e' post) : Ensures O (p >>= q) e post := by
+  intro b e2 h
+  obtain ⟨a, e1, h1, h2⟩ := Step.of_result_bind h
+  exact hq a e1 (hp a e1 h1) b e2 h2
+
+omit [Mirrored σ] in
+/-- A step that reads the state ensures what comes after ensures, from the state. -/
+theorem Ensures.get_bind {q : σ → Hinoki.Step σ α} {e : σ} {post : α → σ → Prop}
+    (h : Ensures O (q e) e post) : Ensures O (get >>= q) e post := by
+  intro a e' hp
+  rw [Step.result_bind, Step.result_get] at hp
+  exact h a e' hp
+
+omit [Mirrored σ] in
+/-- A choice between two steps ensures what both ensure. -/
+theorem Ensures.ite {c : Prop} [Decidable c] {p p' : Hinoki.Step σ α} {e : σ}
+    {post : α → σ → Prop} (hp : c → Ensures O p e post) (hp' : ¬c → Ensures O p' e post) :
+    Ensures O (if c then p else p') e post := by
+  split
+  · rename_i h
+    exact hp h
+  · rename_i h
+    exact hp' h
+
+/-- Every accepted step ensures what its outcome says. -/
+theorem Ensures.of_outcome {p : Hinoki.Step σ α} {e : σ} {post : α → σ → Prop}
+    (h : Outcome O p e post) : Ensures O p e post := by
+  intro a e' hp
+  rcases h with ⟨b, e'', hb, hpost⟩ | ⟨s, hs, -⟩
+  · rw [hp, Except.ok.injEq, Prod.mk.injEq] at hb
+    obtain ⟨rfl, rfl⟩ := hb
+    exact hpost
+  · rw [hp] at hs
+    exact absurd hs (by simp)
+
+omit [Mirrored σ] in
+/-- **A loop**: if each turn, from a state with the property `P` of the elements passed so far,
+yields with the property of one more, the loop ensures the property of all of them. -/
+theorem Ensures.forIn {γ : Type} (P : List γ → β → σ → Prop)
+    (f : γ → β → Hinoki.Step σ (ForInStep β)) (l : List γ)
+    (hstep : ∀ (passed : List γ) (x : γ) (b : β) (s : σ),
+      (∃ rest, l = passed ++ x :: rest) → P passed b s →
+      Ensures O (f x b) s fun r s' => ∃ b', r = .yield b' ∧ P (passed ++ [x]) b' s')
+    {init : β} {s : σ} (h0 : P [] init s) :
+    Ensures O (ForIn.forIn l init f) s (P l) := by
+  suffices hgen : ∀ (passed rest : List γ), l = passed ++ rest → ∀ (b : β) (s : σ),
+      P passed b s → Ensures O (ForIn.forIn rest b f) s (P l) from hgen [] l rfl init s h0
+  intro passed rest
+  induction rest generalizing passed with
+  | nil =>
+    intro hl b s hP
+    rw [List.append_nil] at hl
+    subst hl
+    rw [List.forIn_nil]
+    exact Ensures.pure b hP
+  | cons x rest ih =>
+    intro hl b s hP
+    rw [List.forIn_cons]
+    refine Ensures.bind (hstep passed x b s ⟨rest, hl⟩ hP) fun r s' ⟨b', hr, hP'⟩ => ?_
+    subst hr
+    exact ih (passed ++ [x]) (by rw [hl, List.append_assoc, List.singleton_append]) b' s' hP'
+
+omit [Mirrored σ] in
+/-- A loop over a range of numbers, with the property of the numbers passed so far. -/
+theorem Ensures.forIn_range (m n : ℕ) (P : List ℕ → β → σ → Prop)
+    (f : ℕ → β → Hinoki.Step σ (ForInStep β))
+    (hstep : ∀ (passed : List ℕ) (x : ℕ) (b : β) (s : σ),
+      (∃ rest, List.range' m (n - m) = passed ++ x :: rest) → P passed b s →
+      Ensures O (f x b) s fun r s' => ∃ b', r = .yield b' ∧ P (passed ++ [x]) b' s')
+    {init : β} {s : σ} (h0 : P [] init s) :
+    Ensures O (ForIn.forIn [m:n] init f) s (P (List.range' m (n - m))) := by
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    Nat.add_sub_cancel, Nat.div_one]
+  exact Ensures.forIn P f _ hstep h0
+
+/-- **A step writes `n` bytes**, for an invariant `inv` of the states: from a state with the
+invariant, whenever it accepts, it leaves a state with the invariant and a stream that is the one
+it started from with exactly `n` more bytes. -/
+def Writes (O : blake3.Tables) (prover : Hinoki.Step σ α) (inv : σ → Prop) (n : ℕ) : Prop :=
+  ∀ e, inv e → Ensures O prover e fun _ e' =>
+    inv e' ∧ (Mirrored.bytes e').length = (Mirrored.bytes e).length + n
+
+/-- A value that is returned writes nothing. -/
+theorem Writes.pure (inv : σ → Prop) (a : α) :
+    Writes O (Pure.pure a : Hinoki.Step σ α) inv 0 :=
+  fun _ he => Ensures.pure a ⟨he, rfl⟩
+
+/-- A refusal accepts nothing, so it writes any number of bytes. -/
+theorem Writes.refuse (inv : σ → Prop) (n : ℕ) : Writes O (refuse : Hinoki.Step σ α) inv n :=
+  fun _ _ => Ensures.refuse
+
+/-- **Two steps in sequence write what the first writes and then what the second does.** -/
+theorem Writes.bind {p : Hinoki.Step σ α} {q : α → Hinoki.Step σ β} {inv : σ → Prop} {n m : ℕ}
+    (hp : Writes O p inv n) (hq : ∀ a, Writes O (q a) inv m) :
+    Writes O (p >>= q) inv (n + m) := by
+  intro e he
+  refine Ensures.bind (hp e he) fun a e1 ⟨he1, hlen1⟩ =>
+    (hq a e1 he1).mono fun _ e2 ⟨he2, hlen2⟩ => ⟨he2, ?_⟩
+  rw [hlen2, hlen1, Nat.add_assoc]
+
+/-- A choice between two steps that write `n` bytes writes `n` bytes. -/
+theorem Writes.ite {c : Prop} [Decidable c] {p p' : Hinoki.Step σ α} {inv : σ → Prop} {n : ℕ}
+    (hp : Writes O p inv n) (hp' : Writes O p' inv n) :
+    Writes O (if c then p else p') inv n := by
+  split
+  · exact hp
+  · exact hp'
+
+/-- A step with another count that is the same number writes that number. -/
+theorem Writes.of_eq {p : Hinoki.Step σ α} {inv : σ → Prop} {n m : ℕ} (h : Writes O p inv n)
+    (hnm : n = m) : Writes O p inv m :=
+  hnm ▸ h
+
+/-- **A step that reads the state** writes `n` bytes if what comes after writes them from each
+state with the invariant. -/
+theorem Writes.get_bind {q : σ → Hinoki.Step σ α} {inv : σ → Prop} {n : ℕ}
+    (h : ∀ s, inv s → Ensures O (q s) s fun _ e' =>
+      inv e' ∧ (Mirrored.bytes e').length = (Mirrored.bytes s).length + n) :
+    Writes O (get >>= q) inv n :=
+  fun e he => Ensures.get_bind (h e he)
+
+/-- **A loop writes the sum of what its turns write**, if each turn yields. -/
+theorem Writes.forIn {γ : Type} (f : γ → β → Hinoki.Step σ (ForInStep β)) (inv : σ → Prop)
+    (count : γ → ℕ)
+    (hstep : ∀ x b e, inv e → Ensures O (f x b) e fun r e' => (∃ b', r = .yield b') ∧ inv e'
+      ∧ (Mirrored.bytes e').length = (Mirrored.bytes e).length + count x)
+    (l : List γ) (init : β) :
+    Writes O (ForIn.forIn l init f) inv (l.map count).sum := by
+  intro e he
+  refine (Ensures.forIn (l := l) (init := init)
+    (fun passed _ s => inv s ∧ (Mirrored.bytes s).length
+      = (Mirrored.bytes e).length + (passed.map count).sum) f
+    (fun passed x b s _ ⟨hs, hlen⟩ => (hstep x b s hs).mono fun r s' ⟨⟨b', hr⟩, hs', hlen'⟩ =>
+      ⟨b', hr, hs', by rw [hlen', hlen, List.map_append, List.sum_append, List.map_singleton,
+        List.sum_singleton, Nat.add_assoc]⟩) ⟨he, rfl⟩).mono fun _ _ h => h
+
+/-- A loop over a range of numbers writes the sum of what its turns write, if each turn yields. -/
+theorem Writes.forIn_range (m n : ℕ) (f : ℕ → β → Hinoki.Step σ (ForInStep β)) (inv : σ → Prop)
+    (count : ℕ → ℕ)
+    (hstep : ∀ x b e, inv e → Ensures O (f x b) e fun r e' => (∃ b', r = .yield b') ∧ inv e'
+      ∧ (Mirrored.bytes e').length = (Mirrored.bytes e).length + count x)
+    (init : β) :
+    Writes O (ForIn.forIn [m:n] init f) inv ((List.range' m (n - m)).map count).sum := by
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    Nat.add_sub_cancel, Nat.div_one]
+  exact Writes.forIn f inv count hstep _ init
+
+/-- **What a step writes, on an accepted run**: the stream that it leaves has `n` more bytes. -/
+theorem Writes.length {p : Hinoki.Step σ α} {inv : σ → Prop} {n : ℕ} (h : Writes O p inv n)
+    {e : σ} (he : inv e) {a : α} {e' : σ} (hp : p.result O e = .ok (a, e')) :
+    (Mirrored.bytes e').length = (Mirrored.bytes e).length + n :=
+  (h e he a e' hp).2
 
 end PQZcash.Hinoki.Complete
