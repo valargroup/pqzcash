@@ -35,8 +35,13 @@ import PQZcash.Hinoki.Capture.WriteKey
 import PQZcash.Hinoki.Capture.WriteKeyWitness
 import PQZcash.Hinoki.Complete.BeepStream
 import PQZcash.Hinoki.Complete.BitSumcheck
+import PQZcash.Hinoki.Complete.BitzExchange
+import PQZcash.Hinoki.Complete.BitzIntegers
+import PQZcash.Hinoki.Complete.BitzStage
+import PQZcash.Hinoki.Complete.BitzTree
 import PQZcash.Hinoki.Complete.HonestProof
 import PQZcash.Hinoki.Complete.LastStages
+import PQZcash.Hinoki.Complete.Mirror
 import PQZcash.Hinoki.Complete.Opening
 import PQZcash.Hinoki.Complete.OpeningConditions
 import PQZcash.Hinoki.Complete.OpeningExchange
@@ -4878,6 +4883,129 @@ assert_axioms PQZcash.Hinoki.Complete.honestBitExchange_complete
 assert_axioms PQZcash.Hinoki.Complete.terminal_holds_honest
 assert_computable PQZcash.Hinoki.Complete.honestBits +choice
 assert_axioms PQZcash.Hinoki.Complete.bitSumcheck_complete
+
+-- The honest folds and quotients of the BitZ reduction make the products of the leaves what
+-- the verifier takes them to be, and fit the product tree; the bounds come from the key's layout
+-- (`Complete/BitzIntegers.lean`).
+assert_axioms PQZcash.Hinoki.Complete.prod_congruence_honest
+assert_axioms PQZcash.Hinoki.Complete.setSum_pallasBridge_honest
+assert_axioms PQZcash.Hinoki.Complete.cast_setSum_fingerprint
+assert_axioms PQZcash.Hinoki.Complete.coefficient_lt_fingerprintTerms
+assert_axioms PQZcash.Hinoki.Complete.size_fingerprintTerms
+assert_computable PQZcash.Hinoki.Complete.honestFold +choice
+assert_computable PQZcash.Hinoki.Complete.honestFolds +choice
+assert_axioms PQZcash.Hinoki.Complete.getD_honestFolds
+assert_axioms PQZcash.Hinoki.Complete.foldSum_lt_foldBits
+assert_axioms PQZcash.Hinoki.Complete.unmasked_honestFold
+assert_axioms PQZcash.Hinoki.Complete.termsValue_honest
+assert_axioms PQZcash.Hinoki.Complete.coordinates_of_ofCoordinates_eq
+assert_computable PQZcash.Hinoki.Complete.honestBridgeQuotient
+assert_computable PQZcash.Hinoki.Complete.fingerprintQuotient
+assert_computable PQZcash.Hinoki.Complete.honestQuotients +choice
+assert_axioms PQZcash.Hinoki.Complete.div_lt_of_terms
+assert_axioms PQZcash.Hinoki.Complete.getD_honestQuotients_of_lt
+assert_axioms PQZcash.Hinoki.Complete.products_honest
+assert_axioms PQZcash.Hinoki.Complete.terminalHolds_of_holds
+assert_axioms PQZcash.Hinoki.Complete.size_append_le
+assert_axioms PQZcash.Hinoki.Complete.size_fp64Equation_le
+assert_axioms PQZcash.Hinoki.Complete.size_pallasBridge_le
+assert_computable PQZcash.Hinoki.Complete.maxLeaves
+assert_axioms PQZcash.Hinoki.Complete.maxLeaves_of_bitz?
+assert_axioms PQZcash.Hinoki.Complete.sizes_honest
+assert_axioms PQZcash.Hinoki.Complete.fits_honest
+assert_axioms PQZcash.Hinoki.Complete.products_of_key
+
+-- The honest layers of the BitZ product tree make the reduction's claim hold of the message,
+-- for any challenges and right triples in the masks (`Complete/BitzTree.lean`).
+assert_axioms PQZcash.Hinoki.Complete.quadratic_eq
+assert_axioms PQZcash.Hinoki.Complete.roundPolynomial_honest
+assert_axioms PQZcash.Hinoki.Complete.eval_roundClaim_honest
+assert_axioms PQZcash.Hinoki.Complete.honestRounds_challenges
+assert_axioms PQZcash.Hinoki.Complete.rounds_complete
+assert_axioms PQZcash.Hinoki.Complete.layer_complete
+assert_axioms PQZcash.Hinoki.Complete.layerPoint_honestLayer
+assert_axioms PQZcash.Hinoki.Complete.shaped_honestLayers
+assert_axioms PQZcash.Hinoki.Complete.layers_complete
+assert_axioms PQZcash.Hinoki.Complete.tree_complete
+assert_axioms PQZcash.Hinoki.Complete.extension_congr
+assert_axioms PQZcash.Hinoki.Complete.prod_leafTable_other
+assert_axioms PQZcash.Hinoki.Complete.root_honest
+assert_axioms PQZcash.Hinoki.Complete.length_honestLayers
+assert_axioms PQZcash.Hinoki.Complete.claim_complete
+
+-- The honest prover of a stage writes where the verifier reads; `Mirror` and `Outcome` are generic
+-- over the stage's state (`Complete/Mirror.lean`).
+assert_axioms PQZcash.Hinoki.Complete.stream_bytes
+assert_axioms PQZcash.Hinoki.Complete.stream_withBytes
+assert_axioms PQZcash.Hinoki.Complete.stream_stuck
+
+-- The honest prover of the BitZ reduction's exchange writes where the verifier reads, and the
+-- verifier's exchange follows it (`Complete/BitzExchange.lean`).
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.nonceWidth
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.stream_bytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.stream_withBytes
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.honestBytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.result_honestBytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.read
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.rebytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Blind.pure
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Blind.refuse
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Blind.bind
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Blind.ite
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.ofBlind
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.result_fields_succ
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.blind_fields
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.result_prime_succ
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.blind_prime
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.blind_primes
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.honestInteger
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.integer
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.result_honestInteger
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.honestIntegers
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.integers
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.integers
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.fieldBytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.fieldOfBytes_fieldBytes
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.honestField
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.field
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.result_honestField
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Blind.bytes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.challenge
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.stream_stuck
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.length_of_fields
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.fields_ok
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.challenge
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.scalar
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.scalar
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.round
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.round
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.rounds
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.rounds
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.layer
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.layer
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Mirror.layers
+assert_computable PQZcash.Hinoki.Complete.BitzExchange.layerChallenges
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.layers
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.primeLimit_of_primes
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.layerRounds_eq
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.MirrorLast.bind
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.MirrorLast.ite
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.MirrorLast.refuse
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.MirrorLast.done
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.MirrorLast.exchange
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.pow_le_divCeil
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.honestFold_lt
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.honestBridgeQuotient_lt
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.unmasked_lt
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.honestQuotients_lt
+assert_axioms PQZcash.Hinoki.Complete.BitzExchange.Outcome.exchange
+
+-- The BitZ reduction is complete: it takes what the bit sumcheck leaves holding of the committed
+-- message and leaves a claim that holds of it as the ring switch takes it
+-- (`Complete/BitzStage.lean`).
+assert_axioms PQZcash.Hinoki.Complete.bitzHolds_of_holds
+assert_computable PQZcash.Hinoki.Complete.honestStart +choice
+assert_axioms PQZcash.Hinoki.Complete.bitzReduction_complete
 
 /-! ## An honest prover on the stream (`PQZcash/Hinoki/Complete/*Stream.lean`) -/
 

@@ -564,6 +564,8 @@ theorem pallasReduction_complete (O : blake3.Tables) (key : Key)
       pallasReduction_of_reduce (last := { e' with bytes := [] }) ?_ rfl, hholds⟩
     have hv := hrun []
     rw [List.append_nil] at hv
+    simp only [stream_bytes] at hbytes
+    simp only [stream_withBytes] at hv
     rw [hbytes]
     exact hv
   · exact .inr hstuck

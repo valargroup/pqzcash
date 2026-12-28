@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Complete.Pallas
+import PQZcash.Hinoki.Complete.Mirror
 
 /-!
 # The honest prover of the masked Pallas reduction, step by step
@@ -10,15 +11,11 @@ same exchange that *writes*: where the verifier reads a message, the prover appe
 message's bytes to `bytes` and absorbs them, and where the verifier samples a challenge or
 collects a form, the prover does the same. The prover's steps follow the verifier's own text.
 
-* `MirrorAt` and `Mirror` say that a prover's step is followed by the verifier's: whenever the
-  prover's step accepts, it has appended some bytes to its stream, and the verifier's step, on a
-  stream that starts with those bytes, accepts with the same result, leaves the rest of the
-  stream, and leaves the same state otherwise. `Mirror.bind`, `Mirror.ite` and `Mirror.forIn`
-  carry it through the verifier's sequences, choices and loops.
-* `Stuck` names the two states where an honest prover can be stopped: a transcript after which
-  no nonce passes the proof of work (`NoNonce`), and a sacrifice challenge that is zero
-  (`ZeroChallenge`). `Outcome` says that a prover's step either accepts, with a property of what
-  it leaves, or stops at one of those. `Outcome.bind` and `Outcome.forIn` carry it.
+* The prover and the verifier are compared with `Mirror` and `Outcome`
+  (`PQZcash/Hinoki/Complete/Mirror.lean`), for the exchange as `Mirrored`: its stream is the
+  Pallas stream, and an honest prover can be stopped where `Stuck` says: at a transcript after
+  which no nonce passes the proof of work (`NoNonce`), or at a sacrifice challenge that is zero
+  (`ZeroChallenge`).
 * The prover's steps, each with its `Mirror` lemma and its `Outcome`: `honestRead`,
   `honestMaskAt`, `honestMessage`, `honestGrind`, `honestMaskedProduct`, `honestSacrifice` and
   `honestMul`.
@@ -39,88 +36,6 @@ open PQZcash.Hinoki.Step (refuse)
 local notation "Fp" => PallasBaseField
 
 variable {α β : Type} {O : blake3.Tables}
-
-/-! ## The verifier follows the prover -/
-
-/-- **The verifier follows the prover from a state.** Whenever the prover's step accepts from
-`e`, it has appended bytes `sent` to the stream that it writes, and the verifier's step, from the
-same state with a stream that starts with `sent`, accepts with the same result and leaves the
-same state, with the rest of the stream. -/
-def MirrorAt (O : blake3.Tables) (prover verifier : Pallas.Step α) (e : Exchange) : Prop :=
-  ∀ a e', prover.result O e = .ok (a, e') → ∃ sent : List UInt8, e'.bytes = e.bytes ++ sent ∧
-    ∀ rest, verifier.result O { e with bytes := sent ++ rest } = .ok (a, { e' with bytes := rest })
-
-/-- **The verifier follows the prover** from every state (`MirrorAt`). -/
-def Mirror (O : blake3.Tables) (prover verifier : Pallas.Step α) : Prop :=
-  ∀ e, MirrorAt O prover verifier e
-
-/-- A value that is returned is followed by the same value. -/
-theorem Mirror.pure (O : blake3.Tables) (a : α) :
-    Mirror O (Pure.pure a : Pallas.Step α) (Pure.pure a) := by
-  intro e b e' h
-  rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨[], by simp, fun rest => rfl⟩
-
-/-- A refusal accepts nothing, so anything follows it. -/
-theorem Mirror.refuse (O : blake3.Tables) (verifier : Pallas.Step α) :
-    Mirror O (refuse : Pallas.Step α) verifier := by
-  intro e a e' h
-  rw [Step.result_refuse] at h
-  exact absurd h (by simp)
-
-/-- **Two steps in sequence are followed** by two steps in sequence that follow them. -/
-theorem Mirror.bind {p : Pallas.Step α} {v : Pallas.Step α} {q w : α → Pallas.Step β}
-    (hp : Mirror O p v) (hq : ∀ a, Mirror O (q a) (w a)) : Mirror O (p >>= q) (v >>= w) := by
-  intro e b e2 h
-  obtain ⟨a, e1, h1, h2⟩ := Step.of_result_bind h
-  obtain ⟨sent1, hbytes1, hv⟩ := hp e a e1 h1
-  obtain ⟨sent2, hbytes2, hw⟩ := hq a e1 b e2 h2
-  refine ⟨sent1 ++ sent2, by rw [hbytes2, hbytes1, List.append_assoc], fun rest => ?_⟩
-  rw [Step.result_bind, List.append_assoc, hv]
-  exact hw rest
-
-/-- A choice between two steps is followed by the same choice between two that follow them. -/
-theorem Mirror.ite {c : Prop} [Decidable c] {p p' v v' : Pallas.Step α} (hp : Mirror O p v)
-    (hp' : Mirror O p' v') : Mirror O (if c then p else p') (if c then v else v') := by
-  split
-  · exact hp
-  · exact hp'
-
-/-- **A loop is followed** by the same loop of steps that follow its turns. -/
-theorem Mirror.forIn {γ : Type} (l : List γ) {f g : γ → β → Pallas.Step (ForInStep β)}
-    (h : ∀ x b, Mirror O (f x b) (g x b)) (init : β) :
-    Mirror O (ForIn.forIn l init f) (ForIn.forIn l init g) := by
-  induction l generalizing init with
-  | nil => exact Mirror.pure O init
-  | cons x l ih =>
-    rw [List.forIn_cons, List.forIn_cons]
-    refine Mirror.bind (h x init) fun r => ?_
-    cases r with
-    | done b => exact Mirror.pure O b
-    | yield b => exact ih b
-
-/-- A loop over a range of numbers is followed by the same loop of steps that follow its turns. -/
-theorem Mirror.forIn_range (range : Std.Legacy.Range) {f g : ℕ → β → Pallas.Step (ForInStep β)}
-    (h : ∀ x b, Mirror O (f x b) (g x b)) (init : β) :
-    Mirror O (ForIn.forIn range init f) (ForIn.forIn range init g) := by
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range']
-  exact Mirror.forIn _ h init
-
-/-- Adding a form is followed by adding the same form. -/
-theorem Mirror.constrain (O : blake3.Tables) (value : Affine) :
-    Mirror O (Pallas.constrain value) (Pallas.constrain value) := by
-  intro e a e' h
-  rw [Pallas.constrain, result_modify, Except.ok.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨[], by simp, fun rest => rfl⟩
-
-/-- A challenge is followed by the same challenge: it reads no byte. -/
-theorem Mirror.challenge (O : blake3.Tables) : Mirror O Pallas.challenge Pallas.challenge := by
-  intro e a e' h
-  rw [challenge_complete, Except.ok.injEq, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl⟩ := h
-  exact ⟨[], by simp, fun rest => challenge_complete O _⟩
 
 /-! ## Where an honest prover can be stopped -/
 
@@ -145,72 +60,41 @@ proof of work, or after a sacrifice challenge that is zero. -/
 def Stuck (O : blake3.Tables) (s : Exchange) : Prop :=
   NoNonce O s.transcript ∨ ZeroChallenge O s
 
-/-- **What a prover's step does from a state**: it accepts and what it leaves has the property
-`post`, or it stops at a state where an honest prover can be stopped (`Stuck`). -/
-def Outcome (O : blake3.Tables) (prover : Pallas.Step α) (e : Exchange)
-    (post : α → Exchange → Prop) : Prop :=
-  (∃ a e', prover.result O e = .ok (a, e') ∧ post a e')
-    ∨ ∃ s, prover.result O e = .error s ∧ Stuck O s
+/-- The exchange of the masked Pallas reduction holds the Pallas stream, and an honest prover of
+it can be stopped where `Stuck` says. -/
+instance : Mirrored Exchange where
+  bytes := Exchange.bytes
+  withBytes e b := { e with bytes := b }
+  stuck := Stuck
 
-/-- A step that accepts with a property has that outcome. -/
-theorem Outcome.of_ok {p : Pallas.Step α} {e : Exchange} {post : α → Exchange → Prop} {a : α}
-    {e' : Exchange} (h : p.result O e = .ok (a, e')) (hpost : post a e') : Outcome O p e post :=
-  .inl ⟨a, e', h, hpost⟩
+/-- The stream of a state of the exchange is its Pallas stream. -/
+@[simp] theorem stream_bytes (e : Exchange) : Mirrored.bytes e = e.bytes := rfl
 
-/-- A weaker property is an outcome too. -/
-theorem Outcome.mono {p : Pallas.Step α} {e : Exchange} {post post' : α → Exchange → Prop}
-    (h : Outcome O p e post) (himp : ∀ a e', post a e' → post' a e') : Outcome O p e post' := by
-  rcases h with ⟨a, e', hp, hpost⟩ | hstuck
-  · exact .inl ⟨a, e', hp, himp a e' hpost⟩
-  · exact .inr hstuck
+/-- A state of the exchange with another stream. -/
+@[simp] theorem stream_withBytes (e : Exchange) (b : List UInt8) :
+    Mirrored.withBytes e b = { e with bytes := b } := rfl
 
-/-- **Two steps in sequence**: if the first has an outcome with a property, and the second has one
-from every state with that property, so has the sequence. -/
-theorem Outcome.bind {p : Pallas.Step α} {q : α → Pallas.Step β} {e : Exchange}
-    {mid : α → Exchange → Prop} {post : β → Exchange → Prop} (hp : Outcome O p e mid)
-    (hq : ∀ a e', mid a e' → Outcome O (q a) e' post) : Outcome O (p >>= q) e post := by
-  rcases hp with ⟨a, e1, h1, hmid⟩ | ⟨s, hs, hstuck⟩
-  · rcases hq a e1 hmid with ⟨b, e2, h2, hpost⟩ | ⟨s, hs, hstuck⟩
-    · exact .inl ⟨b, e2, by rw [Step.result_bind, h1]; exact h2, hpost⟩
-    · exact .inr ⟨s, by rw [Step.result_bind, h1]; exact hs, hstuck⟩
-  · exact .inr ⟨s, by rw [Step.result_bind, hs], hstuck⟩
+/-- Where an honest prover of the exchange can be stopped. -/
+@[simp] theorem stream_stuck (O : blake3.Tables) (s : Exchange) : Mirrored.stuck O s = Stuck O s :=
+  rfl
 
-/-- **A loop**: if each turn, from a state with the property `P` of the elements passed so far,
-goes on with the property of one more, the loop has the property of all of them. -/
-theorem Outcome.forIn {γ : Type} (P : List γ → β → Exchange → Prop)
-    (f : γ → β → Pallas.Step (ForInStep β)) (l : List γ)
-    (hstep : ∀ (passed : List γ) (x : γ) (b : β) (s : Exchange),
-      (∃ rest, l = passed ++ x :: rest) → P passed b s →
-      Outcome O (f x b) s fun r s' => ∃ b', r = .yield b' ∧ P (passed ++ [x]) b' s')
-    {init : β} {s : Exchange} (h0 : P [] init s) :
-    Outcome O (ForIn.forIn l init f) s (P l) := by
-  suffices hgen : ∀ (passed rest : List γ), l = passed ++ rest → ∀ (b : β) (s : Exchange),
-      P passed b s → Outcome O (ForIn.forIn rest b f) s (P l) from hgen [] l rfl init s h0
-  intro passed rest
-  induction rest generalizing passed with
-  | nil =>
-    intro hl b s hP
-    rw [List.append_nil] at hl
-    subst hl
-    exact .inl ⟨b, s, by rw [List.forIn_nil, Step.result_pure], hP⟩
-  | cons x rest ih =>
-    intro hl b s hP
-    rw [List.forIn_cons]
-    refine Outcome.bind (hstep passed x b s ⟨rest, hl⟩ hP) fun r s' ⟨b', hr, hP'⟩ => ?_
-    subst hr
-    exact ih (passed ++ [x]) (by rw [hl, List.append_assoc, List.singleton_append]) b' s' hP'
+/-! ## The verifier follows the prover -/
 
-/-- A loop over a range of numbers, with the property of the numbers passed so far. -/
-theorem Outcome.forIn_range (n : ℕ) (P : List ℕ → β → Exchange → Prop)
-    (f : ℕ → β → Pallas.Step (ForInStep β))
-    (hstep : ∀ (passed : List ℕ) (x : ℕ) (b : β) (s : Exchange),
-      (∃ rest, List.range' 0 n = passed ++ x :: rest) → P passed b s →
-      Outcome O (f x b) s fun r s' => ∃ b', r = .yield b' ∧ P (passed ++ [x]) b' s')
-    {init : β} {s : Exchange} (h0 : P [] init s) :
-    Outcome O (ForIn.forIn [0:n] init f) s (P (List.range' 0 n)) := by
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
-    Nat.add_sub_cancel, Nat.div_one]
-  exact Outcome.forIn P f _ hstep h0
+/-- Adding a form is followed by adding the same form. -/
+theorem Mirror.constrain (O : blake3.Tables) (value : Affine) :
+    Mirror O (Pallas.constrain value) (Pallas.constrain value) := by
+  intro e a e' h
+  rw [Pallas.constrain, result_modify, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨[], by simp, fun rest => rfl⟩
+
+/-- A challenge is followed by the same challenge: it reads no byte. -/
+theorem Mirror.challenge (O : blake3.Tables) : Mirror O Pallas.challenge Pallas.challenge := by
+  intro e a e' h
+  rw [challenge_complete, Except.ok.injEq, Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨[], by simp, fun rest => challenge_complete O _⟩
+
 
 /-! ## The prover's steps -/
 
@@ -340,6 +224,7 @@ theorem Mirror.grind (O : blake3.Tables) : Mirror O (honestGrind O) Pallas.grind
     obtain ⟨rfl, rfl⟩ := h
     obtain ⟨hlength, hpasses⟩ := Classical.choose_spec hwork
     refine ⟨honestNonce O e.transcript hwork, rfl, fun rest => ?_⟩
+    simp only [stream_withBytes]
     rw [grind_complete O { e with bytes := honestNonce O e.transcript hwork ++ rest } _ rest hlength
       rfl hpasses, challenge_complete]
     rfl
@@ -438,13 +323,15 @@ theorem Mirror.mul (O : blake3.Tables) (pads : ℕ → Fp) (left right : Affine)
     rw [← h]
     cases e.layout.batched <;> rfl)
   refine ⟨sent, hbytes, fun rest => ?_⟩
+  have hv' := hv rest
+  simp only [stream_withBytes] at hv' ⊢
   unfold Pallas.mul
   rw [Step.result_bind, Step.result_get]
   dsimp only
   simp only [hfull, ↓reduceIte]
   rw [Step.result_bind, result_set]
   dsimp only
-  rw [← hv rest]
+  rw [← hv']
   cases e.layout.batched <;> rfl
 
 /-! ## What the prover's steps leave -/
@@ -707,49 +594,6 @@ theorem Outcome.mul (O : blake3.Tables) (pads : ℕ → Fp) (left right : Affine
     rw [hrun, hbatched]
     rfl
 
-/-- A loop over a range of numbers from `m` up to `n`, with the property of the numbers passed so
-far. -/
-theorem Outcome.forIn_rangeFrom (m n : ℕ) (P : List ℕ → β → Exchange → Prop)
-    (f : ℕ → β → Pallas.Step (ForInStep β))
-    (hstep : ∀ (passed : List ℕ) (x : ℕ) (b : β) (s : Exchange),
-      (∃ rest, List.range' m (n - m) = passed ++ x :: rest) → P passed b s →
-      Outcome O (f x b) s fun r s' => ∃ b', r = .yield b' ∧ P (passed ++ [x]) b' s')
-    {init : β} {s : Exchange} (h0 : P [] init s) :
-    Outcome O (ForIn.forIn [m:n] init f) s (P (List.range' m (n - m))) := by
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
-    Nat.add_sub_cancel, Nat.div_one]
-  exact Outcome.forIn P f _ hstep h0
-
-/-- **An outcome that the verifier follows.** If a prover's step has an outcome from `e` and the
-verifier follows it, then either the prover accepts, and the verifier, on a stream that starts
-with what the prover sent, accepts with the prover's result and leaves its state, and the
-property holds; or the prover stopped where an honest prover can be stopped. -/
-theorem Outcome.mirror {p v : Pallas.Step α} {e : Exchange} {post : α → Exchange → Prop}
-    (h : Outcome O p e post) (hv : Mirror O p v) :
-    (∃ a e' sent, p.result O e = .ok (a, e') ∧ e'.bytes = e.bytes ++ sent
-      ∧ (∀ rest, v.result O { e with bytes := sent ++ rest } = .ok (a, { e' with bytes := rest }))
-      ∧ post a e')
-      ∨ ∃ s, p.result O e = .error s ∧ Stuck O s := by
-  rcases h with ⟨a, e', hp, hpost⟩ | hstuck
-  · obtain ⟨sent, hbytes, hrun⟩ := hv e a e' hp
-    exact .inl ⟨a, e', sent, hp, hbytes, hrun, hpost⟩
-  · exact .inr hstuck
-
-/-- **A step that reads the state is followed** by one that reads it, if what comes after
-follows for every state, and the verifier's continuation does not look at the stream. -/
-theorem Mirror.get_bind {α : Type} {O : blake3.Tables} {q w : Exchange → Pallas.Step α}
-    (h : ∀ s, Mirror O (q s) (w s)) (hw : ∀ (s : Exchange) (b : List UInt8),
-      w { s with bytes := b } = w s) :
-    Mirror O (get >>= q) (get >>= w) := by
-  intro e a e' hp
-  rw [Step.result_bind, Step.result_get] at hp
-  obtain ⟨sent, hbytes, hv⟩ := h e e a e' hp
-  refine ⟨sent, hbytes, fun rest => ?_⟩
-  rw [Step.result_bind, Step.result_get]
-  dsimp only
-  rw [hw]
-  exact hv rest
-
 /-- An entry of two lists zipped is made of an entry of each. -/
 theorem exists_of_mem_zipWith {α β γ : Type} (f : α → β → γ) :
     ∀ (l : List α) (l' : List β) (x : γ), x ∈ List.zipWith f l l' →
@@ -762,14 +606,6 @@ theorem exists_of_mem_zipWith {α β γ : Type} (f : α → β → γ) :
     · exact ⟨a, List.mem_cons_self .., b, List.mem_cons_self .., rfl⟩
     · obtain ⟨a', ha', b', hb', rfl⟩ := exists_of_mem_zipWith f l l' x h
       exact ⟨a', List.mem_cons_of_mem _ ha', b', List.mem_cons_of_mem _ hb', rfl⟩
-
-/-- A step that reads the state has the outcome of what comes after, from the state. -/
-theorem Outcome.get_bind {α : Type} {O : blake3.Tables} {q : Exchange → Pallas.Step α}
-    {e : Exchange} {post : α → Exchange → Prop} (h : Outcome O (q e) e post) :
-    Outcome O (get >>= q) e post := by
-  rcases h with ⟨a, e', hq, hpost⟩ | ⟨s, hq, hstuck⟩
-  · exact .inl ⟨a, e', by rw [Step.result_bind, Step.result_get]; exact hq, hpost⟩
-  · exact .inr ⟨s, by rw [Step.result_bind, Step.result_get]; exact hq, hstuck⟩
 
 /-- What sending a masked message leaves. -/
 theorem result_honestMaskAt (O : blake3.Tables) (x : Fp) (index : ℕ) (e : Exchange) :
