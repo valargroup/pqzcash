@@ -68,7 +68,8 @@ theorem pad_lt_of_laneMixes {blocks : ℕ → Block} {attempts bound : ℕ} :
           simp only [Except.ok.injEq] at h
           subst h
           have hswapped := allBelow_swapIfInBounds hbelow taken
-            (taken + CompPoly.Bytes.ofListLE (cursor.read blocks 8).bytes % (available.size - taken))
+            (taken
+              + CompPoly.Bytes.ofListLE (cursor.read blocks 8).bytes % (available.size - taken))
           intro mix hmix
           rcases List.mem_cons.mp hmix with rfl | hmix
           · have htaken : taken < (available.swapIfInBounds taken

@@ -66,7 +66,8 @@ def parentsOf : List ℕ → List ℕ
 a tree, over `h` heights: those of each height, from the bottom up. -/
 def allSiblings (O : blake3.Tables) (leaf : ℕ → Digest) (base : ℕ) : ℕ → List ℕ → List Digest
   | 0, _ => []
-  | h + 1, ps => levelSiblings (tree O leaf base) ps ++ allSiblings O leaf (base + 1) h (parentsOf ps)
+  | h + 1, ps =>
+    levelSiblings (tree O leaf base) ps ++ allSiblings O leaf (base + 1) h (parentsOf ps)
 
 /-! ## One height -/
 

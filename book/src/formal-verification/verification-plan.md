@@ -208,9 +208,15 @@ of that order, or concurrently, where it makes sense.
   of work, a sacrifice challenge or the first fold challenge is zero, or a sampling loop meets its
   limit. For the third and fourth stages they are a case of the conclusion, and for the last two a
   condition of the run. Their chance is not bounded here, but for the limits, which the soundness
-  side bounds. No theorem says yet that the verifier accepts an honest prover's proof: the fifth
-  stage, the BitZ reduction, is not proved complete, and the stages are not joined into
-  `Key.verify`. The prover's program is a non-goal: the honest messages are defined from the
+  side bounds. The stages are joined (`Complete.Key.verify_accepts`,
+  `PQZcash/Hinoki/Complete/Verifier.lean`): for a key that meets the key's conditions, public inputs
+  that the key takes and a message of which the relation of the soundness theorems holds,
+  `Key.verify` accepts the bytes of a proof whose streams are an honest prover's, under the
+  conditions of the honest runs. It takes the fifth stage, the BitZ reduction, as one hypothesis by
+  name (`Complete.BitzStageAccepts`), since that stage is not proved complete, and it takes that the
+  honest streams have the lengths of the key and that one proof has all of them, which are not
+  proved yet. So no theorem says yet, without those, that the verifier accepts an honest prover's
+  proof. The prover's program is a non-goal: the honest messages are defined from the
   committed message and from what the verifier samples. That a prover who is accepted holds a
   message with the
   claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round

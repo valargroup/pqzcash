@@ -95,7 +95,8 @@ lane `omitted` alone, where the fold weight is not zero, and have the same sum, 
 theorem lane_eq_of_dot_eq {foldBasis before after : List F128} {x y : F128}
     (hbefore : before.length < foldBasis.length)
     (hne : foldBasis.getD before.length 0 ≠ 0)
-    (h : dot (· * ·) (before ++ x :: after) foldBasis = dot (· * ·) (before ++ y :: after) foldBasis) :
+    (h : dot (· * ·) (before ++ x :: after) foldBasis
+      = dot (· * ·) (before ++ y :: after) foldBasis) :
     x = y := by
   have hsplit : foldBasis = foldBasis.take before.length
       ++ foldBasis.getD before.length 0 :: foldBasis.drop (before.length + 1) := by

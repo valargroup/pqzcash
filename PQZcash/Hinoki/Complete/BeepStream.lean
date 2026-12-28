@@ -280,7 +280,8 @@ theorem honest_points (O : blake3.Tables) : ∀ count, Honest O (points count) (
   | count + 1 => by
     intro e hok rest
     simp only [Prover.points] at hok ⊢
-    have h := honest_points O count { e with transcript := ((e.transcript.sample 16).runTables O).2 }
+    have h := honest_points O count
+      { e with transcript := ((e.transcript.sample 16).runTables O).2 }
       hok rest
     rw [bytes_points] at h ⊢
     unfold points

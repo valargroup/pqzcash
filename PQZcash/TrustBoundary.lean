@@ -35,7 +35,9 @@ import PQZcash.Hinoki.Capture.WriteKey
 import PQZcash.Hinoki.Capture.WriteKeyWitness
 import PQZcash.Hinoki.Complete.BeepStream
 import PQZcash.Hinoki.Complete.BitSumcheck
+import PQZcash.Hinoki.Complete.LastStages
 import PQZcash.Hinoki.Complete.Opening
+import PQZcash.Hinoki.Complete.OpeningConditions
 import PQZcash.Hinoki.Complete.OpeningExchange
 import PQZcash.Hinoki.Complete.OpeningMask
 import PQZcash.Hinoki.Complete.OpeningMerkle
@@ -53,6 +55,7 @@ import PQZcash.Hinoki.Complete.RingSwitchStage
 import PQZcash.Hinoki.Complete.RingSwitchStream
 import PQZcash.Hinoki.Complete.Start
 import PQZcash.Hinoki.Complete.Stream
+import PQZcash.Hinoki.Complete.Verifier
 import PQZcash.Hinoki.Encoding
 import PQZcash.Hinoki.Encoding.Bitz
 import PQZcash.Hinoki.Encoding.Opening
@@ -5057,6 +5060,40 @@ assert_axioms PQZcash.Hinoki.Complete.Opening.honest_exchange
 assert_computable PQZcash.Hinoki.Complete.Opening.startOf
 assert_axioms PQZcash.Hinoki.Complete.Opening.runExchange_accepts
 assert_axioms PQZcash.Hinoki.Complete.Opening.Key.beepOpening_accepts
+-- The conditions of the opening's completeness for a key: the levels of its policy (a computed
+-- check, passed by the two small keys and by a key that passes the comparison with the Recovery
+-- key's numbers), and the claim's weights extend if the proof's bytes find every scale.
+assert_computable PQZcash.Hinoki.Beep.Policy.levelsCheck
+assert_axioms PQZcash.Hinoki.Beep.Policy.levelsCheck_iff
+assert_axioms PQZcash.Hinoki.Complete.Opening.smallKey_levelsCheck
+assert_axioms PQZcash.Hinoki.Complete.Opening.falseKey_levelsCheck
+assert_axioms PQZcash.Hinoki.Complete.Opening.levelsCheck_of_hasCounts
+assert_axioms PQZcash.Hinoki.Complete.Opening.extend_of_findsScalesOf
+-- The last two stages as `Key.verify` runs them: the ring switch leaves the packed claim of the
+-- honest prover's run (`packedOf`), and the opening's honest prover writes after the ring switch's
+-- for that claim. If the claims that the ring switch takes hold of the message, both stages accept
+-- the honest stream, under the conditions of the two runs.
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.packedOf +choice
+assert_computable PQZcash.Hinoki.Complete.ringSwitchSent +choice
+assert_computable PQZcash.Hinoki.Complete.honestPacked +choice
+assert_axioms PQZcash.Hinoki.Complete.honestPacked_fields
+assert_computable PQZcash.Hinoki.Complete.openingSent +choice
+assert_axioms PQZcash.Hinoki.Complete.Key.lastStages_accept
+-- The verifier, from its fifth stage on: it accepts if its stages do; and for bytes on which its
+-- run through the bit sumcheck accepts, if the fifth stage accepts with a claim that holds of the
+-- committed message (`BitzStageAccepts`, a named hypothesis until the fifth stage's completeness)
+-- and the opening stream is the honest prover's, `Key.verify` accepts.
+assert_axioms PQZcash.Hinoki.Complete.Key.verify_of_stages
+assert_axioms PQZcash.Hinoki.Complete.Key.verify_accepts_of_bitSumcheck
+-- From the verifier's start on: the third and the fourth stage by `complete-front`'s theorems, the
+-- fifth as the named hypothesis, the last two by `Key.lastStages_accept`, with the conditions of the
+-- last two in one structure (`OpeningHonest`).
+assert_axioms PQZcash.Hinoki.Complete.Key.verify_accepts_of_start
+-- The whole verifier on the bytes of the honest proof, for a message of which the key's relation
+-- holds (`Composition.relationOf`): the first two stages by `complete-front`'s start, for a proof
+-- with the key's shape whose nonce passes.
+assert_computable PQZcash.Hinoki.Complete.startTranscript +choice
+assert_axioms PQZcash.Hinoki.Complete.Key.verify_accepts
 
 /-! ## That a proof has one encoding (`PQZcash/Hinoki/Encoding.lean`, `Encoding/`) -/
 

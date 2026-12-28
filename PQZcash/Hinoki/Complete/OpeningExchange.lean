@@ -32,8 +32,9 @@ of the data words (`Packing.PackedHolds`).
 
 That the claim's weights extend (`Mask.extend`) is a hypothesis: it is the verifier's own test, and
 it holds of the weights that the ring switch leaves if BLAKE3's mixer finds each scale within the
-four reads of the verifier's bound. That the two levels of a key's policy have a power of two of
-positions and ask for one position at least is a hypothesis about the policy.
+four reads of the verifier's bound (`extend_of_findsScalesOf` gives it from `Key.FindsScalesOf`).
+That the two levels of a key's policy have a power of two of positions and ask for one position at
+least is a computed check of the policy (`Policy.levelsCheck`).
 -/
 
 namespace PQZcash.Hinoki.Complete.Opening
@@ -115,7 +116,8 @@ def pinsOf (p : Policy) (bindingPoints : List F128) : List (List F128) :=
 level's folds for the weights that the batch between the levels leaves, the final message, and
 the queries of the second level with the lanes that the rows do not leave out. -/
 def Prover.secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64) (attempts : ℕ)
-    (p : Policy) (second : Security) (claim : PackedClaim) (extended bindingPoints message : List F128)
+    (p : Policy) (second : Security) (claim : PackedClaim)
+    (extended bindingPoints message : List F128)
     (salt : ℕ → Digest) (batch : List F128) (firstFolds : List Fold) (root : Digest)
     (pinPoints pinClaims : List F128) (firstOpening : Merkle.Opening) (join : List F128) :
     BeepStream.Prover Messages :=
@@ -123,7 +125,8 @@ def Prover.secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64
       (foldSamples second p.secondLog p.second.lanesLog) false p.secondLog none
       (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
         (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
-          (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+          (some (p.first.lanesLog - 1))
+          (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
           firstFolds)
         join pinPoints (firstOpening.rows.map (·.position)))
       (bindAll (· * ·) (foldPoint firstFolds) message)).bind fun secondFolds =>
@@ -146,7 +149,8 @@ def Prover.secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64
               (indices.map fun position => dot (· * ·) final
                 ((NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog
                   (fieldOfNat position)))
-              (indices.map fun position => (rowsAfter p firstFolds message position).eraseIdx omitted))
+              (indices.map fun position =>
+                (rowsAfter p firstFolds message position).eraseIdx omitted))
             (rowsAfter p firstFolds message) salt).bind fun secondOpening =>
           BeepStream.Prover.pure
             { folded := { batch := batch, first := firstFolds, root := root, pinPoints := pinPoints
@@ -166,7 +170,8 @@ def Prover.exchange (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64) 
     (BeepStream.Prover.points O (bindingPoints.length + 1)).bind fun batch =>
       (Prover.folds O nonce first.foldWork first.batchWork (NovelBasis.new (· * ·) p.packedLog)
           (foldSamples first p.packedLog p.first.lanesLog) true p.packedLog
-          (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+          (some (p.first.lanesLog - 1))
+          (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
           message).bind fun firstFolds =>
         (BeepStream.Prover.hashes [tree O (rowLeaf O secondSalt (rowsAfter p firstFolds message))
             second.positions.log2 0]).bind fun roots =>
@@ -456,21 +461,37 @@ theorem runExchange_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → 
   rw [hres]
   exact ⟨_, rfl⟩
 
+/-! ## The opening of a key -/
+
+/-- **The levels of a policy fit the honest prover's queries**: each level has a power of two of
+positions, and asks for one position at least. -/
+def _root_.PQZcash.Hinoki.Beep.Policy.levelsCheck (p : Policy) : Bool :=
+  p.firstSecurity.positions == 2 ^ p.firstSecurity.positions.log2
+    && decide (0 < p.firstSecurity.queries)
+    && p.secondSecurity.positions == 2 ^ p.secondSecurity.positions.log2
+    && decide (0 < p.secondSecurity.queries)
+
+/-- **What the check of the levels says.** -/
+theorem _root_.PQZcash.Hinoki.Beep.Policy.levelsCheck_iff (p : Policy) :
+    p.levelsCheck = true ↔
+      p.firstSecurity.positions = 2 ^ p.firstSecurity.positions.log2
+        ∧ 0 < p.firstSecurity.queries
+        ∧ p.secondSecurity.positions = 2 ^ p.secondSecurity.positions.log2
+        ∧ 0 < p.secondSecurity.queries := by
+  simp only [Policy.levelsCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, and_assoc]
+
 /-- **The opening of a key accepts an honest prover's stream.** For a key with a policy, let the
 ring switch's claim hold of the data words that the prover holds (`Packing.PackedHolds`), as many
 as the policy has, and let the claim's weights extend with BLAKE3's mixer within the verifier's
 four reads of a scale. The prover commits to the data hidden under its pads
 (`honestMessage`); the claim's root is the honest commitment to the rows of the code of that
 message, and its binding values are that message's evaluations at the binding points. For a policy
-whose two levels have a power of two of positions and ask for one position at least, if the stream
-is what the honest prover writes and the conditions of its run hold, the verifier's opening
+that passes the check of its levels (`Policy.levelsCheck`), if the stream is what the honest
+prover writes and the conditions of its run hold, the verifier's opening
 (`Key.beepOpening`, with `F128.mulFast`) accepts. -/
 theorem Key.beepOpening_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64) {key : Key}
-    {p : Policy} (hpolicy : key.policy? = some p)
-    (hpow1 : p.firstSecurity.positions = 2 ^ p.firstSecurity.positions.log2)
-    (hq1 : 0 < p.firstSecurity.queries)
-    (hpow2 : p.secondSecurity.positions = 2 ^ p.secondSecurity.positions.log2)
-    (hq2 : 0 < p.secondSecurity.queries) {claim : PackedClaim} {extended : Array F128}
+    {p : Policy} (hpolicy : key.policy? = some p) (hlevels : p.levelsCheck = true)
+    {claim : PackedClaim} {extended : Array F128}
     (hextend : Mask.extend (· * ·) p.maskLayout (blake3Mixer claim.mixerSeed) bounds.scales
       claim.weights = .ok extended)
     (pad : ℕ → F128) {data : List F128} (hdata : data.length = p.dataWords)
@@ -490,6 +511,7 @@ theorem Key.beepOpening_accepts (O : blake3.Tables) (nonce : Transcript → ℕ 
       (honestMessage p claim.mixerSeed pad data) firstSalt secondSalt
       (startOf p claim extended.toList)).ok) :
     ∃ output, (key.beepOpening claim stream).runTables O = some (.ok output) := by
+  obtain ⟨hpow1, hq1, hpow2, hq2⟩ := (Policy.levelsCheck_iff p).mp hlevels
   obtain ⟨hlength, hholds⟩ := holdsOf_honestMessage hextend pad hdata hpacked
   obtain ⟨output, hrun⟩ := runExchange_accepts O nonce hextend
     (Key.lanesLog_add_le_of_policy? hpolicy) hpow1 hq1 hpow2 hq2 hlength hholds hbinding hroot
