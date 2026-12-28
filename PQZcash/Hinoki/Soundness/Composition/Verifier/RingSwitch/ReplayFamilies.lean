@@ -11,7 +11,7 @@ public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTe
 
 For each family whose lead plays back from its entries (`Plays.lean`), the replay of its lead
 (`ReplayLeads.lean`) finds the data of exactly the runs that lead to a state. That is the lemma
-that `Blocks.acceptOfWork_eq` and `weightsAcceptOf_eq` take, so the computed twin of the family's
+that `Blocks.acceptOf_eq_ofWork` and `weightsAcceptOf_eq` take, so the computed twin of the family's
 `Blocks.accept` (or of `weightsAccept`) agrees with it at every argument, with no hypothesis.
 
 The families of `betaLead`, `openingRoundLead`, `deltaLead` and `etaLead` are not here: those
@@ -41,12 +41,12 @@ theorem tauReach?_iff (c : Circuit) (s : Transcript) (d : ChildrenData) :
 /-- The computed blocks of the sacrifice at a state. -/
 def tauAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfWork (tauReach? c) (tauMemTest setup c) r s block
+  Blocks.acceptOf (tauReach? c) (tauMemTest setup c) r s block
 
 /-- **The computed blocks of the sacrifice are `Blocks.accept` of its family.** -/
 theorem tauAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : tauAcceptOf setup c r s block = (tauBlocks setup c).accept r s block :=
-  Blocks.acceptOfWork_eq _ (tauReach?_iff c) _ (tauMemTest_iff setup c) r s block
+  Blocks.acceptOf_eq_ofWork _ (tauReach?_iff c) _ (tauMemTest_iff setup c) r s block
 
 /-! ## The point that batches the gates -/
 
@@ -67,14 +67,14 @@ theorem gatesReach?_iff (c : Circuit) (s : Transcript) (d : Unit) :
 /-- The computed blocks of the point that batches the gates at a state. -/
 def gatesAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfWork (gatesReach? c) (gatesMemTest setup c) r s block
+  Blocks.acceptOf (gatesReach? c) (gatesMemTest setup c) r s block
 
 /-- **The computed blocks of the point that batches the gates are `Blocks.accept` of its
 family.** -/
 theorem gatesAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) :
     gatesAcceptOf setup c r s block = (gatesBlocks setup c).accept r s block :=
-  Blocks.acceptOfWork_eq _ (gatesReach?_iff c) _ (gatesMemTest_iff setup c) r s block
+  Blocks.acceptOf_eq_ofWork _ (gatesReach?_iff c) _ (gatesMemTest_iff setup c) r s block
 
 /-! ## A round over the products -/
 
@@ -95,13 +95,13 @@ theorem productReach?_iff (c : Circuit) (j : ℕ) (s : Transcript) (d : ProductD
 /-- The computed blocks of round `j` over the products at a state. -/
 def productAcceptOf (setup : Setup) (c : Circuit) (j : ℕ) (r : List F128) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfWork (productReach? c j) (productMemTest setup c j) r s block
+  Blocks.acceptOf (productReach? c j) (productMemTest setup c j) r s block
 
 /-- **The computed blocks of a round over the products are `Blocks.accept` of its family.** -/
 theorem productAcceptOf_eq (setup : Setup) (c : Circuit) (j : ℕ) (r : List F128)
     (s : Transcript) (block : List F128) :
     productAcceptOf setup c j r s block = (productBlocks setup c j).accept r s block :=
-  Blocks.acceptOfWork_eq _ (productReach?_iff c j) _ (productMemTest_iff setup c j) r s block
+  Blocks.acceptOf_eq_ofWork _ (productReach?_iff c j) _ (productMemTest_iff setup c j) r s block
 
 /-! ## The join -/
 
@@ -119,12 +119,12 @@ theorem joinReach?_iff (c : Circuit) (s : Transcript) (d : ChildrenData) :
 /-- The computed blocks of the join at a state. -/
 def joinAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfWork (joinReach? c) (joinMemTest setup c) r s block
+  Blocks.acceptOf (joinReach? c) (joinMemTest setup c) r s block
 
 /-- **The computed blocks of the join are `Blocks.accept` of its family.** -/
 theorem joinAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : joinAcceptOf setup c r s block = (joinBlocks setup c).accept r s block :=
-  Blocks.acceptOfWork_eq _ (joinReach?_iff c) _ (joinMemTest_iff setup c) r s block
+  Blocks.acceptOf_eq_ofWork _ (joinReach?_iff c) _ (joinMemTest_iff setup c) r s block
 
 /-! ## The block of four -/
 
@@ -143,12 +143,12 @@ theorem fourReach?_iff (c : Circuit) (s : Transcript) (d : FourData) :
 /-- The computed blocks of the block of four at a state. -/
 def fourAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfWork (fourReach? c) (fourMemTest setup c) r s block
+  Blocks.acceptOf (fourReach? c) (fourMemTest setup c) r s block
 
 /-- **The computed blocks of the block of four are `Blocks.accept` of its family.** -/
 theorem fourAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
     (block : List F128) : fourAcceptOf setup c r s block = (fourBlocks setup c).accept r s block :=
-  Blocks.acceptOfWork_eq _ (fourReach?_iff c) _ (fourMemTest_iff setup c) r s block
+  Blocks.acceptOf_eq_ofWork _ (fourReach?_iff c) _ (fourMemTest_iff setup c) r s block
 
 /-! ## The weights of the bound bits -/
 

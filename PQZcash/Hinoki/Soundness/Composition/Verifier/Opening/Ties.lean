@@ -287,7 +287,7 @@ theorem tied_bad {α : Type} {p : Policy} (read : Reading p)
     (hextended : extended.length = 2 ^ p.packedLog) (hpoints : bindingPoints.length = 2)
     (hrun : (exchange (· * ·) attempts p p.firstSecurity p.secondSecurity claim extended
       bindingPoints).result O e = .ok (m, last))
-    (hqueries : ∀ x ∈ Beep.Join.asked (exchange (· * ·) attempts p p.firstSecurity
+    (hqueries : ∀ x ∈ Hinoki.Step.asked (exchange (· * ·) attempts p p.firstSecurity
       p.secondSecurity claim extended bindingPoints) O e, x ∈ G.queries O)
     (hround : round ∈ rounds p) (hwork : BehindWork round) {challenge : List F128}
     (hchallenge : m.challenge round = some challenge)
@@ -340,7 +340,7 @@ theorem pin_bad {α : Type} {p : Policy} (read : Reading p)
     (hextended : extended.length = 2 ^ p.packedLog) (hpoints : bindingPoints.length = 2)
     (hrun : (exchange (· * ·) attempts p p.firstSecurity p.secondSecurity claim extended
       bindingPoints).result O e = .ok (m, last))
-    (hqueries : ∀ x ∈ Beep.Join.asked (exchange (· * ·) attempts p p.firstSecurity
+    (hqueries : ∀ x ∈ Hinoki.Step.asked (exchange (· * ·) attempts p p.firstSecurity
       p.secondSecurity claim extended bindingPoints) O e, x ∈ G.queries O)
     (hcount : 0 < Round.length p .pin)
     (hset : ∀ after entry before, G.logFrom O [] = after ++ entry :: before →

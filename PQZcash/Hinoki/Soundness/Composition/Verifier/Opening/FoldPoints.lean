@@ -403,7 +403,7 @@ theorem foldPoints_bad {α : Type} {p : Policy} (read : Reading p)
     (hextended : extended.length = 2 ^ p.packedLog) (hpoints : bindingPoints.length = 2)
     (hrun : (exchange (· * ·) attempts p p.firstSecurity p.secondSecurity claim extended
       bindingPoints).result O e = .ok (m, last))
-    (hqueries : ∀ x ∈ Beep.Join.asked (exchange (· * ·) attempts p p.firstSecurity
+    (hqueries : ∀ x ∈ Hinoki.Step.asked (exchange (· * ·) attempts p p.firstSecurity
       p.secondSecurity claim extended bindingPoints) O e, x ∈ G.queries O)
     (hround : Round.fold tier index .points ∈ rounds p) {challenge : List F128}
     (hchallenge : m.challenge (.fold tier index .points) = some challenge)

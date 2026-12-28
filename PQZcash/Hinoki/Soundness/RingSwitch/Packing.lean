@@ -144,8 +144,8 @@ theorem bitSum_bit_mul (c : ℕ → F128) {b : F128} (hb : b = 0 ∨ b = 1) (w :
 /-- **The sum over the bits of a product**, from the sums for the multiples of the second factor
 by the basis elements: the first factor is the sum of the basis elements at its set bits. -/
 theorem sum_bitAt_mul_bitSum (c : ℕ → F128) (x y : F128) :
-    ∑ k ∈ range 128, bitAt x k * bitSum c (element (2 ^ k) * y) = bitSum c (x * y) := by
-  have hproduct : x * y = ∑ k ∈ range 128, bitAt x k * (element (2 ^ k) * y) := by
+    ∑ k ∈ range 128, bitAt x k * bitSum c (fieldOfNat (2 ^ k) * y) = bitSum c (x * y) := by
+  have hproduct : x * y = ∑ k ∈ range 128, bitAt x k * (fieldOfNat (2 ^ k) * y) := by
     conv_lhs => rw [eq_sum_bits x, sum_mul]
     exact sum_congr rfl fun k _ => mul_assoc _ _ _
   rw [hproduct, bitSum_sum]
@@ -203,7 +203,7 @@ def packedMap (dual : Array F128) (terminal : Terminal) (delta : List F128) : Bi
   BitLinear.new <| (Array.range 128).map fun lane =>
     (((Bitz.eqTable (· * ·) (terminal.point.take 7)).map (· * terminal.weight)).zip dual).foldl
       (fun sum (weight, d) =>
-        sum + d * ((BitLinear.new (gammaOf delta)).at (element (2 ^ lane) * weight))) 0
+        sum + d * ((BitLinear.new (gammaOf delta)).at (fieldOfNat (2 ^ lane) * weight))) 0
 
 /-- The weights of the packed claim, in their four parts. -/
 theorem weights_pack (dual : Array F128) (witnessWords : ℕ) (terminal : Terminal)
@@ -270,24 +270,24 @@ theorem at_packedMap {dual : Array F128} (hdual : dual.size = 128) {terminal : T
   have hfold : ∀ lane, (((Bitz.eqTable (· * ·) (terminal.point.take 7)).map
         (· * terminal.weight)).zip dual).foldl
         (fun sum (weight, d) =>
-          sum + d * ((BitLinear.new (gammaOf delta)).at (element (2 ^ lane) * weight))) 0
+          sum + d * ((BitLinear.new (gammaOf delta)).at (fieldOfNat (2 ^ lane) * weight))) 0
       = ∑ j ∈ range 128, dual.getD j 0
         * bitSum (fun t => delta.getD t 0 * delta.getD t 0)
-          (element (2 ^ lane) * laneWeight terminal j) := by
+          (fieldOfNat (2 ^ lane) * laneWeight terminal j) := by
     intro lane
     refine (foldl_zip (fun weight d =>
-      d * ((BitLinear.new (gammaOf delta)).at (element (2 ^ lane) * weight))) _ _).trans ?_
+      d * ((BitLinear.new (gammaOf delta)).at (fieldOfNat (2 ^ lane) * weight))) _ _).trans ?_
     rw [hsize, hdual, Nat.min_self]
     exact sum_congr rfl fun j _ => by rw [hlane, at_gammaOf hdelta]
   have hcoefficient : ∀ lane ∈ range 128,
       bitAt w lane * ((Array.range 128).map fun lane =>
           (((Bitz.eqTable (· * ·) (terminal.point.take 7)).map (· * terminal.weight)).zip
             dual).foldl (fun sum (weight, d) =>
-              sum + d * ((BitLinear.new (gammaOf delta)).at (element (2 ^ lane) * weight)))
+              sum + d * ((BitLinear.new (gammaOf delta)).at (fieldOfNat (2 ^ lane) * weight)))
             0).getD lane 0
         = ∑ j ∈ range 128, dual.getD j 0
           * (bitAt w lane * bitSum (fun t => delta.getD t 0 * delta.getD t 0)
-            (element (2 ^ lane) * laneWeight terminal j)) := by
+            (fieldOfNat (2 ^ lane) * laneWeight terminal j)) := by
     intro lane hlane'
     rw [getD_of_lt _ (by simpa using hlane'), Array.getElem_map, Array.getElem_range, hfold,
       mul_sum]

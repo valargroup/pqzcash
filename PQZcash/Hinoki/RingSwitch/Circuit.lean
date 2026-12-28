@@ -892,10 +892,6 @@ def TestCircuit.sum (t : TestCircuit) (w : Projection) (slots : Array F128) (uni
     index := index + 1
   return total
 
-/-- A field element for the tests: the low 128 bits of a multiple of `k + 1`. -/
-def testField (k : ℕ) : F128 :=
-  BF128Ghash.ofBitVec (BitVec.ofNat 128 ((k + 1) * 0x9E3779B97F4A7C15F39CC0605CEDC835))
-
 /-- A form for the tests, by a number: up to three bits among the first `bits`, up to two derived
 wires among the first `derived`, and a constant for one number in three. -/
 def testForm (bits derived k : ℕ) : TestForm where
@@ -929,9 +925,10 @@ def testCircuit (inputs derived gates : ℕ) : TestCircuit where
 /-- Weights for the tests: equality tables of a point of `gateLog` coordinates for the gates and
 of `productLog` coordinates for the products. -/
 def testWeights (gateLog productLog : ℕ) : Projection :=
-  let eta := testField 31
-  let product := Halves.of F128.mulFast ((List.range productLog).map fun k => testField (50 + k))
-  { gate := Halves.of F128.mulFast ((List.range gateLog).map fun k => testField (40 + k))
+  let eta := Bitz.caseField 31
+  let product :=
+    Halves.of F128.mulFast ((List.range productLog).map fun k => Bitz.caseField (50 + k))
+  { gate := Halves.of F128.mulFast ((List.range gateLog).map fun k => Bitz.caseField (40 + k))
     product := { product with high := product.high.map (F128.mulFast · eta) }
     eta := eta }
 
@@ -941,7 +938,7 @@ and at the witness that is all zeros. -/
 def testPass (t : TestCircuit) (w : Projection) : Bool :=
   match read? (t.section 0 false) with
   | some c =>
-    let slots := (Array.range t.bits).map fun k => testField (100 + k)
+    let slots := (Array.range t.bits).map fun k => Bitz.caseField (100 + k)
     let s := Scale.of F128.mulFast w
     c.pass s w slots 0 == t.sum w slots 0 && c.pass s w slots 1 == t.sum w slots 1
       && c.constant s w == t.sum w (Array.replicate t.bits 0) 1
@@ -951,7 +948,7 @@ def testPass (t : TestCircuit) (w : Projection) : Bool :=
 -- its low coordinates times the entry of its high ones, for a point of five coordinates, whose
 -- low half has three, and for points of none and of one.
 #guard [0, 1, 5].all fun length =>
-  let point := (List.range length).map fun k => testField (60 + k)
+  let point := (List.range length).map fun k => Bitz.caseField (60 + k)
   let halves := Halves.of F128.mulFast point
   let table := Bitz.eqTable F128.mulFast point
   halves.low.size * halves.high.size == table.size
@@ -987,7 +984,7 @@ def testPass (t : TestCircuit) (w : Projection) : Bool :=
 #guard
   let t := testCircuit 5 6 13
   let w := testWeights 4 3
-  let slots := (Array.range t.bits).map fun k => testField (100 + k)
+  let slots := (Array.range t.bits).map fun k => Bitz.caseField (100 + k)
   match read? (t.section 0 false) with
   | some c =>
     let cut : Circuit := { c with bytes := c.bytes.extract 0 (c.bytes.size - 8) }
@@ -997,11 +994,11 @@ def testPass (t : TestCircuit) (w : Projection) : Bool :=
 -- A form that spells more wires than the bytes hold is read to the end of the bytes, and no
 -- further: here it spells two bits, and the bytes end after the first.
 #guard
-  let slots := (Array.range 8).map testField
+  let slots := (Array.range 8).map Bitz.caseField
   let spelled := putTestForm true .empty { constant := false, wires := [.bit 5, .bit 6] }
   match read? ((testCircuit 5 6 13).section 0 false) with
   | some c =>
-    ({ c with bytes := spelled.extract 0 14 }.form slots #[] 1 0).value == testField 5
+    ({ c with bytes := spelled.extract 0 14 }.form slots #[] 1 0).value == Bitz.caseField 5
   | none => false
 
 /-- A small circuit that is placed apart, with a word addition: its eight bits are witness bits
@@ -1027,8 +1024,8 @@ def testPlaced : TestCircuit :=
 -- of the row times the weight of the column of each bit's address, in a grid of 8 rows.
 #guard
   let w := testWeights 3 2
-  let rows := (Array.range 8).map fun k => testField (200 + k)
-  let columns := (Array.range 4).map fun k => testField (300 + k)
+  let rows := (Array.range 8).map fun k => Bitz.caseField (200 + k)
+  let columns := (Array.range 4).map fun k => Bitz.caseField (300 + k)
   match read? (testPlaced.section 0 true) with
   | some c =>
     let places := (Array.range 8).map fun slot =>
@@ -1068,17 +1065,18 @@ def testPlaced : TestCircuit :=
 -- and byte by byte. Here the wires are the bit 70,000, the derived wire 70,001 and the bit 3,
 -- in bytes that go on for eight more.
 #guard
-  let slots := (Array.range 70002).map testField
-  let derived := (Array.range 70002).map fun k => testField (80000 + k)
+  let slots := (Array.range 70002).map Bitz.caseField
+  let derived := (Array.range 70002).map fun k => Bitz.caseField (80000 + k)
   let more := ByteArray.mk (Array.replicate 8 0)
   let tagged :=
     putTestForm true .empty { constant := false, wires := [.bit 70000, .derived 70001, .bit 3] }
       ++ more
   let plain :=
     putTestForm false .empty { constant := false, wires := [.bit 70000, .bit 3] } ++ more
-  wiresTagged tagged slots derived 3 9 0 == testField 70000 + testField 150001 + testField 3
+  wiresTagged tagged slots derived 3 9 0
+      == Bitz.caseField 70000 + Bitz.caseField 150001 + Bitz.caseField 3
     && wires tagged true slots derived 3 9 0 == wiresTagged tagged slots derived 3 9 0
-    && wiresPlain plain slots 2 9 0 == testField 70000 + testField 3
+    && wiresPlain plain slots 2 9 0 == Bitz.caseField 70000 + Bitz.caseField 3
     && wires plain false slots derived 2 9 0 == wiresPlain plain slots 2 9 0
 
 -- An address is four bytes: here the last bit of the circuit is the witness bit 70,000.

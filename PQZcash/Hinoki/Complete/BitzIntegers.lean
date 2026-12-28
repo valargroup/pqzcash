@@ -560,14 +560,14 @@ theorem size_fp64Equation_le (layout : BitzLayout) (x : Inputs) (folds : List �
           + i * layout.columnBits
         ∧ st.1.root.size ≤ folds.length * layout.foldBits + x.roundWeights.length * 128
           + i * layout.columnBits)
-    (ProductTree.columnStep layout) (x.bridgeWeights.zip x.announcedColumns)
+    (Bridge.bridgeStep layout) (x.bridgeWeights.zip x.announcedColumns)
     ((x.roundWeights.foldl (ProductTree.roundStep layout)
       ((folds.foldl (ProductTree.foldStep layout x)
         { target := x.terminal, terms := { constant := #[], root := #[] },
           index := 0 }).terms, 0)).1, 0)
     ⟨by simpa using h2.1, by simpa using h2.2⟩
     (fun i _ st pair _ hst => by
-      unfold ProductTree.columnStep
+      unfold Bridge.bridgeStep
       dsimp only
       refine ⟨le_trans (size_append_le _ _ _ _ _).1 ?_, le_trans (size_append_le _ _ _ _ _).2 ?_⟩
         <;> rw [Nat.succ_mul] <;> omega)
@@ -587,10 +587,10 @@ theorem size_pallasBridge_le (layout : BitzLayout) (x : Inputs) :
       dsimp only
       have hinner := ProductTree.foldl_invariant
         (fun j (inner : Array BitTerm × ℕ) => inner.1.size ≤ st.terms.size + j)
-        (ProductTree.columnBitStep (layout.columnStart + 64 * st.index) masked)
+        (Bridge.columnStep (layout.columnStart + 64 * st.index) masked)
         (List.range' 0 layout.columnBits) (st.terms, st.weight) (by simp)
         (fun j _ inner k _ h => by
-          unfold ProductTree.columnBitStep
+          unfold Bridge.columnStep
           dsimp only
           rw [Array.size_push]
           omega)
@@ -611,10 +611,10 @@ theorem size_pallasBridge_le (layout : BitzLayout) (x : Inputs) :
       split
       · have hinner := ProductTree.foldl_invariant
           (fun j (inner : Array BitTerm × ℕ) => inner.1.size ≤ st.1.size + j)
-          (ProductTree.padBitStep (layout.pallasStart + 256 * st.2))
+          (Bridge.padStep (layout.pallasStart + 256 * st.2))
           (List.range' 0 256) (st.1, (pallasModulus - w % pallasModulus) % pallasModulus)
           (by simp) (fun j _ inner k _ h => by
-            unfold ProductTree.padBitStep
+            unfold Bridge.padStep
             dsimp only
             rw [Array.size_push]
             omega)

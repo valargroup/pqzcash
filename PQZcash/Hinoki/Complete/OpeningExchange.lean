@@ -111,11 +111,6 @@ theorem honest_folded (O : blake3.Tables) {p : Policy} {extended bindingPoints m
 
 /-! ## The prover -/
 
-/-- The weights of the two binding points in the committed message's rows of lanes. -/
-def pinsOf (p : Policy) (bindingPoints : List F128) : List (List F128) :=
-  bindingPoints.map
-    (interleavedWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog p.first.lanesLog)
-
 /-- **The rest of an honest prover's exchange, from the second level's folds on**: the second
 level's folds for the weights that the batch between the levels leaves, the final message, and
 the queries of the second level with the lanes that the rows do not leave out. -/
@@ -130,7 +125,7 @@ def Prover.secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64
       (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
         (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
           (some (p.first.lanesLog - 1))
-          (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+          (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
           firstFolds)
         join pinPoints (firstOpening.rows.map (·.position)))
       (bindAll (· * ·) (foldPoint firstFolds) message)).bind fun secondFolds =>
@@ -175,7 +170,7 @@ def Prover.exchange (O : blake3.Tables) (nonce : Transcript → ℕ → UInt64) 
       (Prover.folds O nonce first.foldWork first.batchWork (NovelBasis.new (· * ·) p.packedLog)
           (foldSamples first p.packedLog p.first.lanesLog) true p.packedLog
           (some (p.first.lanesLog - 1))
-          (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+          (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
           message).bind fun firstFolds =>
         (BeepStream.Prover.hashes [tree O (rowLeaf O secondSalt (rowsAfter p firstFolds message))
             second.positions.log2 0]).bind fun roots =>
@@ -273,7 +268,8 @@ theorem honest_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     (hbinding : evaluationsAt p bindingPoints message = bindingClaims claim.bindingValues)
     {firstSalt secondSalt : ℕ → Digest} {batch : List F128} {firstFolds : List Fold}
     (hfirstFolds : firstFolds = honestFolds (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
-      (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+      (some (p.first.lanesLog - 1))
+      (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
       message firstFolds)
     (hfirstLength : firstFolds.length = p.first.lanesLog) {roots : List Digest}
     (hroots : roots.headD (Vector.replicate 32 0)
@@ -297,7 +293,8 @@ theorem honest_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     p.secondLog none
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
-        (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+        (some (p.first.lanesLog - 1))
+      (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
         firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e = S
@@ -306,7 +303,8 @@ theorem honest_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     p.secondLog none
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
-        (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+        (some (p.first.lanesLog - 1))
+      (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
         firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e
@@ -315,7 +313,8 @@ theorem honest_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     p.secondLog none
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
-        (some (p.first.lanesLog - 1)) (batchWeights (· * ·) extended batch (pinsOf p bindingPoints))
+        (some (p.first.lanesLog - 1))
+      (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints))
         firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e

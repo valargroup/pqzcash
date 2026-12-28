@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Loops
 public import PQZcash.Hinoki.Soundness.Lookup
 public import PQZcash.Hinoki.Soundness.Pallas.Batch
 
@@ -14,7 +15,7 @@ claims about the slots (`project` in
 `halo2_proofs/src/plonk/hinoki/proof/reductions/pallas_gate_sumcheck/lookup_selection.rs`). This
 file proves what it adds. For any values `v` of the slots, the weighted sum of the slots grows by
 the stage's three weights times the values, at the point of the gate sumcheck, of three tables of
-the selection (`slotSum_projectSelection`). The sum over the cube of the product of the three
+the selection (`wordsValue_projectSelection`). The sum over the cube of the product of the three
 tables is what the selection adds to the batched equations (`sum_tables_eq_sum_added`).
 
 ## The three tables
@@ -46,17 +47,17 @@ written out (`dense` in `shared_rounds_and_projection_match_dense_padded_tables`
 
 ## What `projectSelection` computes
 
-`slotSum words v` is the sum, over the slots, of the weight times the value: the sum that
+`wordsValue words v` is the sum, over the slots, of the weight times the value: the sum that
 `Output.Holds` has for the stage's output. The value of a table at a point is the sum, over the
 cube, of the table's entry times the entry of the point's table (`eqTable`), as in
 `Hinoki/Soundness/Pallas/Batch.lean`.
 
-`slotSum_projectSelection`. Let the slots of the selection's queries be weights of the batch
+`wordsValue_projectSelection`. Let the slots of the selection's queries be weights of the batch
 (`SlotsBelow`), and let the point have at least six coordinates. Then, for every `v`,
 
 ```
-slotSum (projectSelection selection point a b c batch).words v
-  = slotSum batch.words v
+wordsValue (projectSelection selection point a b c batch).words v
+  = wordsValue batch.words v
     + a * ∑ k < 2 ^ point.length, (eqTable point)[k] * lowTable selection v k
     + b * ∑ k < 2 ^ point.length, (eqTable point)[k] * middleTable selection v k
     + c * ∑ k < 2 ^ point.length, (eqTable point)[k] * highTable selection batch v k
@@ -108,7 +109,7 @@ coordinate of the batching point, which the lemma of the batch counts.
   tables of the indicators.
 * `getD_eqTable_append_append`, `sum_eqTable`, `equations_pair`: the table of a point is a
   product, its entries sum to one, and a pair of neighbouring weights mixes two values.
-* `slotSum_projectSelection`, `projectSelection_same`: what `projectSelection` computes.
+* `wordsValue_projectSelection`, `projectSelection_same`: what `projectSelection` computes.
 * `sum_tables`, `sum_tables_of_batch`, `sum_added`, `sum_tables_eq_sum_added`: the sum of the
   product of the tables is the selection's share of the batched equations.
 * `rounds_of_mem`, `inRange_of_parse`, `of_inRange`: what the relation gives of the hypotheses.
@@ -121,6 +122,17 @@ selection, which are in `PQZcash/Hinoki/Soundness/Pallas/Equations.lean` and `Ga
 (`Pallas.gate_claim_eq_batch`). Nor that the first equation of a query is even, which is about
 halo2's compiler.
 -/
+
+namespace PQZcash.Hinoki.Pallas
+
+open CompElliptic.Fields.Pasta in
+/-- The sum of the slots' values with the weights of a batch: the sum, over the slots, of the
+batch's weight of the slot times the slot's value. `Output.Holds` has this sum for the stage's
+output. -/
+def wordsValue (words : Array Fp) (slots : ℕ → Fp) : Fp :=
+  ∑ i ∈ Finset.range words.size, words.getD i 0 * slots i
+
+end PQZcash.Hinoki.Pallas
 
 namespace PQZcash.Hinoki.Pallas.Lookup
 
@@ -140,11 +152,6 @@ theorem sum_range_mul (f : ℕ → Fp) (n m : ℕ) :
     rw [Nat.mul_succ, sum_range_add, ih, sum_range_succ]
     exact congrArg _ (sum_congr rfl fun i _ => by rw [Nat.add_comm])
 
-/-- The weighted sum of the slots: the sum, over the slots, of the batch's weight of the slot times
-the slot's value. `Output.Holds` has this sum for the stage's output. -/
-def slotSum (words : Array Fp) (v : ℕ → Fp) : Fp :=
-  ∑ i ∈ range words.size, words.getD i 0 * v i
-
 /-- Add to the weight of a slot of a query, where the query has one (`update` in `project`). -/
 def bump (words : Array Fp) (slot : Option ℕ) (weight : Fp) : Array Fp :=
   match slot with
@@ -157,10 +164,10 @@ theorem size_bump (words : Array Fp) (slot : Option ℕ) (weight : Fp) :
   cases slot <;> simp [bump]
 
 /-- Adding to the weight of a slot adds that much of the slot's value to the sum. -/
-theorem slotSum_modify (words : Array Fp) {slot : ℕ} (hslot : slot < words.size) (weight : Fp)
-    (v : ℕ → Fp) :
-    slotSum (words.modify slot (· + weight)) v = slotSum words v + weight * v slot := by
-  unfold slotSum
+theorem wordsValue_modify_add (words : Array Fp) {slot : ℕ} (hslot : slot < words.size)
+    (weight : Fp) (v : ℕ → Fp) :
+    wordsValue (words.modify slot (· + weight)) v = wordsValue words v + weight * v slot := by
+  unfold wordsValue
   have hmem : slot ∈ range words.size := mem_range.mpr hslot
   rw [Array.size_modify, ← add_sum_erase _ _ hmem, ← add_sum_erase _ _ hmem]
   have hrest : ∀ i ∈ (range words.size).erase slot,
@@ -174,12 +181,12 @@ theorem slotSum_modify (words : Array Fp) {slot : ℕ} (hslot : slot < words.siz
   ring
 
 /-- The same for a slot of a query, whose value is zero where there is none. -/
-theorem slotSum_bump (words : Array Fp) (slot : Option ℕ) (weight : Fp) (v : ℕ → Fp)
+theorem wordsValue_bump (words : Array Fp) (slot : Option ℕ) (weight : Fp) (v : ℕ → Fp)
     (h : ∀ s, slot = some s → s < words.size) :
-    slotSum (bump words slot weight) v = slotSum words v + weight * value v slot := by
+    wordsValue (bump words slot weight) v = wordsValue words v + weight * value v slot := by
   cases slot with
   | none => simp [bump, value]
-  | some s => exact slotSum_modify words (h s rfl) weight v
+  | some s => exact wordsValue_modify_add words (h s rfl) weight v
 
 /-- A run of additions keeps the number of weights. -/
 theorem size_foldl_bump {α : Type} (l : List α) (slot : α → Option ℕ) (weight : α → Fp)
@@ -190,10 +197,10 @@ theorem size_foldl_bump {α : Type} (l : List α) (slot : α → Option ℕ) (we
   | cons head tail ih => rw [List.foldl_cons, ih, size_bump]
 
 /-- A run of additions adds the sum of what each adds. -/
-theorem slotSum_foldl_bump {α : Type} (l : List α) (slot : α → Option ℕ) (weight : α → Fp)
+theorem wordsValue_foldl_bump {α : Type} (l : List α) (slot : α → Option ℕ) (weight : α → Fp)
     (words : Array Fp) (v : ℕ → Fp) (h : ∀ x ∈ l, ∀ s, slot x = some s → s < words.size) :
-    slotSum (l.foldl (fun words x => bump words (slot x) (weight x)) words) v
-      = slotSum words v + (l.map fun x => weight x * value v (slot x)).sum := by
+    wordsValue (l.foldl (fun words x => bump words (slot x) (weight x)) words) v
+      = wordsValue words v + (l.map fun x => weight x * value v (slot x)).sum := by
   induction l generalizing words with
   | nil => simp
   | cons head tail ih =>
@@ -202,19 +209,11 @@ theorem slotSum_foldl_bump {α : Type} (l : List α) (slot : α → Option ℕ) 
       intro x hx s hs
       rw [size_bump]
       exact h x (List.mem_cons_of_mem _ hx) s hs
-    rw [List.foldl_cons, ih _ htail, slotSum_bump _ _ _ _ (h head (List.mem_cons_self ..)),
+    rw [List.foldl_cons, ih _ htail, wordsValue_bump _ _ _ _ (h head (List.mem_cons_self ..)),
       List.map_cons, List.sum_cons]
     ring
 
 /-! ## The stage's loops as folds -/
-
-/-- A loop whose body always goes on is a fold. -/
-theorem forIn_eq_foldl {α β : Type} (l : List α) (init : β) (body : α → β → Id (ForInStep β))
-    (f : β → α → β) (h : ∀ a b, body a b = pure (ForInStep.yield (f b a))) :
-    forIn l init body = (pure (l.foldl f init) : Id β) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a l ih => rw [List.forIn_cons, h]; exact ih _
 
 /-- What the stage does for one group of a query: each subset's slot gets `scale` times the
 subset's weight. -/
@@ -333,11 +332,11 @@ def pairing (v : ℕ → Fp) (slots : List (Option ℕ)) (weights : List Fp) : F
   ((slots.zip weights).map fun x => x.2 * value v x.1).sum
 
 /-- A group's additions add `scale` times the pairing of the group with the weights. -/
-theorem slotSum_addGroup (words : Array Fp) (scale : Fp) (slots : List (Option ℕ))
+theorem wordsValue_addGroup (words : Array Fp) (scale : Fp) (slots : List (Option ℕ))
     (weights : List Fp) (v : ℕ → Fp) (h : ∀ slot, some slot ∈ slots → slot < words.size) :
-    slotSum (addGroup words scale slots weights) v
-      = slotSum words v + scale * pairing v slots weights := by
-  have hfold := slotSum_foldl_bump (slots.zip weights) (fun x : Option ℕ × Fp => x.1)
+    wordsValue (addGroup words scale slots weights) v
+      = wordsValue words v + scale * pairing v slots weights := by
+  have hfold := wordsValue_foldl_bump (slots.zip weights) (fun x : Option ℕ × Fp => x.1)
     (fun x : Option ℕ × Fp => scale * x.2) words v
     (fun x hx s hs => h s (hs ▸ (List.of_mem_zip (show (x.1, x.2) ∈ _ from hx)).1))
   rw [addGroup, hfold, pairing]
@@ -353,28 +352,28 @@ def rowForm (selection : Relation.Selection) (point : List Fp) (a b c : Fp) (bat
       * pairing v row.high (highWeights selection point batch.coordinateMix).toList)
 
 /-- A query adds its weight at the point times `rowForm`. -/
-theorem slotSum_addRow (selection : Relation.Selection) (point : List Fp) (a b c : Fp)
+theorem wordsValue_addRow (selection : Relation.Selection) (point : List Fp) (a b c : Fp)
     (batch : Batch) (words : Array Fp) (row : Relation.SelectionRow) (asked : Fp) (v : ℕ → Fp)
     (h : ∀ slot, some slot ∈ row.low ++ row.middle ++ row.high → slot < words.size) :
-    slotSum (addRow selection point a b c batch words row asked) v
-      = slotSum words v + asked * rowForm selection point a b c batch v row := by
+    wordsValue (addRow selection point a b c batch words row asked) v
+      = wordsValue words v + asked * rowForm selection point a b c batch v row := by
   have hlow : ∀ slot, some slot ∈ row.low → slot < words.size :=
     fun slot hslot => h slot (by simp [hslot])
   have hmiddle : ∀ slot, some slot ∈ row.middle → slot < words.size :=
     fun slot hslot => h slot (by simp [hslot])
   have hhigh : ∀ slot, some slot ∈ row.high → slot < words.size :=
     fun slot hslot => h slot (by simp [hslot])
-  rw [addRow, slotSum_addGroup _ _ _ _ _ (by simpa only [size_addGroup] using hhigh),
-    slotSum_addGroup _ _ _ _ _ (by simpa only [size_addGroup] using hmiddle),
-    slotSum_addGroup _ _ _ _ _ hlow, rowForm]
+  rw [addRow, wordsValue_addGroup _ _ _ _ _ (by simpa only [size_addGroup] using hhigh),
+    wordsValue_addGroup _ _ _ _ _ (by simpa only [size_addGroup] using hmiddle),
+    wordsValue_addGroup _ _ _ _ _ hlow, rowForm]
   ring
 
 /-- The queries add the sum of what each adds. -/
-theorem slotSum_foldl_addRow (selection : Relation.Selection) (point : List Fp) (a b c : Fp)
+theorem wordsValue_foldl_addRow (selection : Relation.Selection) (point : List Fp) (a b c : Fp)
     (batch : Batch) (v : ℕ → Fp) (l : List (Relation.SelectionRow × Fp)) (words : Array Fp)
     (h : ∀ x ∈ l, ∀ slot, some slot ∈ x.1.low ++ x.1.middle ++ x.1.high → slot < words.size) :
-    slotSum (l.foldl (fun words x => addRow selection point a b c batch words x.1 x.2) words) v
-      = slotSum words v
+    wordsValue (l.foldl (fun words x => addRow selection point a b c batch words x.1 x.2) words) v
+      = wordsValue words v
         + (l.map fun x => x.2 * rowForm selection point a b c batch v x.1).sum := by
   induction l generalizing words with
   | nil => simp
@@ -384,7 +383,7 @@ theorem slotSum_foldl_addRow (selection : Relation.Selection) (point : List Fp) 
       intro x hx slot hslot
       rw [size_addRow]
       exact h x (List.mem_cons_of_mem _ hx) slot hslot
-    rw [List.foldl_cons, ih _ htail, slotSum_addRow _ _ _ _ _ _ _ _ _ _
+    rw [List.foldl_cons, ih _ htail, wordsValue_addRow _ _ _ _ _ _ _ _ _ _
       (h head (List.mem_cons_self ..)), List.map_cons, List.sum_cons]
     ring
 
@@ -588,11 +587,11 @@ theorem sum_map_range' (f : ℕ → Fp) (n : ℕ) :
   | succ n ih => rw [List.sum_range_succ, sum_range_succ, ih]
 
 /-- A run of additions to given entries adds the sum of what each adds. -/
-theorem slotSum_foldl_modify (l : List ℕ) (weight : ℕ → Fp) (words : Array Fp) (v : ℕ → Fp)
+theorem wordsValue_foldl_modify_add (l : List ℕ) (weight : ℕ → Fp) (words : Array Fp) (v : ℕ → Fp)
     (h : ∀ i ∈ l, i < words.size) :
-    slotSum (l.foldl (fun words i => words.modify i (· + weight i)) words) v
-      = slotSum words v + (l.map fun i => weight i * v i).sum :=
-  slotSum_foldl_bump l some weight words v fun i hi s hs => by cases hs; exact h i hi
+    wordsValue (l.foldl (fun words i => words.modify i (· + weight i)) words) v
+      = wordsValue words v + (l.map fun i => weight i * v i).sum :=
+  wordsValue_foldl_bump l some weight words v fun i hi s hs => by cases hs; exact h i hi
 
 /-- A run of additions to given entries keeps the number of entries. -/
 theorem size_foldl_modify (l : List ℕ) (weight : ℕ → Fp) (words : Array Fp) :
@@ -600,11 +599,11 @@ theorem size_foldl_modify (l : List ℕ) (weight : ℕ → Fp) (words : Array Fp
   size_foldl_bump l some weight words
 
 /-- Two nested runs of additions add the sum of what each adds, and keep the number of entries. -/
-theorem slotSum_foldl_foldl (outer inner : List ℕ) (weight : ℕ → ℕ → Fp) (words : Array Fp)
+theorem wordsValue_foldl_foldl (outer inner : List ℕ) (weight : ℕ → ℕ → Fp) (words : Array Fp)
     (v : ℕ → Fp) (h : ∀ i ∈ inner, i < words.size) :
-    slotSum (outer.foldl (fun sums a =>
+    wordsValue (outer.foldl (fun sums a =>
           inner.foldl (fun sums i => sums.modify i (· + weight a i)) sums) words) v
-        = slotSum words v + (outer.map fun a => (inner.map fun i => weight a i * v i).sum).sum
+        = wordsValue words v + (outer.map fun a => (inner.map fun i => weight a i * v i).sum).sum
       ∧ (outer.foldl (fun sums a =>
           inner.foldl (fun sums i => sums.modify i (· + weight a i)) sums) words).size
         = words.size := by
@@ -615,12 +614,12 @@ theorem slotSum_foldl_foldl (outer inner : List ℕ) (weight : ℕ → ℕ → F
     obtain ⟨hsum, hsize'⟩ := ih (inner.foldl (fun sums i => sums.modify i (· + weight a i)) words)
       (by rw [hsize]; exact h)
     refine ⟨?_, by rw [List.foldl_cons, hsize', hsize]⟩
-    rw [List.foldl_cons, hsum, slotSum_foldl_modify inner (weight a) words v h, List.map_cons,
-      List.sum_cons]
+    rw [List.foldl_cons, hsum, wordsValue_foldl_modify_add inner (weight a) words v h,
+      List.map_cons, List.sum_cons]
     ring
 
 /-- An array of zeros sums to zero. -/
-theorem slotSum_replicate (n : ℕ) (v : ℕ → Fp) : slotSum (Array.replicate n 0) v = 0 := by
+theorem wordsValue_replicate (n : ℕ) (v : ℕ → Fp) : wordsValue (Array.replicate n 0) v = 0 := by
   refine sum_eq_zero fun i _ => ?_
   have h : (Array.replicate n (0 : Fp)).getD i 0 = 0 := by
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]
@@ -630,7 +629,7 @@ theorem slotSum_replicate (n : ℕ) (v : ℕ → Fp) : slotSum (Array.replicate 
 /-- `contracted` has an entry for each high mask. -/
 theorem size_contracted (selection : Relation.Selection) (indices : List Fp) (mix : Fp) :
     (contracted selection indices mix).size = 16 :=
-  (slotSum_foldl_foldl _ _ _ _ (fun _ => 0) (by simp)).2
+  (wordsValue_foldl_foldl _ _ _ _ (fun _ => 0) (by simp)).2
 
 /-- `contracted` against any `f` is, pair by pair, the pair's entry of the table of the index
 coordinates times the pair's mixed coefficients against `f`. -/
@@ -639,14 +638,14 @@ theorem sum_contracted (selection : Relation.Selection) (indices : List Fp) (mix
     ∑ upper ∈ range 16, (contracted selection indices mix).getD upper 0 * f upper
       = ∑ pair ∈ range 64, (eqTable indices).getD pair 0
           * ∑ upper ∈ range 16, mixed selection mix pair upper * f upper := by
-  have h := (slotSum_foldl_foldl (List.range' 0 64) (List.range' 0 16)
+  have h := (wordsValue_foldl_foldl (List.range' 0 64) (List.range' 0 16)
     (fun pair upper => (eqTable indices).getD pair 0 * mixed selection mix pair upper)
     (Array.replicate 16 0) f (by simp)).1
-  rw [slotSum_replicate, zero_add, sum_map_range'] at h
+  rw [wordsValue_replicate, zero_add, sum_map_range'] at h
   simp only [sum_map_range'] at h
   have hleft : ∑ upper ∈ range 16, (contracted selection indices mix).getD upper 0 * f upper
-      = slotSum (contracted selection indices mix) f := by
-    rw [slotSum, size_contracted]
+      = wordsValue (contracted selection indices mix) f := by
+    rw [wordsValue, size_contracted]
   rw [hleft, contracted, h]
   refine sum_congr rfl fun pair _ => ?_
   rw [mul_sum]
@@ -858,19 +857,19 @@ theorem sum_highTable (selection : Relation.Selection) (point : List Fp) (batch 
 slots grows by `a`, `b` and `c` times the values, at the point, of the selection's low, middle and
 high table. It needs the slots of the queries to be weights of the batch, and a point of at least
 six coordinates. -/
-theorem slotSum_projectSelection (selection : Relation.Selection) (point : List Fp)
+theorem wordsValue_projectSelection (selection : Relation.Selection) (point : List Fp)
     (a b c : Fp) (batch : Batch) (v : ℕ → Fp)
     (hslots : SlotsBelow selection batch.words.size) (hpoint : 6 ≤ point.length) :
-    slotSum (projectSelection selection point a b c batch).words v
-      = slotSum batch.words v
+    wordsValue (projectSelection selection point a b c batch).words v
+      = wordsValue batch.words v
         + a * ∑ k ∈ range (2 ^ point.length), (eqTable point).getD k 0 * lowTable selection v k
         + b * ∑ k ∈ range (2 ^ point.length),
             (eqTable point).getD k 0 * middleTable selection v k
         + c * ∑ k ∈ range (2 ^ point.length),
             (eqTable point).getD k 0 * highTable selection batch v k := by
   rw [projectSelection_eq]
-  show slotSum (List.foldl _ _ _) v = _
-  rw [slotSum_foldl_addRow _ _ _ _ _ _ _ _ _
+  show wordsValue (List.foldl _ _ _) v = _
+  rw [wordsValue_foldl_addRow _ _ _ _ _ _ _ _ _
       (fun x hx => hslots x.1 (List.of_mem_zip (show (x.1, x.2) ∈ _ from hx)).1),
     sum_zip (rowForm selection point a b c batch v), Array.length_toList, size_eqTable,
     sum_lowTable _ _ _ hpoint, sum_middleTable _ _ _ hpoint, sum_highTable _ _ _ _ hpoint,

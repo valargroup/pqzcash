@@ -81,17 +81,6 @@ theorem ChargeBound.bind {P : spec.Query → Prop} {A : MultiOracleComp spec α}
     exact ChargeBound.charged (t := t) ih
   | @free i t k n hx _ ih => exact ChargeBound.free (t := t) hx ih
 
-/-- One more query to an oracle is one more query in all. -/
-theorem sum_update_add_one [DecidableEq ι] [Fintype ι] (q : ι → ℕ) (i : ι) :
-    ∑ j, Function.update q i (q i + 1) j = (∑ j, q j) + 1 := by
-  have hterm : ∀ j, Function.update q i (q i + 1) j = q j + if j = i then 1 else 0 := by
-    intro j
-    rcases eq_or_ne j i with rfl | hj
-    · simp
-    · simp [hj]
-  rw [sum_congr rfl fun j _ => hterm j, sum_add_distrib, sum_ite_eq' univ i]
-  simp
-
 /-- **A budget is a count for any property.** A computation with at most `q i` queries to each
 oracle `i` asks at most `∑ i, q i` queries with the property. -/
 theorem QueryBound.chargeBound [DecidableEq ι] [Fintype ι] (P : spec.Query → Prop)

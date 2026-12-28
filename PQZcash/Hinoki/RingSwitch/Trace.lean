@@ -51,10 +51,6 @@ namespace PQZcash.Hinoki.RingSwitch
 
 open PQZcash.Fields BF128Ghash
 
-/-- The element of the field whose coordinates are the bits of an integer: bit `i` is the
-coefficient of `X ^ i` (`F128::from_bits`). -/
-def element (bits : ℕ) : F128 := ofBitVec (BitVec.ofNat 128 bits)
-
 /-! ## The trace -/
 
 /-- The sum of the first `count` conjugates of `x`: `x`, `x ^ 2`, `x ^ 4` and so on, each the
@@ -79,7 +75,7 @@ number of its coordinates are at basis elements of trace 1. -/
 def traceZero (x : F128) : Bool := evenBits (x.toBitVec.toNat &&& traceMask)
 
 /-- The first basis element whose trace is 1, `X ^ 121` (`rho` in `reduce`). -/
-def rho : F128 := element (2 ^ 121)
+def rho : F128 := fieldOfNat (2 ^ 121)
 
 /-! ## The mask holds the traces of the basis
 
@@ -212,9 +208,9 @@ def traceWitnesses : Array ℕ :=
 /-- The witnesses are what they are for: the kernel takes the 128 squares. -/
 theorem traceWitnesses_spec :
     ((List.range 128).all fun i =>
-      F128.mulFast (element (traceWitnesses.getD i 0)) (element (traceWitnesses.getD i 0))
-          + element (traceWitnesses.getD i 0)
-        == element (2 ^ i) + if traceMask.testBit i then rho else 0) = true := by
+      F128.mulFast (fieldOfNat (traceWitnesses.getD i 0)) (fieldOfNat (traceWitnesses.getD i 0))
+          + fieldOfNat (traceWitnesses.getD i 0)
+        == fieldOfNat (2 ^ i) + if traceMask.testBit i then rho else 0) = true := by
   decide +kernel
 
 /-- The trace of `X ^ 121` is 1: the kernel sums its 128 conjugates. -/
@@ -225,12 +221,12 @@ theorem trace_rho : trace rho = 1 := by
 /-- **The mask holds the traces of the basis**: the trace of `X ^ i` is 1 exactly if `traceMask`
 has the bit `i`. -/
 theorem trace_basis {i : ℕ} (hi : i < 128) :
-    trace (element (2 ^ i)) = if traceMask.testBit i then 1 else 0 := by
+    trace (fieldOfNat (2 ^ i)) = if traceMask.testBit i then 1 else 0 := by
   have h := List.all_eq_true.mp traceWitnesses_spec i (List.mem_range.mpr hi)
   rw [beq_iff_eq, F128.mulFast_eq] at h
-  have hbasis : element (2 ^ i)
-      = element (traceWitnesses.getD i 0) * element (traceWitnesses.getD i 0)
-        + element (traceWitnesses.getD i 0) + if traceMask.testBit i then rho else 0 := by
+  have hbasis : fieldOfNat (2 ^ i)
+      = fieldOfNat (traceWitnesses.getD i 0) * fieldOfNat (traceWitnesses.getD i 0)
+        + fieldOfNat (traceWitnesses.getD i 0) + if traceMask.testBit i then rho else 0 := by
     rw [h, add_assoc, CharTwo.add_self_eq_zero, add_zero]
   rw [hbasis, trace_add, trace_mul_self_add, zero_add]
   split
@@ -240,24 +236,24 @@ theorem trace_basis {i : ℕ} (hi : i < 128) :
 /-! ## The verifier's test is that the trace is zero -/
 
 /-- The element of the exclusive or of two integers is the sum of their elements. -/
-theorem element_xor (a b : ℕ) : element (a ^^^ b) = element a + element b := by
+theorem fieldOfNat_xor (a b : ℕ) : fieldOfNat (a ^^^ b) = fieldOfNat a + fieldOfNat b := by
   apply ConcreteBF128Ghash.ext
   apply BitVec.eq_of_toNat_eq
   rw [toBitVec_add]
-  simp only [element, toBitVec_ofBitVec, BitVec.toNat_xor, BitVec.toNat_ofNat,
+  simp only [fieldOfNat, toBitVec_ofBitVec, BitVec.toNat_xor, BitVec.toNat_ofNat,
     Nat.xor_mod_two_pow]
 
 /-- The element of the low `k` bits of an integer is the sum of the basis elements at its set
 bits. -/
-theorem element_mod_two_pow (bits k : ℕ) :
-    element (bits % 2 ^ k)
-      = (((List.range k).filter bits.testBit).map fun i => element (2 ^ i)).sum := by
+theorem fieldOfNat_mod_two_pow (bits k : ℕ) :
+    fieldOfNat (bits % 2 ^ k)
+      = (((List.range k).filter bits.testBit).map fun i => fieldOfNat (2 ^ i)).sum := by
   induction k with
   | zero =>
     rw [pow_zero, Nat.mod_one]
     rfl
   | succ k ih =>
-    rw [F128.mod_two_pow_succ_xor, element_xor, ih, List.range_succ, List.filter_append,
+    rw [F128.mod_two_pow_succ_xor, fieldOfNat_xor, ih, List.range_succ, List.filter_append,
       List.map_append, List.sum_append]
     by_cases hbit : bits.testBit k
     · simp [hbit]
@@ -274,7 +270,7 @@ theorem trace_sum (elements : List F128) : trace elements.sum = (elements.map tr
 /-- The traces of the basis elements at the set bits of an integer, among the places of a list,
 sum to the number of those places where the mask has the bit too. -/
 theorem sum_trace_basis (bits : ℕ) (places : List ℕ) (hplaces : ∀ i ∈ places, i < 128) :
-    ((places.filter bits.testBit).map fun i => trace (element (2 ^ i))).sum
+    ((places.filter bits.testBit).map fun i => trace (fieldOfNat (2 ^ i))).sum
       = ((places.countP fun i => bits.testBit i && traceMask.testBit i : ℕ) : F128) := by
   induction places with
   | nil => simp
@@ -294,16 +290,16 @@ theorem sum_trace_basis (bits : ℕ) (places : List ℕ) (hplaces : ∀ i ∈ pl
 /-- **The verifier's test is that the trace is zero.** A field element passes `traceZero`
 exactly if the sum of its 128 conjugates is zero. -/
 theorem traceZero_iff (x : F128) : traceZero x = true ↔ trace x = 0 := by
-  have hx : x = element (x.toBitVec.toNat % 2 ^ 128) := by
+  have hx : x = fieldOfNat (x.toBitVec.toNat % 2 ^ 128) := by
     apply ConcreteBF128Ghash.ext
     apply BitVec.eq_of_toNat_eq
-    simp only [element, toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.mod_mod]
+    simp only [fieldOfNat, toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.mod_mod]
     exact (Nat.mod_eq_of_lt x.toBitVec.isLt).symm
   have htrace : trace x
       = (((List.range 128).countP fun i =>
           x.toBitVec.toNat.testBit i && traceMask.testBit i : ℕ) : F128) := by
     conv_lhs => rw [hx]
-    rw [element_mod_two_pow, trace_sum, List.map_map]
+    rw [fieldOfNat_mod_two_pow, trace_sum, List.map_map]
     exact sum_trace_basis _ _ fun i hi => List.mem_range.mp hi
   have hcount : (List.range 128).countP (x.toBitVec.toNat &&& traceMask).testBit
       = (List.range 128).countP fun i => x.toBitVec.toNat.testBit i && traceMask.testBit i := by
@@ -321,7 +317,7 @@ def gram (mul : F128 → F128 → F128) : Array ℕ :=
   (Array.range 128).map fun i =>
     (List.range 128).foldl
       (fun row j =>
-        if traceZero (mul (element (2 ^ i)) (element (2 ^ j))) then row else row ||| 2 ^ j)
+        if traceZero (mul (fieldOfNat (2 ^ i)) (fieldOfNat (2 ^ j))) then row else row ||| 2 ^ j)
       0
 
 /-- A matrix in the middle of its inversion: what is left of it, and what the same row
@@ -353,7 +349,7 @@ which Gauss–Jordan elimination gives. Entry `j` is the element `d` with the tr
 equal to 1 for `i = j`, and to 0 for every other `i`. -/
 def dualBasis (mul : F128 → F128 → F128) : Array F128 :=
   ((List.range 128).foldl Elimination.step
-    { matrix := gram mul, inverse := (Array.range 128).map (2 ^ ·) }).inverse.map element
+    { matrix := gram mul, inverse := (Array.range 128).map (2 ^ ·) }).inverse.map fieldOfNat
 
 /-! ## Maps that are linear in the bits of a word -/
 
@@ -391,31 +387,31 @@ def BitLinear.at (map : BitLinear) (word : F128) : F128 :=
   let dual := dualBasis F128.mulFast
   dual.size == 128
     && (List.range 128).all fun i => (List.range 128).all fun j =>
-      traceZero (F128.mulFast (element (2 ^ i)) (dual.getD j 0)) == (i != j)
+      traceZero (F128.mulFast (fieldOfNat (2 ^ i)) (dual.getD j 0)) == (i != j)
 
 -- The first two elements of the dual basis and the last, as the Rust has them.
 #guard
   let dual := dualBasis F128.mulFast
-  dual.getD 0 0 == element 0x2082082082082082082082082082083
-    && dual.getD 1 0 == element 0x830c30c30c30c30c30c30c30c30c3081
-    && dual.getD 127 0 == element 0x4104104104104104104104104104106
+  dual.getD 0 0 == fieldOfNat 0x2082082082082082082082082082083
+    && dual.getD 1 0 == fieldOfNat 0x830c30c30c30c30c30c30c30c30c3081
+    && dual.getD 127 0 == fieldOfNat 0x4104104104104104104104104104106
 
 -- With 12 coefficients the map has two tables, and the bits of a word from the 12th on count
 -- for nothing.
 #guard
-  let coefficients := (Array.range 12).map fun k => element (k + 1)
+  let coefficients := (Array.range 12).map fun k => fieldOfNat (k + 1)
   let map := BitLinear.new coefficients
   map.tables.size == 2
-    && map.at (element 0xf805) == element 1 + element 3 + element 12
-    && map.at (element 0x1000) == 0
+    && map.at (fieldOfNat 0xf805) == fieldOfNat 1 + fieldOfNat 3 + fieldOfNat 12
+    && map.at (fieldOfNat 0x1000) == 0
 
 -- A map that is linear in bits takes a word to the sum of the coefficients of its set bits.
 #guard
-  let coefficients := (Array.range 128).map fun k => element ((k + 1) * 0x9E3779B97F4A7C15)
+  let coefficients := (Array.range 128).map fun k => fieldOfNat ((k + 1) * 0x9E3779B97F4A7C15)
   let map := BitLinear.new coefficients
   let word := 0x8000000000000000000000000000f00d
   map.tables.size == 16
-    && map.at (element word)
+    && map.at (fieldOfNat word)
       == ((List.range 128).filter word.testBit).foldl (fun sum k => sum + coefficients.getD k 0) 0
 
 end PQZcash.Hinoki.RingSwitch

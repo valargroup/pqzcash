@@ -65,7 +65,8 @@ namespace PQZcash.Hinoki.Composition.RingSwitchTie
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries Sampled)
+open PQZcash.Hinoki.Composition.BitzTie (Runs Sampled)
+open PQZcash.Hinoki.Step (asked)
 open scoped ENNReal NNReal NNRat
 
 variable {α ρ δ π : Type}

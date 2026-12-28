@@ -33,7 +33,7 @@ namespace PQZcash.Hinoki.Composition.RingSwitchTie
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open PQZcash.Hinoki.Composition.BitzTie (stepQueries stepQueries_bind)
+open PQZcash.Hinoki.Step (asked asked_bind)
 
 variable {α β : Type} {O : blake3.Tables} {e : Bitz.Exchange}
 
@@ -49,7 +49,7 @@ def InContext (c : Context) (x : blake3.Query) : Prop :=
 exchange `e`, it asks only queries in the context of the transcript of `e` or of the proofs of
 work, and if it accepts it leaves a transcript with the same context. -/
 def StaysAt (step : Bitz.Step α) (O : blake3.Tables) (e : Bitz.Exchange) : Prop :=
-  (∀ x ∈ stepQueries step O e, InContext e.transcript.context x)
+  (∀ x ∈ asked step O e, InContext e.transcript.context x)
     ∧ ∀ a last, step.result O e = .ok (a, last) →
       last.transcript.context = e.transcript.context
 
@@ -85,7 +85,7 @@ theorem StaysAt.bind {step : Bitz.Step α} {next : α → Bitz.Step β} (h : Sta
     StaysAt (step >>= next) O e := by
   constructor
   · intro x hx
-    rw [stepQueries_bind] at hx
+    rw [asked_bind] at hx
     rcases List.mem_append.mp hx with hx | hx
     · exact h.1 x hx
     · cases hresult : step.result O e with
@@ -139,8 +139,8 @@ theorem result_lift (comp : Blake3Comp α) (O : blake3.Tables) (e : Bitz.Exchang
   rfl
 
 /-- A computation with the oracles asks its queries as a step. -/
-theorem stepQueries_lift (comp : Blake3Comp α) (O : blake3.Tables) (e : Bitz.Exchange) :
-    stepQueries (liftM comp : Bitz.Step α) O e = comp.queries O := by
+theorem asked_lift (comp : Blake3Comp α) (O : blake3.Tables) (e : Bitz.Exchange) :
+    asked (liftM comp : Bitz.Step α) O e = comp.queries O := by
   show (((comp >>= fun a => (Pure.pure (Except.ok a) : Blake3Comp (Except Bitz.Exchange α)))
     >>= ExceptT.bindCont fun a =>
       (Pure.pure (a, e) : ExceptT Bitz.Exchange Blake3Comp _).run) : Blake3Comp _).queries O
@@ -153,7 +153,7 @@ context, and what follows its result stays. -/
 theorem StaysAt.lift_bind (comp : Blake3Comp α) {next : α → Bitz.Step β}
     (hcomp : ∀ x ∈ comp.queries O, InContext e.transcript.context x)
     (h : StaysAt (next (comp.runTables O)) O e) : StaysAt (liftM comp >>= next) O e := by
-  refine StaysAt.bind ⟨fun x hx => hcomp x (by rwa [stepQueries_lift] at hx),
+  refine StaysAt.bind ⟨fun x hx => hcomp x (by rwa [asked_lift] at hx),
     fun a last hlift => ?_⟩ fun a mid hlift => ?_
   · rw [result_lift, Except.ok.injEq, Prod.mk.injEq] at hlift
     rw [← hlift.2]
@@ -218,7 +218,7 @@ theorem inContext_sampleQuery (t : Transcript) (n : ℕ) :
 theorem stays_fields (count : ℕ) : Stays (Bitz.fields count) := by
   intro O e
   refine ⟨fun x hx => ?_, fun block last h => ?_⟩
-  · rw [BitzTie.stepQueries_fields] at hx
+  · rw [BitzTie.asked_fields] at hx
     obtain ⟨blocks, -, rfl⟩ := inBlock_of_mem_blockQueries hx
     exact ⟨_, rfl, Or.inl (context_afterSamples _ _)⟩
   · rw [result_fields, Except.ok.injEq, Prod.mk.injEq] at h

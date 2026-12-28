@@ -224,15 +224,12 @@ theorem honest_fields (O : blake3.Tables) (cw : Bool) :
 
 /-! ## Proofs of work -/
 
-/-- The number of bytes of a nonce: 2 for a compact proof of work, and 8 if not. -/
-def nonceWidth (cw : Bool) : ℕ := if cw then 2 else 8
-
 /-- **The nonce of an honest prover passes the proof of work** at the transcript `t`, for `bits`
 bits: it fits the bytes of a nonce, and the check of the transcript accepts it, against the
 oracles. -/
 def WorkPasses (O : blake3.Tables) (cw : Bool) (t : Transcript) (bits : ℕ) (nonce : UInt64) :
     Prop :=
-  nonce.toNat < 256 ^ nonceWidth cw ∧ ((t.checkWork bits nonce).runTables O).isSome = true
+  nonce.toNat < 256 ^ Bitz.nonceWidth cw ∧ ((t.checkWork bits nonce).runTables O).isSome = true
 
 /-- **A prover for a block of challenges**: the nonce that the honest prover picks for the
 transcript and the number of bits, written in the bytes of a nonce, and then the challenges that
@@ -242,7 +239,7 @@ def Prover.challenge (O : blake3.Tables) (cw : Bool) (nonce : Transcript → ℕ
     (coordinates : ℕ) : Prover (List F128) :=
   if coordinates = 0 then Prover.pure []
   else fun t =>
-    { bytes := toListLE (nonceWidth cw) (nonce t (arity (3 * coordinates))).toNat
+    { bytes := toListLE (Bitz.nonceWidth cw) (nonce t (arity (3 * coordinates))).toNat
       transcript := (Prover.sample O coordinates
         (((t.checkWork (arity (3 * coordinates)) (nonce t (arity (3 * coordinates)))).runTables
           O).getD t)).transcript
@@ -264,19 +261,19 @@ theorem honest_challenge (O : blake3.Tables) (cw : Bool) (nonce : Transcript →
   simp only [Prover.challenge, hzero, ↓reduceIte] at hok
   obtain ⟨hfits, hpass⟩ := hok
   obtain ⟨checked, hchecked⟩ := Option.isSome_iff_exists.mp hpass
-  have hlength : (toListLE (nonceWidth cw)
-      (nonce t (arity (3 * coordinates))).toNat).length = nonceWidth cw := by
+  have hlength : (toListLE (Bitz.nonceWidth cw)
+      (nonce t (arity (3 * coordinates))).toNat).length = Bitz.nonceWidth cw := by
     simp
-  have hnonce : UInt64.ofNat (ofListLE (toListLE (nonceWidth cw)
+  have hnonce : UInt64.ofNat (ofListLE (toListLE (Bitz.nonceWidth cw)
       (nonce t (arity (3 * coordinates))).toNat)) = nonce t (arity (3 * coordinates)) := by
     rw [ofListLE_toListLE_of_lt hfits, UInt64.ofNat_toNat]
-  have hwidth : (if cw then 2 else 8) = nonceWidth cw := rfl
+  have hwidth : (if cw then 2 else 8) = Bitz.nonceWidth cw := rfl
   unfold Bitz.challenge
   simp only [Prover.challenge, hzero, ↓reduceIte]
   rw [Step.result_bind, Step.result_get]
   simp only [hwidth]
   have hread := readBytes_append
-    (toListLE (nonceWidth cw) (nonce t (arity (3 * coordinates))).toNat) rest
+    (toListLE (Bitz.nonceWidth cw) (nonce t (arity (3 * coordinates))).toNat) rest
   rw [hlength] at hread
   rw [hread]
   dsimp only

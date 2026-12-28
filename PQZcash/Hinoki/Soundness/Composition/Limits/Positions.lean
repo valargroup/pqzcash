@@ -38,7 +38,8 @@ namespace PQZcash.Hinoki.Composition.Limits
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep (insertPosition)
+open Beep (insertPosition insertPosition_of_mem pairwise_insertPosition)
+open Beep (length_insertPosition_of_notMem lt_of_mem_insertPosition length_le_of_pairwise)
 open scoped ENNReal NNRat
 
 /-! ## The test -/

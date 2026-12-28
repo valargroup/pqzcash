@@ -83,14 +83,14 @@ theorem sum_filter_range (p : ℕ → Bool) (f : ℕ → F128) (k : ℕ) :
     cases hp : p k <;> simp [hp]
 
 /-- **A word is the sum of the basis elements at its set bits.** -/
-theorem eq_sum_bits (x : F128) : x = ∑ i ∈ range 128, bitAt x i * element (2 ^ i) := by
-  have hx : x = element (x.toBitVec.toNat % 2 ^ 128) := by
+theorem eq_sum_bits (x : F128) : x = ∑ i ∈ range 128, bitAt x i * fieldOfNat (2 ^ i) := by
+  have hx : x = fieldOfNat (x.toBitVec.toNat % 2 ^ 128) := by
     apply BF128Ghash.ConcreteBF128Ghash.ext
     apply BitVec.eq_of_toNat_eq
-    simp only [element, BF128Ghash.toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.mod_mod]
+    simp only [fieldOfNat, BF128Ghash.toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.mod_mod]
     exact (Nat.mod_eq_of_lt x.toBitVec.isLt).symm
   conv_lhs => rw [hx]
-  rw [element_mod_two_pow, sum_filter_range]
+  rw [fieldOfNat_mod_two_pow, sum_filter_range]
   refine sum_congr rfl fun i _ => ?_
   rw [bitAt]
   split <;> simp
@@ -129,17 +129,17 @@ structure IsDual (dual : Array F128) : Prop where
   size : dual.size = 128
   /-- The trace of `X ^ i` times the element `j` is 1 if `i = j`, and 0 if not. -/
   trace_mul : ∀ i < 128, ∀ j < 128,
-    trace (element (2 ^ i) * dual.getD j 0) = if i = j then 1 else 0
+    trace (fieldOfNat (2 ^ i) * dual.getD j 0) = if i = j then 1 else 0
 
 /-- **The trace reads a bit**: the trace of a word times element `j` of a dual basis is bit `j`
 of the word. -/
 theorem trace_dual_mul {dual : Array F128} (h : IsDual dual) {j : ℕ} (hj : j < 128) (y : F128) :
     trace (dual.getD j 0 * y) = bitAt y j := by
-  have hterm : ∀ i ∈ range 128, trace (dual.getD j 0 * (bitAt y i * element (2 ^ i)))
+  have hterm : ∀ i ∈ range 128, trace (dual.getD j 0 * (bitAt y i * fieldOfNat (2 ^ i)))
       = if i = j then bitAt y i else 0 := by
     intro i hi
-    rw [show dual.getD j 0 * (bitAt y i * element (2 ^ i))
-        = bitAt y i * (element (2 ^ i) * dual.getD j 0) by ring,
+    rw [show dual.getD j 0 * (bitAt y i * fieldOfNat (2 ^ i))
+        = bitAt y i * (fieldOfNat (2 ^ i) * dual.getD j 0) by ring,
       trace_bit_mul (bitAt_eq_zero_or y i), h.trace_mul i (mem_range.mp hi) j hj]
     split <;> simp
   conv_lhs => rw [eq_sum_bits y, mul_sum, trace_finset_sum]

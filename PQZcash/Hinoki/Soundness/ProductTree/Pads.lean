@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Soundness.Bridge.Equation
 public import PQZcash.Hinoki.Soundness.ProductTree.Linear
 
 @[expose] public section
@@ -236,15 +237,10 @@ def roundStep (layout : BitzLayout) (st : CoordinateTerms × ℕ) (weight : Fq2)
   ((st.1.append (layout.roundStart + 128 * st.2) 64 weight 0).append
       (layout.roundStart + 128 * st.2 + 64) 64 (weight.mul u) 0, st.2 + 1)
 
-/-- The body of the loop of `fp64Equation` over the bridge columns. -/
-def columnStep (layout : BitzLayout) (st : CoordinateTerms × ℕ) (pair : Fq2 × ℕ) :
-    CoordinateTerms × ℕ :=
-  (st.1.append (layout.columnStart + 64 * st.2) layout.columnBits pair.1 pair.2, st.2 + 1)
-
 /-- The terms of `fp64Equation`, with its loops as folds. -/
 theorem terms_fp64Equation (layout : BitzLayout) (x : Inputs) (folds : List ℕ) :
     (fp64Equation layout x folds).terms
-      = ((x.bridgeWeights.zip x.announcedColumns).foldl (columnStep layout)
+      = ((x.bridgeWeights.zip x.announcedColumns).foldl (Bridge.bridgeStep layout)
           ((x.roundWeights.foldl (roundStep layout)
             ((folds.foldl (foldStep layout x)
               { target := x.terminal, terms := { constant := #[], root := #[] },
@@ -256,7 +252,7 @@ theorem terms_fp64Equation (layout : BitzLayout) (x : Inputs) (folds : List ℕ)
   · simp only [pure_bind]
     rw [forIn_eq_foldl (g := roundStep layout)]
     · simp only [pure_bind]
-      rw [forIn_eq_foldl (g := columnStep layout)]
+      rw [forIn_eq_foldl (g := Bridge.bridgeStep layout)]
       · rfl
       · intro _ _
         rfl
@@ -299,7 +295,7 @@ theorem termsIn_fp64Equation {P : ℕ → Prop} (layout : BitzLayout) (x : Input
           exact h.1 ▸ hbit)⟩)
   have hthird := foldl_invariant
     (fun i (st : CoordinateTerms × ℕ) => st.2 = i ∧ TermsIn P st.1)
-    (columnStep layout) (x.bridgeWeights.zip x.announcedColumns)
+    (Bridge.bridgeStep layout) (x.bridgeWeights.zip x.announcedColumns)
     ((x.roundWeights.foldl (roundStep layout)
       ((folds.foldl (foldStep layout x)
         { target := x.terminal, terms := { constant := #[], root := #[] },
@@ -313,14 +309,6 @@ theorem termsIn_fp64Equation {P : ℕ → Prop} (layout : BitzLayout) (x : Input
   exact hthird.2
 
 /-! ## The Pallas bridge -/
-
-/-- The body of the loop of `pallasBridge` over the bits of the pad of a bridge column. -/
-def columnBitStep (start masked : ℕ) (st : Array BitTerm × ℕ) (j : ℕ) : Array BitTerm × ℕ :=
-  (st.1.push
-      { bit := start + j
-        coefficient :=
-          if masked.testBit j then (pallasModulus - st.2) % pallasModulus else st.2 },
-    st.2 * 2 % pallasModulus)
 
 /-- **The state of the loop of `pallasBridge` over the announced columns**: the terms, the
 target, the weight of the column, and the index of the column. -/
@@ -338,20 +326,16 @@ structure BridgeColumnState where
 def bridgeColumnStep (layout : BitzLayout) (st : BridgeColumnState) (masked : ℕ) :
     BridgeColumnState :=
   { terms := ((List.range' 0 layout.columnBits).foldl
-      (columnBitStep (layout.columnStart + 64 * st.index) masked) (st.terms, st.weight)).1,
+      (Bridge.columnStep (layout.columnStart + 64 * st.index) masked) (st.terms, st.weight)).1,
     target := (st.target + pallasModulus - st.weight * (masked % pallasModulus) % pallasModulus)
       % pallasModulus,
     weight := st.weight * 2 ^ 20 % pallasModulus, index := st.index + 1 }
-
-/-- The body of the loop of `pallasBridge` over the bits of a Pallas pad. -/
-def padBitStep (start : ℕ) (st : Array BitTerm × ℕ) (j : ℕ) : Array BitTerm × ℕ :=
-  (st.1.push { bit := start + j, coefficient := st.2 }, st.2 * 2 % pallasModulus)
 
 /-- The body of the loop of `pallasBridge` over the weights of the Pallas pads. -/
 def bridgePadStep (layout : BitzLayout) (st : Array BitTerm × ℕ) (padWeight : ℕ) :
     Array BitTerm × ℕ :=
   (if padWeight % pallasModulus ≠ 0 then
-      ((List.range' 0 256).foldl (padBitStep (layout.pallasStart + 256 * st.2))
+      ((List.range' 0 256).foldl (Bridge.padStep (layout.pallasStart + 256 * st.2))
         (st.1, (pallasModulus - padWeight % pallasModulus) % pallasModulus)).1
     else st.1,
     st.2 + 1)
@@ -374,14 +358,14 @@ theorem terms_pallasBridge (layout : BitzLayout) (x : Inputs) :
     · intro padWeight st
       unfold bridgePadStep
       split
-      · rw [forIn_range_eq_foldl (g := padBitStep (layout.pallasStart + 256 * st.2))]
+      · rw [forIn_range_eq_foldl (g := Bridge.padStep (layout.pallasStart + 256 * st.2))]
         · rfl
         · intro _ _
           rfl
       · rfl
   · intro masked st
     rw [forIn_range_eq_foldl
-      (g := columnBitStep (layout.columnStart + 64 * st.index) masked)]
+      (g := Bridge.columnStep (layout.columnStart + 64 * st.index) masked)]
     · rfl
     · intro _ _
       rfl
@@ -402,7 +386,7 @@ theorem bits_pallasBridge {P : ℕ → Prop} (layout : BitzLayout) (x : Inputs)
     ⟨rfl, by simp⟩
     (fun i hi st masked _ h => ⟨congrArg (· + 1) h.1,
       foldl_invariant (fun _ (inner : Array BitTerm × ℕ) => ∀ term ∈ inner.1, P term.bit)
-        (columnBitStep (layout.columnStart + 64 * st.index) masked)
+        (Bridge.columnStep (layout.columnStart + 64 * st.index) masked)
         (List.range' 0 layout.columnBits) (st.terms, st.weight) h.2
         (fun _ _ inner j hj hinner term hterm => by
           rcases Array.mem_push.mp hterm with hterm | rfl
@@ -423,7 +407,7 @@ theorem bits_pallasBridge {P : ℕ → Prop} (layout : BitzLayout) (x : Inputs)
       split
       · exact foldl_invariant
           (fun _ (inner : Array BitTerm × ℕ) => ∀ term ∈ inner.1, P term.bit)
-          (padBitStep (layout.pallasStart + 256 * st.2)) (List.range' 0 256) _ h.2
+          (Bridge.padStep (layout.pallasStart + 256 * st.2)) (List.range' 0 256) _ h.2
           (fun _ _ inner j hj hinner term hterm => by
             rcases Array.mem_push.mp hterm with hterm | rfl
             · exact hinner term hterm

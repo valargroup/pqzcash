@@ -653,9 +653,6 @@ each other and the rows of the code. It does not test the weights of a sampled p
 binding point against the Rust: an honest prover's evaluations fit any weights, and only the
 recorded proof has the Rust's. -/
 
-/-- A field element for the small case: the low 128 bits of a multiple of `k + 1`. -/
-def caseField (k : ℕ) : F128 := fieldOfNat ((k + 1) * 0x9E3779B97F4A7C15F39CC0605CEDC835)
-
 /-- The policy of the small case: a message of `2 ^ 4` words, two folds at the first level and
 one at the second. -/
 def casePolicy : Policy where
@@ -671,12 +668,12 @@ prover that holds `message`, for the claim with `weights`. -/
 def caseFold (basis : NovelBasis) (log : ℕ) (interleaved : Option ℕ)
     (weights message : List F128) (seed samples : ℕ) : Fold :=
   let shape : Fold :=
-    { points := (List.range samples).map fun k => caseField (seed + k)
+    { points := (List.range samples).map fun k => Bitz.caseField (seed + k)
       evaluations := []
       constant := 0
       leading := 0
-      challenge := caseField (seed + 50)
-      batch := (List.range (samples + 1)).map fun k => caseField (seed + 60 + k) }
+      challenge := Bitz.caseField (seed + 50)
+      batch := (List.range (samples + 1)).map fun k => Bitz.caseField (seed + 60 + k) }
   { shape with
     evaluations := evaluationsOf F128.mulFast message
       (shape.deepWeights F128.mulFast basis log interleaved)
@@ -712,12 +709,12 @@ def caseHonest (seed : ℕ) : Case :=
   let mul := F128.mulFast
   let basis := NovelBasis.new mul 4
   let zero : Digest := Vector.replicate 32 0
-  let message := (List.range 16).map fun k => caseField (seed + k)
-  let extended := (List.range 16).map fun k => caseField (2000 + k)
-  let bindingPoints := [caseField 3000, caseField 3001]
+  let message := (List.range 16).map fun k => Bitz.caseField (seed + k)
+  let extended := (List.range 16).map fun k => Bitz.caseField (2000 + k)
+  let bindingPoints := [Bitz.caseField 3000, Bitz.caseField 3001]
   let pins := bindingPoints.map (interleavedWeights mul basis 4 2)
   let values := pins.map (dot mul message)
-  let batch := [caseField 3100, caseField 3101, caseField 3102]
+  let batch := [Bitz.caseField 3100, Bitz.caseField 3101, Bitz.caseField 3102]
   let weights := batchWeights mul extended batch pins
   let first := caseFold basis 3 (some 1) weights message 100 2
   let weights := first.weights mul basis 3 (some 1) weights
@@ -725,9 +722,9 @@ def caseHonest (seed : ℕ) : Case :=
   let second := caseFold basis 2 none weights half 200 2
   let weights := second.weights mul basis 2 none weights
   let quarter := bindLow mul second.challenge half
-  let pinPoints := [caseField 3200, caseField 3201]
+  let pinPoints := [Bitz.caseField 3200, Bitz.caseField 3201]
   let positions := [1, 6]
-  let join := (List.range 5).map fun k => caseField (3300 + k)
+  let join := (List.range 5).map fun k => Bitz.caseField (3300 + k)
   let weights := joinWeights mul basis 2 weights join pinPoints positions
   let third := caseFold basis 1 none weights quarter 300 2
   { claim :=

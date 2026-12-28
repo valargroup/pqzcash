@@ -156,7 +156,7 @@ theorem length_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
         (some (p.first.lanesLog - 1))
-        (batchWeights (· * ·) extended batch (pinsOf p bindingPoints)) firstFolds)
+        (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints)) firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e
   have hfv := length_folds O nonce second.foldWork second.batchWork
@@ -165,7 +165,7 @@ theorem length_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
         (some (p.first.lanesLog - 1))
-        (batchWeights (· * ·) extended batch (pinsOf p bindingPoints)) firstFolds)
+        (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints)) firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e
   generalize Prover.folds O nonce second.foldWork second.batchWork
@@ -174,7 +174,7 @@ theorem length_secondPart (O : blake3.Tables) (nonce : Transcript → ℕ → UI
     (joinWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.secondLog
       (foldsWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
         (some (p.first.lanesLog - 1))
-        (batchWeights (· * ·) extended batch (pinsOf p bindingPoints)) firstFolds)
+        (batchWeights (· * ·) extended batch (Analysis.pins p bindingPoints)) firstFolds)
       join pinPoints (firstOpening.rows.map (·.position)))
     (bindAll (· * ·) (foldPoint firstFolds) message) e = folds at hok hfl hfv ⊢
   rw [length_foldSamples] at hfv

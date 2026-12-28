@@ -52,12 +52,12 @@ structure Stepped {α : Type} (O : blake3.Tables) (known : List blake3.Query) (s
   /-- The step accepted, with the result and the state. -/
   result : step.result O s = .ok (a, s')
   /-- The queries of the step are known. -/
-  queries : ∀ x ∈ Beep.Join.asked step O s, x ∈ known
+  queries : ∀ x ∈ Hinoki.Step.asked step O s, x ∈ known
 
 /-- A step that accepted is a step of a run, among its own queries. -/
 theorem Stepped.of_result {α : Type} {O : blake3.Tables} {step : Beep.Step α} {s s' : Exchange}
     {a : α} (h : step.result O s = .ok (a, s')) :
-    Stepped O (Beep.Join.asked step O s) step s a s' :=
+    Stepped O (Hinoki.Step.asked step O s) step s a s' :=
   ⟨h, fun _ hx => hx⟩
 
 /-- **Two steps in sequence.** If they ran, the first ran to some state with some result, and
@@ -67,8 +67,8 @@ theorem Stepped.bind {α β : Type} {O : blake3.Tables} {known : List blake3.Que
     (h : Stepped O known (step >>= next) s b last) :
     ∃ a s', Stepped O known step s a s' ∧ Stepped O known (next a) s' b last := by
   obtain ⟨a, s', hstep, hnext⟩ := Step.of_result_bind h.result
-  exact ⟨a, s', ⟨hstep, fun x hx => h.queries x (Beep.Join.mem_asked_bind_left hx)⟩,
-    ⟨hnext, fun x hx => h.queries x (Beep.Join.mem_asked_bind_right hstep hx)⟩⟩
+  exact ⟨a, s', ⟨hstep, fun x hx => h.queries x (Hinoki.Step.mem_asked_bind_left hx)⟩,
+    ⟨hnext, fun x hx => h.queries x (Hinoki.Step.mem_asked_bind_right hstep hx)⟩⟩
 
 /-- A step of a run that is one of two, by a condition, is the one that the condition
 chooses. -/
@@ -177,16 +177,16 @@ theorem result_points (O : blake3.Tables) : ∀ (count : ℕ) (e : Exchange),
 
 /-- **Sampling `count` elements asks the queries of the block.** -/
 theorem asked_points (O : blake3.Tables) : ∀ (count : ℕ) (e : Exchange),
-    Beep.Join.asked (points count) O e = blockQueries O e.transcript count
+    Hinoki.Step.asked (points count) O e = blockQueries O e.transcript count
   | 0, e => rfl
   | count + 1, e => by
-    have hstep : Beep.Join.asked (points (count + 1)) O e
+    have hstep : Hinoki.Step.asked (points (count + 1)) O e
         = ⟨.transcript, e.transcript.sampleQuery 16⟩
-          :: Beep.Join.asked (points count >>= fun rest =>
+          :: Hinoki.Step.asked (points count >>= fun rest =>
             (Pure.pure (fieldOfBlock (O .transcript (e.transcript.sampleQuery 16)) :: rest) :
               Beep.Step (List F128))) O
             { e with transcript := ((e.transcript.sample 16).runTables O).2 } := rfl
-    rw [hstep, Beep.Join.asked_bind, asked_points O count, result_points]
+    rw [hstep, Hinoki.Step.asked_bind, asked_points O count, result_points]
     exact congrArg (List.cons _) (List.append_nil _)
 
 /-- Sampling grows the transcript. -/

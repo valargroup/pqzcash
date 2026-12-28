@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Data.List.SplitBy
+public import PQZcash.Hinoki.Relation.WriteGroups
 public import PQZcash.Hinoki.Soundness.Pallas.Equations
 public import PQZcash.Hinoki.Soundness.Pallas.Products
 
@@ -512,27 +513,6 @@ theorem covers_gateGroups (r : Relation) (h : ProductsHaveForms r) :
   exact covers_of_runs r h _ 0 (fun run hrun => List.isChain_of_mem_splitBy hrun)
     (by rw [List.drop_zero, List.flatten_splitBy])
 
-/-- The runs of a list by the keys of its entries are the runs of the keys. -/
-theorem splitBy_map {α β : Type} (f : α → β) (rel : β → β → Bool) (l : List α) :
-    (l.map f).splitBy rel = (l.splitBy fun a b => rel (f a) (f b)).map (List.map f) := by
-  rw [List.splitBy_eq_iff]
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [← List.map_flatten, List.flatten_splitBy]
-  · intro hmem
-    obtain ⟨m, hm, hnil⟩ := List.mem_map.mp hmem
-    rw [List.map_eq_nil_iff] at hnil
-    exact List.nil_notMem_splitBy _ _ (hnil ▸ hm)
-  · intro m hmem
-    obtain ⟨m', hm', rfl⟩ := List.mem_map.mp hmem
-    rw [List.isChain_map]
-    exact List.isChain_of_mem_splitBy hm'
-  · rw [List.isChain_map]
-    refine (List.isChain_getLast_head_splitBy _ l).imp ?_
-    rintro a b ⟨ha, hb, hrel⟩
-    refine ⟨by simpa using ha, by simpa using hb, ?_⟩
-    rw [List.getLast_map, List.head_map]
-    exact hrel
-
 /-- Of groups that had no rows of bit products, a group that has some after `withBitGroups` has two
 forms and has all of the rows. -/
 theorem of_mem_withBitGroups {groups : List Relation.GateGroup}
@@ -603,7 +583,7 @@ theorem of_mem_gateGroups (r : Relation) :
   rw [gateGroups_eq] at hgroup
   obtain ⟨hdegree, hbits⟩ := of_mem_withBitGroups (bitGroups_productGroups r) group hgroup hne
   refine ⟨hdegree, ?_⟩
-  rw [hbits, splitBy_map, List.length_map]
+  rw [hbits, List.splitBy_map, List.length_map]
   rfl
 
 /-- The bit products are on one gate group. -/

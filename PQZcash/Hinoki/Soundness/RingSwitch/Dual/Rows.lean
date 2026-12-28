@@ -18,7 +18,7 @@ facts about that sum are what the proof that the basis is dual uses.
 * It is additive (`combine_xor`). So an elimination that adds one row to another, on the matrix
   and on the identity alike, keeps each row of what was the matrix equal to `combine` of the row
   of what was the identity.
-* Its bits are traces (`trace_basis_mul_element`): the trace of `X ^ i` times the element whose
+* Its bits are traces (`trace_basis_mul_fieldOfNat`): the trace of `X ^ i` times the element whose
   coordinates are the bits of `bits` is 1 exactly if `combine bits` has the bit `i`. The
   element is the sum of the basis elements at its set bits, and the trace is additive.
 
@@ -70,16 +70,17 @@ theorem gram_eq : gram (· * ·) = ((List.range 128).map gramRow).toArray := by
   refine List.map_congr_left fun i hi => ?_
   have hi := List.mem_range.mp hi
   refine Nat.eq_of_testBit_eq fun b => ?_
-  rw [testBit_foldl_or (fun j => traceZero (element (2 ^ i) * element (2 ^ j))), testBit_gramRow]
+  rw [testBit_foldl_or (fun j => traceZero (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ j))),
+    testBit_gramRow]
   by_cases hb : b < 128
   · have htrace := trace_basis_mul hi hb
-    have hzero := traceZero_iff (element (2 ^ i) * element (2 ^ b))
+    have hzero := traceZero_iff (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ b))
     cases hbit : tracePowers.testBit (i + b)
     · rw [hbit] at htrace
       simp [hb, hzero.mpr (by simpa using htrace)]
     · rw [hbit] at htrace
-      have hne : traceZero (element (2 ^ i) * element (2 ^ b)) = false := by
-        cases hcase : traceZero (element (2 ^ i) * element (2 ^ b))
+      have hne : traceZero (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ b)) = false := by
+        cases hcase : traceZero (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ b))
         · rfl
         · rw [hzero.mp hcase] at htrace
           simp at htrace
@@ -162,24 +163,24 @@ theorem bit_foldl_rows (bits i n : ℕ) :
       rw [Nat.testBit_xor, ite_xor]
 
 /-- A coordinate of the element of an integer is a bit of the integer, below 128. -/
-theorem bitAt_element (bits : ℕ) {k : ℕ} (hk : k < 128) :
-    bitAt (element bits) k = if bits.testBit k then 1 else 0 := by
-  rw [bitAt, element, BF128Ghash.toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.testBit_mod_two_pow]
+theorem bitAt_fieldOfNat (bits : ℕ) {k : ℕ} (hk : k < 128) :
+    bitAt (fieldOfNat bits) k = if bits.testBit k then 1 else 0 := by
+  rw [bitAt, fieldOfNat, BF128Ghash.toBitVec_ofBitVec, BitVec.toNat_ofNat, Nat.testBit_mod_two_pow]
   simp [hk]
 
 /-- **The bits of a sum of rows are traces.** The trace of `X ^ i` times the element whose
 coordinates are the bits of `bits` is 1 exactly if the sum of the rows that `bits` chooses has
 the bit `i`. The element is the sum of the basis elements `X ^ k` at its set bits, the trace is
 additive, and the trace of `X ^ i * X ^ k` is bit `i` of row `k`. -/
-theorem trace_basis_mul_element {i : ℕ} (hi : i < 128) (bits : ℕ) :
-    trace (element (2 ^ i) * element bits) = if (combine bits).testBit i then 1 else 0 := by
+theorem trace_basis_mul_fieldOfNat {i : ℕ} (hi : i < 128) (bits : ℕ) :
+    trace (fieldOfNat (2 ^ i) * fieldOfNat bits) = if (combine bits).testBit i then 1 else 0 := by
   rw [combine, bit_foldl_rows]
-  conv_lhs => rw [eq_sum_bits (element bits), mul_sum, trace_finset_sum]
+  conv_lhs => rw [eq_sum_bits (fieldOfNat bits), mul_sum, trace_finset_sum]
   refine sum_congr rfl fun k hk => ?_
   have hk := mem_range.mp hk
-  rw [show element (2 ^ i) * (bitAt (element bits) k * element (2 ^ k))
-      = bitAt (element bits) k * (element (2 ^ i) * element (2 ^ k)) by ring,
-    trace_bit_mul (bitAt_eq_zero_or _ _), trace_basis_mul hi hk, bitAt_element bits hk,
+  rw [show fieldOfNat (2 ^ i) * (bitAt (fieldOfNat bits) k * fieldOfNat (2 ^ k))
+      = bitAt (fieldOfNat bits) k * (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ k)) by ring,
+    trace_bit_mul (bitAt_eq_zero_or _ _), trace_basis_mul hi hk, bitAt_fieldOfNat bits hk,
     testBit_gramRow, Nat.add_comm k i]
   cases bits.testBit k <;> simp [hi]
 

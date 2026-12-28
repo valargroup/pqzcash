@@ -155,16 +155,6 @@ theorem getD_powersFrom (z : F128) :
     rw [powersFrom, List.getD_cons_succ, getD_powersFrom z count (power * z) (by omega)]
     ring
 
-/-- Squaring a point `k` times gives its power `2 ^ k`. -/
-theorem iterate_square (z : F128) (k : ℕ) :
-    (fun value : F128 => value * value)^[k] z = z ^ 2 ^ k := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [Function.iterate_succ_apply', ih, ← pow_add, pow_succ]
-    congr 1
-    omega
-
 /-- **The weights of one evaluation of a message in rows of lanes are a zero evader**, for a
 message of `2 ^ log` words in rows of `2 ^ lanesLog` lanes and a basis of 128 coordinates at
 most: a message that is not zero has the evaluation zero at `2 ^ log - 1` points at most. The
@@ -220,7 +210,7 @@ theorem zeroEvader_interleavedWeights {size log lanesLog : ℕ} (hsize : size �
       have hzero : (0 : F128) = (fun p : F128[X] => p.eval (z ^ K)) 0 := eval_zero.symm
       conv_lhs => rw [hzero]
       exact List.getD_map ..
-    rw [interleavedWeights, hentry, iterate_square, hweight,
+    rw [interleavedWeights, hentry, F128.iterate_square, hweight,
       getD_powersFrom z K 1 (Nat.mod_lt _ hKpos), eval_mul, eval_pow, eval_X, expand_eval]
     ring
 

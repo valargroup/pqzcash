@@ -36,50 +36,9 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Merkle
 open RingSwitch (PackedClaim)
 open RingSwitch.Packing (PackedHolds)
+open PQZcash.Hinoki.Step (asked asked_bind mem_asked_bind_left mem_asked_bind_right)
 
 /-! ## The queries of a step -/
-
-section Step
-
-variable {σ α β : Type}
-
-/-- The queries that a step asks from a state, against fixed oracles, in order. -/
-def asked (step : Hinoki.Step σ α) (O : blake3.Tables) (s : σ) : List blake3.Query :=
-  ((step.run s).run).queries O
-
-/-- Two steps in sequence ask the queries of the first, and then those of the second from the
-state that the first leaves, if it accepts. -/
-theorem asked_bind (step : Hinoki.Step σ α) (next : α → Hinoki.Step σ β) (O : blake3.Tables)
-    (s : σ) :
-    asked (step >>= next) O s
-      = asked step O s ++ match step.result O s with
-        | .ok (a, s') => asked (next a) O s'
-        | .error _ => [] := by
-  show (((step.run s).run >>= ExceptT.bindCont fun p => (next p.1).run p.2) :
-    Blake3Comp _).queries O = _
-  rw [queries_bind]
-  unfold asked Hinoki.Step.result
-  cases ((step.run s).run).runTables O with
-  | ok p => rfl
-  | error stopped => rfl
-
-/-- A query of the first of two steps is a query of both. -/
-theorem mem_asked_bind_left {step : Hinoki.Step σ α} {next : α → Hinoki.Step σ β}
-    {O : blake3.Tables} {s : σ} {x : blake3.Query} (hx : x ∈ asked step O s) :
-    x ∈ asked (step >>= next) O s := by
-  rw [asked_bind]
-  exact List.mem_append_left _ hx
-
-/-- A query of the second of two steps, from the state that the first leaves, is a query of
-both. -/
-theorem mem_asked_bind_right {step : Hinoki.Step σ α} {next : α → Hinoki.Step σ β}
-    {O : blake3.Tables} {s s' : σ} {a : α} {x : blake3.Query}
-    (hstep : step.result O s = .ok (a, s')) (hx : x ∈ asked (next a) O s') :
-    x ∈ asked (step >>= next) O s := by
-  rw [asked_bind, hstep]
-  exact List.mem_append_right _ hx
-
-end Step
 
 /-- A computation with the oracles, as a step of the exchange, asks its own queries. -/
 theorem asked_lift {α : Type} (c : Blake3Comp α) (O : blake3.Tables) (e : Exchange) :

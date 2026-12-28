@@ -173,7 +173,7 @@ theorem project_eq (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
   simp only [Id.run, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     ← Array.forIn_toList, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
     List.forIn_pure_yield_eq_foldl, bind_pure_comp, map_pure, pure_bind]
-  rw [Lookup.forIn_eq_foldl _ _ _
+  rw [forIn_eq_foldl _ _ _
     (fun t group =>
       (fun s : GroupsState => (s.words, s.claim, s.next, s.power, s.first))
         (addGateGroup r point eta batch factors
@@ -197,7 +197,7 @@ theorem project_eq (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
   · rintro group ⟨words, claim, next, power, first⟩
     rw [List.foldl_hom (fun s : WeighState => (s.claim, s.next, s.power, s.weights))
       (g₁ := fun s _ => weighStep eta factors s) (init := ⟨_, _, _, _⟩)]
-    · rw [Lookup.forIn_eq_foldl _ _ _
+    · rw [forIn_eq_foldl _ _ _
         (addProduct r point batch (weigh eta factors group.degree
           { claim := claim, next := next, power := power, weights := #[] }).weights group.degree
           first)
@@ -205,7 +205,7 @@ theorem project_eq (r : Relation) (point : List Fp) (eta : Fp) (batch : Batch)
           intro index words
           unfold addProduct
           cases r.products[first + index]? <;> rfl), pure_bind,
-        Lookup.forIn_eq_foldl _ _ _
+        forIn_eq_foldl _ _ _
           (addRun point batch (weigh eta factors group.degree
             { claim := claim, next := next, power := power, weights := #[] }).weights)
           (by

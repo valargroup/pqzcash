@@ -28,6 +28,21 @@ namespace PQZcash.Hinoki.Composition
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open CompPoly.Bytes CompPoly.DelimitedCodec
 
+/-! ## Functions that agree at the queries of a computation -/
+
+/-- Against functions that agree at the queries of a computation against others, it has the
+same result and asks the same queries. -/
+theorem run_eq_of_agree {α : Type} : ∀ (C : Blake3Comp α) (O O' : blake3.Tables),
+    (∀ x ∈ C.queries O', O x.fst x.snd = O' x.fst x.snd) →
+      C.runTables O = C.runTables O' ∧ C.queries O = C.queries O'
+  | .pure _, _, _, _ => ⟨rfl, rfl⟩
+  | .query i t k, O, O', h => by
+    have h0 : O i t = O' i t := h ⟨i, t⟩ (by simp [MultiOracleComp.queries])
+    obtain ⟨h1, h2⟩ := run_eq_of_agree (k (O' i t)) O O'
+      fun x hx => h x (by simp [MultiOracleComp.queries, hx])
+    simp only [MultiOracleComp.runTables, MultiOracleComp.queries, h0, h1, h2]
+    exact ⟨trivial, trivial⟩
+
 /-! ## The oracles of a history -/
 
 /-- The block of zeros. -/

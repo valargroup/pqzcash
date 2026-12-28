@@ -451,8 +451,9 @@ example :
 /-- The test of the trace: `X ^ 121`, `X ^ 127` and 1 plus either have the trace 1, and zero, 1,
 `X ^ 120` and `X ^ 121 + X ^ 127` have the trace 0. -/
 example :
-    [2 ^ 121, 2 ^ 127, 2 ^ 121 + 1, 2 ^ 127 + 1].all (fun bits => !traceZero (element bits)) = true
-      ∧ [0, 1, 2 ^ 120, 2 ^ 121 + 2 ^ 127].all (fun bits => traceZero (element bits)) = true := by
+    [2 ^ 121, 2 ^ 127, 2 ^ 121 + 1, 2 ^ 127 + 1].all
+          (fun bits => !traceZero (fieldOfNat bits)) = true
+      ∧ [0, 1, 2 ^ 120, 2 ^ 121 + 2 ^ 127].all (fun bits => traceZero (fieldOfNat bits)) = true := by
   decide +kernel
 
 /-- A value whose trace is not zero is refused after the transcript has absorbed it: the second

@@ -53,6 +53,7 @@ namespace PQZcash.Hinoki.Beep.Join
 
 open CompPoly PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open PQZcash.Oracle.OracleSpec.Log (entriesOf)
 open PQZcash.Hinoki.Merkle
 
 /-! ## A preimage -/
@@ -63,9 +64,9 @@ variable {ι : Type*} {spec : OracleSpec ι} [DecidableEq ι]
 
 /-- The queries to an oracle in a log with later queries: those of the later ones, and then
 those of the log. -/
-theorem answersOf_append (new old : spec.Log) (i : ι) :
-    answersOf (new ++ old) i = answersOf new i ++ answersOf old i := by
-  rw [answersOf, List.filterMap_append]
+theorem entriesOf_append (new old : spec.Log) (i : ι) :
+    entriesOf (new ++ old) i = entriesOf new i ++ entriesOf old i := by
+  rw [entriesOf, List.filterMap_append]
   rfl
 
 variable [∀ i, DecidableEq (spec.range i)]
@@ -74,8 +75,8 @@ variable [∀ i, DecidableEq (spec.range i)]
 there is one, and the log's if not. -/
 theorem preimage_append (new old : spec.Log) (i : ι) (r : spec.range i) :
     preimage (new ++ old) i r = (preimage new i r).or (preimage old i r) := by
-  rw [preimage, answersOf_append, List.find?_append]
-  cases hnew : (answersOf new i).find? fun entry => entry.2 = r with
+  rw [preimage, entriesOf_append, List.find?_append]
+  cases hnew : (entriesOf new i).find? fun entry => entry.2 = r with
   | none => simp [preimage, hnew]
   | some entry => simp [preimage, hnew]
 

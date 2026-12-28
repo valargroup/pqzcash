@@ -251,6 +251,15 @@ def cut {α : Type} (width : ℕ) : ℕ → List α → List (List α)
   | 0, _ => []
   | count + 1, list => list.take width :: cut width count (list.drop width)
 
+/-- Cutting lists of one width, written one after another, gives them back. -/
+theorem cut_flatten {α : Type} {width : ℕ} : ∀ (pieces : List (List α)),
+    (∀ piece ∈ pieces, piece.length = width) → cut width pieces.length pieces.flatten = pieces
+  | [], _ => rfl
+  | piece :: pieces, h => by
+    have hpiece := h piece List.mem_cons_self
+    rw [List.length_cons, cut, List.flatten_cons, List.take_left' hpiece, List.drop_left' hpiece,
+      cut_flatten pieces fun p hp => h p (List.mem_cons_of_mem _ hp)]
+
 /-- The digest that 32 bytes are. -/
 def digestOf (bytes : List UInt8) : Digest := Vector.ofFn fun i : Fin 32 => bytes.getD i.val 0
 
@@ -818,6 +827,100 @@ theorem of_hashes {O : blake3.Tables} {count : ℕ} {e last : Exchange} {digests
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   rw [← h.1, List.length_map]
   exact (of_pieces hread).1
+
+/-! ## Positions in increasing order -/
+
+/-- The positions after one is put among them are that one and the others. -/
+theorem mem_insertPosition {position x : ℕ} {found : List ℕ} :
+    x ∈ insertPosition position found ↔ x = position ∨ x ∈ found := by
+  induction found with
+  | nil => simp [insertPosition]
+  | cons first rest ih =>
+    rw [insertPosition]
+    split
+    · simp
+    · split
+      · next h =>
+        subst h
+        simp
+      · rw [List.mem_cons, ih, List.mem_cons]
+        tauto
+
+/-- A position that is among positions in increasing order is not put among them again. -/
+theorem insertPosition_of_mem {position : ℕ} {found : List ℕ}
+    (hsorted : found.Pairwise (· < ·)) (hmem : position ∈ found) :
+    insertPosition position found = found := by
+  induction found with
+  | nil => cases hmem
+  | cons first rest ih =>
+    obtain ⟨hfirst, hrest⟩ := List.pairwise_cons.mp hsorted
+    rw [insertPosition]
+    rcases List.mem_cons.mp hmem with rfl | hmem
+    · simp
+    · have hlt := hfirst position hmem
+      have hnot : ¬position < first := by omega
+      have hne : position ≠ first := by omega
+      simp only [hnot, hne, ↓reduceIte, ih hrest hmem]
+
+/-- A new position adds one to the positions. -/
+theorem length_insertPosition_of_notMem {position : ℕ} {found : List ℕ}
+    (h : position ∉ found) : (insertPosition position found).length = found.length + 1 := by
+  induction found with
+  | nil => rfl
+  | cons first rest ih =>
+    have hne : position ≠ first := fun heq => h (heq ▸ List.mem_cons_self)
+    rw [insertPosition]
+    by_cases hlt : position < first
+    · simp only [hlt, ↓reduceIte, List.length_cons]
+    · simp only [hlt, hne, ↓reduceIte, List.length_cons,
+        ih fun hmem => h (List.mem_cons_of_mem _ hmem)]
+
+/-- Positions in increasing order stay in increasing order when one is put among them. -/
+theorem pairwise_insertPosition {position : ℕ} {found : List ℕ}
+    (hsorted : found.Pairwise (· < ·)) : (insertPosition position found).Pairwise (· < ·) := by
+  induction found with
+  | nil => simp [insertPosition]
+  | cons first rest ih =>
+    obtain ⟨hfirst, hrest⟩ := List.pairwise_cons.mp hsorted
+    rw [insertPosition]
+    split
+    · next hlt =>
+      refine List.pairwise_cons.mpr ⟨fun x hx => ?_, hsorted⟩
+      rcases List.mem_cons.mp hx with rfl | hx
+      · exact hlt
+      · exact hlt.trans (hfirst x hx)
+    · split
+      · exact hsorted
+      · refine List.pairwise_cons.mpr ⟨fun x hx => ?_, ih hrest⟩
+        rcases mem_insertPosition.mp hx with rfl | hx
+        · omega
+        · exact hfirst x hx
+
+/-- Positions below `n` stay below `n` when one below `n` is put among them. -/
+theorem lt_of_mem_insertPosition {position n : ℕ} {found : List ℕ} (hposition : position < n)
+    (hbelow : ∀ x ∈ found, x < n) : ∀ x ∈ insertPosition position found, x < n := by
+  intro x hx
+  rcases mem_insertPosition.mp hx with rfl | hx
+  · exact hposition
+  · exact hbelow x hx
+
+/-- Positions below `n` in increasing order are `n` at most. -/
+theorem length_le_of_pairwise {found : List ℕ} {n : ℕ} (hsorted : found.Pairwise (· < ·))
+    (hlt : ∀ x ∈ found, x < n) : found.length ≤ n := by
+  have hnodup : found.Nodup := hsorted.imp fun h => Nat.ne_of_lt h
+  rw [← List.toFinset_card_of_nodup hnodup]
+  calc found.toFinset.card ≤ (Finset.range n).card :=
+        Finset.card_le_card fun x hx => Finset.mem_range.mpr (hlt x (List.mem_toFinset.mp hx))
+    _ = n := Finset.card_range n
+
+/-- Positions below `n` in increasing order that leave one out are fewer than `n`. -/
+theorem length_lt_of_pairwise {found : List ℕ} {n position : ℕ}
+    (hsorted : found.Pairwise (· < ·)) (hlt : ∀ x ∈ found, x < n) (hposition : position < n)
+    (hnew : position ∉ found) : found.length < n := by
+  have h := length_le_of_pairwise (pairwise_insertPosition (position := position) hsorted)
+    (lt_of_mem_insertPosition hposition hlt)
+  rw [length_insertPosition_of_notMem hnew] at h
+  exact h
 
 /-- A position that is put among others adds one of them at most. -/
 theorem length_insertPosition_le (position : ℕ) (found : List ℕ) :

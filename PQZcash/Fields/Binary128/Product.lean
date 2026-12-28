@@ -20,7 +20,18 @@ The proof is by CompPoly's `clMulNat`, the carry-less product over the bits of a
 the product by nibbles is that product (`clmulNibbles_eq`), that product is the carry-less
 product of the bit vectors (`toNat_clMul`), and the two folds are CompPoly's reduction
 (`toNat_reduce_clMul`).
+
+`fieldOfNat` is the element whose bits are those of an integer, which is how the Rust and the
+files of Hinoki write a constant of the field.
 -/
+
+namespace PQZcash.Fields
+
+/-- The element of the field whose bits are those of an integer: bit `i` is the coefficient of
+`X ^ i` (`F128::from_bits`). -/
+def fieldOfNat (n : ℕ) : F128 := BF128Ghash.ofBitVec (BitVec.ofNat 128 n)
+
+end PQZcash.Fields
 
 namespace PQZcash.Fields.F128
 

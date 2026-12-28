@@ -124,15 +124,6 @@ theorem honest_lift {α : Type} (O : blake3.Tables) (x : Blake3Comp α) :
 
 /-! ## Messages -/
 
-/-- Cutting the messages of one width, written one after another, gives them back. -/
-theorem cut_flatten {width : ℕ} : ∀ (messages : List (List UInt8)),
-    (∀ m ∈ messages, m.length = width) → cut width messages.length messages.flatten = messages
-  | [], _ => rfl
-  | m :: ms, h => by
-    have hm := h m List.mem_cons_self
-    rw [List.length_cons, cut, List.flatten_cons, List.take_left' hm, List.drop_left' hm,
-      cut_flatten ms fun m' hm' => h m' (List.mem_cons_of_mem _ hm')]
-
 /-- Messages of one width, written one after another, are that width times as many bytes. -/
 theorem length_flatten {width : ℕ} : ∀ (messages : List (List UInt8)),
     (∀ m ∈ messages, m.length = width) → messages.flatten.length = messages.length * width
@@ -362,39 +353,6 @@ theorem honest_positions (O : blake3.Tables) (modulus count : ℕ) :
       dsimp only
       exact h
 
-/-- A position of the list with one put in is that one or one of the list. -/
-theorem mem_insertPosition {x y : ℕ} {l : List ℕ} (h : y ∈ insertPosition x l) : y = x ∨ y ∈ l := by
-  induction l with
-  | nil => simpa [insertPosition] using h
-  | cons first rest ih =>
-    unfold insertPosition at h
-    split_ifs at h
-    · simpa using h
-    · exact Or.inr h
-    · rcases List.mem_cons.mp h with rfl | h
-      · exact Or.inr List.mem_cons_self
-      · rcases ih h with rfl | h
-        · exact Or.inl rfl
-        · exact Or.inr (List.mem_cons_of_mem _ h)
-
-/-- Putting a position among increasing positions keeps them increasing. -/
-theorem pairwise_insertPosition (x : ℕ) :
-    ∀ l : List ℕ, l.Pairwise (· < ·) → (insertPosition x l).Pairwise (· < ·)
-  | [], _ => by simp [insertPosition]
-  | first :: rest, h => by
-    have hrest := List.pairwise_cons.mp h
-    unfold insertPosition
-    split_ifs with hlt heq
-    · exact List.pairwise_cons.mpr ⟨fun y hy => by
-        rcases List.mem_cons.mp hy with rfl | hy
-        · exact hlt
-        · exact hlt.trans (hrest.1 y hy), h⟩
-    · exact h
-    · refine List.pairwise_cons.mpr ⟨fun y hy => ?_, pairwise_insertPosition x rest hrest.2⟩
-      rcases mem_insertPosition hy with rfl | hy
-      · omega
-      · exact hrest.1 y hy
-
 /-- **What the positions of a level are**, for an honest prover: they increase, they are below
 the modulus, and under the condition of the run there are as many as the level asks for. -/
 theorem value_positions (O : blake3.Tables) {modulus : ℕ} (hmodulus : 0 < modulus) (count : ℕ) :
@@ -410,9 +368,9 @@ theorem value_positions (O : blake3.Tables) {modulus : ℕ} (hmodulus : 0 < modu
     split
     · rename_i hc
       exact ⟨hinc, hlt, fun _ => hc⟩
-    · refine value_positions O hmodulus count attempts _ _ (pairwise_insertPosition _ _ hinc) ?_
+    · refine value_positions O hmodulus count attempts _ _ (pairwise_insertPosition hinc) ?_
       intro x hx
-      rcases mem_insertPosition hx with hx | hx
+      rcases mem_insertPosition.mp hx with hx | hx
       · rw [hx]
         exact Nat.mod_lt _ hmodulus
       · exact hlt x hx
@@ -438,15 +396,6 @@ theorem length_positions (O : blake3.Tables) (modulus count : ℕ) :
       have := length_insertPosition_le
         (ofListLE ((e.transcript.sample 16).runTables O).1.toList % modulus) found
       omega
-
-/-- Cutting lists of one width, written one after another, gives them back. -/
-theorem cut_flatten' {α : Type} {width : ℕ} : ∀ (pieces : List (List α)),
-    (∀ m ∈ pieces, m.length = width) → cut width pieces.length pieces.flatten = pieces
-  | [], _ => rfl
-  | m :: ms, h => by
-    have hm := h m List.mem_cons_self
-    rw [List.length_cons, cut, List.flatten_cons, List.take_left' hm, List.drop_left' hm,
-      cut_flatten' ms fun m' hm' => h m' (List.mem_cons_of_mem _ hm')]
 
 /-- Lists of one width, written one after another, are that width times as many entries. -/
 theorem length_flatten' {α : Type} {width : ℕ} : ∀ (pieces : List (List α)),

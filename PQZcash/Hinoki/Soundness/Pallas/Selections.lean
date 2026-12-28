@@ -16,7 +16,7 @@ lookup, and proves that they fit.
   group's with the points of the table, the weights of the query's two equations and the mix of
   the two coordinates.
 * `fit_selectionTables` is `SelectionTables.Fit` for them, from `Lookup.sum_tables_eq_sum_added`
-  and `Lookup.slotSum_projectSelection`.
+  and `Lookup.wordsValue_projectSelection`.
 * `fit_of_batch` is the same for the point selections of a relation and the batch of its
   equations. What it takes of the relation is that its indices are in range, which
   `Relation.parse` checks, and that the first equation of each query is even
@@ -66,7 +66,7 @@ theorem fit_selectionTables (selection : Relation.Selection) (batch : Batch) (sl
     hbelow
   words := by
     intro point a b c words hpoint hsize
-    have h := Lookup.slotSum_projectSelection selection point a b c
+    have h := Lookup.wordsValue_projectSelection selection point a b c
       { batch with words := words } slots
       (by
         rw [show ({ batch with words := words } : Batch).words.size = words.size from rfl, hsize]

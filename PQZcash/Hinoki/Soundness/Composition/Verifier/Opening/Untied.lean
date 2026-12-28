@@ -97,7 +97,7 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy}
   have hpointsLength : output.binding.points.length = 2 := by
     rw [hbp]
     exact Beep.Join.length_points_bindingPoints O policy claim
-  have hasked : ∀ x ∈ Beep.Join.asked (Beep.exchange (· * ·) Beep.bounds.samples policy
+  have hasked : ∀ x ∈ Hinoki.Step.asked (Beep.exchange (· * ·) Beep.bounds.samples policy
       policy.firstSecurity policy.secondSecurity claim extended.toList output.binding.points) O
       { Beep.start stream with
         transcript := (Transcript.new .opening).absorbAll (header policy claim extended.toList) },

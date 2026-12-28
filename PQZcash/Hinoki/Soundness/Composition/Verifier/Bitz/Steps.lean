@@ -11,10 +11,9 @@ The composition ties a challenge to the queries that sampled it. The BitZ reduct
 messages and samples its challenges through steps over an exchange (`Bitz.Step`). This file
 says what each kind of step asks and leaves, against fixed oracles.
 
-* `stepQueries step O s` is the list of the queries that a step asks from a state, and
-  `stepQueries_bind` takes two steps in sequence apart. `Runs step O Q s a last` says that the
-  step accepts from `s` with the result `a`, leaves `last`, and asks only queries of `Q`.
-  `Runs.of_bind` takes a sequence apart, with the state between.
+* `Runs step O Q s a last` says that the step accepts from `s` with the result `a`, leaves
+  `last`, and asks only queries of `Q`, where `Step.asked step O s` is the list of the queries
+  that a step asks from a state. `Runs.of_bind` takes a sequence apart, with the state between.
 * `Sampled O Q t nonce count`: a run with the queries `Q` asked for the digest of the
   transcript `t`, for the hash of a proof of work with the nonce, which passes, and for the
   samples of the block of `count` challenges behind it. These are the hypotheses of
@@ -34,35 +33,17 @@ namespace PQZcash.Hinoki.Composition.BitzTie
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open PQZcash.Hinoki.Step (asked asked_bind)
 
 variable {σ α β : Type} {O : blake3.Tables} {Q : List blake3.Query}
 
-/-! ## The queries of a step -/
-
-/-- The queries that a step asks from a state, against fixed oracles. -/
-def stepQueries (step : Step σ α) (O : blake3.Tables) (s : σ) : List blake3.Query :=
-  ((step.run s).run).queries O
-
-/-- Two steps in sequence ask the queries of the first, and then those of the second from the
-state that the first leaves, if the first accepts. -/
-theorem stepQueries_bind (step : Step σ α) (next : α → Step σ β) (O : blake3.Tables) (s : σ) :
-    stepQueries (step >>= next) O s
-      = stepQueries step O s ++ match step.result O s with
-        | .ok (a, s') => stepQueries (next a) O s'
-        | .error _ => [] := by
-  show (((step.run s).run >>= ExceptT.bindCont fun p => (next p.1).run p.2) :
-    Blake3Comp _).queries O = _
-  rw [queries_bind]
-  unfold Step.result stepQueries
-  cases ((step.run s).run).runTables O with
-  | ok p => rfl
-  | error stopped => rfl
+/-! ## A step that runs -/
 
 /-- **A step runs**: it accepts from the state `s` with the result `a`, leaves the state `last`,
 and every query that it asks is one of `Q`. -/
 def Runs (step : Step σ α) (O : blake3.Tables) (Q : List blake3.Query) (s : σ) (a : α)
     (last : σ) : Prop :=
-  step.result O s = .ok (a, last) ∧ ∀ x ∈ stepQueries step O s, x ∈ Q
+  step.result O s = .ok (a, last) ∧ ∀ x ∈ asked step O s, x ∈ Q
 
 /-- If two steps in sequence run, the first runs, and the second runs from the state that the
 first leaves. -/
@@ -71,7 +52,7 @@ theorem Runs.of_bind {step : Step σ α} {next : α → Step σ β} {s last : σ
     ∃ a s', Runs step O Q s a s' ∧ Runs (next a) O Q s' b last := by
   obtain ⟨a, s', hstep, hnext⟩ := Step.of_result_bind h.1
   have hq := h.2
-  rw [stepQueries_bind, hstep] at hq
+  rw [asked_bind, hstep] at hq
   exact ⟨a, s', ⟨hstep, fun x hx => hq x (List.mem_append_left _ hx)⟩,
     ⟨hnext, fun x hx => hq x (List.mem_append_right _ hx)⟩⟩
 
@@ -213,18 +194,18 @@ theorem context_afterBlock (O : blake3.Tables) (t : Transcript) (count : ℕ) :
   | succ count ih => exact ih _
 
 /-- The samples of a block ask its queries. -/
-theorem stepQueries_fields (O : blake3.Tables) (count : ℕ) (e : Bitz.Exchange) :
-    stepQueries (Bitz.fields count) O e = blockQueries O e.transcript count := by
+theorem asked_fields (O : blake3.Tables) (count : ℕ) (e : Bitz.Exchange) :
+    asked (Bitz.fields count) O e = blockQueries O e.transcript count := by
   induction count generalizing e with
   | zero => rfl
   | succ count ih =>
-    have hstep : stepQueries (Bitz.fields (count + 1)) O e
+    have hstep : asked (Bitz.fields (count + 1)) O e
         = ⟨.transcript, e.transcript.sampleQuery 16⟩
-          :: stepQueries (Bitz.fields count >>= fun rest =>
+          :: asked (Bitz.fields count >>= fun rest =>
             (Pure.pure (fieldOfBlock (O .transcript (e.transcript.sampleQuery 16)) :: rest) :
               Bitz.Step (List F128))) O
             { e with transcript := ((e.transcript.sample 16).runTables O).2 } := rfl
-    rw [hstep, stepQueries_bind, ih, result_fields]
+    rw [hstep, asked_bind, ih, result_fields]
     exact congrArg _ (List.append_nil _)
 
 /-! ## A block of challenges behind its proof of work -/
@@ -290,7 +271,7 @@ theorem of_challenge {count : ℕ} (hcount : count ≠ 0) {e last : Bitz.Exchang
       have h1 := h.1
       rw [result_fields, Except.ok.injEq, Prod.mk.injEq] at h1
       have h2 := h.2
-      rw [stepQueries_fields] at h2
+      rw [asked_fields] at h2
       refine ⟨UInt64.ofNat (ofListLE nonce), ⟨hqueries _ List.mem_cons_self, hqueries _ hmem,
         hpass, ?_⟩, ?_, ?_, ?_⟩
       · rw [afterWork, ← hafter]

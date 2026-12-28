@@ -38,7 +38,8 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
-open PQZcash.Hinoki.Encoding (bitzNonce nonceWidth toListLE_ofListLE_encodeU64)
+open PQZcash.Hinoki.Encoding (bitzNonce toListLE_ofListLE_encodeU64)
+open PQZcash.Hinoki.Bitz (nonceWidth)
 
 variable {α β : Type}
 

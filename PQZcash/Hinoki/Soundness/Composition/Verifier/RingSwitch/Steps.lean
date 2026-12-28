@@ -42,7 +42,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open Bitz (fieldBytes length_fieldBytes)
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked)
 
 variable {α β : Type} {O : blake3.Tables} {Q : List blake3.Query}
 
@@ -138,7 +139,7 @@ theorem valid_afterBlock (O : blake3.Tables) {t : Transcript} (ht : t.Valid) (co
 theorem keeps_field : Keeps Bitz.field := by
   intro O e x last h
   obtain ⟨bytes, hlength, -, htranscript, -⟩ :=
-    BitzTie.of_field (Q := stepQueries Bitz.field O e) ⟨h, fun _ hx => hx⟩
+    BitzTie.of_field (Q := asked Bitz.field O e) ⟨h, fun _ hx => hx⟩
   exact Kept.of_transcript htranscript rfl (List.prefix_append _ _)
     fun hv => hv.absorb (by rw [hlength]; norm_num)
 
@@ -149,7 +150,7 @@ theorem keeps_challenge (count : ℕ) : Keeps (Bitz.challenge count) := by
     exact Keeps.pure _
   · intro O e block last h
     obtain ⟨nonce, -, -, htranscript, -⟩ :=
-      BitzTie.of_challenge (Q := stepQueries (Bitz.challenge count) O e) hcount
+      BitzTie.of_challenge (Q := asked (Bitz.challenge count) O e) hcount
         ⟨h, fun _ hx => hx⟩
     refine Kept.of_transcript htranscript (BitzTie.context_afterBlock O _ count) ?_
       fun hv => valid_afterBlock O (valid_afterWork hv nonce) count
@@ -255,18 +256,18 @@ structure Asks (O : blake3.Tables) (Q : List blake3.Query) (setup : Setup)
   ran : Ran O setup arithmetic first output s
   /-- The queries of the sumcheck over the products are among `Q`. -/
   sumcheck : ∀ b, s.binary = some b →
-    ∀ x ∈ stepQueries (binaryExchange b.circuit.gates b.circuit.products) O first, x ∈ Q
+    ∀ x ∈ asked (binaryExchange b.circuit.gates b.circuit.products) O first, x ∈ Q
   /-- The queries of the weights of the bound bits are among `Q`. -/
   weights : ∀ b, s.binary = some b →
-    ∀ x ∈ stepQueries (bindingStep b.circuit) O b.summed, x ∈ Q
+    ∀ x ∈ asked (bindingStep b.circuit) O b.summed, x ∈ Q
   /-- The queries of the batch are among `Q`. -/
   scalar : ∀ b, s.binary = some b →
-    ∀ x ∈ stepQueries (batchExchange arithmetic.target
+    ∀ x ∈ asked (batchExchange arithmetic.target
       (b.claim setup.masks.gkr.words).target) O b.weighed, x ∈ Q
   /-- The queries of the rounds of the opening's sumcheck are among `Q`. -/
-  rounds : ∀ x ∈ stepQueries (Bitz.rounds setup.grid.logBits) O s.batched, x ∈ Q
+  rounds : ∀ x ∈ asked (Bitz.rounds setup.grid.logBits) O s.batched, x ∈ Q
   /-- The queries of the trace packing are among `Q`. -/
-  trace : ∀ x ∈ stepQueries traceExchange O s.folded, x ∈ Q
+  trace : ∀ x ∈ asked traceExchange O s.folded, x ∈ Q
 
 /-- **An accepted first part of the stage ran its steps, with their queries.** -/
 theorem reduces_of_runs {setup : Setup} {arithmetic : Bitz.SumClaim} {e last : Bitz.Exchange}
@@ -316,16 +317,16 @@ theorem queries_run (O : blake3.Tables) (mul : F128 → F128 → F128) (setup : 
     (answer : Query → F128) (frame : Vector UInt8 6) (compactWork : Bool) (proof : Proof)
     (context : Vector UInt8 32) (arithmetic : Bitz.SumClaim) :
     (run mul setup answer frame compactWork proof context arithmetic).queries O
-      = stepQueries (reduce mul setup answer arithmetic) O
+      = asked (reduce mul setup answer arithmetic) O
           (start context proof setup.grid frame compactWork)
         ++ match (reduce mul setup answer arithmetic).result O
             (start context proof setup.grid frame compactWork) with
           | .error _ => []
           | .ok (reduced, state) =>
-            stepQueries (switch mul setup answer (dualBasis mul) reduced.batched) O state := by
+            asked (switch mul setup answer (dualBasis mul) reduced.batched) O state := by
   unfold run
   rw [queries_bind]
-  unfold Step.result stepQueries
+  unfold Step.result asked
   cases ((reduce mul setup answer arithmetic).run
       (start context proof setup.grid frame compactWork)).run.runTables O with
   | error stopped => rfl
@@ -360,9 +361,9 @@ theorem asks_of_run {setup : Setup} {frame : Vector UInt8 6} {compactWork : Bool
       rw [hreduce] at hqueries
       dsimp only at hqueries
       rw [hqueries]
-      generalize hQ : stepQueries (reduce (· * ·) setup (setup.answers Circuit.answer)
+      generalize hQ : asked (reduce (· * ·) setup (setup.answers Circuit.answer)
             arithmetic) O (start context proof setup.grid frame compactWork)
-          ++ stepQueries (switch (· * ·) setup (setup.answers Circuit.answer)
+          ++ asked (switch (· * ·) setup (setup.answers Circuit.answer)
             (dualBasis (· * ·)) reduced.batched) O state = Q
       have hfirst : Runs (reduce (· * ·) setup (setup.answers Circuit.answer) arithmetic) O Q
           (start context proof setup.grid frame compactWork) reduced state :=

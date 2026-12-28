@@ -27,7 +27,7 @@ Nothing here is about a chance.
 namespace PQZcash.Hinoki.Composition.Limits
 
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked asked_bind)
+open PQZcash.Hinoki.Step (asked asked_bind)
 
 variable {σ α β : Type}
 

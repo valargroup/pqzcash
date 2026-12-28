@@ -69,11 +69,6 @@ open PQZcash.Coding PQZcash.Fields BF128Ghash
 open PQZcash.Hinoki.Beep
 open scoped NNRat
 
-/-- **The term of a round of the opening**: the most challenges of its set, the number of values
-of its challenge, and the bits of the proof of work in front of it. -/
-def roundTerm (p : Beep.Policy) (round : Round) : Term :=
-  ⟨round.setSize p, round.space p, round.work p⟩
-
 /-! ## For every policy: the work covers the set -/
 
 /-- The numbers of a level are those of its code and its slack. -/

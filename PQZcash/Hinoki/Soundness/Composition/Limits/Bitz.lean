@@ -32,7 +32,7 @@ namespace PQZcash.Hinoki.Composition.Limits
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked asked_bind)
+open PQZcash.Hinoki.Step (asked asked_bind)
 open BitzTie (Runs grew_integers Grew)
 
 /-! ## One candidate -/
@@ -281,7 +281,7 @@ theorem valid_of_integers {O : blake3.Tables} {width bound count : ℕ} (hwidth 
     {e last : Bitz.Exchange} {found : List ℕ} (he : e.transcript.Valid)
     (h : (Bitz.integers width bound count).result O e = .ok (found, last)) :
     last.transcript.Valid := by
-  obtain ⟨bytes, hbytes, -, hgrew⟩ := grew_integers (Q := BitzTie.stepQueries _ O e)
+  obtain ⟨bytes, hbytes, -, hgrew⟩ := grew_integers (Q := Hinoki.Step.asked _ O e)
     ⟨h, fun x hx => hx⟩
   rw [hgrew.transcript]
   intro entry hentry
@@ -297,7 +297,7 @@ theorem starts_of_bridge {O : blake3.Tables} {bound : ℕ} {e last : Bitz.Exchan
     (h : (Bitz.integers 3 bound 1).result O e = .ok (found, last)) :
     last.transcript.Valid ∧ StartsRun notNewPrime 8 last.transcript := by
   refine ⟨valid_of_integers (by norm_num) he h, startsRun_of_getLast? fun output hlast => ?_⟩
-  obtain ⟨bytes, -, hfound, hgrew⟩ := grew_integers (Q := BitzTie.stepQueries _ O e)
+  obtain ⟨bytes, -, hfound, hgrew⟩ := grew_integers (Q := Hinoki.Step.asked _ O e)
     ⟨h, fun x hx => hx⟩
   have hlength : bytes.length = 1 := by
     have := (Bitz.of_integers h).1

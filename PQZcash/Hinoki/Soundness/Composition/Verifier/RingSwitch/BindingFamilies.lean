@@ -86,12 +86,12 @@ theorem betaReach?_iff (setup : Setup) (c : Circuit) (s : Transcript) (d : Binar
 /-- The computed blocks of the scalar of the batch at a state. -/
 def betaAcceptOf (setup : Setup) (c : Circuit) (r : Reading) (s : Transcript)
     (block : List F128) : Bool :=
-  Blocks.acceptOfPlain (betaReach? setup c) (betaMemTest setup c) r s block
+  Blocks.acceptOf (betaReach? setup c) (betaMemTest setup c) r s block
 
 /-- **The computed blocks of the scalar of the batch are `Blocks.accept` of its family.** -/
 theorem betaAcceptOf_eq (setup : Setup) (c : Circuit) (r : Reading) (s : Transcript)
     (block : List F128) : betaAcceptOf setup c r s block = (betaBlocks setup c).accept r s block :=
-  Blocks.acceptOfPlain_eq _ (betaReach?_iff setup c) _ (betaMemTest_iff setup c) r s block
+  Blocks.acceptOf_eq_ofPlain _ (betaReach?_iff setup c) _ (betaMemTest_iff setup c) r s block
 
 /-! ## The leads through the first part -/
 
@@ -222,14 +222,14 @@ theorem roundReach?_iff (setup : Setup) (j : ℕ) (s : Transcript) (d : OpeningR
 /-- The computed blocks of a round of the opening's sumcheck at a state. -/
 def roundAcceptOf (setup : Setup) (j : ℕ) (r : Reading) (s : Transcript) (block : List F128) :
     Bool :=
-  Blocks.acceptOfWork (roundReach? setup j) (roundMemTest setup j) r s block
+  Blocks.acceptOf (roundReach? setup j) (roundMemTest setup j) r s block
 
 /-- **The computed blocks of a round of the opening's sumcheck are `Blocks.accept` of its
 family.** -/
 theorem roundAcceptOf_eq (setup : Setup) (j : ℕ) (r : Reading) (s : Transcript)
     (block : List F128) :
     roundAcceptOf setup j r s block = (roundBlocks setup j).accept r s block :=
-  Blocks.acceptOfWork_eq _ (roundReach?_iff setup j) _ (roundMemTest_iff setup j) r s block
+  Blocks.acceptOf_eq_ofWork _ (roundReach?_iff setup j) _ (roundMemTest_iff setup j) r s block
 
 /-! ## The 128 weights of the trace packing -/
 
@@ -290,12 +290,12 @@ theorem deltaReach?_iff (setup : Setup) (s : Transcript) (d : DeltaData) :
 
 /-- The computed blocks of the 128 weights at a state. -/
 def deltaAcceptOf (setup : Setup) (r : Reading) (s : Transcript) (block : List F128) : Bool :=
-  Blocks.acceptOfWork (deltaReach? setup) (deltaMemTest setup) r s block
+  Blocks.acceptOf (deltaReach? setup) (deltaMemTest setup) r s block
 
 /-- **The computed blocks of the 128 weights are `Blocks.accept` of their family.** -/
 theorem deltaAcceptOf_eq (setup : Setup) (r : Reading) (s : Transcript) (block : List F128) :
     deltaAcceptOf setup r s block = (deltaBlocks setup).accept r s block :=
-  Blocks.acceptOfWork_eq _ (deltaReach?_iff setup) _ (deltaMemTest_iff setup) r s block
+  Blocks.acceptOf_eq_ofWork _ (deltaReach?_iff setup) _ (deltaMemTest_iff setup) r s block
 
 /-! ## The last scalar of the trace packing -/
 
@@ -346,11 +346,11 @@ theorem etaReach?_iff (setup : Setup) (s : Transcript) (d : EtaData) :
 
 /-- The computed blocks of the last scalar at a state. -/
 def etaAcceptOf (setup : Setup) (r : Reading) (s : Transcript) (block : List F128) : Bool :=
-  Blocks.acceptOfWork (etaReach? setup) (etaMemTest setup) r s block
+  Blocks.acceptOf (etaReach? setup) (etaMemTest setup) r s block
 
 /-- **The computed blocks of the last scalar are `Blocks.accept` of their family.** -/
 theorem etaAcceptOf_eq (setup : Setup) (r : Reading) (s : Transcript) (block : List F128) :
     etaAcceptOf setup r s block = (etaBlocks setup).accept r s block :=
-  Blocks.acceptOfWork_eq _ (etaReach?_iff setup) _ (etaMemTest_iff setup) r s block
+  Blocks.acceptOf_eq_ofWork _ (etaReach?_iff setup) _ (etaMemTest_iff setup) r s block
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

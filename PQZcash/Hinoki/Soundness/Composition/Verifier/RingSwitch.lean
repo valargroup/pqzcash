@@ -75,7 +75,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked)
 open scoped ENNReal NNReal NNRat
 
 variable {scales : ℕ}

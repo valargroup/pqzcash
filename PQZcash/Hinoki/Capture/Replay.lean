@@ -699,11 +699,6 @@ def reductionHeader (c : Capture) (context : List UInt8) : List (List UInt8) :=
     ++ (if c.key.compactWork then ["compact opening work v1".toUTF8.toList] else [])
     ++ ["masked binary reduction v1".toUTF8.toList, "masked GKR products v1".toUTF8.toList]
 
-/-- The tag that the ring switch absorbs before it samples the seed of the binding weights
-(`writeups/PIOP.md`, "Binary hash checks";
-`halo2_proofs/src/plonk/hinoki/proof/reductions/binary_sumcheck.rs`). -/
-def bindingsTag : List UInt8 := "Halo2 BitZ binary cell bindings v1".toUTF8.toList
-
 /-- The `len` bytes that a transcript sampled right after it absorbed `messages` one after
 another, the first time that it did so. -/
 def TranscriptCapture.sampledAfter? (t : TranscriptCapture) (messages : List (List UInt8))
@@ -747,8 +742,9 @@ values of the proof.
   names the same root and context.
 * The transcript of the witness binding starts with `policyHeader`.
 * The mixer of the opening's mask expands the proof's mixer seed, and the binding weights expand
-  the seed that the ring switch samples after `bindingsTag`. The weights are there exactly if the
-  ring switch got to that sample.
+  the seed that the ring switch samples after the tag of the cell bindings (`writeups/PIOP.md`,
+  "Binary hash checks"; `halo2_proofs/src/plonk/hinoki/proof/reductions/binary_sumcheck.rs`). The
+  weights are there exactly if the ring switch got to that sample.
 
 A transcript that the run did not get to is not checked, and a transcript must not be there
 without the context that it starts with. `stagesAgree` says which transcripts and streams a run
@@ -767,7 +763,8 @@ def bindsOpening (c : Capture) : Bool :=
     && ((c.transcript? .witnessBinding).map (·.startsWith c.policyHeader)).getD true
     && c.mixer.all (fun mixer => unhex mixer.seed == c.mixerSeed)
     && (c.bindingWeights.map fun weights => unhex weights.seed)
-      == (c.transcript? .ringSwitch).bind (·.sampledAfter? [bindingsTag] 32)
+      == (c.transcript? .ringSwitch).bind
+        (·.sampledAfter? ["Halo2 BitZ binary cell bindings v1".toUTF8.toList] 32)
     && match c.transcript? .opening, c.sampledLast? .ringSwitch, c.claims.packed with
       | some t, some context, some packed =>
         let weights := absorbedLength (c.beepHeader context) + 25 * c.key.packedWords

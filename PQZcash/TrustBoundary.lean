@@ -496,6 +496,7 @@ assert_axioms PQZcash.Fields.F128.toNat_clMul
 assert_axioms PQZcash.Fields.F128.toNat_reduce_clMul
 assert_axioms PQZcash.Fields.F128.mulFast_eq
 assert_axioms PQZcash.Fields.F128.mulFast_eq_mul
+assert_computable PQZcash.Fields.fieldOfNat
 -- A power modulo a number by squaring, which the kernel can evaluate, is the power
 -- (`PQZcash/Fields/PowMod.lean`).
 assert_axioms PQZcash.Fields.powMod64_eq
@@ -505,6 +506,7 @@ assert_axioms PQZcash.Fields.natCast_pow_eq_one_iff
 -- that is proved to be the field's, and the largest prime factor of the order has a certificate.
 assert_axioms PQZcash.Fields.prime_67280421310721
 assert_axioms PQZcash.Fields.F128.powFast_eq
+assert_axioms PQZcash.Fields.F128.iterate_square
 assert_axioms PQZcash.Fields.F128.generator_pow_card_sub_one
 assert_axioms PQZcash.Fields.F128.orderOf_generator
 assert_axioms PQZcash.Fields.F128.generator_pow_eq_pow_iff
@@ -541,6 +543,7 @@ assert_axioms PQZcash.Oracle.MultiOracleComp.projCollision_prob_le
 assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_projCollision
 assert_computable PQZcash.Oracle.ProjCollision.mono
 assert_computable PQZcash.Oracle.Collision.mono
+assert_axioms PQZcash.Oracle.MultiOracleComp.sum_update_add_one
 
 /-! ## Hinoki's transcripts and Merkle trees (`PQZcash/Hinoki/`) -/
 
@@ -638,6 +641,10 @@ assert_axioms PQZcash.Hinoki.Key.digest_eq_of_start_eq
 -- itself. One step extends another if it accepts whatever the other accepts.
 assert_axioms PQZcash.Hinoki.Step.result_bind
 assert_axioms PQZcash.Hinoki.Step.of_result_bind
+assert_computable PQZcash.Hinoki.Step.asked
+assert_axioms PQZcash.Hinoki.Step.asked_bind
+assert_axioms PQZcash.Hinoki.Step.mem_asked_bind_left
+assert_axioms PQZcash.Hinoki.Step.mem_asked_bind_right
 assert_axioms PQZcash.Hinoki.Step.Extends.bind
 
 /-! ## The masked Pallas reduction (`PQZcash/Hinoki/Pallas.lean`) -/
@@ -708,6 +715,7 @@ assert_axioms PQZcash.Hinoki.BitSumcheck.card_not_element_lt
 -- the claim that is computed from it. The key check runs it on the Recovery key, after the bit
 -- sumcheck.
 assert_computable PQZcash.Hinoki.Bitz.runExchange +choice
+assert_computable PQZcash.Hinoki.Bitz.nonceWidth
 assert_computable PQZcash.Hinoki.Bitz.claimOf +choice
 assert_computable PQZcash.Hinoki.Key.bitzReductionUsing +choice
 assert_computable PQZcash.Hinoki.Key.bitzReductionWithin +choice
@@ -928,6 +936,14 @@ assert_axioms PQZcash.Hinoki.Key.beepOpeningWithin_mono
 -- message that opens the claim. The rows of the second level fold to the final message's
 -- values, since each has a lane that is reconstructed.
 assert_axioms PQZcash.Hinoki.Beep.of_exchange
+assert_axioms PQZcash.Hinoki.Beep.cut_flatten
+assert_axioms PQZcash.Hinoki.Beep.mem_insertPosition
+assert_axioms PQZcash.Hinoki.Beep.insertPosition_of_mem
+assert_axioms PQZcash.Hinoki.Beep.length_insertPosition_of_notMem
+assert_axioms PQZcash.Hinoki.Beep.pairwise_insertPosition
+assert_axioms PQZcash.Hinoki.Beep.lt_of_mem_insertPosition
+assert_axioms PQZcash.Hinoki.Beep.length_le_of_pairwise
+assert_axioms PQZcash.Hinoki.Beep.length_lt_of_pairwise
 assert_axioms PQZcash.Hinoki.Beep.of_runExchange
 assert_axioms PQZcash.Hinoki.Key.of_beepOpeningWithin
 assert_axioms PQZcash.Hinoki.Beep.Read.dot_row
@@ -1326,7 +1342,7 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.getD_eqTable_append_append
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_eqTable
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.equations_pair
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_monomialCoefficients
-assert_axioms PQZcash.Hinoki.Pallas.Lookup.slotSum_projectSelection
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.wordsValue_projectSelection
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_tables
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_tables_of_batch
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.sum_added
@@ -1392,7 +1408,6 @@ assert_axioms PQZcash.Hinoki.Pallas.claim_tablesSumcheck_all
 assert_axioms PQZcash.Hinoki.Pallas.sum_runValue
 assert_axioms PQZcash.Hinoki.Pallas.sum_prod_groupTables
 assert_axioms PQZcash.Hinoki.Pallas.covers_gateGroups
-assert_axioms PQZcash.Hinoki.Pallas.splitBy_map
 assert_axioms PQZcash.Hinoki.Pallas.of_mem_gateGroups
 assert_axioms PQZcash.Hinoki.Pallas.sum_bitSum_gateGroups
 assert_axioms PQZcash.Hinoki.Pallas.degree_le_gateDegree
@@ -1935,8 +1950,6 @@ assert_axioms PQZcash.Hinoki.Beep.Johnson.encard_messages_first_le
 -- rows, or it computes a collision or a hit: a query that is not in the log, whose answer is the
 -- root or a half of a query to the node oracle in the log. No probability is said there.
 assert_computable PQZcash.Hinoki.Beep.Hit.mono
-assert_computable PQZcash.Hinoki.Beep.answersOf
-assert_axioms PQZcash.Hinoki.Beep.mem_answersOf
 assert_computable PQZcash.Hinoki.Beep.preimage
 assert_axioms PQZcash.Hinoki.Beep.mem_of_preimage
 assert_axioms PQZcash.Hinoki.Beep.preimage_isSome
@@ -2270,7 +2283,7 @@ assert_axioms PQZcash.Hinoki.Beep.Join.encard_bindingSet_le_of_policy?
 -- (`PQZcash/Hinoki/Soundness/Join/Opening/Stable.lean`). The longer log gives the same word,
 -- or two queries collide, or a later query has an answer among the digests that the log and
 -- the root fix.
-assert_axioms PQZcash.Hinoki.Beep.Join.answersOf_append
+assert_axioms PQZcash.Hinoki.Beep.Join.entriesOf_append
 assert_axioms PQZcash.Hinoki.Beep.Join.preimage_append
 assert_axioms PQZcash.Hinoki.Beep.Join.preimage_append_or_break
 assert_axioms PQZcash.Hinoki.Beep.Join.digestAt_append_or_break
@@ -2296,10 +2309,6 @@ assert_axioms PQZcash.Hinoki.Beep.Join.messageOf_append_or_unstable
 -- checks. Which query samples each challenge of the exchange is not proved there, nor that its sets
 -- are fixed before those queries: the opening's ties prove both for the game that asks for the
 -- binding points first (`Composition.Opening.openingStageTies`).
-assert_computable PQZcash.Hinoki.Beep.Join.asked
-assert_axioms PQZcash.Hinoki.Beep.Join.asked_bind
-assert_axioms PQZcash.Hinoki.Beep.Join.mem_asked_bind_left
-assert_axioms PQZcash.Hinoki.Beep.Join.mem_asked_bind_right
 assert_axioms PQZcash.Hinoki.Beep.Join.asked_lift
 assert_axioms PQZcash.Hinoki.Beep.Join.mem_asked_queries
 assert_axioms PQZcash.Hinoki.Beep.Join.mem_asked_exchange_first
@@ -2381,7 +2390,7 @@ assert_computable PQZcash.Hinoki.RingSwitch.Dual.combine
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.gram_eq
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.combine_xor
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.combine_two_pow
-assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul_element
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul_fieldOfNat
 
 -- The traces of the powers of `X` below 255, as the bits of one integer: the basis elements
 -- are the powers of `X`, `X ^ 128` reduces to four lower powers, and the trace is additive.
@@ -2389,7 +2398,7 @@ assert_computable PQZcash.Hinoki.RingSwitch.Dual.tracePowers
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.shift_spec
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.reduce_spec
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.tracePowers_spec
-assert_axioms PQZcash.Hinoki.RingSwitch.Dual.element_two_pow
+assert_axioms PQZcash.Hinoki.RingSwitch.Dual.fieldOfNat_two_pow
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.pow_128
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_pow
 assert_axioms PQZcash.Hinoki.RingSwitch.Dual.trace_basis_mul
@@ -2405,7 +2414,7 @@ assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_of_polynomials
 assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_weights
 assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_flatMap_scaled
 assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_powersFrom
-assert_axioms PQZcash.Hinoki.Beep.Analysis.iterate_square
+assert_computable PQZcash.Hinoki.Beep.Analysis.pins
 assert_axioms PQZcash.Hinoki.Beep.Analysis.zeroEvader_interleavedWeights
 assert_axioms PQZcash.Hinoki.Beep.Analysis.evader_of_basis
 assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_samples_le
@@ -2479,15 +2488,15 @@ assert_axioms PQZcash.Coding.card_mul_le_of_pretenders
 -- rows of the sampled points, bounds the set of a fold's points by the paper's first error of
 -- a fold. No correlated agreement of the code is assumed.
 assert_axioms PQZcash.Hinoki.Beep.Analysis.length_ofFn
-assert_axioms PQZcash.Hinoki.Beep.Analysis.toFn_mem
-assert_axioms PQZcash.Hinoki.Beep.Analysis.toFn_ofFn
-assert_axioms PQZcash.Hinoki.Beep.Analysis.samples_toFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.wordOf_mem
+assert_axioms PQZcash.Hinoki.Beep.Analysis.wordOf_ofFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.samples_wordOf
 assert_axioms PQZcash.Hinoki.Beep.Analysis.encard_samples_eq_zero_le
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_add
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.lane_smul
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.line_lanes
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.correlated_of_halves
-assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pretender_toFn
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pretender_wordOf
 assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.Valid.encard_pretenders_le
 assert_axioms PQZcash.Hinoki.Beep.Analysis.length_bindLow_div
 assert_axioms PQZcash.Hinoki.Beep.Analysis.getD_bindLow_of_lt
@@ -2749,7 +2758,6 @@ assert_axioms PQZcash.Hinoki.Composition.messageAt_eq_or_unstable_entry
 -- answer when the set of bad answers grows with the whole log, and not with the queries of
 -- one oracle. With at most one bad value for each earlier query, among `m`, it is
 -- `C(Q, 2) / m` for `Q` queries in all.
-assert_axioms PQZcash.Oracle.MultiOracleComp.sum_update_succ
 assert_axioms PQZcash.Oracle.MultiOracleComp.hits_prob_le_of_length
 assert_axioms PQZcash.Oracle.MultiOracleComp.guess_prob_le
 
@@ -3175,16 +3183,14 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_hits_mul_le
 -- absorbed and asks nothing. A block of challenges was sampled behind its proof of work from
 -- the transcript of the exchange: the run asked for the digest, for the hash of the work, which
 -- passes, and for the samples, and the block is the one that the answers give.
-assert_computable PQZcash.Hinoki.Composition.BitzTie.stepQueries
 assert_computable PQZcash.Hinoki.Composition.BitzTie.sampledBytes
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.stepQueries_bind
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.Runs.of_bind
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_read
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_field
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_integer
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockOf_eq_map
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.history_afterBlock
-assert_axioms PQZcash.Hinoki.Composition.BitzTie.stepQueries_fields
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.asked_fields
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.of_challenge
 
 -- What the product tree's exchange leaves in the transcript (`Trace.lean`): each round and each
@@ -4072,13 +4078,6 @@ assert_axioms PQZcash.Hinoki.Composition.workTestHit_logFrom
 -- and whatever the bound on the samples. `Way.ofWorkPositions` is the class behind a proof of
 -- work, with that term and the work. That a run of the verifier is the test is not proved
 -- there.
-assert_axioms PQZcash.Hinoki.Composition.mem_insertPosition
-assert_axioms PQZcash.Hinoki.Composition.insertPosition_of_mem
-assert_axioms PQZcash.Hinoki.Composition.length_insertPosition_of_notMem
-assert_axioms PQZcash.Hinoki.Composition.pairwise_insertPosition
-assert_axioms PQZcash.Hinoki.Composition.lt_of_mem_insertPosition
-assert_axioms PQZcash.Hinoki.Composition.length_le_of_pairwise
-assert_axioms PQZcash.Hinoki.Composition.length_lt_of_pairwise
 assert_computable PQZcash.Hinoki.Composition.positionOf
 assert_axioms PQZcash.Hinoki.Composition.positionOf_eq
 assert_axioms PQZcash.Hinoki.Composition.positionOf_lt
@@ -4245,7 +4244,7 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.plane_weightsAccept
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAccept_iff
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.message_or_pair_of_seed
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_bindingExchange
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.mem_stepQueries_bindingStep
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.mem_asked_bindingStep
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spelled_seedLead
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.keeps_seedLead
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_seedLead
@@ -5164,7 +5163,6 @@ assert_axioms PQZcash.Hinoki.Complete.Writes.length
 
 -- The honest prover of the BitZ reduction writes the key's reduction stream
 -- (`Complete/BitzLength.lean`).
-assert_computable PQZcash.Hinoki.Complete.BitzExchange.workWidth
 assert_axioms PQZcash.Hinoki.Complete.BitzExchange.fields_keeps
 assert_axioms PQZcash.Hinoki.Complete.BitzExchange.prime_keeps
 assert_axioms PQZcash.Hinoki.Complete.BitzExchange.writes_primes
@@ -5248,7 +5246,6 @@ assert_computable PQZcash.Hinoki.Complete.Stream.Prover.sample
 assert_axioms PQZcash.Hinoki.Complete.Stream.bytes_sample
 assert_axioms PQZcash.Hinoki.Complete.Stream.ok_sample
 assert_axioms PQZcash.Hinoki.Complete.Stream.honest_fields
-assert_computable PQZcash.Hinoki.Complete.Stream.nonceWidth
 assert_computable PQZcash.Hinoki.Complete.Stream.Prover.challenge
 assert_axioms PQZcash.Hinoki.Complete.Stream.honest_challenge
 assert_computable PQZcash.Hinoki.Complete.Stream.Prover.scalar
@@ -5326,7 +5323,6 @@ assert_axioms PQZcash.Hinoki.Complete.BeepStream.honestAt_bind
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_bind
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_modify
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_lift
-assert_axioms PQZcash.Hinoki.Complete.BeepStream.cut_flatten
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_flatten
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_pieces
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_fields
@@ -5344,8 +5340,6 @@ assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_points
 assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.positions
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.bytes_positions
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_positions
-assert_axioms PQZcash.Hinoki.Complete.BeepStream.mem_insertPosition
-assert_axioms PQZcash.Hinoki.Complete.BeepStream.pairwise_insertPosition
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.value_positions
 assert_axioms PQZcash.Hinoki.Complete.Opening.length_levelSiblings
 assert_axioms PQZcash.Hinoki.Complete.Opening.parentsOf_eq
@@ -5372,7 +5366,6 @@ assert_axioms PQZcash.Hinoki.Complete.Opening.value_folds
 -- reads its lanes without the omitted one and rebuilds the rows. The positions are as many as the
 -- level asks for, under the condition of the run.
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_positions
-assert_axioms PQZcash.Hinoki.Complete.BeepStream.cut_flatten'
 assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_flatten'
 assert_computable PQZcash.Hinoki.Complete.Opening.Prover.firstRows
 assert_axioms PQZcash.Hinoki.Complete.Opening.honest_firstRows
@@ -5392,7 +5385,6 @@ assert_axioms PQZcash.Hinoki.Complete.Opening.honest_folded
 -- sampled positions, and the nonces. The exchange accepts them and leaves nothing of the stream,
 -- under the conditions of the run, if the packed claim holds of the message, its binding values are
 -- the message's evaluations, and its root is the honest commitment.
-assert_computable PQZcash.Hinoki.Complete.Opening.pinsOf
 assert_computable PQZcash.Hinoki.Complete.Opening.Prover.secondPart +choice
 assert_computable PQZcash.Hinoki.Complete.Opening.Prover.exchange +choice
 assert_axioms PQZcash.Hinoki.Complete.Opening.honest_fields_map
@@ -5506,7 +5498,6 @@ assert_axioms PQZcash.Hinoki.Complete.length_ringSwitchSent
 assert_axioms PQZcash.Hinoki.Complete.Opening.unpaired_add_length
 assert_axioms PQZcash.Hinoki.Complete.Opening.unpaired_le_length
 assert_axioms PQZcash.Hinoki.Complete.Opening.siblingCount_add_length
-assert_axioms PQZcash.Hinoki.Complete.Opening.length_le_of_pairwise_lt
 assert_axioms PQZcash.Hinoki.Complete.Opening.iterate_parentPositions
 assert_axioms PQZcash.Hinoki.Complete.Opening.length_iterate_bounds
 assert_axioms PQZcash.Hinoki.Complete.Opening.length_iterate_top
@@ -5750,7 +5741,6 @@ assert_axioms PQZcash.Hinoki.Composition.message_or_pair_of_touchesCircuitWork
 -- stage at that place (`Way.ofWorkBlocks_place`).
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.mono
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.bind
-assert_axioms PQZcash.Oracle.MultiOracleComp.sum_update_add_one
 assert_axioms PQZcash.Oracle.MultiOracleComp.QueryBound.chargeBound
 assert_axioms PQZcash.Oracle.MultiOracleComp.ChargeBound.intercept
 assert_axioms PQZcash.Oracle.MultiOracleComp.potential_charge_prob_le
@@ -5897,8 +5887,7 @@ assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_tables_log
 assert_computable PQZcash.Hinoki.Beep.findBelow
 assert_axioms PQZcash.Hinoki.Beep.findBelow_spec
 assert_axioms PQZcash.Hinoki.Beep.isSome_findBelow
-assert_computable PQZcash.Hinoki.Beep.ofIndex
-assert_axioms PQZcash.Hinoki.Beep.ofIndex_toNat
+assert_axioms PQZcash.Hinoki.Beep.fieldOfNat_toNat
 assert_computable PQZcash.Hinoki.Beep.findF128
 assert_axioms PQZcash.Hinoki.Beep.findF128_spec
 assert_axioms PQZcash.Hinoki.Beep.isSome_findF128
@@ -5926,12 +5915,12 @@ assert_computable PQZcash.Hinoki.Composition.bitsAt +choice
 
 -- The extractor reads the same message from the log of the game and from the log of the game
 -- that asks for the binding points first, for an accepted run (`Verifier/Extract.lean`).
-assert_axioms PQZcash.Hinoki.Composition.answersOf_cons_of_ne
-assert_axioms PQZcash.Hinoki.Composition.answersOf_cons_self
+assert_axioms PQZcash.Hinoki.Composition.entriesOf_cons_of_ne
+assert_axioms PQZcash.Hinoki.Composition.entriesOf_cons_self
 assert_axioms PQZcash.Hinoki.Composition.isSome_dlookup_iff
-assert_axioms PQZcash.Hinoki.Composition.answersOf_record_filter
-assert_axioms PQZcash.Hinoki.Composition.answersOf_record_eq
-assert_axioms PQZcash.Hinoki.Composition.answersOf_logOf_pointsFirst
+assert_axioms PQZcash.Hinoki.Composition.entriesOf_record_filter
+assert_axioms PQZcash.Hinoki.Composition.entriesOf_record_eq
+assert_axioms PQZcash.Hinoki.Composition.entriesOf_logOf_pointsFirst
 assert_axioms PQZcash.Hinoki.Composition.digestAt_congr
 assert_axioms PQZcash.Hinoki.Composition.committedWord_congr
 assert_axioms PQZcash.Hinoki.Composition.messageOfBytes_pointsFirst
@@ -5980,7 +5969,6 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_read_ex
 -- most `1 / 2 ^ (121 - bits)`. A limit met in the log of the game is met in the log that asks
 -- more.
 assert_axioms PQZcash.Hinoki.Composition.Tied.relation_or_breaks
-assert_axioms PQZcash.Hinoki.Composition.runTables_queries_of_agree
 assert_axioms PQZcash.Hinoki.Composition.Passed.of_keys
 assert_axioms PQZcash.Hinoki.Composition.limitMet_of_keys
 assert_axioms PQZcash.Hinoki.Composition.limitMet_logOf
@@ -6188,10 +6176,9 @@ assert_axioms PQZcash.Hinoki.RingSwitch.Packing.weightSetTest_iff
 -- The tests of the blocks of the sixth stage
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Tests.lean`): the test of the set
 -- of each family on the data of its lead, and the computed twins of `Blocks.accept` from a replay.
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfWork
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfPlain
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfWork_eq
-assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfPlain_eq
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOf
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOf_eq_ofWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOf_eq_ofPlain
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundSetAfterTest +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundSetAfterTest_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesMemTest +choice
@@ -6636,7 +6623,6 @@ assert_axioms PQZcash.Hinoki.Composition.absorbedBytes_append
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_read
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_challenge
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_constrain
-assert_axioms PQZcash.Hinoki.Composition.encodeU64_ofListLE
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_grind
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_maskAt
 assert_axioms PQZcash.Hinoki.Composition.readsAbsorbed_maskedProduct
@@ -6800,7 +6786,7 @@ assert_axioms PQZcash.Hinoki.Composition.mem_prefixStates
 assert_axioms PQZcash.Hinoki.Composition.mem_workNonces
 assert_axioms PQZcash.Hinoki.Composition.mem_circuitNonces
 assert_axioms PQZcash.Hinoki.Composition.stepsOf?_eq_some_iff
-assert_axioms PQZcash.Hinoki.Composition.toList_firstBytes_blockOfBytes
+assert_axioms PQZcash.Hinoki.Composition.toList_firstBytes_padBlock
 assert_axioms PQZcash.Hinoki.Composition.afterSamples_eq
 assert_axioms PQZcash.Hinoki.Composition.inBlock_iff
 assert_axioms PQZcash.Hinoki.Composition.block_answersOf
@@ -6828,7 +6814,6 @@ assert_computable PQZcash.Hinoki.Composition.workNonces
 assert_computable PQZcash.Hinoki.Composition.circuitNonces
 assert_computable PQZcash.Hinoki.Composition.stepsOf?
 assert_computable PQZcash.Hinoki.Composition.isBlockStep
-assert_computable PQZcash.Hinoki.Composition.blockOfBytes
 assert_computable PQZcash.Hinoki.Composition.InBlock.decidable +choice
 assert_computable PQZcash.Hinoki.Composition.StartsBlock.decidable
 assert_computable PQZcash.Hinoki.Composition.BlockHitAt.decidable +choice
@@ -6942,7 +6927,7 @@ assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.deepSetTest_iff
 assert_computable PQZcash.Hinoki.Beep.countBelow
 assert_axioms PQZcash.Hinoki.Beep.countBelow_eq
 assert_computable PQZcash.Hinoki.Beep.countF128
-assert_axioms PQZcash.Hinoki.Beep.toNat_ofIndex
+assert_axioms PQZcash.Hinoki.Beep.toNat_fieldOfNat
 assert_axioms PQZcash.Hinoki.Beep.countF128_eq_encard
 
 -- The sets of a fold's points and of its challenge, by the count over the field of the

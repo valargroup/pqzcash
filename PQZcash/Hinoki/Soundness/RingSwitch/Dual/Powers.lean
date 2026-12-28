@@ -52,26 +52,26 @@ theorem ite_xor (a b : Bool) :
 products. -/
 theorem shift_spec :
     ((List.range 127).all fun i =>
-      F128.mulFast (element (2 ^ i)) (element 2) == element (2 ^ (i + 1))) = true := by
+      F128.mulFast (fieldOfNat (2 ^ i)) (fieldOfNat 2) == fieldOfNat (2 ^ (i + 1))) = true := by
   decide +kernel
 
 /-- `X ^ 127` times `X` is `X ^ 7 + X ^ 2 + X + 1`: the kernel takes the product. -/
 theorem reduce_spec :
-    (F128.mulFast (element (2 ^ 127)) (element 2)
-      == element (2 ^ 7) + element (2 ^ 2) + element 2 + 1) = true := by
+    (F128.mulFast (fieldOfNat (2 ^ 127)) (fieldOfNat 2)
+      == fieldOfNat (2 ^ 7) + fieldOfNat (2 ^ 2) + fieldOfNat 2 + 1) = true := by
   decide +kernel
 
 /-- The element of the integer 1 is the one of the field. -/
-theorem element_one : element 1 = 1 := by decide +kernel
+theorem fieldOfNat_one : fieldOfNat 1 = 1 := by decide +kernel
 
 /-- The element of the integer 0 is the zero of the field. -/
-theorem element_zero : element 0 = 0 := by decide +kernel
+theorem fieldOfNat_zero : fieldOfNat 0 = 0 := by decide +kernel
 
 /-- **The basis elements are the powers of `X`**: the element whose only coordinate is at
 `X ^ i` is the `i`-th power of `X`, the element of the integer 2. -/
-theorem element_two_pow {i : ℕ} (hi : i < 128) : element (2 ^ i) = element 2 ^ i := by
+theorem fieldOfNat_two_pow {i : ℕ} (hi : i < 128) : fieldOfNat (2 ^ i) = fieldOfNat 2 ^ i := by
   induction i with
-  | zero => rw [pow_zero, pow_zero, element_one]
+  | zero => rw [pow_zero, pow_zero, fieldOfNat_one]
   | succ i ih =>
     have h := List.all_eq_true.mp shift_spec i (List.mem_range.mpr (by omega))
     rw [beq_iff_eq, F128.mulFast_eq] at h
@@ -79,10 +79,10 @@ theorem element_two_pow {i : ℕ} (hi : i < 128) : element (2 ^ i) = element 2 ^
 
 /-- **The reduction of `X ^ 128`**, by the polynomial of the field:
 `X ^ 128 = X ^ 7 + X ^ 2 + X + 1`. -/
-theorem pow_128 : element 2 ^ 128 = element 2 ^ 7 + element 2 ^ 2 + element 2 + 1 := by
+theorem pow_128 : fieldOfNat 2 ^ 128 = fieldOfNat 2 ^ 7 + fieldOfNat 2 ^ 2 + fieldOfNat 2 + 1 := by
   have h := reduce_spec
-  rw [beq_iff_eq, F128.mulFast_eq, element_two_pow (i := 127) (by norm_num),
-    element_two_pow (i := 7) (by norm_num), element_two_pow (i := 2) (by norm_num),
+  rw [beq_iff_eq, F128.mulFast_eq, fieldOfNat_two_pow (i := 127) (by norm_num),
+    fieldOfNat_two_pow (i := 7) (by norm_num), fieldOfNat_two_pow (i := 2) (by norm_num),
     ← pow_succ] at h
   exact h
 
@@ -104,17 +104,18 @@ theorem tracePowers_spec :
 the bit `m`, for `m` below 255. Below 128 these are the traces of the basis. From 128 on, the
 power is a sum of four lower powers, by the reduction of `X ^ 128`, and the trace is additive. -/
 theorem trace_pow {m : ℕ} (hm : m < 255) :
-    trace (element 2 ^ m) = if tracePowers.testBit m then 1 else 0 := by
+    trace (fieldOfNat 2 ^ m) = if tracePowers.testBit m then 1 else 0 := by
   induction m using Nat.strong_induction_on with
   | _ m ih =>
     by_cases hlow : m < 128
     · have hbit : traceMask.testBit m = tracePowers.testBit m := by
         rw [← tracePowers_low, Nat.testBit_mod_two_pow]
         simp [hlow]
-      rw [← element_two_pow hlow, trace_basis hlow, hbit]
+      rw [← fieldOfNat_two_pow hlow, trace_basis hlow, hbit]
     · obtain ⟨r, rfl⟩ : ∃ r, m = r + 128 := ⟨m - 128, by omega⟩
-      have hpow : element 2 ^ (r + 128)
-          = element 2 ^ (r + 7) + element 2 ^ (r + 2) + element 2 ^ (r + 1) + element 2 ^ r := by
+      have hpow : fieldOfNat 2 ^ (r + 128)
+          = fieldOfNat 2 ^ (r + 7) + fieldOfNat 2 ^ (r + 2) + fieldOfNat 2 ^ (r + 1)
+            + fieldOfNat 2 ^ r := by
         rw [pow_add, pow_128]
         ring
       rw [hpow, trace_add, trace_add, trace_add, ih (r + 7) (by omega) (by omega),
@@ -125,7 +126,8 @@ theorem trace_pow {m : ℕ} (hm : m < 255) :
 /-- **The trace of a product of two basis elements**: the trace of `X ^ i * X ^ k` is 1 exactly
 if `tracePowers` has the bit `i + k`. -/
 theorem trace_basis_mul {i k : ℕ} (hi : i < 128) (hk : k < 128) :
-    trace (element (2 ^ i) * element (2 ^ k)) = if tracePowers.testBit (i + k) then 1 else 0 := by
-  rw [element_two_pow hi, element_two_pow hk, ← pow_add, trace_pow (by omega)]
+    trace (fieldOfNat (2 ^ i) * fieldOfNat (2 ^ k))
+      = if tracePowers.testBit (i + k) then 1 else 0 := by
+  rw [fieldOfNat_two_pow hi, fieldOfNat_two_pow hk, ← pow_add, trace_pow (by omega)]
 
 end PQZcash.Hinoki.RingSwitch.Dual

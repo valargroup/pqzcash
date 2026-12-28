@@ -1,6 +1,6 @@
 module
 
-public import PQZcash.Fields.Binary128
+public import PQZcash.Fields.Binary128.Product
 
 @[expose] public section
 
@@ -14,7 +14,7 @@ that is computed: `findMessage f n` goes through every list of `n` field element
 one that `f` accepts, if there is one.
 
 The search counts. An element of the field is a 128-bit word (`F128`), so it goes through the
-numbers below `2 ^ 128` and reads each as the word with those bits (`ofIndex`). A list of
+numbers below `2 ^ 128` and reads each as the word with those bits (`fieldOfNat`). A list of
 `n + 1` elements is searched for its head first, keeping a head for which the search of the
 tail finds a list, and then for its tail. Nothing is held in memory but the counter and the
 list built so far, and nothing goes through `Fintype F128`, whose instance is not computed.
@@ -63,17 +63,14 @@ theorem isSome_findBelow {f : ℕ → Bool} : ∀ {k j : ℕ}, j < k → f j = t
       · exact isSome_findBelow hlt hj
       · exact absurd hj hk
 
-/-- **The element of a number**: the 128-bit word of its low 128 bits. -/
-def ofIndex (k : ℕ) : F128 := ofBitVec (BitVec.ofNat 128 k)
-
 /-- Every element is the element of the number that its bits read, which is below `2 ^ 128`. -/
-theorem ofIndex_toNat (a : F128) : ofIndex a.toBitVec.toNat = a := by
-  simp [ofIndex]
+theorem fieldOfNat_toNat (a : F128) : fieldOfNat a.toBitVec.toNat = a := by
+  simp [fieldOfNat]
 
 /-- **The search through the field**: an element that `f` accepts, if there is one, found by
 counting through the numbers below `2 ^ 128`. -/
 def findF128 (f : F128 → Bool) : Option F128 :=
-  (findBelow (fun k => f (ofIndex k)) (2 ^ 128)).map ofIndex
+  (findBelow (fun k => f (fieldOfNat k)) (2 ^ 128)).map fieldOfNat
 
 /-- What the search through the field returns, `f` accepts. -/
 theorem findF128_spec {f : F128 → Bool} {a : F128} (h : findF128 f = some a) : f a = true := by
@@ -86,7 +83,7 @@ theorem isSome_findF128 {f : F128 → Bool} {a : F128} (ha : f a = true) :
     (findF128 f).isSome := by
   unfold findF128
   rw [Option.isSome_map]
-  exact isSome_findBelow (j := a.toBitVec.toNat) a.toBitVec.isLt (by rwa [ofIndex_toNat])
+  exact isSome_findBelow (j := a.toBitVec.toNat) a.toBitVec.isLt (by rwa [fieldOfNat_toNat])
 
 /-- **The search through the lists of a length**: a list of `n` elements that `f` accepts, if
 there is one. For `n + 1` elements it finds a head for which the search of the tail finds a list,

@@ -117,20 +117,6 @@ theorem Tied.relation_or_breaks (P : KeyParts key) (T : Tied scales key A P)
 
 /-! ## A limit met in the log of the game is met in the log that asks more -/
 
-/-- Against functions that agree on the queries of a computation against others, it asks the
-same queries and has the same result. -/
-theorem runTables_queries_of_agree {α : Type} :
-    ∀ (C : Blake3Comp α) (O O' : blake3.Tables),
-      (∀ x ∈ C.queries O', O x.1 x.2 = O' x.1 x.2) →
-      C.runTables O = C.runTables O' ∧ C.queries O = C.queries O'
-  | .pure _, _, _, _ => ⟨rfl, rfl⟩
-  | .query i t k, O, O', h => by
-    have h0 : O i t = O' i t := h ⟨i, t⟩ (by simp [MultiOracleComp.queries])
-    obtain ⟨h1, h2⟩ := runTables_queries_of_agree (k (O' i t)) O O'
-      fun x hx => h x (by simp [MultiOracleComp.queries, hx])
-    simp only [MultiOracleComp.runTables, MultiOracleComp.queries, h0, h1, h2]
-    exact ⟨trivial, trivial⟩
-
 /-- A test that passes in a log passes in any log, answered by the same functions, that holds
 its queries. -/
 theorem Passed.of_keys {Start : Type} {C : Start → Blake3Comp Bool} {Ok : Start → Prop}
@@ -142,7 +128,7 @@ theorem Passed.of_keys {Start : Type} {C : Start → Blake3Comp Bool} {Ok : Star
     intro x hx
     obtain ⟨r, hr⟩ := List.mem_keys.mp (hqueries x hx)
     exact (hlog _ hr).trans (hO1 _ hr).symm
-  obtain ⟨hrun, hsame⟩ := runTables_queries_of_agree (C s) O O1 hagree
+  obtain ⟨hrun, hsame⟩ := run_eq_of_agree (C s) O O1 hagree
   refine ⟨O, hlog', s, hok, hsame ▸ hne, fun x hx => hkeys x (hqueries x (hsame ▸ hx)), ?_⟩
   rw [hrun]
   exact hpass

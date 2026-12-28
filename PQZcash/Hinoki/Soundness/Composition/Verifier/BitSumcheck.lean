@@ -51,7 +51,7 @@ namespace PQZcash.Hinoki.Composition
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked)
+open PQZcash.Hinoki.Step (asked)
 
 variable {scales : ℕ}
 

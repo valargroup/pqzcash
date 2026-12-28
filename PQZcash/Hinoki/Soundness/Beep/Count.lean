@@ -9,7 +9,7 @@ public import PQZcash.Hinoki.Soundness.Beep.Search
 
 Some sets of the opening are given by a bound on the number of elements of another set
 (`Set.encard`). This file counts the elements of the field that a test takes, by going through the
-numbers below `2 ^ 128` and reading each as an element (`Beep.ofIndex`), and proves that the count
+numbers below `2 ^ 128` and reading each as an element (`fieldOfNat`), and proves that the count
 is the `encard` of the set that the test decides. It is a program that goes through `2 ^ 128`
 elements, not one that one could run, and it goes through no `Fintype F128`.
 -/
@@ -36,10 +36,10 @@ theorem countBelow_eq (g : ℕ → Bool) :
 /-- **The count over the field**: the elements that a test takes, counted through the numbers
 below `2 ^ 128`. -/
 def countF128 (f : F128 → Bool) : ℕ :=
-  countBelow (fun k => f (ofIndex k)) (2 ^ 128)
+  countBelow (fun k => f (fieldOfNat k)) (2 ^ 128)
 
 /-- The element of a number below `2 ^ 128` reads back as the number. -/
-theorem toNat_ofIndex {k : ℕ} (hk : k < 2 ^ 128) : (ofIndex k).toBitVec.toNat = k := by
+theorem toNat_fieldOfNat {k : ℕ} (hk : k < 2 ^ 128) : (fieldOfNat k).toBitVec.toNat = k := by
   show (BitVec.ofNat 128 k).toNat = k
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk]
 
@@ -50,9 +50,9 @@ theorem countF128_eq_encard {f : F128 → Bool} {S : Set F128} (hf : ∀ a, f a 
   have hS : S = ((Finset.univ : Finset F128).filter fun a => f a = true : Set F128) := by
     ext a
     simp [hf]
-  have hcard : ((Finset.range (2 ^ 128)).filter fun k => f (ofIndex k) = true).card
+  have hcard : ((Finset.range (2 ^ 128)).filter fun k => f (fieldOfNat k) = true).card
       = ((Finset.univ : Finset F128).filter fun a => f a = true).card := by
-    refine Finset.card_nbij' ofIndex (fun a => a.toBitVec.toNat) ?_ ?_ ?_ ?_
+    refine Finset.card_nbij' fieldOfNat (fun a => a.toBitVec.toNat) ?_ ?_ ?_ ?_
     · intro k hk
       simp only [Finset.coe_filter, Finset.mem_range, Set.mem_ofPred_eq] at hk
       simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq]
@@ -60,12 +60,12 @@ theorem countF128_eq_encard {f : F128 → Bool} {S : Set F128} (hf : ∀ a, f a 
     · intro a ha
       simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at ha
       simp only [Finset.coe_filter, Finset.mem_range, Set.mem_ofPred_eq]
-      exact ⟨a.toBitVec.isLt, by rwa [ofIndex_toNat]⟩
+      exact ⟨a.toBitVec.isLt, by rwa [fieldOfNat_toNat]⟩
     · intro k hk
       simp only [Finset.coe_filter, Finset.mem_range, Set.mem_ofPred_eq] at hk
-      exact toNat_ofIndex hk.1
+      exact toNat_fieldOfNat hk.1
     · intro a _
-      exact ofIndex_toNat a
+      exact fieldOfNat_toNat a
   rw [countF128, countBelow_eq, hcard, hS, Set.encard_coe_eq_coe_finsetCard]
 
 end PQZcash.Hinoki.Beep

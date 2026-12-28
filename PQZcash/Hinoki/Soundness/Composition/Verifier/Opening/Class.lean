@@ -1,6 +1,7 @@
 module
 
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 public import PQZcash.Hinoki.Soundness.Join.Opening.Log
 
 @[expose] public section
@@ -221,11 +222,6 @@ theorem ncard_roundAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : 
     exact Nat.zero_le _
 
 /-! ## The classes -/
-
-/-- **The term of a round**, as `Counts.opening` has it: the most challenges of its set, the
-number of values of the challenge, and the bits of its proof of work. -/
-def roundTerm (p : Policy) (round : Round) : Term :=
-  ⟨round.setSize p, round.space p, round.work p⟩
 
 /-- **The class of a round whose block is behind a proof of work.** The run goes wrong when the
 work passes and the block is in the set of the state that it is sampled from, for the log

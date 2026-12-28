@@ -320,7 +320,7 @@ theorem honest_firstRows (O : blake3.Tables) {row : ℕ → List F128} {lanes qu
     rw [List.length_flatten, List.map_map]
     simp only [Function.comp_def, hrow, List.map_const', List.sum_replicate, hlen, smul_eq_mul]
   have hcut : cut lanes queries (indices.map row).flatten = indices.map row := by
-    have := cut_flatten' (width := lanes) (indices.map row) (fun m hm => by
+    have := cut_flatten (width := lanes) (indices.map row) (fun m hm => by
       obtain ⟨p, -, rfl⟩ := List.mem_map.mp hm
       exact hrow p)
     rwa [List.length_map, hlen] at this
@@ -374,7 +374,7 @@ theorem honest_finalRows (O : blake3.Tables) {foldBasis : List F128} {omitted : 
     have hback : (Bitz.fieldOfBytes ∘ fieldBytes) = id := funext fieldOfBytes_fieldBytes
     rw [hback, List.map_id]
   have hsent : cut (foldBasis.length - 1) expected.length sent.flatten = sent := by
-    have := cut_flatten' sent hrow
+    have := cut_flatten sent hrow
     rwa [hlen] at this
   unfold finalRows
   simp only [homitted]

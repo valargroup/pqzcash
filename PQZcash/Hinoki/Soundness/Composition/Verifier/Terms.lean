@@ -335,6 +335,12 @@ def BinaryCounts.classes (b : BinaryCounts) : List Class :=
     -- (`RingSwitch.Packing.card_batchSet_le`).
     ⟨1, Term.bytes16 1⟩ ]
 
+/-- **The term of a round of the opening**: the most challenges of its set, the number of values
+of its challenge, and the bits of the proof of work in front of it. `Counts.opening` has these
+three numbers for each round. -/
+def roundTerm (p : Beep.Policy) (round : Beep.Round) : Term :=
+  ⟨round.setSize p, round.space p, round.work p⟩
+
 namespace Counts
 
 /-- **The classes of the ring switch**, the second part of the sixth stage: the opening's

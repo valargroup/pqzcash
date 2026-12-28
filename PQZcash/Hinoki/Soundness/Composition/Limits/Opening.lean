@@ -37,7 +37,7 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec PQZcash.Fields BF128Ghash
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open RingSwitch (PackedClaim)
 open Beep (Exchange Policy Security insertPosition result_refuseFor)
-open Beep.Join (asked asked_bind)
+open PQZcash.Hinoki.Step (asked asked_bind)
 open Opening (Grown grown_work grown_points grown_fields grown_hashes grown_folds grown_queries
   walk_work Stepped)
 

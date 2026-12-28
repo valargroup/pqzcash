@@ -88,10 +88,6 @@ def EquationsHold (r : Relation) (publicInputs : List (List Fp)) (slots : ℕ �
 
 /-! ## The weights of the slots -/
 
-/-- The sum of the slots' values with the weights of a batch. -/
-def wordsValue (words : Array Fp) (slots : ℕ → Fp) : Fp :=
-  ∑ i ∈ Finset.range words.size, words.getD i 0 * slots i
-
 /-- **A change of one weight changes the sum by the slot's value**, for values that are zero
 past the weights. -/
 theorem wordsValue_modify (words : Array Fp) (slot : ℕ) (f : Fp → Fp) {slots : ℕ → Fp}

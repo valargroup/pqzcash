@@ -71,6 +71,17 @@ theorem OracleSpec.Log.hits_append_cons
 
 namespace MultiOracleComp
 
+/-- One more query to an oracle is one more query in all. -/
+theorem sum_update_add_one [DecidableEq ι] [Fintype ι] (q : ι → ℕ) (i : ι) :
+    ∑ j, Function.update q i (q i + 1) j = (∑ j, q j) + 1 := by
+  have hterm : ∀ j, Function.update q i (q i + 1) j = q j + if j = i then 1 else 0 := by
+    intro j
+    rcases eq_or_ne j i with rfl | hj
+    · simp
+    · simp [hj]
+  rw [sum_congr rfl fun j _ => hterm j, sum_add_distrib, sum_ite_eq' univ i]
+  simp
+
 variable [DecidableEq ι] [∀ i, DecidableEq (spec.domain i)] {α : Type*}
 
 /-! ## The log of a run against fixed functions -/

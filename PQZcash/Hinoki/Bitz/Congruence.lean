@@ -40,12 +40,6 @@ open PQZcash.Fields.F128 (generator)
 
 /-! ## The tables of powers -/
 
-/-- Squaring `k` times is the power `2 ^ k`. -/
-theorem iterate_square (b : F128) (k : ℕ) : (fun x : F128 => x * x)^[k] b = b ^ 2 ^ k := by
-  induction k generalizing b with
-  | zero => simp
-  | succ k ih => rw [Function.iterate_succ_apply, ih, ← pow_two, ← pow_mul, pow_succ']
-
 /-- The powers from `v` on, after the entries of a table, as a list. -/
 theorem toList_powersFrom (b : F128) (count : ℕ) (v : F128) (table : Array F128) :
     (powersFrom (· * ·) b count v table).toList
@@ -78,7 +72,7 @@ theorem getD_powerTables {windows k w v : ℕ} (hw : w < windows) (hv : v < 2 ^ 
     unfold powerTables
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_map, Array.getElem?_range]
     simp only [hw, ↓reduceIte, Option.map_some, Option.getD_some]
-    rw [iterate_square]
+    rw [F128.iterate_square]
   rw [htable, getD_powersOf _ hv, ← pow_mul]
 
 /-- The entry that a window of 16 bits of an exponent takes from the tables. -/

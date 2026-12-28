@@ -58,7 +58,8 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open Bitz (fieldBytes length_fieldBytes)
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked)
 open scoped ENNReal NNReal NNRat
 
 variable {α : Type} {O : blake3.Tables} {Q : List blake3.Query}
@@ -599,7 +600,7 @@ theorem bad_of_batchHit {G : Blake3Comp α} {setup : Setup} {arithmetic : Bitz.S
   have hblock := hfields.1
   rw [result_fields, Except.ok.injEq, Prod.mk.injEq] at hblock
   have hqueries := hfields.2
-  rw [BitzTie.stepQueries_fields] at hqueries
+  rw [BitzTie.asked_fields] at hqueries
   have hreach : (betaLead setup b.circuit arithmetic).result O first = .ok (b.messages, e₂) :=
     (result_bind_of hran.sumcheck).trans ((result_bind_of hran.bindings).trans
       ((result_bind_of hfirst.1).trans ((result_bind_of hsecond.1).trans rfl)))

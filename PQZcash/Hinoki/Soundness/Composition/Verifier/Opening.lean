@@ -365,7 +365,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy}
     rw [hbp]
     exact pointsOf_eq hL policy claim fun x hx =>
       hkeys x (Beep.Join.mem_queries_beepOpening hpolicy hrun hx)
-  have hasked : ∀ x ∈ Beep.Join.asked (Beep.exchange (· * ·) Beep.bounds.samples policy
+  have hasked : ∀ x ∈ Hinoki.Step.asked (Beep.exchange (· * ·) Beep.bounds.samples policy
       policy.firstSecurity policy.secondSecurity claim extended.toList output.binding.points) O
       { Beep.start stream with
         transcript := (Transcript.new .opening).absorbAll (header policy claim extended.toList) },

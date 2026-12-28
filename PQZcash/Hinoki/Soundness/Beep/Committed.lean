@@ -1,6 +1,7 @@
 module
 
 public import PQZcash.Hinoki.Merkle
+public import PQZcash.Oracle.Scan
 
 @[expose] public section
 
@@ -55,6 +56,7 @@ namespace PQZcash.Hinoki.Beep
 
 open CompPoly PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open PQZcash.Oracle.OracleSpec.Log (entriesOf mem_entriesOf)
 open PQZcash.Hinoki.Merkle
 open Finset MeasureTheory
 open scoped ENNReal
@@ -92,30 +94,11 @@ def Hit.mono {O : spec.Tables} {targets : (x : spec.Query) → Set (spec.range x
 
 variable [DecidableEq ι]
 
-/-- The queries to oracle `i` in a log, with their answers. -/
-def answersOf (log : spec.Log) (i : ι) : List (spec.domain i × spec.range i) :=
-  log.filterMap fun e => if h : e.1.1 = i then some (h ▸ e.1.2, h ▸ e.2) else none
-
-/-- A query with its answer is among `answersOf` exactly if it is in the log. -/
-theorem mem_answersOf {log : spec.Log} {i : ι} {t : spec.domain i} {r : spec.range i} :
-    (t, r) ∈ answersOf log i ↔ (⟨⟨i, t⟩, r⟩ : Σ x : spec.Query, spec.range x.1) ∈ log := by
-  simp only [answersOf, List.mem_filterMap]
-  constructor
-  · rintro ⟨⟨⟨j, t'⟩, r'⟩, he, h⟩
-    by_cases hj : j = i
-    · subst hj
-      simp only [↓reduceDIte, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact he
-    · simp [hj] at h
-  · intro h
-    exact ⟨_, h, by simp⟩
-
 variable [∀ i, DecidableEq (spec.range i)]
 
 /-- The first query to oracle `i` in a log that got the answer `r`. -/
 def preimage (log : spec.Log) (i : ι) (r : spec.range i) : Option (spec.domain i) :=
-  ((answersOf log i).find? fun entry => entry.2 = r).map (·.1)
+  ((entriesOf log i).find? fun entry => entry.2 = r).map (·.1)
 
 /-- A preimage that the log gives is in the log, with its answer. -/
 theorem mem_of_preimage {log : spec.Log} {i : ι} {r : spec.range i} {t : spec.domain i}
@@ -124,14 +107,14 @@ theorem mem_of_preimage {log : spec.Log} {i : ι} {r : spec.range i} {t : spec.d
   obtain ⟨⟨t', r'⟩, hfind, rfl⟩ := Option.map_eq_some_iff.mp h
   have hr : r' = r := by simpa using List.find?_some hfind
   subst hr
-  exact mem_answersOf.mp (List.mem_of_find?_eq_some hfind)
+  exact mem_entriesOf.mp (List.mem_of_find?_eq_some hfind)
 
 /-- The log gives a preimage of each answer in it. -/
 theorem preimage_isSome {log : spec.Log} {i : ι} {t : spec.domain i} {r : spec.range i}
     (h : (⟨⟨i, t⟩, r⟩ : Σ x : spec.Query, spec.range x.1) ∈ log) :
     (preimage log i r).isSome := by
   rw [preimage, Option.isSome_map, List.find?_isSome]
-  exact ⟨(t, r), mem_answersOf.mpr h, by simp⟩
+  exact ⟨(t, r), mem_entriesOf.mpr h, by simp⟩
 
 variable [∀ i, DecidableEq (spec.domain i)]
 
@@ -234,7 +217,7 @@ def halvesList (bytes : List UInt8) : List Digest :=
 /-- **The digests that a log and a root fix**: the root, and the two halves of each query to the
 node oracle in the log. -/
 def fixedDigests (log : blake3.Log) (root : Digest) : List Digest :=
-  root :: (answersOf log .merkleNode).flatMap fun entry => halvesList entry.1
+  root :: (entriesOf log .merkleNode).flatMap fun entry => halvesList entry.1
 
 /-- Every digest of the tree that the log spells out is fixed. -/
 theorem digestAt_mem_fixedDigests {log : blake3.Log} {root : Digest} {depth position : ℕ}
@@ -251,7 +234,7 @@ theorem digestAt_mem_fixedDigests {log : blake3.Log} {root : Digest} {depth posi
     obtain ⟨bytes, hpre, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨children, hhalves, rfl⟩ := Option.map_eq_some_iff.mp h
     refine List.mem_cons_of_mem _ (List.mem_flatMap.mpr
-      ⟨(bytes, parent), mem_answersOf.mpr (mem_of_preimage hpre), ?_⟩)
+      ⟨(bytes, parent), mem_entriesOf.mpr (mem_of_preimage hpre), ?_⟩)
     have hlist : halvesList bytes = [children.1, children.2] := by
       simp only [halvesList, hhalves]
     change _ ∈ halvesList bytes

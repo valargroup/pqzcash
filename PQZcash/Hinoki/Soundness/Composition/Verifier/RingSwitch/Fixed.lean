@@ -49,7 +49,8 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked)
 
 variable {α β κ κ' ρ δ π : Type}
 
@@ -174,7 +175,7 @@ theorem spelled_field : Spelled 1 fun _ : κ => Bitz.field :=
   ⟨fun entries => Bitz.fieldOfBytes (entries.headD (.absorbed [])).payload,
     fun _ O e x last h => by
       obtain ⟨bytes, -, hx, htranscript, -⟩ :=
-        BitzTie.of_field (Q := stepQueries Bitz.field O e) ⟨h, fun _ hx => hx⟩
+        BitzTie.of_field (Q := asked Bitz.field O e) ⟨h, fun _ hx => hx⟩
       exact ⟨[.absorbed bytes], rfl, Added.of_transcript htranscript rfl rfl, hx⟩⟩
 
 /-- The number of entries of a block of `count` challenges behind its proof of work: the nonce
@@ -196,7 +197,7 @@ theorem spelled_challenge (count : ℕ) :
     refine ⟨fun entries => (entries.drop 1).map fun entry => Bitz.fieldOfBytes entry.payload,
       fun _ O e block last h => ?_⟩
     obtain ⟨nonce, -, hblock, htranscript, -⟩ :=
-      BitzTie.of_challenge (Q := stepQueries (Bitz.challenge count) O e) hcount
+      BitzTie.of_challenge (Q := asked (Bitz.challenge count) O e) hcount
         ⟨h, fun _ hx => hx⟩
     refine ⟨.absorbed (encodeU64 nonce.toNat)
         :: (BitzTie.sampledBytes O (afterWork e.transcript nonce) count).map .sampled, ?_,

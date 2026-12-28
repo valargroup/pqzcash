@@ -222,7 +222,7 @@ structure Ran (O : blake3.Tables) (known : List blake3.Query) (attempts : ℕ) (
           (indices.map fun position =>
             dot (· * ·) m.folded.final
               ((Beep.NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog
-                (Beep.fieldOfNat position)))))
+                (fieldOfNat position)))))
     st.final m.opening last
 
 /-- **An accepted exchange ran from station to station.** -/

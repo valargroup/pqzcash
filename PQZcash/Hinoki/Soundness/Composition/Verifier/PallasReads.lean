@@ -139,19 +139,6 @@ theorem readsAbsorbed_constrain (value : Affine) : ReadsAbsorbed (Pallas.constra
   obtain ⟨rfl, rfl⟩ := h
   exact ⟨[], by simp, by simp [absorbedBytes]⟩
 
-/-- 8 bytes, read as a nonce and absorbed, are themselves. -/
-theorem encodeU64_ofListLE {nonce : List UInt8} (h : nonce.length = 8) :
-    encodeU64 (UInt64.ofNat (ofListLE nonce)).toNat = nonce := by
-  have hlt : ofListLE nonce < 2 ^ 64 := by
-    have := ofListLE_lt nonce
-    rw [h] at this
-    norm_num at this ⊢
-    exact this
-  rw [UInt64.toNat_ofNat_of_lt' (by simpa using hlt), encodeU64]
-  have := toListLE_ofListLE nonce
-  rw [h] at this
-  exact this
-
 /-- **A challenge behind a proof of work absorbs the nonce that it read.** -/
 theorem readsAbsorbed_grind : ReadsAbsorbed Pallas.grind := by
   intro O e x last h
@@ -170,7 +157,7 @@ theorem readsAbsorbed_grind : ReadsAbsorbed Pallas.grind := by
     rw [hs, htt, Transcript.absorb, hs]
     simp
   · simp only [absorbedBytes, List.flatMap_cons, List.flatMap_nil, List.nil_append,
-      List.append_nil, encodeU64_ofListLE hlen]
+      List.append_nil, Transcript.encodeU64_ofNat_ofListLE hlen]
     exact hbytes
 
 

@@ -349,7 +349,7 @@ theorem events_of_unstable_of_root {O : blake3.Tables} {input : Context × List 
       · exact .inl (List.mem_filterMap.mpr ⟨_, List.mem_append_right _ List.mem_cons_self,
           hroot⟩)
       · obtain ⟨⟨bytes, parent⟩, hentry, hhalf⟩ := List.mem_flatMap.mp hmem
-        have hbefore := Beep.mem_answersOf.mp hentry
+        have hbefore := OracleSpec.Log.mem_entriesOf.mp hentry
         have hin : (⟨⟨.merkleNode, bytes⟩, parent⟩ : Σ x : blake3.Query, blake3.range x.1)
             ∈ second ++ (⟨⟨.transcript, input⟩, block⟩
               : Σ x : blake3.Query, blake3.range x.1) :: before :=

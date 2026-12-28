@@ -36,19 +36,6 @@ namespace MultiOracleComp
 variable [DecidableEq ι] [Fintype ι] [∀ i, DecidableEq (spec.domain i)]
   [∀ i, Fintype (spec.range i)] [∀ i, Nonempty (spec.range i)] {α : Type*}
 
-omit [∀ i, DecidableEq (spec.domain i)] [∀ i, Fintype (spec.range i)]
-  [∀ i, Nonempty (spec.range i)] in
-/-- One more query to an oracle is one more query in all. -/
-theorem sum_update_succ (q : ι → ℕ) (i : ι) :
-    ∑ j, Function.update q i (q i + 1) j = ∑ j, q j + 1 := by
-  have hterm : ∀ j, Function.update q i (q i + 1) j = q j + if j = i then 1 else 0 := by
-    intro j
-    rcases eq_or_ne j i with rfl | hj
-    · simp only [Function.update_self, ↓reduceIte]
-    · simp only [Function.update_of_ne hj, hj, ↓reduceIte, Nat.add_zero]
-  rw [sum_congr rfl fun j _ => hterm j, sum_add_distrib, sum_ite_eq' univ i]
-  simp only [mem_univ, ↓reduceIte]
-
 /-- **The cost of a query, by the length of the log.** Suppose that an answer is bad with
 probability at most `ε n`, where `n` is the number of queries that the oracles have answered
 before. Then a run with a budget of `Q` queries in all gets a bad answer with probability at
@@ -66,7 +53,7 @@ theorem hits_prob_le_of_length
     rw [runRandom, PMF.toOuterMeasure_pure_apply, ite_eq_right (by exact hlog)]
     exact zero_le
   | @query i t k q _ ih =>
-    rw [runRandom, sum_update_succ]
+    rw [runRandom, sum_update_add_one]
     split
     · -- A repeated query uses up budget, and nothing new can be bad.
       exact (ih _ hlog).trans

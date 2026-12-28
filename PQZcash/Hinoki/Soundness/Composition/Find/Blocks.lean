@@ -69,17 +69,14 @@ def isBlockStep : Transcript.Entry → Bool
   | .sampled output => output.length == 16
   | .absorbed _ => false
 
-/-- An answer whose first bytes are the given ones, with zero bytes after them. -/
-def blockOfBytes (bytes : List UInt8) : Block := Vector.ofFn fun i : Fin 64 => bytes.getD i.val 0
-
 /-- The first 16 bytes of the answer made from 16 bytes are those bytes. -/
-theorem toList_firstBytes_blockOfBytes {bytes : List UInt8} (h : bytes.length = 16) :
-    (firstBytes 16 (by decide) (blockOfBytes bytes)).toList = bytes := by
+theorem toList_firstBytes_padBlock {bytes : List UInt8} (h : bytes.length = 16) :
+    (firstBytes 16 (by decide) (padBlock bytes)).toList = bytes := by
   apply List.ext_getElem
   · simp [h]
   · intro i h1 h2
     have hi : i < bytes.length := h2
-    simp [firstBytes, blockOfBytes, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
+    simp [firstBytes, padBlock, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
 
 /-- The state after samples of 16 bytes has the context of the state and its history with the
 samples after it. -/
@@ -112,7 +109,7 @@ theorem inBlock_iff {count : ℕ} {s : Transcript} {x : blake3.Query} :
     have hlen16 : len = 16 := hlen
     subst hlen16
     obtain ⟨-, -, hx⟩ := stepsOf?_eq_some_iff.mp hsome
-    have hmap : ((more.map fun e => blockOfBytes e.payload).map fun block =>
+    have hmap : ((more.map fun e => padBlock e.payload).map fun block =>
         Transcript.Entry.sampled (firstBytes 16 (by decide) block).toList) = more := by
       rw [List.map_map]
       conv_rhs => rw [← List.map_id more]
@@ -122,8 +119,8 @@ theorem inBlock_iff {count : ℕ} {s : Transcript} {x : blake3.Query} :
       | absorbed message => exact absurd hstep (by simp [isBlockStep])
       | sampled output =>
         have hout : output.length = 16 := by simpa [isBlockStep] using hstep
-        exact congrArg Transcript.Entry.sampled (toList_firstBytes_blockOfBytes hout)
-    refine ⟨more.map fun e => blockOfBytes e.payload, ?_, ?_⟩
+        exact congrArg Transcript.Entry.sampled (toList_firstBytes_padBlock hout)
+    refine ⟨more.map fun e => padBlock e.payload, ?_, ?_⟩
     · rw [List.length_map]
       exact hcount
     · rw [afterSamples_eq, hmap]

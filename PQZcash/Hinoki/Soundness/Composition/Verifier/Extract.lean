@@ -15,9 +15,9 @@ binding points first (`pointsFirst scales key A`), with `Beep.Join.messageOfByte
 soundness statement wants it from the log of the game itself. This file shows that the two logs
 give the same message, for a run that the verifier accepts.
 
-* `answersOf_record_filter`: what a log records of one oracle depends only on the queries to
+* `entriesOf_record_filter`: what a log records of one oracle depends only on the queries to
   that oracle.
-* `answersOf_logOf_pointsFirst`: the log of the game with the binding points first has, for each
+* `entriesOf_logOf_pointsFirst`: the log of the game with the binding points first has, for each
   oracle but the transcript oracle, the answers of the game's log: the queries that it adds are
   queries to the transcript oracle.
 * `committedWord_congr`: the word that a root commits to depends on a log only by its answers
@@ -37,41 +37,42 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open Beep.Join (messageOfBytes)
-open Beep (answersOf preimage mem_answersOf)
+open Beep (preimage)
+open PQZcash.Oracle.OracleSpec.Log (entriesOf mem_entriesOf)
 
 variable {scales : ℕ}
 
 /-! ## What a log records of one oracle -/
 
 /-- An entry of another oracle adds nothing to what a log has of an oracle. -/
-theorem answersOf_cons_of_ne {i : Blake3Oracle} (e : Σ x : blake3.Query, blake3.range x.1)
-    (log : blake3.Log) (h : e.1.1 ≠ i) : answersOf (e :: log) i = answersOf log i := by
-  simp [answersOf, h]
+theorem entriesOf_cons_of_ne {i : Blake3Oracle} (e : Σ x : blake3.Query, blake3.range x.1)
+    (log : blake3.Log) (h : e.1.1 ≠ i) : entriesOf (e :: log) i = entriesOf log i := by
+  simp [entriesOf, h]
 
 /-- An entry of an oracle comes first in what a log has of it. -/
-theorem answersOf_cons_self {i : Blake3Oracle} (t : blake3.domain i) (r : blake3.range i)
+theorem entriesOf_cons_self {i : Blake3Oracle} (t : blake3.domain i) (r : blake3.range i)
     (log : blake3.Log) :
-    answersOf ((⟨⟨i, t⟩, r⟩ : Σ x : blake3.Query, blake3.range x.1) :: log) i
-      = (t, r) :: answersOf log i := by
-  simp [answersOf]
+    entriesOf ((⟨⟨i, t⟩, r⟩ : Σ x : blake3.Query, blake3.range x.1) :: log) i
+      = (t, r) :: entriesOf log i := by
+  simp [entriesOf]
 
 /-- A query of an oracle is in a log exactly if it is among what the log has of the oracle. -/
 theorem isSome_dlookup_iff {i : Blake3Oracle} (t : blake3.domain i) (log : blake3.Log) :
-    (log.dlookup ⟨i, t⟩).isSome ↔ ∃ r, (t, r) ∈ answersOf log i := by
+    (log.dlookup ⟨i, t⟩).isSome ↔ ∃ r, (t, r) ∈ entriesOf log i := by
   rw [List.dlookup_isSome, List.mem_keys]
   constructor
   · rintro ⟨r, hr⟩
-    exact ⟨r, mem_answersOf.mpr hr⟩
+    exact ⟨r, mem_entriesOf.mpr hr⟩
   · rintro ⟨r, hr⟩
-    exact ⟨r, mem_answersOf.mp hr⟩
+    exact ⟨r, mem_entriesOf.mp hr⟩
 
 /-- **What a log records of one oracle depends only on the queries to that oracle**: recording
 other queries changes nothing of it. -/
-theorem answersOf_record_filter (O : blake3.Tables) (i : Blake3Oracle) :
+theorem entriesOf_record_filter (O : blake3.Tables) (i : Blake3Oracle) :
     ∀ (xs : List blake3.Query) (log log' : blake3.Log),
-      answersOf log i = answersOf log' i →
-        answersOf (record O xs log) i
-          = answersOf (record O (xs.filter fun x => decide (x.1 = i)) log') i
+      entriesOf log i = entriesOf log' i →
+        entriesOf (record O xs log) i
+          = entriesOf (record O (xs.filter fun x => decide (x.1 = i)) log') i
   | [], _, _, h => h
   | ⟨j, t⟩ :: xs, log, log', h => by
     by_cases hj : j = i
@@ -85,7 +86,7 @@ theorem answersOf_record_filter (O : blake3.Tables) (i : Blake3Oracle) :
         rw [hl] at hsome
         obtain ⟨r', hr'⟩ := Option.isSome_iff_exists.mp hsome.symm
         rw [hr']
-        exact answersOf_record_filter O j xs log log' h
+        exact entriesOf_record_filter O j xs log log' h
       | none =>
         rw [hl] at hsome
         have hl' : log'.dlookup ⟨j, t⟩ = none := by
@@ -93,33 +94,33 @@ theorem answersOf_record_filter (O : blake3.Tables) (i : Blake3Oracle) :
           | none => rfl
           | some _ => rw [h'] at hsome; exact absurd hsome (by simp)
         rw [hl']
-        refine answersOf_record_filter O j xs _ _ ?_
-        rw [answersOf_cons_self, answersOf_cons_self, h]
+        refine entriesOf_record_filter O j xs _ _ ?_
+        rw [entriesOf_cons_self, entriesOf_cons_self, h]
     · rw [List.filter_cons_of_neg (by simpa using hj)]
       simp only [record]
       split
-      · exact answersOf_record_filter O i xs log log' h
-      · refine answersOf_record_filter O i xs _ log' ?_
-        rw [answersOf_cons_of_ne _ _ hj, h]
+      · exact entriesOf_record_filter O i xs log log' h
+      · refine entriesOf_record_filter O i xs _ log' ?_
+        rw [entriesOf_cons_of_ne _ _ hj, h]
 
 /-- What a log records of an oracle is what it records of the queries to that oracle alone. -/
-theorem answersOf_record_eq (O : blake3.Tables) (i : Blake3Oracle) {xs ys : List blake3.Query}
+theorem entriesOf_record_eq (O : blake3.Tables) (i : Blake3Oracle) {xs ys : List blake3.Query}
     (h : (xs.filter fun x => decide (x.1 = i)) = ys.filter fun x => decide (x.1 = i)) :
-    answersOf (record O xs []) i = answersOf (record O ys []) i := by
-  rw [answersOf_record_filter O i xs [] [] rfl, h,
-    ← answersOf_record_filter O i ys [] [] rfl]
+    entriesOf (record O xs []) i = entriesOf (record O ys []) i := by
+  rw [entriesOf_record_filter O i xs [] [] rfl, h,
+    ← entriesOf_record_filter O i ys [] [] rfl]
 
 /-! ## The two logs -/
 
 /-- **The log of the game with the binding points first has the game's answers of every oracle
 but the transcript oracle.** The queries that it adds are those of the binding points, which
 are queries to the transcript oracle. -/
-theorem answersOf_logOf_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tables)
+theorem entriesOf_logOf_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tables)
     {i : Blake3Oracle} (hi : i ≠ .transcript) :
-    answersOf ((pointsFirst scales key A).logFrom O []) i = answersOf ((game scales key A).logFrom
+    entriesOf ((pointsFirst scales key A).logFrom O []) i = entriesOf ((game scales key A).logFrom
         O []) i := by
   rw [pointsFirst, logFrom_eq_record, logFrom_eq_record, queries_intercept]
-  refine answersOf_record_eq O i ?_
+  refine entriesOf_record_eq O i ?_
   generalize (game scales key A).queries O = xs
   induction xs with
   | nil => rfl
@@ -134,7 +135,7 @@ theorem answersOf_logOf_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tabl
 
 /-- The digest at a node of a tree depends on a log only by its answers of the node oracle. -/
 theorem digestAt_congr {log log' : blake3.Log}
-    (h : answersOf log .merkleNode = answersOf log' .merkleNode) (root : Digest) :
+    (h : entriesOf log .merkleNode = entriesOf log' .merkleNode) (root : Digest) :
     ∀ depth position, Beep.digestAt log root depth position = Beep.digestAt log' root depth position
   | 0, _ => rfl
   | depth + 1, position => by
@@ -143,8 +144,8 @@ theorem digestAt_congr {log log' : blake3.Log}
 /-- **The word that a root commits to depends on a log only by its answers of the two Merkle
 oracles.** -/
 theorem committedWord_congr {log log' : blake3.Log}
-    (hnode : answersOf log .merkleNode = answersOf log' .merkleNode)
-    (hleaf : answersOf log .merkleSaltedLeaf = answersOf log' .merkleSaltedLeaf) (root : Digest)
+    (hnode : entriesOf log .merkleNode = entriesOf log' .merkleNode)
+    (hleaf : entriesOf log .merkleSaltedLeaf = entriesOf log' .merkleSaltedLeaf) (root : Digest)
     (code : Beep.Code) :
     Beep.committedWord log root code = Beep.committedWord log' root code := by
   funext position
@@ -192,7 +193,7 @@ theorem messageOfBytes_pointsFirst {key : Key} {A : Adversary} {O : blake3.Table
   rw [haccepted.root, haccepted.mixerSeed] at hp1 hp2
   unfold Beep.Join.messageOfLog Beep.Join.messageOf
   rw [hp1, hp2, committedWord_congr
-    (answersOf_logOf_pointsFirst key A O (i := .merkleNode) (by decide)).symm
-    (answersOf_logOf_pointsFirst key A O (i := .merkleSaltedLeaf) (by decide)).symm]
+    (entriesOf_logOf_pointsFirst key A O (i := .merkleNode) (by decide)).symm
+    (entriesOf_logOf_pointsFirst key A O (i := .merkleSaltedLeaf) (by decide)).symm]
 
 end PQZcash.Hinoki.Composition

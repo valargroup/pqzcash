@@ -68,16 +68,6 @@ theorem flatten_cut {α : Type} {width : ℕ} :
       flatten_cut (by rw [List.length_drop, h, Nat.succ_mul, Nat.add_sub_cancel]),
       List.take_append_drop]
 
-/-- Cutting pieces of `width`, one after another, gives the pieces back. -/
-theorem cut_flatten {α : Type} {width : ℕ} :
-    ∀ {pieces : List (List α)}, (∀ piece ∈ pieces, piece.length = width) →
-      Beep.cut width pieces.length pieces.flatten = pieces
-  | [], _ => rfl
-  | piece :: pieces, h => by
-    have hpiece := h piece (List.mem_cons_self ..)
-    rw [List.length_cons, Beep.cut, List.flatten_cons, List.take_left' hpiece,
-      List.drop_left' hpiece, cut_flatten fun p hp => h p (List.mem_cons_of_mem _ hp)]
-
 /-! ## The steps that read and sample -/
 
 /-- **What an accepted read of messages consumed**: `count` pieces of `width`, which the
@@ -179,7 +169,7 @@ theorem reads_beepWork (bits : ℕ) : BeepReads (Beep.work bits) := by
     refine ⟨[.absorbed _], rfl,
       by change last.transcript.context = e.transcript.context; rw [ht]; rfl,
       by change last.transcript.history = e.transcript.history ++ _; rw [ht]; rfl, rfl, ?_⟩
-    rw [absorbed_absorbed, encodeU64_ofListLE hlength, hbytes, hrest]
+    rw [absorbed_absorbed, Transcript.encodeU64_ofNat_ofListLE hlength, hbytes, hrest]
   · intro O O' e e' u u' last last' hagree h h' htranscript
     exact agree_of_kept hagree (kept_work h) (kept_work h') htranscript
 
@@ -428,7 +418,7 @@ theorem reads_beepFinalRows (mul : F128 → F128 → F128) (foldBasis expected :
       exact List.map_congr_left fun x _ => Bitz.fieldOfBytes_fieldBytes x
     have hcut : Beep.cut foldBasis.length expected.length rows.flatten = rows := by
       rw [← hrowsLength]
-      exact cut_flatten hrowLanes
+      exact Beep.cut_flatten _ hrowLanes
     refine ⟨(rows.flatten.map Bitz.fieldBytes).map .absorbed, ?_, ?_, ?_, ?_, ?_⟩
     · rw [List.length_map, List.length_map, List.length_flatten, ← hrowsLength]
       have hmap : rows.map List.length = rows.map fun _ => foldBasis.length :=

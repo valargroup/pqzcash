@@ -3,6 +3,7 @@ module
 public import PQZcash.Fields.Bytes
 public import PQZcash.Hinoki.Encoding
 public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+public import PQZcash.Hinoki.Transcript.Decode
 
 @[expose] public section
 
@@ -18,7 +19,7 @@ step only samples, or changes what is not the stream or the transcript.
 * `keeps_pallasRead`, `keeps_pallasGrind`, `keeps_pallasChallenge`, `keeps_pallasConstrain`:
   each primitive step keeps it. `bytes_of_pallasRead`: a read consumed the canonical encoding of
   the element that it returned, so two streams that a read takes to the same element start with
-  the same 32 bytes. `encodeU64_ofListLE`: a nonce of 8 bytes is absorbed as those 8 bytes.
+  the same 32 bytes.
 * `keeps_pallasReduce`: the whole exchange keeps it, through `>>=`, loops and the cases of a
   condition (the tactic `pallas_keeps`).
 * `pallas_of_pallasReduction`: for a key, the Pallas stream of a proof that the stage accepts is
@@ -44,16 +45,6 @@ open Pallas (Exchange)
 /-- **What the Pallas exchange keeps**: the bytes that its transcript absorbed, followed by the
 bytes of its stream not read yet. -/
 def pallasStream (e : Exchange) : List UInt8 := absorbed e.transcript.history ++ e.bytes
-
-/-- **A nonce of 8 bytes is absorbed as those bytes**: the integer that the bytes spell, as a
-64-bit word, written back in 8 bytes, is the bytes. -/
-theorem encodeU64_ofListLE {nonce : List UInt8} (hlength : nonce.length = 8) :
-    encodeU64 (UInt64.ofNat (ofListLE nonce)).toNat = nonce := by
-  have hlt : ofListLE nonce < 2 ^ 64 := by
-    have := ofListLE_lt nonce
-    rw [hlength] at this
-    simpa using this
-  rw [UInt64.toNat_ofNat_of_lt' hlt, encodeU64, ← hlength, toListLE_ofListLE]
 
 /-- **What an accepted read consumed**: the stream starts with 32 bytes that decode to the
 element, and the transcript absorbed those bytes. -/
@@ -153,7 +144,8 @@ theorem keeps_pallasGrind : Keeps pallasStream Pallas.grind := by
   intro O e x last h
   obtain ⟨nonce, rest, seed, bytes, hbytes, hlength, hrest, hhistory⟩ := of_pallasGrind h
   simp only [pallasStream, hhistory, absorbed_append, absorbed_sampled, absorbed_absorbed,
-    encodeU64_ofListLE hlength, hrest, hbytes, List.append_nil, List.nil_append, List.append_assoc]
+    Transcript.encodeU64_ofNat_ofListLE hlength, hrest, hbytes, List.append_nil, List.nil_append,
+    List.append_assoc]
 
 /-- Adding a form keeps the stream. -/
 theorem keeps_pallasConstrain (value : Pallas.Affine) :

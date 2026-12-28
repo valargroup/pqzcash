@@ -44,7 +44,7 @@ namespace PQZcash.Hinoki.Composition
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Polynomial
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
+open PQZcash.Hinoki.Step (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange Affine)
 
 /-! ## A loop of steps, turn by turn -/
@@ -116,7 +116,7 @@ theorem result_forIn_cut {σ α β : Type} {O : blake3.Tables} (P : ℕ → β �
 /-- A step that reads the state asks what the step for that state asks. -/
 theorem asked_get_bind {σ α : Type} (k : σ → Hinoki.Step σ α) (O : blake3.Tables) (s : σ) :
     asked (get >>= k) O s = asked (k s) O s := by
-  rw [Beep.Join.asked_bind, Step.result_get]
+  rw [Hinoki.Step.asked_bind, Step.result_get]
   rfl
 
 /-- **The state that a challenge is sampled from, with its query.** A challenge of the

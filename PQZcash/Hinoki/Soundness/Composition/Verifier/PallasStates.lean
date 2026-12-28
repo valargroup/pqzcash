@@ -44,7 +44,7 @@ namespace PQZcash.Hinoki.Composition
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked mem_asked_bind_left mem_asked_bind_right)
+open PQZcash.Hinoki.Step (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
 variable {scales : ℕ}

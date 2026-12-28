@@ -24,7 +24,7 @@ of which both are tried.
   `workReach?` gives the decoded data (`workReach?_iff`).
 
 So the replays of the six leads that play, `gatesReach?`, `productReach?`, `tauReach?`,
-`joinReach?`, `fourReach?` and `seedLead?`, have the lemmas that `Blocks.acceptOfWork_eq` and
+`joinReach?`, `fourReach?` and `seedLead?`, have the lemmas that `Blocks.acceptOf_eq_ofWork` and
 `weightsAcceptOf_eq` take, and the computed twins of the five families and of the weights agree
 with `Blocks.accept` and `weightsAccept` with no hypothesis.
 -/
@@ -36,7 +36,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
-open PQZcash.Hinoki.Encoding (bitzNonce nonceWidth)
+open PQZcash.Hinoki.Encoding (bitzNonce)
+open PQZcash.Hinoki.Bitz (nonceWidth)
 
 variable {π δ : Type}
 

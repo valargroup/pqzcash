@@ -119,6 +119,12 @@ theorem powFast_fold (x : F128) (e k : ℕ) :
 theorem powFast_eq (x : F128) {e : ℕ} (h : e < 2 ^ 128) : powFast x e = x ^ e := by
   rw [powFast, powFast_fold, Nat.mod_eq_of_lt h]
 
+/-- Squaring `k` times is the power `2 ^ k`. -/
+theorem iterate_square (b : F128) (k : ℕ) : (fun x : F128 => x * x)^[k] b = b ^ 2 ^ k := by
+  induction k generalizing b with
+  | zero => simp
+  | succ k ih => rw [Function.iterate_succ_apply, ih, ← pow_two, ← pow_mul, pow_succ']
+
 /-- The generator to the order of the group is 1, as every element of the group is. -/
 theorem generator_pow_card_sub_one : generator ^ (2 ^ 128 - 1) = 1 := by
   have h := FiniteField.pow_card_sub_one_eq_one generator (by decide +kernel)

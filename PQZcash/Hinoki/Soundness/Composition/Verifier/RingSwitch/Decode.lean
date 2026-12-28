@@ -37,7 +37,8 @@ namespace PQZcash.Hinoki.Composition.RingSwitchTie
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked)
 
 variable {α β κ π δ : Type}
 
@@ -171,7 +172,7 @@ def fieldSpell (entries : List Transcript.Entry) : F128 :=
 theorem spells_field : Spells 1 fieldSpell fun _ : κ => Bitz.field := by
   intro _ O e x last h
   obtain ⟨bytes, -, hx, htranscript, -⟩ :=
-    BitzTie.of_field (Q := stepQueries Bitz.field O e) ⟨h, fun _ hx => hx⟩
+    BitzTie.of_field (Q := asked Bitz.field O e) ⟨h, fun _ hx => hx⟩
   exact ⟨[.absorbed bytes], rfl, Added.of_transcript htranscript rfl rfl, hx⟩
 
 /-- The fields of the entries after the first, the nonce of a block of challenges. -/
@@ -191,7 +192,7 @@ theorem spells_challenge (count : ℕ) :
   · rw [challengeEntries, ite_eq_right hcount]
     intro _ O e block last h
     obtain ⟨nonce, -, hblock, htranscript, -⟩ :=
-      BitzTie.of_challenge (Q := stepQueries (Bitz.challenge count) O e) hcount
+      BitzTie.of_challenge (Q := asked (Bitz.challenge count) O e) hcount
         ⟨h, fun _ hx => hx⟩
     refine ⟨.absorbed (encodeU64 nonce.toNat)
         :: (BitzTie.sampledBytes O (afterWork e.transcript nonce) count).map .sampled, ?_,

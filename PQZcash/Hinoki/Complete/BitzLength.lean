@@ -29,9 +29,6 @@ open PQZcash.Hinoki.Step (refuse)
 /-- The states whose nonces are 2 bytes if `compactWork`, and 8 if not. -/
 def KeepsWork (compactWork : Bool) (e : Exchange) : Prop := e.compactWork = compactWork
 
-/-- The width of a nonce. -/
-def workWidth (compactWork : Bool) : ℕ := if compactWork then 2 else 8
-
 /-- Sampling field elements leaves the stream and the width of the nonces as they were. -/
 theorem fields_keeps (O : blake3.Tables) :
     ∀ (k : ℕ) {e e' : Exchange} {r : List F128}, (Bitz.fields k).result O e = .ok (r, e') →
@@ -108,7 +105,7 @@ theorem writes_field (O : blake3.Tables) (cw : Bool) (v : F128) :
 /-- **A block of challenges writes a nonce**, unless it is empty. -/
 theorem writes_challenge (O : blake3.Tables) (cw : Bool) (coordinates : ℕ) :
     Writes O (honestChallenge O coordinates) (KeepsWork cw)
-      (if coordinates = 0 then 0 else workWidth cw) := by
+      (if coordinates = 0 then 0 else Bitz.nonceWidth cw) := by
   unfold honestChallenge
   split
   · rename_i h0
@@ -125,7 +122,7 @@ theorem writes_challenge (O : blake3.Tables) (cw : Bool) (coordinates : ℕ) :
         obtain ⟨hb2, hc2⟩ := fields_keeps O coordinates hp
         refine ⟨by rw [KeepsWork, hc2, hc1]; exact hs, ?_⟩
         simp only [stream_bytes]
-        rw [hb2, hb1, List.length_append, hlength, nonceWidth, workWidth, ← hs]
+        rw [hb2, hb1, List.length_append, hlength, nonceWidth, Bitz.nonceWidth, ← hs]
       · intro a e' hp
         rw [Pallas.result_throw] at hp
         exact absurd hp (by simp)
@@ -135,13 +132,13 @@ theorem writes_challenge (O : blake3.Tables) (cw : Bool) (coordinates : ℕ) :
 
 /-- **One challenge writes a nonce.** -/
 theorem writes_scalar (O : blake3.Tables) (cw : Bool) :
-    Writes O (honestScalar O) (KeepsWork cw) (workWidth cw) :=
+    Writes O (honestScalar O) (KeepsWork cw) (Bitz.nonceWidth cw) :=
   (Writes.bind (writes_challenge O cw 1) fun _ => Writes.pure _ _).of_eq (by simp)
 
 /-- **A round writes two field elements and a nonce.** -/
 theorem writes_round (O : blake3.Tables) (cw : Bool) (masks : ℕ → F128) (q : _root_.Polynomial F128)
     (y : F128) (word : ℕ) :
-    Writes O (honestRoundStep O masks q y word) (KeepsWork cw) (32 + workWidth cw) :=
+    Writes O (honestRoundStep O masks q y word) (KeepsWork cw) (32 + Bitz.nonceWidth cw) :=
   (Writes.bind (writes_field O cw _) fun _ => Writes.bind (writes_field O cw _) fun _ =>
     Writes.bind (writes_scalar O cw) fun _ => Writes.pure _ _).of_eq (by ring)
 
@@ -149,7 +146,7 @@ theorem writes_round (O : blake3.Tables) (cw : Bool) (masks : ℕ → F128) (q :
 theorem writes_rounds (O : blake3.Tables) (cw : Bool) (masks : ℕ → F128) :
     ∀ (count : ℕ) (left right : ℕ → F128) (ys : List F128) (word : ℕ),
       Writes O (honestRoundsStep O masks count left right ys word) (KeepsWork cw)
-        (count * (32 + workWidth cw))
+        (count * (32 + Bitz.nonceWidth cw))
   | 0, _, _, _, _ => (Writes.pure _ _).of_eq (by simp)
   | count + 1, left, right, ys, word => by
     rw [honestRoundsStep]
@@ -161,11 +158,11 @@ theorem writes_rounds (O : blake3.Tables) (cw : Bool) (masks : ℕ → F128) :
 theorem writes_layer (O : blake3.Tables) (cw : Bool) (masks below : ℕ → F128) (count : ℕ)
     (ys : List F128) (word start : ℕ) :
     Writes O (honestLayerStep O masks below count ys word start) (KeepsWork cw)
-      (count * (32 + workWidth cw) + 64 + 2 * workWidth cw) := by
+      (count * (32 + Bitz.nonceWidth cw) + 64 + 2 * Bitz.nonceWidth cw) := by
   unfold honestLayerStep
   exact (Writes.bind (writes_rounds O cw masks count _ _ ys word) fun _ =>
     Writes.bind (writes_field O cw _) fun _ => Writes.bind (writes_field O cw _) fun _ =>
-      Writes.bind (m := 32 + workWidth cw) (writes_scalar O cw) fun tau =>
+      Writes.bind (m := 32 + Bitz.nonceWidth cw) (writes_scalar O cw) fun tau =>
         Writes.ite (Writes.refuse _ _)
           ((Writes.bind (writes_field O cw _) fun _ => Writes.bind (writes_field O cw _) fun _ =>
             Writes.bind (writes_scalar O cw) fun _ => Writes.pure _ _).of_eq (by ring))).of_eq
@@ -175,7 +172,7 @@ theorem writes_layer (O : blake3.Tables) (cw : Bool) (masks below : ℕ → F128
 theorem writes_layers (O : blake3.Tables) (cw : Bool) (masks leaves : ℕ → F128) :
     ∀ (counts : List ℕ) (ys : List F128) (word start : ℕ),
       Writes O (honestLayersStep O masks leaves counts ys word start) (KeepsWork cw)
-        (counts.sum * (32 + workWidth cw) + counts.length * (64 + 2 * workWidth cw))
+        (counts.sum * (32 + Bitz.nonceWidth cw) + counts.length * (64 + 2 * Bitz.nonceWidth cw))
   | [], _, _, _ => (Writes.pure _ _).of_eq (by simp)
   | count :: counts, ys, word, start => by
     rw [honestLayersStep]
@@ -188,7 +185,7 @@ a nonce for the root point, and the masks of the product tree's transcript with 
 theorem writes_exchange (O : blake3.Tables) (cw : Bool) (attempts : ℕ) (layout : BitzLayout)
     (fits : List ℕ → Bool) (x : Inputs) (bit : ℕ → Bool) (masks : ℕ → F128) :
     Writes O (honestExchange O attempts layout fits x bit masks) (KeepsWork cw)
-      (layout.integerBytes + workWidth cw + layout.gkr.proofLength (workWidth cw)) := by
+      (layout.integerBytes + Bitz.nonceWidth cw + layout.gkr.proofLength (Bitz.nonceWidth cw)) := by
   unfold honestExchange
   have hw := (Writes.bind (writes_integers O cw (divCeil layout.foldBits 8) (2 ^ layout.foldBits)
     layout.folds (honestFolds layout x bit)) fun folds =>

@@ -36,6 +36,7 @@ open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Bitz.ProductTree
+open PQZcash.Hinoki.Step (asked)
 
 variable {O : blake3.Tables}
 
@@ -93,7 +94,7 @@ theorem runs_of_bitzReduction {key : Key} {layout : BitzLayout} {pallas : Pallas
         last := by
   have hqueries : (key.bitzReduction pallas terminal proof circuit).queries O
       = (⟨.transcript, circuit.sampleQuery 32⟩ : blake3.Query)
-        :: stepQueries (Bitz.exchange Bitz.primeAttempts layout
+        :: asked (Bitz.exchange Bitz.primeAttempts layout
           (Bitz.fits layout (Bitz.Inputs.of layout.grid pallas terminal proof.bits))) O
           (startOf key layout proof ((circuit.sample 32).runTables O).1) := by
     unfold Key.bitzReduction Key.bitzReductionWithin Key.bitzReductionUsing

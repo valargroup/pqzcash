@@ -191,6 +191,10 @@ def fields : ℕ → Step (List F128)
         set { e with transcript := sampled } >>= fun _ =>
           fields count >>= fun rest => Pure.pure (fieldOfBytes bytes.toList :: rest)
 
+/-- The number of bytes of a nonce on the stream: 2 if the key's nonces are compact, and 8 if not
+(`Exchange::challenge` reads so many). -/
+def nonceWidth (compactWork : Bool) : ℕ := if compactWork then 2 else 8
+
 /-- **A block of challenges** (`Exchange::challenge`): `coordinates` field elements, behind a
 proof of work of `⌈log₂ (3 * coordinates)⌉` bits on the next nonce of the stream. An empty block
 reads nothing. A refused proof of work leaves the transcript as it was. -/

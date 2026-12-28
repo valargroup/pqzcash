@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Soundness.Composition.Replay
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
 public import PQZcash.Hinoki.Transcript.Decode
 public import PQZcash.Oracle.Preamble
@@ -70,19 +71,6 @@ theorem answersOf_of_mem {log : blake3.Log} {O : blake3.Tables} (hO : Agrees O l
 theorem agrees_answersOf {log : blake3.Log} {O : blake3.Tables} (hO : Agrees O log) :
     Agrees (answersOf log) log := fun e he =>
   (answersOf_of_mem hO (List.mem_keys_of_mem he)).trans (hO e he)
-
-/-- Against functions that agree at the queries of a computation against others, it has the
-same result and asks the same queries. -/
-theorem run_eq_of_agree {α : Type} : ∀ (C : Blake3Comp α) (O O' : blake3.Tables),
-    (∀ x ∈ C.queries O', O x.fst x.snd = O' x.fst x.snd) →
-      C.runTables O = C.runTables O' ∧ C.queries O = C.queries O'
-  | .pure _, _, _, _ => ⟨rfl, rfl⟩
-  | .query i t k, O, O', h => by
-    have h0 : O i t = O' i t := h ⟨i, t⟩ (by simp [MultiOracleComp.queries])
-    obtain ⟨h1, h2⟩ := run_eq_of_agree (k (O' i t)) O O'
-      fun x hx => h x (by simp [MultiOracleComp.queries, hx])
-    simp only [MultiOracleComp.runTables, MultiOracleComp.queries, h0, h1, h2]
-    exact ⟨trivial, trivial⟩
 
 /-- **A computation whose queries the log holds runs the same against the answers of the log**
 as against any functions that give them: the same result and the same queries. -/

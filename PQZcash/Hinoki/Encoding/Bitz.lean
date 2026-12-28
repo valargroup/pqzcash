@@ -129,14 +129,11 @@ def bitzNonce (bits : ℕ) : Bitz.Step Unit :=
         | none => throw { e with bytes := rest }
     | none => Step.refuse
 
-/-- The width of a nonce on the stream: 2 bytes if the nonces are compact, and 8 if not. -/
-def nonceWidth (compactWork : Bool) : ℕ := if compactWork then 2 else 8
-
 /-- **What an accepted nonce consumed**: bytes of its width, whose integer the transcript
 absorbed in 8 bytes. -/
 theorem of_bitzNonce {O : blake3.Tables} {bits : ℕ} {e last : Bitz.Exchange} {u : Unit}
     (h : (bitzNonce bits).result O e = .ok (u, last)) :
-    ∃ nonce rest, e.bytes = nonce ++ rest ∧ nonce.length = nonceWidth e.compactWork
+    ∃ nonce rest, e.bytes = nonce ++ rest ∧ nonce.length = Bitz.nonceWidth e.compactWork
       ∧ last = { e with
           bytes := rest
           transcript :=
@@ -179,13 +176,13 @@ theorem toListLE_ofListLE_encodeU64 {nonce : List UInt8} (hlength : nonce.length
 of the exchange, the nonce that the transcript absorbed. -/
 theorem reads_bitzNonce (bits : ℕ) : BitzReads (bitzNonce bits) := by
   refine Reads.of_appended 1 (fun _ => ())
-    (fun e entries => toListLE (nonceWidth e.compactWork) (ofListLE (absorbed entries))) ?_
+    (fun e entries => toListLE (Bitz.nonceWidth e.compactWork) (ofListLE (absorbed entries))) ?_
     (fun e e' hagree => by rw [hagree.2]) ?_
   · intro O e u last h
     obtain ⟨nonce, rest, hbytes, hlength, rfl⟩ := of_bitzNonce h
     refine ⟨[.absorbed _], rfl, rfl, rfl, rfl, ?_⟩
     have hle : nonce.length ≤ 8 := by
-      rw [hlength, nonceWidth]
+      rw [hlength, Bitz.nonceWidth]
       split <;> norm_num
     dsimp only
     rw [absorbed_absorbed, ← hlength, toListLE_ofListLE_encodeU64 hle, hbytes]

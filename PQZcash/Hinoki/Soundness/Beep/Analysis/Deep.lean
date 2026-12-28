@@ -3,6 +3,7 @@ module
 public import Mathlib.Data.List.GetD
 public import PQZcash.Coding.Pretenders
 public import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+public import PQZcash.Hinoki.Soundness.RingSwitch.Packing
 
 @[expose] public section
 
@@ -29,7 +30,7 @@ rows of the points (`samples`). The two words are the even and the odd lanes of 
 before the fold (`Setting.evenLanes`, `Setting.oddLanes`), whose line is the folded word.
 
 * A pretender of `Fold.lean` gives a pretender of the count, with the same challenge
-  (`Setting.pretender_toFn`): two messages that agree with the two halves on a set of positions
+  (`Setting.pretender_wordOf`): two messages that agree with the two halves on a set of positions
   interleave to a message that agrees with the word there (`Setting.correlated_of_halves`).
 * The pretenders of a challenge are in the list of the folded word, so they are at most the
   level's list bound (`Valid.encard_pretenders_le`).
@@ -47,6 +48,7 @@ namespace PQZcash.Hinoki.Beep.Analysis
 
 open CompPoly PQZcash.Fields BF128Ghash
 open PQZcash.Coding
+open RingSwitch.Packing (wordOf)
 
 /-! ## Messages as sequences -/
 
@@ -59,9 +61,6 @@ def sequences (N : ℕ) : Submodule F128 (ℕ → F128) where
   smul_mem' := fun a c hc i hi => by
     rw [Pi.smul_apply, hc i hi, smul_zero]
 
-/-- The sequence of a message: its words, and zero past its end. -/
-def toFn (w : List F128) : ℕ → F128 := fun i => w.getD i 0
-
 /-- The message of `N` words that a sequence starts with. -/
 def ofFn (N : ℕ) (c : ℕ → F128) : List F128 := (List.range N).map c
 
@@ -70,17 +69,18 @@ theorem length_ofFn (N : ℕ) (c : ℕ → F128) : (ofFn N c).length = N := by
   rw [ofFn, List.length_map, List.length_range]
 
 /-- The sequence of a message of `N` words is zero from `N` on. -/
-theorem toFn_mem {w : List F128} {N : ℕ} (h : w.length = N) : toFn w ∈ sequences N := by
+theorem wordOf_mem {w : List F128} {N : ℕ} (h : w.length = N) : wordOf w ∈ sequences N := by
   intro i hi
   exact List.getD_eq_default _ _ (by rw [h]; exact hi)
 
 /-- A sequence that is zero from `N` on is the sequence of the message that it starts with. -/
-theorem toFn_ofFn {N : ℕ} {c : ℕ → F128} (hc : c ∈ sequences N) : toFn (ofFn N c) = c := by
+theorem wordOf_ofFn {N : ℕ} {c : ℕ → F128} (hc : c ∈ sequences N) : wordOf (ofFn N c) = c := by
   funext i
   by_cases hi : i < N
-  · rw [toFn, ofFn, List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact hi)]
+  · rw [wordOf, ofFn,
+      List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_range]; exact hi)]
     simp
-  · rw [toFn, List.getD_eq_default _ _ (by rw [length_ofFn]; exact not_lt.mp hi),
+  · rw [wordOf, List.getD_eq_default _ _ (by rw [length_ofFn]; exact not_lt.mp hi),
       hc i (not_lt.mp hi)]
 
 /-- **The sums of a sequence with the rows of sampled points**, as a linear map: the entry `k`
@@ -103,11 +103,11 @@ def samples (row : F128 → List F128) (N : ℕ) (z : List F128) :
 
 /-- The sums of the sequence of a message with the rows of sampled points are the sums of the
 message with them. -/
-theorem samples_toFn (row : F128 → List F128) {N : ℕ} {w : List F128} (hw : w.length = N)
+theorem samples_wordOf (row : F128 → List F128) {N : ℕ} {w : List F128} (hw : w.length = N)
     (z : List F128) {k : ℕ} (hk : k < z.length) :
-    samples row N z (toFn w) k = dot (· * ·) (row (z.getD k 0)) w := by
+    samples row N z (wordOf w) k = dot (· * ·) (row (z.getD k 0)) w := by
   rw [Johnson.dot_eq_sum_range _ _ N (by rw [hw]; exact min_le_right _ _)]
-  simp [samples, hk, toFn]
+  simp [samples, hk, wordOf]
 
 /-- **A sequence that is not zero has all its sums zero for few lists of points.** With the
 weights of a zero evader on messages of `2 ^ log` words, the lists of `m` points at which a
@@ -131,7 +131,7 @@ theorem encard_samples_eq_zero_le {row : F128 → List F128} {log : ℕ}
   refine ⟨hz, fun y hy => ?_⟩
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hy
   have hsum := congrFun hzero k
-  rw [← toFn_ofFn hc, samples_toFn row (length_ofFn _ c) z hk,
+  rw [← wordOf_ofFn hc, samples_wordOf row (length_ofFn _ c) z hk,
     List.getD_eq_getElem _ _ hk] at hsum
   exact hsum
 
@@ -208,8 +208,8 @@ theorem correlated_of_halves {K : ℕ} {u : s.Word} {S : Finset (Fin s.code.posi
     · exact hc₂ _ hhalf
   refine ⟨ofFn (2 ^ s.rank * (2 * K)) c, length_ofFn _ c, fun x hx l hl => ?_⟩
   have henc : s.enc (2 * K) (ofFn (2 ^ s.rank * (2 * K)) c) = s.encFn (2 * K) c := by
-    show s.encFn (2 * K) (toFn (ofFn (2 ^ s.rank * (2 * K)) c)) = _
-    rw [toFn_ofFn hcV]
+    show s.encFn (2 * K) (wordOf (ofFn (2 ^ s.rank * (2 * K)) c)) = _
+    rw [wordOf_ofFn hcV]
   rw [henc]
   simp only [encFn, hl, ↓reduceIte]
   rcases Nat.even_or_odd' l with ⟨l', rfl | rfl⟩
@@ -238,12 +238,12 @@ theorem correlated_of_halves {K : ℕ} {u : s.Word} {S : Finset (Fin s.code.posi
 
 /-- **A pretender of a fold is a pretender of the count**, with the same challenge: its
 sequence is one for the even and the odd lanes of the word. -/
-theorem pretender_toFn {K : ℕ} {u : s.Word} {α : F128} {w : List F128}
+theorem pretender_wordOf {K : ℕ} {u : s.Word} {α : F128} {w : List F128}
     (h : s.Pretender K u α w) :
     Coding.Pretender (s.encLinear K) (sequences (2 ^ s.rank * K)) (s.evenLanes K u)
-      (s.oddLanes K u) s.agreement α (toFn w) := by
+      (s.oddLanes K u) s.agreement α (wordOf w) := by
   obtain ⟨hlength, S, hS, hagree, hnot⟩ := h
-  refine ⟨toFn_mem hlength, S, hS, fun x hx => ?_, fun hcorrelated =>
+  refine ⟨wordOf_mem hlength, S, hS, fun x hx => ?_, fun hcorrelated =>
     hnot (s.correlated_of_halves hcorrelated)⟩
   funext l
   rw [line_lanes]
@@ -264,13 +264,13 @@ theorem Valid.encard_pretenders_le (h : s.Valid) (K : ℕ) (u : s.Word) (α : F1
     (s.evenLanes K u) (s.oddLanes K u) s.agreement α c} with hP
   have hinjective : Set.InjOn (ofFn (2 ^ s.rank * K)) P := by
     intro c hc c' hc' heq
-    rw [← toFn_ofFn hc.1, ← toFn_ofFn hc'.1, heq]
+    rw [← wordOf_ofFn hc.1, ← wordOf_ofFn hc'.1, heq]
   have hsub : ofFn (2 ^ s.rank * K) '' P ⊆ s.list K (foldWord α u) := by
     rintro _ ⟨c, ⟨hcV, S, hS, hagree, -⟩, rfl⟩
     refine ⟨length_ofFn _ c, S, hS, fun x hx l hl => ?_⟩
     have henc : s.enc K (ofFn (2 ^ s.rank * K) c) = s.encFn K c := by
-      show s.encFn K (toFn (ofFn (2 ^ s.rank * K) c)) = _
-      rw [toFn_ofFn hcV]
+      show s.encFn K (wordOf (ofFn (2 ^ s.rank * K) c)) = _
+      rw [wordOf_ofFn hcV]
     have hx := congrFun (hagree x hx) l
     rw [s.line_lanes, ite_eq_left hl] at hx
     rw [henc]
@@ -329,7 +329,7 @@ theorem deepSet_subset (K : ℕ) (u : s.Word) (row : F128 → List F128)
         (s.oddLanes K u) s.agreement (samples row (2 ^ s.rank * K) z)
         (evenEvaluations evaluations) (oddEvaluations evaluations) := by
   rintro α ⟨w, hpretender, hsums⟩
-  refine ⟨toFn w, s.pretender_toFn hpretender, funext fun k => ?_⟩
+  refine ⟨wordOf w, s.pretender_wordOf hpretender, funext fun k => ?_⟩
   have hlength : z.length = evaluations.length / 2 := by
     have h := congrArg List.length hsums
     rw [List.length_map, List.length_map, length_bindLow_div] at h
@@ -340,7 +340,7 @@ theorem deepSet_subset (K : ℕ) (u : s.Word) (row : F128 → List F128)
         = (bindLow (· * ·) α evaluations).getD k 0 := by rw [hsums]
     rw [List.getD_eq_getElem _ _ (by rw [List.length_map, List.length_map]; exact hk),
       List.getElem_map, List.getElem_map, getD_bindLow_of_lt α _ k hboth] at hentry
-    rw [samples_toFn row hpretender.1 z hk, List.getD_eq_getElem _ _ hk, hentry]
+    rw [samples_wordOf row hpretender.1 z hk, List.getD_eq_getElem _ _ hk, hentry]
     simp only [line, evenEvaluations, oddEvaluations, hboth, ↓reduceIte, Pi.add_apply,
       Pi.smul_apply, Pi.sub_apply, smul_eq_mul, interpolate, CharTwo.sub_eq_add]
   · have hnone : ¬2 * k + 1 < evaluations.length := by omega

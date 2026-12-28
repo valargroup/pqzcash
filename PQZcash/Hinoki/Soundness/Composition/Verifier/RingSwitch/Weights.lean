@@ -68,7 +68,8 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
-open PQZcash.Hinoki.Composition.BitzTie (Runs stepQueries stepQueries_bind)
+open PQZcash.Hinoki.Composition.BitzTie (Runs)
+open PQZcash.Hinoki.Step (asked asked_bind)
 open scoped ENNReal NNReal NNRat
 
 variable {scales : ℕ}
@@ -323,8 +324,8 @@ theorem of_bindingExchange {count : ℕ} {e last : Bitz.Exchange} {bindings : Bi
           ∨ x ∈ (weightsFrom (Transcript.half (O .transcript
               ((e.transcript.absorb bindingTag).sampleQuery 32))) count 0
             (Array.mkEmpty count)).queries O) →
-          x ∈ stepQueries (bindingExchange count) O e := by
-  have hqueries : stepQueries (bindingExchange count) O e
+          x ∈ asked (bindingExchange count) O e := by
+  have hqueries : asked (bindingExchange count) O e
       = (⟨.transcript, (e.transcript.absorb bindingTag).sampleQuery 32⟩ : blake3.Query)
         :: (weightsFrom (Transcript.half (O .transcript
             ((e.transcript.absorb bindingTag).sampleQuery 32))) count 0
@@ -337,11 +338,11 @@ theorem of_bindingExchange {count : ℕ} {e last : Bitz.Exchange} {bindings : Bi
             ((e.transcript.absorb bindingTag).sampleQuery 32)),
           { e with transcript :=
             (((e.transcript.absorb bindingTag).sample 32).runTables O).2 }) := rfl
-    rw [stepQueries_bind, h₁]
+    rw [asked_bind, h₁]
     dsimp only
-    rw [stepQueries_bind, h₂]
+    rw [asked_bind, h₂]
     dsimp only
-    rw [stepQueries_bind, stepQueries_lift, result_lift]
+    rw [asked_bind, asked_lift, result_lift]
     dsimp only
     show (⟨.transcript, (e.transcript.absorb bindingTag).sampleQuery 32⟩ : blake3.Query)
       :: (_ ++ []) = _
@@ -374,13 +375,13 @@ theorem of_bindingExchange {count : ℕ} {e last : Bitz.Exchange} {bindings : Bi
 
 /-- The queries of the exchange of the weights are queries of the step of the weights, for a
 circuit that is placed apart. -/
-theorem mem_stepQueries_bindingStep {c : Circuit} (hplaced : c.placement.isSome)
+theorem mem_asked_bindingStep {c : Circuit} (hplaced : c.placement.isSome)
     {e : Bitz.Exchange} {x : blake3.Query}
-    (hx : x ∈ stepQueries (bindingExchange c.boundBits) O e) :
-    x ∈ stepQueries (bindingStep c) O e := by
+    (hx : x ∈ asked (bindingExchange c.boundBits) O e) :
+    x ∈ asked (bindingStep c) O e := by
   unfold bindingStep
   split
-  · rw [stepQueries_bind]
+  · rw [asked_bind]
     exact List.mem_append_left _ hx
   · next hnone =>
     rw [hnone] at hplaced
@@ -510,7 +511,7 @@ theorem answers_weightsAsk {G : Blake3Comp α} {setup : Setup} {arithmetic : Bit
       dsimp only
       rw [ite_eq_left hplaced, hseed]
       exact ⟨by rw [hweights, hw], fun x hx => hQ x (hasks.weights b hb x
-        (mem_stepQueries_bindingStep hplaced (hasked x (Or.inr hx))))⟩
+        (mem_asked_bindingStep hplaced (hasked x (Or.inr hx))))⟩
 
 /-! ## The set of the stage -/
 
@@ -673,11 +674,11 @@ theorem bad_of_weightsHit (P : KeyParts key) {s : Stages}
   have hkept := keeps_seedLead b.circuit O _ _ _ hlead
   have hvalid : (b.summed.transcript.absorb bindingTag).Valid :=
     hkept.valid (valid_start_of_run hrun _ _ _ _)
-  have hgame : ∀ x ∈ stepQueries (bindingExchange (boundList b.circuit).length) O b.summed,
+  have hgame : ∀ x ∈ asked (bindingExchange (boundList b.circuit).length) O b.summed,
       x ∈ (pointsFirst scales key A).queries O := by
     intro x hx
     rw [length_boundList] at hx
-    exact hQ x (hasks.weights b hb x (mem_stepQueries_bindingStep hplaced hx))
+    exact hQ x (hasks.weights b hb x (mem_asked_bindingStep hplaced hx))
   -- The log before the sample gives the committed message of the run.
   have hacc : ∀ after before : blake3.Log,
       logOf scales key A O = after

@@ -12,9 +12,9 @@ another. A step goes on with a new state, or it refuses, and a refusal is the st
 stopped, so that a refused run can be compared with a recorded one. `Step σ` is such a step over
 a state `σ`. It asks BLAKE3 through the oracles of `PQZcash/Hinoki/Blake3.lean`.
 
-`Step.result` is what a step leaves from a state, against fixed oracles. The lemmas take a
-sequence of steps apart, so that what a stage leaves can be stated of the stage itself, and not
-only of what it calls. `Step.Extends` compares two steps: one extends the other if it accepts
+`Step.result` is what a step leaves from a state, against fixed oracles, and `Step.asked` the
+queries that it asks. The lemmas take a sequence of steps apart, so that what a stage leaves and
+asks can be stated of the stage itself, and not only of what it calls. `Step.Extends` compares two steps: one extends the other if it accepts
 whatever the other accepts, and leaves the same.
 -/
 
@@ -74,6 +74,39 @@ theorem of_result_bind {step : Step σ α} {next : α → Step σ β} {O : blake
   · rename_i a s' hstep
     exact ⟨a, s', hstep, h⟩
   · exact absurd h (by simp)
+
+/-- The queries that a step asks from a state, against fixed oracles, in order. -/
+def asked (step : Step σ α) (O : blake3.Tables) (s : σ) : List blake3.Query :=
+  ((step.run s).run).queries O
+
+/-- Two steps in sequence ask the queries of the first, and then those of the second from the
+state that the first leaves, if it accepts. -/
+theorem asked_bind (step : Step σ α) (next : α → Step σ β) (O : blake3.Tables) (s : σ) :
+    asked (step >>= next) O s
+      = asked step O s ++ match step.result O s with
+        | .ok (a, s') => asked (next a) O s'
+        | .error _ => [] := by
+  show (((step.run s).run >>= ExceptT.bindCont fun p => (next p.1).run p.2) :
+    Blake3Comp _).queries O = _
+  rw [queries_bind]
+  unfold asked result
+  cases ((step.run s).run).runTables O with
+  | ok p => rfl
+  | error stopped => rfl
+
+/-- A query of the first of two steps is a query of both. -/
+theorem mem_asked_bind_left {step : Step σ α} {next : α → Step σ β} {O : blake3.Tables} {s : σ}
+    {x : blake3.Query} (hx : x ∈ asked step O s) : x ∈ asked (step >>= next) O s := by
+  rw [asked_bind]
+  exact List.mem_append_left _ hx
+
+/-- A query of the second of two steps, from the state that the first leaves, is a query of
+both. -/
+theorem mem_asked_bind_right {step : Step σ α} {next : α → Step σ β} {O : blake3.Tables}
+    {s s' : σ} {a : α} {x : blake3.Query} (hstep : step.result O s = .ok (a, s'))
+    (hx : x ∈ asked (next a) O s') : x ∈ asked (step >>= next) O s := by
+  rw [asked_bind, hstep]
+  exact List.mem_append_right _ hx
 
 /-- One step extends another if it accepts whatever the other accepts, with the same result and
 the same state. -/

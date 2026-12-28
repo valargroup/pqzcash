@@ -81,15 +81,6 @@ theorem siblingCount_add_length : ∀ (h : ℕ) (ps : List ℕ),
 
 /-! ## The nodes at a height -/
 
-/-- An increasing list of numbers below `n` has `n` entries at most. -/
-theorem length_le_of_pairwise_lt {l : List ℕ} {n : ℕ} (hinc : l.Pairwise (· < ·))
-    (hlt : ∀ x ∈ l, x < n) : l.length ≤ n := by
-  have hnodup : l.Nodup := hinc.imp (fun h => Nat.ne_of_lt h)
-  rw [← List.toFinset_card_of_nodup hnodup]
-  calc l.toFinset.card ≤ (Finset.range n).card :=
-        Finset.card_le_card fun x hx => Finset.mem_range.mpr (hlt x (List.mem_toFinset.mp hx))
-    _ = n := Finset.card_range n
-
 /-- **The nodes at each height of the walk increase and are below `2 ^ (H - i)`**, for queried
 leaves that increase and are below `2 ^ H`. -/
 theorem iterate_parentPositions {H : ℕ} {ps : List ℕ} (hinc : ps.Pairwise (· < ·))
@@ -132,7 +123,7 @@ theorem length_iterate_bounds (ps : List ℕ) :
 theorem length_iterate_top {H : ℕ} {ps : List ℕ} (hne : ps ≠ []) (hinc : ps.Pairwise (· < ·))
     (hlt : ∀ p ∈ ps, p < 2 ^ H) : (parentPositions^[H] ps).length = 1 := by
   obtain ⟨hinc', hlt'⟩ := iterate_parentPositions hinc hlt H le_rfl
-  have hle := length_le_of_pairwise_lt hinc' (n := 1) (fun x hx => by
+  have hle := length_le_of_pairwise hinc' (n := 1) (fun x hx => by
     have := hlt' x hx
     simpa using this)
   have hne' : parentPositions^[H] ps ≠ [] := by
@@ -170,7 +161,7 @@ theorem siblingCount_mem_bounds {H : ℕ} (hH : 1 ≤ H) {ps : List ℕ} (hne : 
     refine le_min (length_iterate_bounds ps (i + 1)).1 ?_
     obtain ⟨hinc', hlt'⟩ := iterate_parentPositions hinc hlt (i + 1) (by omega)
     rw [Nat.shiftRight_eq_div_pow, Nat.pow_div (by omega) (by norm_num)]
-    exact length_le_of_pairwise_lt hinc' hlt'
+    exact length_le_of_pairwise hinc' hlt'
   simp only [Function.comp_def]
   omega
 

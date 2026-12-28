@@ -395,7 +395,7 @@ def pack (dual : Array F128) (witnessWords : ℕ) (terminal : Terminal) (maskWei
   let batch := BitLinear.new gamma
   let packedMap := BitLinear.new <| (Array.range 128).map fun lane =>
     (laneWeights.zip dual).foldl
-      (fun sum (weight, d) => sum + mul d (batch.at (mul (element (2 ^ lane)) weight))) 0
+      (fun sum (weight, d) => sum + mul d (batch.at (mul (fieldOfNat (2 ^ lane)) weight))) 0
   let multiplier := dot mul dual gamma
   { target := dot mul gamma m.values.toArray + mul rho (batch.at terminal.target)
       + mul m.blinded m.blinded + mul m.eta m.blinded
@@ -883,11 +883,11 @@ def testSetup (circuit : Option Circuit) : Setup where
 
 /-- An arithmetic claim for the tests: one term, and `masks` weights of masks. -/
 def testArithmetic (masks : ℕ) : Bitz.SumClaim where
-  target := Circuit.testField 1
+  target := Bitz.caseField 1
   terms :=
-    #[{ rows := (Array.range 128).map fun k => Circuit.testField (500 + k)
-        columns := #[Circuit.testField 7, Circuit.testField 8] }]
-  maskWeights := (Array.range masks).map fun k => Circuit.testField (600 + k)
+    #[{ rows := (Array.range 128).map fun k => Bitz.caseField (500 + k)
+        columns := #[Bitz.caseField 7, Bitz.caseField 8] }]
+  maskWeights := (Array.range masks).map fun k => Bitz.caseField (600 + k)
 
 /-- What a run of the stage leaves, for a test. -/
 structure TestOutcome where
@@ -1025,8 +1025,8 @@ def testStream : List UInt8 := List.replicate (156 + 8 * 34 + 2068) 0 ++ [9, 9, 
 -- witness bits 10, 11 and 20, to a cell of two bits from the witness bit 4 on. Its second binds
 -- the bits 6 and 7, which are the witness bits 23 and 12, to the constant 2.
 #guard
-  let weights := (Array.range 5).map fun k => Circuit.testField (700 + k)
-  let rows := (Array.range 8).map fun k => Circuit.testField (800 + k)
+  let weights := (Array.range 5).map fun k => Bitz.caseField (700 + k)
+  let rows := (Array.range 8).map fun k => Bitz.caseField (800 + k)
   let weight (k : ℕ) : F128 := weights.getD k 0
   let row (k : ℕ) : F128 := rows.getD k 0
   match testPlacedCircuit with
@@ -1042,26 +1042,26 @@ def testStream : List UInt8 := List.replicate (156 + 8 * 34 + 2068) 0 ++ [9, 9, 
 -- those of the arithmetic claim, with the weight of each column times `beta`, and the shorter
 -- list of the masks' weights counts as zeros. The claim of a binary circuit has no term.
 #guard
-  let beta := Circuit.testField 40
+  let beta := Bitz.caseField 40
   let arithmetic := testArithmetic 2
   let term : Bitz.SumTerm :=
-    { rows := #[Circuit.testField 41], columns := #[Circuit.testField 42, Circuit.testField 43] }
+    { rows := #[Bitz.caseField 41], columns := #[Bitz.caseField 42, Bitz.caseField 43] }
   let batched := batch (· * ·) beta arithmetic
-    { target := Circuit.testField 44, terms := #[term], binary := none
-      maskWeights := #[Circuit.testField 45] }
-  batched.target == arithmetic.target + beta * Circuit.testField 44
+    { target := Bitz.caseField 44, terms := #[term], binary := none
+      maskWeights := #[Bitz.caseField 45] }
+  batched.target == arithmetic.target + beta * Bitz.caseField 44
     && batched.terms.map (·.rows) == arithmetic.terms.map (·.rows) ++ #[term.rows]
     && batched.terms.map (·.columns) == arithmetic.terms.map (·.columns)
-      ++ #[#[Circuit.testField 42 * beta, Circuit.testField 43 * beta]]
+      ++ #[#[Bitz.caseField 42 * beta, Bitz.caseField 43 * beta]]
     && batched.maskWeights
-      == #[Circuit.testField 600 + beta * Circuit.testField 45, Circuit.testField 601]
+      == #[Bitz.caseField 600 + beta * Bitz.caseField 45, Bitz.caseField 601]
     && batched.binary.isNone
 
 -- A cell may lie in two columns. With the cell of the first binding from the witness bit 7 on,
 -- its two bits are the last of the first column and the first of the second.
 #guard
-  let weights := (Array.range 5).map fun k => Circuit.testField (700 + k)
-  let rows := (Array.range 8).map fun k => Circuit.testField (800 + k)
+  let weights := (Array.range 5).map fun k => Bitz.caseField (700 + k)
+  let rows := (Array.range 8).map fun k => Bitz.caseField (800 + k)
   let weight (k : ℕ) : F128 := weights.getD k 0
   let row (k : ℕ) : F128 := rows.getD k 0
   match Circuit.read? ({ Circuit.testPlaced with

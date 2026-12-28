@@ -21,7 +21,7 @@ The specification, `writeups/PIOP.md` of halo2, says of the code only that the p
 
 | Here | The Rust |
 | --- | --- |
-| `Beep.fieldOfNat` | `F128::from_bits` in `binary_field.rs` |
+| `Fields.fieldOfNat` | `F128::from_bits` in `binary_field.rs` |
 | `Beep.dot`, `Beep.interpolate` | `dot`, `interpolate` in `binary_field.rs` |
 | `Beep.bindLow` | `bind_low` in `pcs/beep/mod.rs` |
 | `Beep.NovelBasis.new` | `NovelBasis::new` in `pcs/commitment.rs` |
@@ -69,10 +69,6 @@ namespace PQZcash.Hinoki.Beep
 
 open CompPoly CompPoly.Bytes
 open PQZcash.Fields BF128Ghash
-
-/-- The element of the field whose bits are those of an integer: bit `i` is the coefficient of
-`X ^ i` (`F128::from_bits`). -/
-def fieldOfNat (n : ℕ) : F128 := ofBitVec (BitVec.ofNat 128 n)
 
 section Product
 

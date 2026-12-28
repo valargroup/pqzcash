@@ -94,7 +94,7 @@ namespace PQZcash.Hinoki.Beep
 open CompPoly CompPoly.Bytes
 open PQZcash.Fields BF128Ghash
 open RingSwitch (PackedClaim)
-open Bitz (fieldBytes fieldOfBytes_fieldBytes)
+open Bitz (caseField fieldBytes fieldOfBytes_fieldBytes)
 
 /-! ## An honest prover's messages -/
 

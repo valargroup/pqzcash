@@ -18,10 +18,10 @@ of:
 * for each family, the test of its set on the data of its lead (`gatesMemTest`,
   `productMemTest`, `tauMemTest`, `joinMemTest`, `fourMemTest`, `betaMemTest`, `roundMemTest`,
   `deltaMemTest`, `etaMemTest`), with the lemma that it decides `Mem`;
-* `Blocks.acceptOfWork` and `Blocks.acceptOfPlain`: from a replay `reach?` of the data that a
-  run leaves at a state, and a test of `Mem`, the computed function of the type of
-  `Blocks.accept`, with the lemma that the two agree at every argument
-  (`Blocks.acceptOfWork_eq`, `Blocks.acceptOfPlain_eq`), given the lemma of the replay.
+* `Blocks.acceptOf`: from a replay `reach?` of the data that a run leaves at a state, and a test
+  of `Mem`, the computed function of the type of `Blocks.accept`, with the lemma that the two
+  agree at every argument, for a family behind a proof of work and for one with none
+  (`Blocks.acceptOf_eq_ofWork`, `Blocks.acceptOf_eq_ofPlain`), given the lemma of the replay.
 
 ## What is proved, and what is not
 
@@ -41,9 +41,9 @@ variable {ρ δ π : Type}
 
 /-! ## The computed twin of `Blocks.accept`, from a replay -/
 
-/-- The blocks of a state, for a family behind a proof of work: replay the data that a run
-leaves at the state, and test the block in its set. -/
-def Blocks.acceptOfWork (reach? : Transcript → Option δ) (memTest : δ → ρ → List F128 → Bool)
+/-- The blocks of a state, computed: replay the data that a run leaves at the state, and test the
+block in its set. -/
+def Blocks.acceptOf (reach? : Transcript → Option δ) (memTest : δ → ρ → List F128 → Bool)
     (r : ρ) (s : Transcript) (block : List F128) : Bool :=
   match reach? s with
   | some d => memTest d r block
@@ -52,17 +52,17 @@ def Blocks.acceptOfWork (reach? : Transcript → Option δ) (memTest : δ → ρ
 /-- **The computed blocks of a state agree with `Blocks.accept`**, for a family behind a proof of
 work, a replay that finds the data of exactly the runs that lead to the state, and a test of the
 set. -/
-theorem Blocks.acceptOfWork_eq {count : ℕ} {lead : π → Bitz.Step δ}
+theorem Blocks.acceptOf_eq_ofWork {count : ℕ} {lead : π → Bitz.Step δ}
     {Mem : δ → ρ → List F128 → Prop} (reach? : Transcript → Option δ)
     (hreach : ∀ s d, reach? s = some d ↔ ∃ i : Reach count lead,
       afterWork i.exchange.transcript i.nonce = s ∧ i.data = d)
     (memTest : δ → ρ → List F128 → Bool)
     (hmem : ∀ d r block, memTest d r block = true ↔ Mem d r block)
     (r : ρ) (s : Transcript) (block : List F128) :
-    Blocks.acceptOfWork reach? memTest r s block
+    Blocks.acceptOf reach? memTest r s block
       = (Blocks.ofWork count lead Mem).accept r s block := by
   classical
-  unfold Blocks.acceptOfWork Blocks.accept
+  unfold Blocks.acceptOf Blocks.accept
   cases h : reach? s with
   | some d =>
     obtain ⟨i, hi, hdata⟩ := (hreach s d).mp h
@@ -86,25 +86,18 @@ theorem Blocks.acceptOfWork_eq {count : ℕ} {lead : π → Bitz.Step δ}
     rw [h] at hd
     cases hd
 
-/-- The blocks of a state, for a family with no proof of work. -/
-def Blocks.acceptOfPlain (lead? : Transcript → Option δ) (memTest : δ → ρ → List F128 → Bool)
-    (r : ρ) (s : Transcript) (block : List F128) : Bool :=
-  match lead? s with
-  | some d => memTest d r block
-  | none => false
-
 /-- **The computed blocks of a state agree with `Blocks.accept`**, for a family with no proof of
 work, a replay that finds the data of exactly the runs that lead to the state, and a test of the
 set. -/
-theorem Blocks.acceptOfPlain_eq {lead : π → Bitz.Step δ} {Mem : δ → ρ → List F128 → Prop}
+theorem Blocks.acceptOf_eq_ofPlain {lead : π → Bitz.Step δ} {Mem : δ → ρ → List F128 → Prop}
     (lead? : Transcript → Option δ)
     (hlead : ∀ s d, lead? s = some d ↔ ∃ i : Lead lead, i.exchange.transcript = s ∧ i.data = d)
     (memTest : δ → ρ → List F128 → Bool)
     (hmem : ∀ d r block, memTest d r block = true ↔ Mem d r block)
     (r : ρ) (s : Transcript) (block : List F128) :
-    Blocks.acceptOfPlain lead? memTest r s block = (Blocks.ofPlain lead Mem).accept r s block := by
+    Blocks.acceptOf lead? memTest r s block = (Blocks.ofPlain lead Mem).accept r s block := by
   classical
-  unfold Blocks.acceptOfPlain Blocks.accept
+  unfold Blocks.acceptOf Blocks.accept
   cases h : lead? s with
   | some d =>
     obtain ⟨i, hi, hdata⟩ := (hlead s d).mp h

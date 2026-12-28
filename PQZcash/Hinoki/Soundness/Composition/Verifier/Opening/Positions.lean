@@ -137,9 +137,9 @@ theorem queriesWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (re
 what the sampling asks from the state after it. -/
 theorem asked_positions_succ {modulus count : ℕ} {found : List ℕ}
     (h : ¬count ≤ found.length) (attempts : ℕ) (O : blake3.Tables) (s : Exchange) :
-    Beep.Join.asked (positions modulus count found (attempts + 1)) O s
+    Hinoki.Step.asked (positions modulus count found (attempts + 1)) O s
       = ⟨.transcript, s.transcript.sampleQuery 16⟩
-        :: Beep.Join.asked (positions modulus count
+        :: Hinoki.Step.asked (positions modulus count
           (insertPosition (ofListLE ((s.transcript.sample 16).runTables O).1.toList % modulus)
             found) attempts) O
           { s with transcript := ((s.transcript.sample 16).runTables O).2 } := by
@@ -155,13 +155,13 @@ theorem positionsTest_of_positions {O : blake3.Tables} (accept : List ℕ → Bo
     (h : (positions modulus count found attempts).result O e = .ok (out, last)) :
     (positionsTest accept modulus count attempts found e.transcript).runTables O = accept out
       ∧ ∀ x ∈ (positionsTest accept modulus count attempts found e.transcript).queries O,
-        x ∈ Beep.Join.asked (positions modulus count found attempts) O e := by
+        x ∈ Hinoki.Step.asked (positions modulus count found attempts) O e := by
   -- With enough positions, the run found what it had, and the test asks nothing.
   have hdone : ∀ attempts {found : List ℕ} {e : Exchange}, count ≤ found.length →
       (positions modulus count found attempts).result O e = .ok (out, last) →
       (positionsTest accept modulus count attempts found e.transcript).runTables O = accept out
         ∧ ∀ x ∈ (positionsTest accept modulus count attempts found e.transcript).queries O,
-          x ∈ Beep.Join.asked (positions modulus count found attempts) O e := by
+          x ∈ Hinoki.Step.asked (positions modulus count found attempts) O e := by
     intro attempts found e hle h
     rw [positions_of_le hle, Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     rw [positionsTest_of_le hle, ← h.1]
@@ -376,7 +376,7 @@ theorem queries_bad {α : Type} {p : Policy} (read : Reading p)
     (hextended : extended.length = 2 ^ p.packedLog) (hpoints : bindingPoints.length = 2)
     (hrun : (exchange (· * ·) attempts p p.firstSecurity p.secondSecurity claim extended
       bindingPoints).result O e = .ok (m, last))
-    (hqueries : ∀ x ∈ Beep.Join.asked (exchange (· * ·) attempts p p.firstSecurity
+    (hqueries : ∀ x ∈ Hinoki.Step.asked (exchange (· * ·) attempts p p.firstSecurity
       p.secondSecurity claim extended bindingPoints) O e, x ∈ G.queries O)
     (hset : ∀ after entry before, G.logFrom O [] = after ++ entry :: before →
       Touches p claim extended before entry.1 →

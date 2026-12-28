@@ -31,7 +31,7 @@ namespace PQZcash.Hinoki.Composition.Limits
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open Beep.Join (asked asked_bind)
+open PQZcash.Hinoki.Step (asked asked_bind)
 open BitSumcheck (sampleOr challenge challenges absorbAll checkWork rounds exchange)
 
 /-! ## One sample -/
