@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+
+@[expose] public section
 
 /-!
 # The three primes, together

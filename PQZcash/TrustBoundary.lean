@@ -623,7 +623,7 @@ assert_axioms PQZcash.Hinoki.Key.logBits_of_bitz?
 -- and before them the decoding. An accepted run is an accepted decoding, check and start, and
 -- its transcript determines the statement, the commitment and, for keys whose circuit digest is
 -- their compiled circuit's, the digest of the compiled circuit.
-assert_computable PQZcash.Hinoki.Key.bindsCircuit +choice
+assert_computable PQZcash.Hinoki.Key.bindsCircuit
 assert_computable PQZcash.Hinoki.Key.start +choice
 assert_computable PQZcash.Hinoki.Key.startOfBytes +choice
 assert_axioms PQZcash.Hinoki.Key.of_start
@@ -1012,13 +1012,13 @@ assert_axioms PQZcash.Hash.Blake3.Prefixes.root_eq
 -- the compiled code is: definitions of this library, with none of them replaced.
 assert_computable PQZcash.Hinoki.Capture.replays +choice
 assert_computable PQZcash.Hinoki.Capture.replaysBlake3 +choice
-assert_computable PQZcash.Hinoki.Capture.hashesAreBlake3 +choice
+assert_computable PQZcash.Hinoki.Capture.hashesAreBlake3
 assert_computable PQZcash.Hinoki.Capture.proofDecodes +choice
-assert_computable PQZcash.Hinoki.Capture.bindsStatement +choice
+assert_computable PQZcash.Hinoki.Capture.bindsStatement
 assert_computable PQZcash.Hinoki.Capture.openedWeights
 assert_computable PQZcash.Hinoki.Capture.stagesAgree
-assert_computable PQZcash.Hinoki.Capture.tablesAgree +choice
-assert_computable PQZcash.Hinoki.Capture.batchAgrees +choice
+assert_computable PQZcash.Hinoki.Capture.tablesAgree
+assert_computable PQZcash.Hinoki.Capture.batchAgrees
 
 -- What those checks read from a proof at fixed offsets are the parts of the decoded proof.
 assert_axioms PQZcash.Hinoki.Capture.readers_of_decodedProof?
@@ -1091,7 +1091,7 @@ assert_axioms PQZcash.Hinoki.Capture.pallasRun_eq_map_bitSumcheckRun
 assert_computable PQZcash.Hinoki.Capture.bitzRunUsing +choice
 assert_computable PQZcash.Hinoki.Capture.bitzRun +choice
 assert_computable PQZcash.Hinoki.Capture.knownOf +choice
-assert_computable PQZcash.Hinoki.Capture.sumClaimMatches +choice
+assert_computable PQZcash.Hinoki.Capture.sumClaimMatches
 assert_computable PQZcash.Hinoki.Capture.bitzMatches +choice
 assert_computable PQZcash.Hinoki.Capture.bitzAgreesWith +choice
 assert_axioms PQZcash.Hinoki.Capture.bitSumcheckRun_eq_map_bitzRun
@@ -1109,9 +1109,9 @@ assert_computable PQZcash.Hinoki.Capture.ringSwitchRunUsing +choice
 assert_computable PQZcash.Hinoki.Capture.ringSwitchRun +choice
 assert_computable PQZcash.Hinoki.Capture.askedOf
 assert_computable PQZcash.Hinoki.Capture.evaluated
-assert_computable PQZcash.Hinoki.Capture.claimMatches +choice
-assert_computable PQZcash.Hinoki.Capture.bindingsMatch +choice
-assert_computable PQZcash.Hinoki.Capture.packedMatches +choice
+assert_computable PQZcash.Hinoki.Capture.claimMatches
+assert_computable PQZcash.Hinoki.Capture.bindingsMatch
+assert_computable PQZcash.Hinoki.Capture.packedMatches
 assert_computable PQZcash.Hinoki.Capture.ringSwitchMatches +choice
 assert_computable PQZcash.Hinoki.Capture.ringSwitchAgreesWith +choice
 assert_axioms PQZcash.Hinoki.Capture.bitzRun_eq_map_ringSwitchRun
@@ -1165,7 +1165,7 @@ assert_axioms PQZcash.Hinoki.Capture.replaysBlake3_eq
 assert_computable PQZcash.Hinoki.Capture.beepRunUsing +choice
 assert_computable PQZcash.Hinoki.Capture.beepRun +choice
 assert_computable PQZcash.Hinoki.Capture.openingOf +choice
-assert_computable PQZcash.Hinoki.Capture.beepMatches +choice
+assert_computable PQZcash.Hinoki.Capture.beepMatches
 assert_computable PQZcash.Hinoki.Capture.beepAgreesWith +choice
 assert_axioms PQZcash.Hinoki.Capture.ringSwitchRun_eq_map_beepRun
 assert_axioms PQZcash.Hinoki.Capture.accepted_beepRun
@@ -6338,7 +6338,6 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.runTables_sample_congr
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.block_congr
 -- Which states a lead leads to, decided by a replay against canon from the exchange rebuilt
 -- from the state (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/ReplayLeads.lean`).
--- `+choice` where a test is taken at `canon`, which is pinned so for `==` on `List UInt8`.
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.startOf
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.leaves
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.lastEntries_of_append
@@ -6359,34 +6358,34 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_bitzNonce_work
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.result_bitzNonce
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.nonce_eq_of_afterBlock
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.workLeaves
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.workTest +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.workTest
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.workTest_iff
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.workReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.workReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.workReach?_iff
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.LeadReplay.ofPlays
 -- The computed twins of the families whose lead replays, with no hypothesis
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/ReplayFamilies.lean`).
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.tauReach?_iff
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauAcceptOf +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauAcceptOf
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.tauAcceptOf_eq
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.gatesReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.gatesAcceptOf_eq
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.productReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.productAcceptOf_eq
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.joinReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.joinAcceptOf_eq
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fourReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fourAcceptOf_eq
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedLead? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedLead?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedLead?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptReplay +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptReplay_eq
@@ -6394,7 +6393,7 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptReplay_eq
 -- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/BindingReplay.lean`,
 -- `BindingLeads.lean`).
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightBlock
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightTables +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightTables
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightTables_transcript
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.bindingWeight_weightTables
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsFrom_weightTables
@@ -6410,7 +6409,7 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.boundConstant_boundWeight
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingLeadEntries
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingLeadConsume
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.entryBytes
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingTables +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingTables
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.bindingParam
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.of_bindingLead
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.getD_append_cons
@@ -6427,20 +6426,20 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.binaryTarget_eq
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.claimOf
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.binaryOf
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaReplay
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaAcceptOf_eq
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.LeadReplay.ofConst
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchEntries
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchConsume
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchTables +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchTables
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.switchParam
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.switchReplay
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundRest
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundRestConsume
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundReplay
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundAcceptOf_eq
@@ -6449,14 +6448,14 @@ assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.plays_traceValues
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaRest
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaRestConsume
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaReplay
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaAcceptOf_eq
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaRest
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaRestConsume
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaReplay
-assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaReach? +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaReach?
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaReach?_iff
 assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaAcceptOf +choice
 assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaAcceptOf_eq
@@ -6552,13 +6551,12 @@ assert_axioms PQZcash.Hinoki.Beep.Analysis.pinnedTest_iff
 /-! ## The replay of a run from its history -/
 
 -- The oracles of a history, and the steps that replay against them
--- (`Composition/Replay.lean`). `+choice`: the equality test `==` of two `List UInt8` (the
--- `DecidableEq` instance of lists in scope carries proofs that use it).
+-- (`Composition/Replay.lean`).
 assert_computable PQZcash.Hinoki.Composition.zeroBlock
 assert_computable PQZcash.Hinoki.Composition.padBlock
-assert_computable PQZcash.Hinoki.Composition.sampledAt +choice
-assert_computable PQZcash.Hinoki.Composition.canonAnswer +choice
-assert_computable PQZcash.Hinoki.Composition.canon +choice
+assert_computable PQZcash.Hinoki.Composition.sampledAt
+assert_computable PQZcash.Hinoki.Composition.canonAnswer
+assert_computable PQZcash.Hinoki.Composition.canon
 assert_axioms PQZcash.Hinoki.Composition.eq_nil_of_encode_eq_nil
 assert_axioms PQZcash.Hinoki.Composition.take_eq_of_encode
 assert_axioms PQZcash.Hinoki.Composition.sampledAt_unique

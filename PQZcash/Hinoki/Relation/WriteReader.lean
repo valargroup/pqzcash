@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Relation.Bytes
+module
+
+public import PQZcash.Hinoki.Relation.Bytes
+
+@[expose] public section
 
 /-!
 # The reader of a compiled circuit, on what the writer wrote

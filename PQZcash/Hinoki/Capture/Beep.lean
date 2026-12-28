@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Capture.RingSwitch
+module
+
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Capture.RingSwitch
+
+@[expose] public section
 
 /-!
 # The BEEP opening, compared with a run

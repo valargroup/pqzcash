@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.ProductTree.Linear
+module
+
+public import PQZcash.Hinoki.Soundness.ProductTree.Linear
+
+@[expose] public section
 
 /-!
 # The bits of the leaves of the product trees

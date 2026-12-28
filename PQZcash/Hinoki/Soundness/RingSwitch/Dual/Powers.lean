@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+
+@[expose] public section
 
 /-!
 # The traces of the powers of `X`

@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
-import PQZcash.Hinoki.Soundness.Composition.Find.States
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitMixTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRoundTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatchTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEndsTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGateTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
+public import PQZcash.Hinoki.Soundness.Composition.Find.States
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitMixTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRoundTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatchTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEndsTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGateTest
+
+@[expose] public section
 
 /-!
 # The finders of the classes of the third and the fourth stage that have a datum

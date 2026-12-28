@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Oracle.Preamble
+module
+
+public import PQZcash.Hinoki.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Oracle.Preamble
+
+@[expose] public section
 
 /-!
 # The keyed expansion of a seed: weights in a hyperplane

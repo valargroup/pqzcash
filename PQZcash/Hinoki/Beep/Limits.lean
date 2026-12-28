@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Beep.Opening
+module
+
+public import PQZcash.Hinoki.Beep.Opening
+
+@[expose] public section
 
 /-!
 # The verifier within limits on its samples

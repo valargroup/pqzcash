@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Key
+module
+
+public import PQZcash.Hinoki.Key
+meta import PQZcash.Hinoki.Key
+
+@[expose] public section
 
 /-!
 # The conditions on a key, as checks

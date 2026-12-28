@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Composition.Counted
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
-import PQZcash.Hinoki.Soundness.Join.Opening.Log
-import PQZcash.Oracle.Intercept
+module
+
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Composition.Counted
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+public import PQZcash.Hinoki.Soundness.Join.Opening.Log
+public import PQZcash.Oracle.Intercept
+
+@[expose] public section
 
 /-!
 # The game that asks for the binding points first

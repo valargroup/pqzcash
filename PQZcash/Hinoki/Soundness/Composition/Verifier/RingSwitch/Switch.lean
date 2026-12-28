@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
+
+@[expose] public section
 
 /-!
 # The classes of the ring switch: the opening's sumcheck and the trace packing

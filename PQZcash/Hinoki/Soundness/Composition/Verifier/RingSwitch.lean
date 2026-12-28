@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+
+@[expose] public section
 
 /-!
 # The ties of the sixth stage, for the verifier

@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
-import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
-import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.ClassTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+public import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.ClassTest
+
+@[expose] public section
 
 /-!
 # The finders of the opening's classes and event

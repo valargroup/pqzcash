@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.WorkTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.WorkTest
+
+@[expose] public section
 
 /-!
 # The positions of a level's queries

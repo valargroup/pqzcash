@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+
+@[expose] public section
 
 /-!
 # The data of a state of the product tree, read back from its history

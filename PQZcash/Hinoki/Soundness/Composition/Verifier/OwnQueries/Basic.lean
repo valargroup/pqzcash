@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.Step
+
+@[expose] public section
 
 /-!
 # Bounds on the queries of the verifier's steps

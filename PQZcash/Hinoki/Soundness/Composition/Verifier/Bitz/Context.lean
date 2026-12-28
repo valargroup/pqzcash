@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+
+@[expose] public section
 
 /-!
 # A context that is used before it is sampled

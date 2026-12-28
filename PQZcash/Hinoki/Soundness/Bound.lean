@@ -1,6 +1,10 @@
-import Mathlib.Tactic.NormNum.Basic
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Soundness.Bound.Opening
+module
+
+public import Mathlib.Tactic.NormNum.Basic
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Soundness.Bound.Opening
+
+@[expose] public section
 
 /-!
 # A concrete bound at the Recovery key's parameters

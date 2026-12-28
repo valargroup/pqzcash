@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+
+@[expose] public section
 
 /-!
 # Computed tests of the sets of the third stage's sacrifices

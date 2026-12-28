@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Replay
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Replay
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run with a wrong final message

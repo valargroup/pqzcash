@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Binding
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Binding
+
+@[expose] public section
 
 /-!
 # A batch of claims about the messages of a list

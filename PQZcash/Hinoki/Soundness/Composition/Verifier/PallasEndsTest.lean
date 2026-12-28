@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
-import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
+public import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+
+@[expose] public section
 
 /-!
 # Computed tests of the sets of the projection and of the batch of the forms, given the datum

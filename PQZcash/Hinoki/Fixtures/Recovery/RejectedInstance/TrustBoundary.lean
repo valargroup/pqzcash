@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Replay
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Replay
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run on public inputs that the key does not take

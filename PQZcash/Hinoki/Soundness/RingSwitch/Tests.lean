@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Packing
-import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+public import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+
+@[expose] public section
 
 /-!
 # Tests of the sets of the ring switch

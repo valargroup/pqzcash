@@ -1,5 +1,10 @@
-import PQZcash.Hash.Blake3.Bytes
-import PQZcash.Hinoki.Relation
+module
+
+public import PQZcash.Hash.Blake3.Bytes
+public import PQZcash.Hinoki.Relation
+meta import PQZcash.Hinoki.Relation
+
+@[expose] public section
 
 /-!
 # The bytes of a compiled circuit

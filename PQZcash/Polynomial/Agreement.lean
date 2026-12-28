@@ -1,5 +1,9 @@
-import Mathlib.Algebra.Polynomial.Roots
-import PQZcash.Oracle.Random
+module
+
+public import Mathlib.Algebra.Polynomial.Roots
+public import PQZcash.Oracle.Random
+
+@[expose] public section
 
 /-!
 # Where two polynomials agree

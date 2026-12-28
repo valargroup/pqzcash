@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
-import PQZcash.Hinoki.Soundness.Join.Opening.Verify
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
+public import PQZcash.Hinoki.Soundness.Join.Opening.Verify
+
+@[expose] public section
 
 /-!
 # The extractor reads the same message from the game's log and from the log with the binding

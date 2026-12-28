@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Datum
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
-import PQZcash.Polynomial.RoundTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Datum
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+public import PQZcash.Polynomial.RoundTest
+
+@[expose] public section
 
 /-!
 # A computed test of the set of a round of the fourth stage, given the datum

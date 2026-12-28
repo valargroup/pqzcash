@@ -1,5 +1,9 @@
-import Mathlib.Data.NNRat.Defs
-import PQZcash.Hinoki.Soundness.Johnson
+module
+
+public import Mathlib.Data.NNRat.Defs
+public import PQZcash.Hinoki.Soundness.Johnson
+
+@[expose] public section
 
 /-!
 # The rounds of the BEEP opening, and their errors

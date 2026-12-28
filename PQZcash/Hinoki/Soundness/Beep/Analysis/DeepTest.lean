@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Tests
+
+@[expose] public section
 
 /-!
 # The test of a pretender, and of the set of the challenges with one

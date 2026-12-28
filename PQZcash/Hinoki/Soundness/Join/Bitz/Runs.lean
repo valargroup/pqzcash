@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Bridge
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
-import PQZcash.Hinoki.Soundness.ProductTree
+module
+
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Bridge
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+public import PQZcash.Hinoki.Soundness.ProductTree
+
+@[expose] public section
 
 /-!
 # The fifth stage, joined: what the runs before it give

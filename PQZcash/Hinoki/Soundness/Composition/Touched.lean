@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Blocks
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Blocks
+
+@[expose] public section
 
 /-!
 # Tests that the first query to touch them starts

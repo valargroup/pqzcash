@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+
+@[expose] public section
 
 /-!
 # The bits of the committed message, as Booleans

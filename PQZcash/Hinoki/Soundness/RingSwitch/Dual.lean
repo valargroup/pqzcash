@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
+
+@[expose] public section
 
 /-!
 # The verifier's dual basis is dual

@@ -1,6 +1,11 @@
-import Mathlib.Algebra.CharP.Two
-import Mathlib.FieldTheory.Finite.Basic
-import PQZcash.Fields.Binary128.Product
+module
+
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.FieldTheory.Finite.Basic
+public import PQZcash.Fields.Binary128.Product
+meta import PQZcash.Fields.Binary128.Product
+
+@[expose] public section
 
 /-!
 # The trace of the 128-bit field, and its dual basis

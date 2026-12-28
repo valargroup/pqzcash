@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Lookup.Projection
-import PQZcash.Hinoki.Soundness.Pallas.Gate
+module
+
+public import PQZcash.Hinoki.Soundness.Lookup.Projection
+public import PQZcash.Hinoki.Soundness.Pallas.Gate
+
+@[expose] public section
 
 /-!
 # The tables of a point selection

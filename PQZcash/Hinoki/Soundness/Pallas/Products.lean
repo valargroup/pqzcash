@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Pallas.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.Pallas.Batch
+
+@[expose] public section
 
 /-!
 # The check of the products in one batch: its sumcheck and its forms

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Capture.Replay
+module
+
+public import PQZcash.Hinoki.Capture.Replay
+
+@[expose] public section
 
 /-!
 # Replaying a capture with BLAKE3 itself

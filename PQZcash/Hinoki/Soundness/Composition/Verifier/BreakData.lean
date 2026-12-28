@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
-import PQZcash.Oracle.Scan
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+public import PQZcash.Oracle.Scan
+
+@[expose] public section
 
 /-!
 # Finders of a property of a log

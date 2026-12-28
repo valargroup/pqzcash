@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Search
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Search
+
+@[expose] public section
 
 /-!
 # Finders joined, with the place of what they find

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
+
+@[expose] public section
 
 /-!
 # The ties of the third stage

@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
+
+@[expose] public section
 
 /-!
 # Soundness of Hinoki's verifier, with the ties of the five stages

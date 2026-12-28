@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Place
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Place
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+
+@[expose] public section
 
 /-!
 # The classes of the product tree's challenges

@@ -1,5 +1,9 @@
-import Mathlib.Data.Set.Card.Arithmetic
-import PQZcash.Hinoki.Soundness.Beep
+module
+
+public import Mathlib.Data.Set.Card.Arithmetic
+public import PQZcash.Hinoki.Soundness.Beep
+
+@[expose] public section
 
 /-!
 # The binding evaluations pin one message of a list

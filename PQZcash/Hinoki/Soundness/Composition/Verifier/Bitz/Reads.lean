@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+
+@[expose] public section
 
 /-!
 # The reading of the fifth stage

@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Complete.RingSwitchStage
-import PQZcash.Hinoki.Complete.KeySetup
-import PQZcash.Hinoki.Complete.Stream
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+module
+
+public import PQZcash.Hinoki.Complete.RingSwitchStage
+public import PQZcash.Hinoki.Complete.KeySetup
+public import PQZcash.Hinoki.Complete.Stream
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+
+@[expose] public section
 
 /-!
 # The ring switch on the stream, for an honest prover

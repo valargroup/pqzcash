@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
+
+@[expose] public section
 
 /-!
 # The code of a level of the BEEP opening, through its folds

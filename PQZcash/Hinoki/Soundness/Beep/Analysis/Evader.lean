@@ -1,6 +1,11 @@
-import Mathlib.Algebra.Polynomial.Expand
-import Mathlib.Algebra.Polynomial.Roots
-import PQZcash.Hinoki.Soundness.Beep.Batch
+module
+
+public import Mathlib.Algebra.Polynomial.Expand
+public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Soundness.Beep.Batch
+
+@[expose] public section
 
 /-!
 # The zero evaders of the BEEP opening

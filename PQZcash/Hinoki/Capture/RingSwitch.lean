@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Capture.Key
-import PQZcash.Hinoki.RingSwitch.Claim
+module
+
+public import PQZcash.Hinoki.Capture.Key
+public import PQZcash.Hinoki.RingSwitch.Claim
+
+@[expose] public section
 
 /-!
 # The binary circuit and the ring switch, compared with a recorded run

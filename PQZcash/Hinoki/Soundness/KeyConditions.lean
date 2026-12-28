@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Join.Bitz
-import PQZcash.Hinoki.Soundness.KeyConditions.Checks
-import PQZcash.Hinoki.Soundness.Pallas.Stage
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Bitz
+public import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+
+@[expose] public section
 
 /-!
 # The conditions on a key

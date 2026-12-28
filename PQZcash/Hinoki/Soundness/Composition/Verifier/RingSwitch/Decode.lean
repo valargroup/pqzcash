@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
+
+@[expose] public section
 
 /-!
 # The data of a lead, read back from the last entries of the state

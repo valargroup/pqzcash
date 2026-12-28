@@ -1,6 +1,11 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Replay
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Negative
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Replay
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Negative
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run with a wrong nonce

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep.Rounds
-import PQZcash.Hinoki.Soundness.Join.Opening
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Rounds
+public import PQZcash.Hinoki.Soundness.Join.Opening
+
+@[expose] public section
 
 /-!
 # The numbers of a key's policy that the opening's ties ask for

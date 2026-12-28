@@ -1,5 +1,10 @@
-import Mathlib.Logic.Function.Iterate
-import PQZcash.Hinoki.Soundness.ProductTree.Layers
+module
+
+public import Mathlib.Data.List.GetD
+public import Mathlib.Logic.Function.Iterate
+public import PQZcash.Hinoki.Soundness.ProductTree.Layers
+
+@[expose] public section
 
 /-!
 # The product tree: the verifier's replay of it

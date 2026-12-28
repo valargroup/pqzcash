@@ -1,6 +1,11 @@
-import PQZcash.Hinoki.Beep.Claim
-import PQZcash.Hinoki.Key
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.Beep.Claim
+public import PQZcash.Hinoki.Key
+public import PQZcash.Hinoki.Step
+meta import PQZcash.Hinoki.Beep.Claim
+
+@[expose] public section
 
 /-!
 # The BEEP opening: what goes through its transcripts

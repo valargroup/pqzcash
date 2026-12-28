@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Proof
+module
+
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Proof
+
+@[expose] public section
 
 /-!
 # The proof of a capture, decoded

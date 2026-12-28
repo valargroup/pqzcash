@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Compare
+module
+
+public import PQZcash.Oracle.Compare
+
+@[expose] public section
 
 /-!
 # An event of one computation and its own log, bounded in the run of another

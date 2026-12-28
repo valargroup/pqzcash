@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Search
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Search
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+
+@[expose] public section
 
 /-!
 # The finder of the weights of a seed in their set

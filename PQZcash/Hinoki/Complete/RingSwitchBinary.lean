@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Complete.RingSwitchRounds
-import PQZcash.Hinoki.Soundness.BinaryGates
-import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+module
+
+public import PQZcash.Hinoki.Complete.RingSwitchRounds
+public import PQZcash.Hinoki.Soundness.BinaryGates
+public import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+
+@[expose] public section
 
 /-!
 # The first part of the ring switch, for an honest prover

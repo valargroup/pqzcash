@@ -1,5 +1,11 @@
-import PQZcash.Hinoki.Relation.WriteBinaryRead
-import PQZcash.Hinoki.RingSwitch.Circuit
+module
+
+public import PQZcash.Hinoki.Relation.WriteBinaryRead
+public import PQZcash.Hinoki.RingSwitch.Circuit
+import all Init.Data.String.Defs
+import all Init.Data.ByteArray.Extra
+
+@[expose] public section
 
 /-!
 # The sixth stage's reading of a binary circuit that halo2 wrote

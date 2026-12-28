@@ -1,5 +1,10 @@
-import PQZcash.Coding.Pretenders
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Coding.Pretenders
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+
+@[expose] public section
 
 /-!
 # The points of a fold: for most of them, few challenges have a pretender

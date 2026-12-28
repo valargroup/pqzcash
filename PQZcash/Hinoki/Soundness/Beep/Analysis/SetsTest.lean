@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.PointsTest
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.PointsTest
+
+@[expose] public section
 
 /-!
 # The tests of the sets of the analysis

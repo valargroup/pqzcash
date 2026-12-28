@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Bound.Reduction
-import PQZcash.Hinoki.Soundness.Composition.Find.Break
-import PQZcash.Hinoki.Soundness.Composition.Find.Limits
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.Reduction
+public import PQZcash.Hinoki.Soundness.Composition.Find.Break
+public import PQZcash.Hinoki.Soundness.Composition.Find.Limits
+
+@[expose] public section
 
 /-!
 # The reduction, with the break returned

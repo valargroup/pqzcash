@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bound.OwnQueries
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.OwnQueries
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
+
+@[expose] public section
 
 /-!
 # The top theorem: a reduction, and the chance of a break

@@ -1,4 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
+import all Init.Data.String.Defs
+import all Init.Data.Array.Basic
+import all Init.Data.ByteArray.Extra
+
+@[expose] public section
 
 /-!
 # The hypotheses of the verifier's theorem hold of a key, and its event is not empty

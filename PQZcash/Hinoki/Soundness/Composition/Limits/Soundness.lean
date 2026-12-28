@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+
+@[expose] public section
 
 /-!
 # Soundness of the verifier, with the chance that a run meets a limit

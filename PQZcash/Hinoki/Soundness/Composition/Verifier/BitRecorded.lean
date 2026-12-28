@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Hinoki.Soundness.Composition.Recorded
-import PQZcash.Hinoki.Soundness.Composition.Work
-import PQZcash.Hinoki.Soundness.Pallas
+module
+
+public import PQZcash.Hinoki.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Hinoki.Soundness.Composition.Recorded
+public import PQZcash.Hinoki.Soundness.Composition.Work
+public import PQZcash.Hinoki.Soundness.Pallas
+
+@[expose] public section
 
 /-!
 # What the transcript of the bit sumcheck records

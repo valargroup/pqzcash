@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReplay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReplay
+
+@[expose] public section
 
 /-!
 # The parts of the masked Pallas exchange before its challenges replay

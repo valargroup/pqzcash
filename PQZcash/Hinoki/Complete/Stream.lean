@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.RingSwitch
+module
+
+public import PQZcash.Hinoki.RingSwitch
+
+@[expose] public section
 
 /-!
 # An honest prover on the stream of a stage

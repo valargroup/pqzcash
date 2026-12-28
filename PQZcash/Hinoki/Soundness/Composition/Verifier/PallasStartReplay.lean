@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Composition.Replay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+public import PQZcash.Hinoki.Soundness.Composition.Replay
+
+@[expose] public section
 
 /-!
 # The start and the batch of the equations replay from their history

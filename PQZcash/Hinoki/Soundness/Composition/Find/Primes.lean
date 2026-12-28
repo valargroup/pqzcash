@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+
+@[expose] public section
 
 /-!
 # The finder of the three primes

@@ -1,8 +1,12 @@
-import Mathlib.Algebra.BigOperators.Fin
-import Mathlib.Algebra.CharP.Two
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
-import PQZcash.Polynomial.SchwartzZippel
+module
+
+public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+public import PQZcash.Polynomial.SchwartzZippel
+
+@[expose] public section
 
 /-!
 # The equality weights that batch the gates

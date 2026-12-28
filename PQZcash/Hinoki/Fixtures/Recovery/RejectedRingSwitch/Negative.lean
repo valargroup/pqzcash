@@ -1,5 +1,11 @@
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
+module
+
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
+meta import PQZcash.Hinoki.Capture.Replay
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
+
+@[expose] public section
 
 /-!
 # The checks refuse changes to a run that stopped in the ring switch

@@ -1,6 +1,10 @@
-import PQZcash.Fields.Bytes
-import PQZcash.Hinoki.Encoding
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
+module
+
+public import PQZcash.Fields.Bytes
+public import PQZcash.Hinoki.Encoding
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+
+@[expose] public section
 
 /-!
 # The Pallas stream is what the circuit transcript absorbed

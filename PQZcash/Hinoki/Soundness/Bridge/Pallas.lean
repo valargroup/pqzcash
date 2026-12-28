@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Bridge.Masks
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Masks
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the equation of the Pallas bridge

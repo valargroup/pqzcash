@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Capture.Proof
-import PQZcash.Hinoki.Capture.Replay.Lemmas
-import PQZcash.Hinoki.Relation
-import PQZcash.Hinoki.Verifier
+module
+
+public import PQZcash.Hinoki.Capture.Proof
+public import PQZcash.Hinoki.Capture.Replay.Lemmas
+public import PQZcash.Hinoki.Relation
+public import PQZcash.Hinoki.Verifier
+
+@[expose] public section
 
 /-!
 # The verifier on a capture

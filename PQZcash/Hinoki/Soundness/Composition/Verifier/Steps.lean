@@ -1,9 +1,13 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
-import PQZcash.Hinoki.Soundness.Join.Bitz
-import PQZcash.Hinoki.Soundness.Join.RingSwitch
-import PQZcash.Hinoki.Soundness.Pallas.Stage
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+public import PQZcash.Hinoki.Soundness.Join.Bitz
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+
+@[expose] public section
 
 /-!
 # The steps of the chain, for the stages of an accepted verifier

@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Breaks
+module
+
+public import PQZcash.Oracle.Breaks
+
+@[expose] public section
 
 /-!
 # An answer that an earlier query fixed

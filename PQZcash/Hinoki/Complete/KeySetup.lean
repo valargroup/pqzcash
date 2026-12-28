@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.RingSwitch.Claim
-import PQZcash.Hinoki.Soundness.ProductTree.Replay
-import PQZcash.Hinoki.Soundness.ProductTree.Weights
+module
+
+public import PQZcash.Hinoki.RingSwitch.Claim
+public import PQZcash.Hinoki.Soundness.ProductTree.Replay
+public import PQZcash.Hinoki.Soundness.ProductTree.Weights
+
+@[expose] public section
 
 /-!
 # What the ring switch's setup of a key holds

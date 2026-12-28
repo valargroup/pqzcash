@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.StageData
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificeTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageData
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificeTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
+
+@[expose] public section
 
 /-!
 # The finders of the third stage's classes

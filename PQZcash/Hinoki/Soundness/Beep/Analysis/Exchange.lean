@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Beep.Opening
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Beep.Opening
+
+@[expose] public section
 
 /-!
 # How many challenges an accepted exchange sampled

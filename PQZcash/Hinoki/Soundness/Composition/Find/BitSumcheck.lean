@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.StageData
-import PQZcash.Hinoki.Soundness.Composition.Verifier.MixRoundReplay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageData
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.MixRoundReplay
+
+@[expose] public section
 
 /-!
 # The finders of the fourth stage's classes

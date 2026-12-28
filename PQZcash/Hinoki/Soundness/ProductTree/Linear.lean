@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.ProductTree.Weights
+module
+
+public import PQZcash.Hinoki.Soundness.ProductTree.Weights
+
+@[expose] public section
 
 /-!
 # The product tree: the claim of `Bitz.claim` is the claim about the leaves

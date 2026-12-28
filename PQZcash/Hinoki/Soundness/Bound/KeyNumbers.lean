@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.RingSwitch.Claim
+module
+
+public import PQZcash.Hinoki.RingSwitch.Claim
+meta import PQZcash.Hinoki.RingSwitch.Claim
+
+@[expose] public section
 
 /-!
 # The numbers that the soundness bound takes from the Recovery key, as a check

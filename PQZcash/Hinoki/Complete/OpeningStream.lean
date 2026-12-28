@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.BeepStream
-import PQZcash.Hinoki.Complete.OpeningStage
+module
+
+public import PQZcash.Hinoki.Complete.BeepStream
+public import PQZcash.Hinoki.Complete.OpeningStage
+
+@[expose] public section
 
 /-!
 # The opening on the stream, for an honest prover

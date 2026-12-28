@@ -1,5 +1,11 @@
-import PQZcash.Hinoki.Beep.Mask
-import PQZcash.Hinoki.RingSwitch.Claim
+module
+
+public import PQZcash.Hinoki.Beep.Mask
+public import PQZcash.Hinoki.RingSwitch.Claim
+meta import PQZcash.Hinoki.Beep.Mask
+meta import PQZcash.Hinoki.RingSwitch.Claim
+
+@[expose] public section
 
 /-!
 # The BEEP opening: the claim and its weights

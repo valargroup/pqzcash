@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Work
+
+@[expose] public section
 
 /-!
 # Classes of blocks, by the number of blocks in a set

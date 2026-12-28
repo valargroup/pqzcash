@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Work
+
+@[expose] public section
 
 /-!
 # A test behind a proof of work

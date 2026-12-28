@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Search
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Search
+
+@[expose] public section
 
 /-!
 # A count over the field

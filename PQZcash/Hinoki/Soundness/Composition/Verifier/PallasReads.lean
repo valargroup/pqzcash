@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPrefixReplay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPrefixReplay
+
+@[expose] public section
 
 /-!
 # What the masked Pallas exchange reads is what its transcript absorbs

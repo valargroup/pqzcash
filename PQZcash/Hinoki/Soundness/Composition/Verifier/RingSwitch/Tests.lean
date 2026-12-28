@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
-import PQZcash.Hinoki.Soundness.BinaryGates.Tests
-import PQZcash.Hinoki.Soundness.RingSwitch.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+public import PQZcash.Hinoki.Soundness.BinaryGates.Tests
+public import PQZcash.Hinoki.Soundness.RingSwitch.Tests
+
+@[expose] public section
 
 /-!
 # Tests of the blocks of the sixth stage

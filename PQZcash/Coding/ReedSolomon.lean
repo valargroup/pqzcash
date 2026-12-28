@@ -1,8 +1,12 @@
-import Mathlib.Algebra.Polynomial.Eval.SMul
-import Mathlib.Algebra.Polynomial.Roots
-import Mathlib.Algebra.Polynomial.Sequence
-import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
-import PQZcash.Coding.Johnson
+module
+
+public import Mathlib.Algebra.Polynomial.Eval.SMul
+public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Algebra.Polynomial.Sequence
+public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+public import PQZcash.Coding.Johnson
+
+@[expose] public section
 
 /-!
 # Reed–Solomon codes

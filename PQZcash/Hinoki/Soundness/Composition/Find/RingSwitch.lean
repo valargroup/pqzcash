@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.Asked
-import PQZcash.Hinoki.Soundness.Composition.Find.Weights
-import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayFamilies
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.Asked
+public import PQZcash.Hinoki.Soundness.Composition.Find.Weights
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayFamilies
+
+@[expose] public section
 
 /-!
 # The finders of the sixth stage's classes

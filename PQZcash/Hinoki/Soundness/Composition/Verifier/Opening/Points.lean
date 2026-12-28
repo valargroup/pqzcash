@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
+
+@[expose] public section
 
 /-!
 # The binding points come first, in the game that asks for them

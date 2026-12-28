@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.DeepTest
-import PQZcash.Hinoki.Soundness.Beep.Count
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.DeepTest
+public import PQZcash.Hinoki.Soundness.Beep.Count
+
+@[expose] public section
 
 /-!
 # The tests of the sets of a fold's points and of its challenge

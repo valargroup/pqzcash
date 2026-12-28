@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.TreeParse
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
-import Mathlib.LinearAlgebra.Lagrange
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.TreeParse
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
+public import Mathlib.LinearAlgebra.Lagrange
+
+@[expose] public section
 
 /-!
 # The tests of the classes of the product tree

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
+
+@[expose] public section
 
 /-!
 # The products' own sacrifices, as what the exchange sampled

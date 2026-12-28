@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.Primes
-import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.WayTests
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.Primes
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.WayTests
+
+@[expose] public section
 
 /-!
 # The finders of the fifth stage's classes

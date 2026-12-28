@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+
+@[expose] public section
 
 /-!
 # The check of the products in one batch, as what the exchange sampled

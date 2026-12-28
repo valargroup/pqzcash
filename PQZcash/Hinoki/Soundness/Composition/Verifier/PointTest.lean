@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+
+@[expose] public section
 
 /-!
 # A computed test of the sets of a coordinate of the point that batches the equations

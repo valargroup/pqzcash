@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+
+@[expose] public section
 
 /-!
 # The verifier as a reduction, and the chance of a break apart

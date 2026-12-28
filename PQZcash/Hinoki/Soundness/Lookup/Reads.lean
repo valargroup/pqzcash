@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Lookup.Checks
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Lookup.Checks
+
+@[expose] public section
 
 /-!
 # The split lookup: each query reads a row of its table

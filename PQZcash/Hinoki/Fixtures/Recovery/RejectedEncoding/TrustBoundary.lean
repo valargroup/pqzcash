@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Replay
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Replay
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run with a field element that is not canonical

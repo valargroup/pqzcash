@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+
+@[expose] public section
 
 /-!
 # The start of the sixth stage, and the work of the gates' point

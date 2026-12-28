@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Pallas
+module
+
+public import PQZcash.Hinoki.Soundness.Pallas
+
+@[expose] public section
 
 /-!
 # Completeness of the steps of the masked Pallas reduction

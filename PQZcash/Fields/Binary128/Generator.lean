@@ -1,9 +1,13 @@
-import Mathlib.FieldTheory.Finite.Basic
-import Mathlib.GroupTheory.OrderOfElement
-import Mathlib.NumberTheory.LucasPrimality
-import Mathlib.Tactic.NormNum.Prime
-import PQZcash.Fields.Binary128.Product
-import PQZcash.Fields.PowMod
+module
+
+public import Mathlib.FieldTheory.Finite.Basic
+public import Mathlib.GroupTheory.OrderOfElement
+public import Mathlib.NumberTheory.LucasPrimality
+public import Mathlib.Tactic.NormNum.Prime
+public import PQZcash.Fields.Binary128.Product
+public import PQZcash.Fields.PowMod
+
+@[expose] public section
 
 /-!
 # The generator of the 128-bit binary field

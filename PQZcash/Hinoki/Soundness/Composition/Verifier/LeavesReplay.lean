@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitAbsorbs
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitAbsorbs
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
+
+@[expose] public section
 
 /-!
 # What the third and the fourth stage left, from the circuit transcript, by the replay

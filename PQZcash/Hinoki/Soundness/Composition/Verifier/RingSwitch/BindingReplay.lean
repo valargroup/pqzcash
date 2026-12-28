@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayLeads
-import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayLeads
+public import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
+
+@[expose] public section
 
 /-!
 # Replaying the weights of the bound bits, with answers that solve the target

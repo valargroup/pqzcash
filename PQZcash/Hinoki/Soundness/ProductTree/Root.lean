@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Equality
-import PQZcash.Hinoki.Soundness.ProductTree.Replay
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates.Equality
+public import PQZcash.Hinoki.Soundness.ProductTree.Replay
+
+@[expose] public section
 
 /-!
 # The product tree: the roots of the lanes, batched at the root point

@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.BitSumcheck
-import PQZcash.Hinoki.Bitz.Claim
-import PQZcash.Hinoki.BitWeights
-import PQZcash.Hinoki.Capture.Verifier
-import PQZcash.Hinoki.Key
-import PQZcash.Hinoki.Pallas
-import PQZcash.Hinoki.Relation.Bytes
+module
+
+public import PQZcash.Hinoki.BitSumcheck
+public import PQZcash.Hinoki.Bitz.Claim
+public import PQZcash.Hinoki.BitWeights
+public import PQZcash.Hinoki.Capture.Verifier
+public import PQZcash.Hinoki.Key
+public import PQZcash.Hinoki.Pallas
+public import PQZcash.Hinoki.Relation.Bytes
+
+@[expose] public section
 
 /-!
 # The key file

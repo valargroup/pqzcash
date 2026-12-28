@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
-import PQZcash.Hinoki.Soundness.Join.Opening.Verify
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
+public import PQZcash.Hinoki.Soundness.Join.Opening.Verify
+
+@[expose] public section
 
 /-!
 # The committed message, read before a challenge

@@ -692,6 +692,11 @@ committed file against its digest in `MANIFEST.tsv`.
 [`PROVENANCE.md`](../../../PQZcash/Hinoki/Fixtures/PROVENANCE.md) has the pins, the driver of each
 capture, and how to move a pin.
 
+The exporter writes a plain Lean file, and the files of this package are modules. The script gives
+each regenerated capture the header of a module before it compares or writes it: `module` after the
+exporter's first line, a `public import` for each `import`, and an exposed public section around the
+rest. The rule does not look at the capture.
+
 ## The BLAKE3 known answers
 
 The known answers in [`PQZcash/Hash/Blake3.lean`](../../../PQZcash/Hash/Blake3.lean) are not

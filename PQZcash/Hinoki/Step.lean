@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Blake3
+module
+
+public import PQZcash.Hinoki.Blake3
+
+@[expose] public section
 
 /-!
 # The steps of a stage

@@ -1,6 +1,10 @@
-import PQZcash.Fields.Binary128
-import PQZcash.Fields.PowMod
-import PQZcash.Hinoki.BitSumcheck
+module
+
+public import PQZcash.Fields.Binary128
+public import PQZcash.Fields.PowMod
+public import PQZcash.Hinoki.BitSumcheck
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: what goes through its transcript

@@ -1,5 +1,9 @@
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+module
+
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+
+@[expose] public section
 
 /-!
 # A pass over the gates of the binary circuit is the sum that it is for

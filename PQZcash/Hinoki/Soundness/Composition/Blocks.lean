@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Oracle.Potential
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Oracle.Potential
+
+@[expose] public section
 
 /-!
 # A block of challenges

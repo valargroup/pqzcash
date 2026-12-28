@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Join.Opening
-import PQZcash.Hinoki.Soundness.Join.Opening.Stable
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Opening
+public import PQZcash.Hinoki.Soundness.Join.Opening.Stable
+
+@[expose] public section
 
 /-!
 # The opening, by the log of a run

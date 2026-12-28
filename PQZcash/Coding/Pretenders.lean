@@ -1,9 +1,13 @@
-import Mathlib.Algebra.Module.LinearMap.Defs
-import Mathlib.Algebra.Module.Pi
-import Mathlib.Algebra.Module.Submodule.Defs
-import Mathlib.Combinatorics.Enumerative.DoubleCounting
-import Mathlib.Tactic.Module
-import PQZcash.Coding.Johnson
+module
+
+public import Mathlib.Algebra.Module.LinearMap.Defs
+public import Mathlib.Algebra.Module.Pi
+public import Mathlib.Algebra.Module.Submodule.Defs
+public import Mathlib.Combinatorics.Enumerative.DoubleCounting
+public import Mathlib.Tactic.Module
+public import PQZcash.Coding.Johnson
+
+@[expose] public section
 
 /-!
 # Few challenges have a pretender, for most sample points

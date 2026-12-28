@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Relation
+module
+
+public import PQZcash.Hinoki.Relation
+meta import PQZcash.Hinoki.Relation
+
+@[expose] public section
 
 /-!
 # The layouts that a key fixes

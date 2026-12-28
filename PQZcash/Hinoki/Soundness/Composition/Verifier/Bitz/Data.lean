@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Sets
-import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Sets
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+
+@[expose] public section
 
 /-!
 # What a state of the fifth stage's transcript holds

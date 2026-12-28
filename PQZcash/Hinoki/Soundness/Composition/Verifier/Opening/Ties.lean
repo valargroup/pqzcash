@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+
+@[expose] public section
 
 /-!
 # The ties of the opening's rounds

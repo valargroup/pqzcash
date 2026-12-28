@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+
+@[expose] public section
 
 /-!
 # The states of the third stage's exchange

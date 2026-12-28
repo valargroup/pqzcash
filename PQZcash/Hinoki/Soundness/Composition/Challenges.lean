@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz
-import PQZcash.Oracle.Preimage
+module
+
+public import PQZcash.Hinoki.Bitz
+public import PQZcash.Oracle.Preimage
+
+@[expose] public section
 
 /-!
 # From an oracle's answer to a challenge

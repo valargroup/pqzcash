@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStartReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStartReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+
+@[expose] public section
 
 /-!
 # The datum of a state of the masked Pallas exchange, by the replay

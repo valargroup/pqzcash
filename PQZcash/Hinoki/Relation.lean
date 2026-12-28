@@ -1,5 +1,9 @@
-import CompElliptic.Fields.Pasta
-import Mathlib.Data.Nat.Size
+module
+
+public import CompElliptic.Fields.Pasta
+public import Mathlib.Data.Nat.Size
+
+@[expose] public section
 
 /-!
 # The compiled circuit

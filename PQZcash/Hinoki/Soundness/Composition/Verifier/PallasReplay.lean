@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
-import PQZcash.Hinoki.Soundness.Composition.Replay
-import PQZcash.Hinoki.Soundness.Composition.Consumes
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+public import PQZcash.Hinoki.Soundness.Composition.Replay
+public import PQZcash.Hinoki.Soundness.Composition.Consumes
+
+@[expose] public section
 
 /-!
 # The masked Pallas exchange replays from its history

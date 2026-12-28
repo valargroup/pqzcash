@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
-import PQZcash.Oracle.Compare
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+public import PQZcash.Oracle.Compare
+
+@[expose] public section
 
 /-!
 # The verifier's theorem, with the rule of the public inputs

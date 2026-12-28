@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bound.Queries
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.Queries
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
+
+@[expose] public section
 
 /-!
 # The verifier's own queries at the Recovery key, and the level in the adversary's queries

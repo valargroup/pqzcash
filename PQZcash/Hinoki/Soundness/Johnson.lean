@@ -1,12 +1,17 @@
-import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Zify
-import PQZcash.Coding.ReedSolomon
-import PQZcash.Hinoki.Beep.Basis
-import PQZcash.Hinoki.Beep.Policy
+module
+
+public import Mathlib.Data.List.GetD
+public import Mathlib.Tactic.IntervalCases
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.LinearCombination
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Ring
+public import Mathlib.Tactic.Zify
+public import PQZcash.Coding.ReedSolomon
+public import PQZcash.Hinoki.Beep.Basis
+public import PQZcash.Hinoki.Beep.Policy
+
+@[expose] public section
 
 /-!
 # The Johnson analysis of the BEEP levels

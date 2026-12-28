@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Replay
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Replay
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run with a wrong Pallas message

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bridge.Primes
-import PQZcash.Hinoki.Soundness.Bridge.Terminal
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Primes
+public import PQZcash.Hinoki.Soundness.Bridge.Terminal
+
+@[expose] public section
 
 /-!
 # The soundness of the BitZ bridge

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
-import PQZcash.Hinoki.Soundness.Join.Opening.Stable
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+public import PQZcash.Hinoki.Soundness.Join.Opening.Stable
+
+@[expose] public section
 
 /-!
 # The roots that the opening's own transcripts hold

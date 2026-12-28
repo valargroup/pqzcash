@@ -1,5 +1,9 @@
-import Mathlib.Tactic.IntervalCases
-import PQZcash.Hinoki.Pallas
+module
+
+public import Mathlib.Tactic.IntervalCases
+public import PQZcash.Hinoki.Pallas
+
+@[expose] public section
 
 /-!
 # The split lookup: what the equations of a query say

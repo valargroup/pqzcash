@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz
-import PQZcash.Hinoki.RingSwitch.Trace
+module
+
+public import PQZcash.Hinoki.Bitz
+public import PQZcash.Hinoki.RingSwitch.Trace
+
+@[expose] public section
 
 /-!
 # The binary circuit and the ring switch: what goes through the transcript

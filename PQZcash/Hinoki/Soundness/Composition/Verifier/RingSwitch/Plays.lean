@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.DecodeSwitch
-import PQZcash.Hinoki.Soundness.Composition.Replay
-import PQZcash.Hinoki.Encoding.Bitz
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.DecodeSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Replay
+public import PQZcash.Hinoki.Encoding.Bitz
+
+@[expose] public section
 
 /-!
 # A run of a lead of the sixth stage, replayed from the entries it added

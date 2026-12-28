@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Oracle.Soundness
+module
+
+public import PQZcash.Hinoki.Beep.Limits
+public import PQZcash.Oracle.Soundness
+
+@[expose] public section
 
 /-!
 # The composition: from the lemmas of the reductions to one bound

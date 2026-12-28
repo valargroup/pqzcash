@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.OpeningExchange
-import PQZcash.Hinoki.Complete.Siblings
+module
+
+public import PQZcash.Hinoki.Complete.OpeningExchange
+public import PQZcash.Hinoki.Complete.Siblings
+
+@[expose] public section
 
 /-!
 # How many bytes the honest prover of the opening writes

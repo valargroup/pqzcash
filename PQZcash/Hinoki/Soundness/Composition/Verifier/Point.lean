@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
-import PQZcash.Hinoki.Soundness.Composition.Verifier.States
-import PQZcash.Hinoki.Soundness.Pallas.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+public import PQZcash.Hinoki.Soundness.Pallas.Batch
+
+@[expose] public section
 
 /-!
 # The tie of the point that batches the equations

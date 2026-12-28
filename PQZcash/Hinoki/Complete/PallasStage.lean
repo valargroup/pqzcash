@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Complete.PallasGate
-import PQZcash.Hinoki.Complete.PallasBatch
-import PQZcash.Hinoki.Soundness.Pallas.Project
-import PQZcash.Hinoki.Soundness.Pallas.Selections
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
-import PQZcash.Hinoki.Soundness.Pallas.Stage
-import PQZcash.Hinoki.Soundness.Join.Bitz
+module
+
+public import PQZcash.Hinoki.Complete.PallasGate
+public import PQZcash.Hinoki.Complete.PallasBatch
+public import PQZcash.Hinoki.Soundness.Pallas.Project
+public import PQZcash.Hinoki.Soundness.Pallas.Selections
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+public import PQZcash.Hinoki.Soundness.Join.Bitz
+
+@[expose] public section
 
 /-!
 # Completeness of the third stage: the masked Pallas reduction

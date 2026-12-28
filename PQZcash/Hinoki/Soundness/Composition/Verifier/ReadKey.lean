@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
-import PQZcash.Hinoki.Soundness.KeyConditions.Read
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+public import PQZcash.Hinoki.Soundness.KeyConditions.Read
+
+@[expose] public section
 
 /-!
 # Soundness of Hinoki's verifier, for a key that is read from its bytes

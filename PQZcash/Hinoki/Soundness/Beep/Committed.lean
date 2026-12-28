@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Merkle
+module
+
+public import PQZcash.Hinoki.Merkle
+
+@[expose] public section
 
 /-!
 # The rows that a Merkle root commits to

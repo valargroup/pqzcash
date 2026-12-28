@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
-import PQZcash.Hinoki.Soundness.Composition.Limits.Prime
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Prime
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
+
+@[expose] public section
 
 /-!
 # The BitZ reduction within more candidates for a prime

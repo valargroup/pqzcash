@@ -1,6 +1,12 @@
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
+module
+
+public import PQZcash.Hinoki.Capture.Blake3
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
+meta import PQZcash.Hinoki.Capture.Blake3
+meta import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
+
+@[expose] public section
 
 /-!
 # The checks refuse changes to the accepted run

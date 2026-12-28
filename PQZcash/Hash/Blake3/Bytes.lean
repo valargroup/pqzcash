@@ -1,4 +1,8 @@
-import PQZcash.Hash.Blake3
+module
+
+public import PQZcash.Hash.Blake3
+
+@[expose] public section
 
 /-!
 # BLAKE3 of a byte array

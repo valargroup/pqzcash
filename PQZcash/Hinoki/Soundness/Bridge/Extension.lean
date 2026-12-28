@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Bridge.Terminal
-import PQZcash.Hinoki.Soundness.Bridge.Weights
-import PQZcash.Polynomial.SchwartzZippel
+module
+
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Bridge.Terminal
+public import PQZcash.Hinoki.Soundness.Bridge.Weights
+public import PQZcash.Polynomial.SchwartzZippel
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the data in the terminal, as a multilinear extension

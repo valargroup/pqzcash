@@ -1,6 +1,10 @@
-import Mathlib.Data.Nat.Choose.Basic
-import Mathlib.Tactic.Positivity
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+module
+
+public import Mathlib.Data.Nat.Choose.Basic
+public import Mathlib.Tactic.Positivity
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+
+@[expose] public section
 
 /-!
 # The sum of the terms as a quotient of natural numbers

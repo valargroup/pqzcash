@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
+
+@[expose] public section
 
 /-!
 # The ties of the products' own sacrifices

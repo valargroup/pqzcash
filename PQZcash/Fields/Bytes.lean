@@ -1,6 +1,10 @@
-import CompPoly.Data.Bytes.CanonicalNat
-import CompPoly.Data.Bytes.Delimited
-import CompPoly.Fields.Extension.Bytes
+module
+
+public import CompPoly.Data.Bytes.CanonicalNat
+public import CompPoly.Data.Bytes.Delimited
+public import CompPoly.Fields.Extension.Bytes
+
+@[expose] public section
 
 /-!
 # Canonical encodings of field elements

@@ -1,6 +1,11 @@
-import CompElliptic.Fields.Pasta
-import PQZcash.Hinoki.Proof
-import PQZcash.Hinoki.Transcript
+module
+
+public import CompElliptic.Fields.Pasta
+public import PQZcash.Hinoki.Proof
+public import PQZcash.Hinoki.Transcript
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The verifier

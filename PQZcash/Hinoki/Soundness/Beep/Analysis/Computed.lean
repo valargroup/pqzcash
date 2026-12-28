@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+
+@[expose] public section
 
 /-!
 # The codeword of a level, computed, and the test of a near message

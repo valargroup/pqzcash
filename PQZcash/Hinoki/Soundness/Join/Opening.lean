@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Beep.Binding
-import PQZcash.Hinoki.Soundness.Join.Opening.Data
-import PQZcash.Hinoki.Soundness.Join.Opening.Run
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+public import PQZcash.Hinoki.Soundness.Beep.Binding
+public import PQZcash.Hinoki.Soundness.Join.Opening.Data
+public import PQZcash.Hinoki.Soundness.Join.Opening.Run
+
+@[expose] public section
 
 /-!
 # The opening, joined to an accepted run of the verifier

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Preamble
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Preamble
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+
+@[expose] public section
 
 /-!
 # Classes of blocks of challenges, by the run that leads to them

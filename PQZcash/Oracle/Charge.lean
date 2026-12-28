@@ -1,5 +1,9 @@
-import PQZcash.Oracle.Intercept
-import PQZcash.Oracle.Potential
+module
+
+public import PQZcash.Oracle.Intercept
+public import PQZcash.Oracle.Potential
+
+@[expose] public section
 
 /-!
 # Queries that an event does not count

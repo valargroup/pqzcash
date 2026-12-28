@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Complete.Stream
+module
+
+public import Batteries.Data.UInt
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Complete.Stream
+
+@[expose] public section
 
 /-!
 # An honest prover on the stream of the opening

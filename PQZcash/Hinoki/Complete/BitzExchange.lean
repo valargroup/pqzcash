@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.BitzTree
-import PQZcash.Hinoki.Complete.Mirror
+module
+
+public import PQZcash.Hinoki.Complete.BitzTree
+public import PQZcash.Hinoki.Complete.Mirror
+
+@[expose] public section
 
 /-!
 # Completeness of the BitZ reduction: the exchange

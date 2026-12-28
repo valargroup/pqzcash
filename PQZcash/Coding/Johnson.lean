@@ -1,8 +1,12 @@
-import Mathlib.Algebra.Order.Chebyshev
-import Mathlib.Data.Set.Card
-import Mathlib.InformationTheory.Hamming
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
+module
+
+public import Mathlib.Algebra.Order.Chebyshev
+public import Mathlib.Data.Set.Card
+public import Mathlib.InformationTheory.Hamming
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Ring
+
+@[expose] public section
 
 /-!
 # The Johnson bound

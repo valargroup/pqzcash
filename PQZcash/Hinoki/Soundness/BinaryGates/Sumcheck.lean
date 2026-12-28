@@ -1,8 +1,12 @@
-import Mathlib.Algebra.CharP.Two
-import Mathlib.Tactic.ComputeDegree
-import Mathlib.Tactic.LinearCombination
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
-import PQZcash.Polynomial.Agreement
+module
+
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.Tactic.ComputeDegree
+public import Mathlib.Tactic.LinearCombination
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+public import PQZcash.Polynomial.Agreement
+
+@[expose] public section
 
 /-!
 # The sumcheck over the products of the binary circuit

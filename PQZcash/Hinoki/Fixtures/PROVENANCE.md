@@ -61,6 +61,12 @@ tree, the key is pinned by its digest, and the exporter emits its fields in a fi
 difference between a regenerated capture and the committed one therefore means that the committed
 file or a pin changed.
 
+The exporter writes a plain Lean file, and the files of this package are modules. The script gives
+each regenerated capture the header of a module before it compares or writes it: `module` after the
+exporter's first line, a `public import` for each `import`, and an exposed public section around the
+rest (`as_module` in the script). The rule does not look at the capture, so a committed capture is
+the exporter's output with that header and no other change.
+
 ## Regenerating
 
 ```sh

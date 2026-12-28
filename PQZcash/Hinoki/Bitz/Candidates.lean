@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz.Primality
-import PQZcash.Hinoki.Bitz.PrimeCount
+module
+
+public import PQZcash.Hinoki.Bitz.Primality
+public import PQZcash.Hinoki.Bitz.PrimeCount
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: how many candidates its test of primality takes

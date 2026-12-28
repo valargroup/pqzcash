@@ -1,6 +1,10 @@
-import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+module
+
+public import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+
+@[expose] public section
 
 /-!
 # The weights of the bound bits: what the loops compute

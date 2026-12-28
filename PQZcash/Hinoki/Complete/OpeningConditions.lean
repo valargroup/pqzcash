@@ -1,7 +1,12 @@
-import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Hinoki.Complete.OpeningExchange
-import PQZcash.Hinoki.Soundness.Bound.Limits
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
+module
+
+public import PQZcash.Hinoki.Beep.Limits
+public import PQZcash.Hinoki.Complete.OpeningExchange
+public import PQZcash.Hinoki.Soundness.Bound.Limits
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
+import all Init.Data.Array.Basic
+
+@[expose] public section
 
 /-!
 # The conditions of the opening's completeness, for a key

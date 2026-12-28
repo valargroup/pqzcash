@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
-import PQZcash.Hinoki.Soundness.Join.RingSwitch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The steps of the sixth stage, with their queries and their transcripts

@@ -1,7 +1,11 @@
-import Mathlib.Algebra.MvPolynomial.Equiv
-import Mathlib.Combinatorics.Nullstellensatz
-import PQZcash.Polynomial.Agreement
-import PQZcash.Polynomial.SchwartzZippel
+module
+
+public import Mathlib.Algebra.MvPolynomial.Equiv
+public import Mathlib.Combinatorics.Nullstellensatz
+public import PQZcash.Polynomial.Agreement
+public import PQZcash.Polynomial.SchwartzZippel
+
+@[expose] public section
 
 /-!
 # The sumcheck, round by round

@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
-import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
-import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
-import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
+
+@[expose] public section
 
 /-!
 # The fifth and fourth stages, joined

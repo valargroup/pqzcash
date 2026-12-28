@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.RingSwitch.Claim
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+module
+
+public import PQZcash.Hinoki.RingSwitch.Claim
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+
+@[expose] public section
 
 /-!
 # The queries of the binary circuit and the ring switch

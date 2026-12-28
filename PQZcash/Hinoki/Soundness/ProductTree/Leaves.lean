@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz.Congruence
-import PQZcash.Hinoki.Soundness.ProductTree.Root
+module
+
+public import PQZcash.Hinoki.Bitz.Congruence
+public import PQZcash.Hinoki.Soundness.ProductTree.Root
+
+@[expose] public section
 
 /-!
 # The product tree: the leaves of a committed message

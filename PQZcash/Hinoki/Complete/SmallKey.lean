@@ -1,5 +1,12 @@
-import PQZcash.Hinoki.Complete.HonestProof
-import PQZcash.Hinoki.Complete.OpeningConditions
+module
+
+public import PQZcash.Hinoki.Complete.HonestProof
+public import PQZcash.Hinoki.Complete.OpeningConditions
+import all Init.Data.String.Defs
+import all Init.Data.Array.Basic
+import all Init.Data.ByteArray.Extra
+
+@[expose] public section
 
 /-!
 # The key's checks of the honest prover's theorem, at the small key

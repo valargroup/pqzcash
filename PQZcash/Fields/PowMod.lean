@@ -1,4 +1,8 @@
-import Mathlib.Data.ZMod.Basic
+module
+
+public import Mathlib.Data.ZMod.Basic
+
+@[expose] public section
 
 /-!
 # A power modulo a number, by squaring

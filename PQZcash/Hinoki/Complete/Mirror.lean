@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.Step
+
+@[expose] public section
 
 /-!
 # An honest prover that writes where the verifier reads

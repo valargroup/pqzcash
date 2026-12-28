@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Computed
-import PQZcash.Hinoki.Soundness.Beep.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Computed
+public import PQZcash.Hinoki.Soundness.Beep.Tests
+
+@[expose] public section
 
 /-!
 # Tests that are computed for the sets of the analysis that read a level's list

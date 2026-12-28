@@ -1,7 +1,11 @@
-import CompPoly.Data.Bytes.Delimited
-import CompPoly.Fields.Extension.Bytes
-import PQZcash.Fields.Bytes
-import PQZcash.Fields.Fp64
+module
+
+public import CompPoly.Data.Bytes.Delimited
+public import CompPoly.Fields.Extension.Bytes
+public import PQZcash.Fields.Bytes
+public import PQZcash.Fields.Fp64
+
+@[expose] public section
 
 /-!
 # The layout of a proof

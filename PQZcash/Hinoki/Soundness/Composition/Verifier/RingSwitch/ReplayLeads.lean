@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Plays
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Plays
+
+@[expose] public section
 
 /-!
 # Which states a lead of the sixth stage leads to, decided by a replay

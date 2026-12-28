@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Bound.Recovery
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.Recovery
+
+@[expose] public section
 
 /-!
 # The opening at the Recovery key's policy, and where the list bounds enter

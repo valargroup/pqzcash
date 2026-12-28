@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Positions
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+
+@[expose] public section
 
 /-!
 # The class and the tie of the positions of a level's queries

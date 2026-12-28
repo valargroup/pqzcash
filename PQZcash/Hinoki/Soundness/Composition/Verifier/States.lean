@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Hinoki.Soundness.Composition.Counted
+module
+
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Hinoki.Soundness.Composition.Counted
+
+@[expose] public section
 
 /-!
 # A challenge and the state that it is sampled from

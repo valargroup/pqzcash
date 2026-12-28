@@ -1,5 +1,12 @@
-import PQZcash.Hinoki.Key
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.Key
+public import PQZcash.Hinoki.Step
+meta import PQZcash.Hinoki.Key
+meta import PQZcash.Hinoki.Step
+import all Init.Data.Array.Basic
+
+@[expose] public section
 
 /-!
 # The masked Pallas reduction

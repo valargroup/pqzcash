@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+
+@[expose] public section
 
 /-!
 # The message of a proof's bytes, by a log

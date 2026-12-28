@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingReplay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingReplay
+
+@[expose] public section
 
 /-!
 # The replay of a lead through the weights of the bound bits

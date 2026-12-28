@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Potential
+module
+
+public import PQZcash.Oracle.Potential
+
+@[expose] public section
 
 /-!
 # A test that asks first

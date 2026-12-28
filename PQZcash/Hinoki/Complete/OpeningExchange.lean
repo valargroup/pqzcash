@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.OpeningStream
-import PQZcash.Hinoki.Complete.OpeningMask
+module
+
+public import PQZcash.Hinoki.Complete.OpeningStream
+public import PQZcash.Hinoki.Complete.OpeningMask
+
+@[expose] public section
 
 /-!
 # The opening's exchange on the stream, for an honest prover

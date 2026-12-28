@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+
+@[expose] public section
 
 /-!
 # The points of a fold, as the tail of the block of the batch before them

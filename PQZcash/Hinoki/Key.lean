@@ -1,6 +1,11 @@
-import PQZcash.Hinoki.Beep.Policy
-import PQZcash.Hinoki.Relation.Bytes
-import PQZcash.Hinoki.Verifier
+module
+
+public import PQZcash.Hinoki.Beep.Policy
+public import PQZcash.Hinoki.Relation.Bytes
+public import PQZcash.Hinoki.Verifier
+meta import PQZcash.Hinoki.Beep.Policy
+
+@[expose] public section
 
 /-!
 # The key

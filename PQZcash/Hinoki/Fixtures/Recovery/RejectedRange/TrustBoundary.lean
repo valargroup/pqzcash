@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Replay
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Replay
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the Recovery run with a column that is out of range

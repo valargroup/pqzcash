@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.ProductTree
+module
+
+public import PQZcash.Hinoki.Soundness.ProductTree
+
+@[expose] public section
 
 /-!
 # The set of each challenge of the product tree, by what comes before it

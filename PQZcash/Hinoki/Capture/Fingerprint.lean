@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Polynomial.SchwartzZippel
+module
+
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Polynomial.SchwartzZippel
+
+@[expose] public section
 
 /-!
 # The fingerprint of a table is its multilinear extension

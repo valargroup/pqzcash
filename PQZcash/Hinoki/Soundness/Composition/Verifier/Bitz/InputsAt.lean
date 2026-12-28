@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
+
+@[expose] public section
 
 /-!
 # The inputs of the fifth stage, computed

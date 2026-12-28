@@ -1,10 +1,20 @@
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Proof
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Capture.Verifier
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
-import CompElliptic.Fields.Pasta
+module
+
+public import PQZcash.Hinoki.Capture.Blake3
+public import PQZcash.Hinoki.Capture.Proof
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Capture.Verifier
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
+public import CompElliptic.Fields.Pasta
+meta import PQZcash.Hinoki.Capture.Blake3
+meta import PQZcash.Hinoki.Capture.Verifier
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
+import all Init.Data.String.Defs
+import all Batteries.Data.List.Basic
+
+@[expose] public section
 
 /-!
 # The model against a Recovery proof with a field element that is not canonical

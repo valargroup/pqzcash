@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Complete.BitzStage
+module
+
+public import PQZcash.Hinoki.Complete.BitzStage
+
+@[expose] public section
 
 /-!
 # How many bytes the honest prover of the BitZ reduction writes

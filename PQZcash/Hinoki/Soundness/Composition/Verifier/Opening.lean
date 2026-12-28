@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+
+@[expose] public section
 
 /-!
 # The opening, for the log of a run

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
+
+@[expose] public section
 
 /-!
 # What an accepted exchange of the fifth stage went through

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
-import PQZcash.Hinoki.Soundness.ProductTree
+module
+
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
+public import PQZcash.Hinoki.Soundness.ProductTree
+
+@[expose] public section
 
 /-!
 # The claim of the BitZ reduction, of the committed message

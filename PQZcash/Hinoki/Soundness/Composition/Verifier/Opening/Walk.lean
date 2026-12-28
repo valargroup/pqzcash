@@ -1,5 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+module
+
+public import Batteries.Control.Lemmas
+public import Mathlib.Control.Lawful
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+
+@[expose] public section
 
 /-!
 # The steps of the opening's exchange, one by one

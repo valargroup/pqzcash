@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Relation.WriteReader
+module
+
+public import PQZcash.Hinoki.Relation.WriteReader
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The reader of a binary circuit, on bytes among other bytes

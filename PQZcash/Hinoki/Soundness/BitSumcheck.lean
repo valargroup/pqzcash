@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz.Congruence
-import PQZcash.Polynomial.Sumcheck
+module
+
+public import PQZcash.Hinoki.Bitz.Congruence
+public import PQZcash.Polynomial.Sumcheck
+
+@[expose] public section
 
 /-!
 # The soundness of the fp64 bit sumcheck

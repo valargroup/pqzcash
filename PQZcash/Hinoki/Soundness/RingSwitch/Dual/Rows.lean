@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Powers
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Powers
+
+@[expose] public section
 
 /-!
 # The matrix of the traces, and sums of its rows

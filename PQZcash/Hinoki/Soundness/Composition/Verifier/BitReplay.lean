@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
-import PQZcash.Hinoki.Soundness.Composition.Replay
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+public import PQZcash.Hinoki.Soundness.Composition.Replay
+
+@[expose] public section
 
 /-!
 # The fp64 bit sumcheck replays from its history

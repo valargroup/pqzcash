@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+
+@[expose] public section
 
 /-!
 # The data of the bit sumcheck's mixes and rounds, by the replay

@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Datum
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
-import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Datum
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
+public import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+
+@[expose] public section
 
 /-!
 # A computed test of the sets of the gate sumcheck's rounds, given the datum

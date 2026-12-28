@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Random
+module
+
+public import PQZcash.Oracle.Random
+
+@[expose] public section
 
 /-!
 # Breaks of a log, found by a scan

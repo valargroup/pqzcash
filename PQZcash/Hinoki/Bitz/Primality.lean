@@ -1,5 +1,9 @@
-import Mathlib.FieldTheory.Finite.Basic
-import PQZcash.Hinoki.Bitz
+module
+
+public import Mathlib.FieldTheory.Finite.Basic
+public import PQZcash.Hinoki.Bitz
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: its test of primality

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bridge
-import PQZcash.Hinoki.Soundness.ProductTree
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge
+public import PQZcash.Hinoki.Soundness.ProductTree
+
+@[expose] public section
 
 /-!
 # The fifth stage, joined: the products of the leaves

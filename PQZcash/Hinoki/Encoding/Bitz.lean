@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Encoding
-import PQZcash.Hinoki.Encoding.Reads
-import PQZcash.Hinoki.RingSwitch
+module
+
+public import PQZcash.Hinoki.Encoding
+public import PQZcash.Hinoki.Encoding.Reads
+public import PQZcash.Hinoki.RingSwitch
+
+@[expose] public section
 
 /-!
 # The reduction stream is fixed by what the reduction's transcript absorbed

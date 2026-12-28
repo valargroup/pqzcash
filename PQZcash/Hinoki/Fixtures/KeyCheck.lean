@@ -1,24 +1,50 @@
-import PQZcash.Hinoki.Capture.Beep
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Key
-import PQZcash.Hinoki.Capture.RingSwitch
-import PQZcash.Hinoki.Capture.Verifier
-import PQZcash.Hinoki.Relation.Bytes
-import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
-import PQZcash.Hinoki.Soundness.KeyConditions.Checks
-import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
-import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedBitSumcheck.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedFp64Reduction.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedOpening.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedTrace.Fixture
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+module
+
+public import PQZcash.Hinoki.Capture.Beep
+public import PQZcash.Hinoki.Capture.Blake3
+public import PQZcash.Hinoki.Capture.Key
+public import PQZcash.Hinoki.Capture.RingSwitch
+public import PQZcash.Hinoki.Capture.Verifier
+public import PQZcash.Hinoki.Relation.Bytes
+public import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+public import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+public import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
+public import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedBitSumcheck.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedFp64Reduction.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedOpening.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedTrace.Fixture
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+-- `lean --run` interprets `main`, which takes the compiled code of what it calls from these.
+meta import PQZcash.Hinoki.Capture.Beep
+meta import PQZcash.Hinoki.Capture.Blake3
+meta import PQZcash.Hinoki.Capture.Key
+meta import PQZcash.Hinoki.Capture.RingSwitch
+meta import PQZcash.Hinoki.Capture.Verifier
+meta import PQZcash.Hinoki.Relation.Bytes
+meta import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+meta import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+meta import PQZcash.Hinoki.Fixtures.Recovery.PinnedKey
+meta import PQZcash.Hinoki.Fixtures.Recovery.Honest.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedBitSumcheck.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedEncoding.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedEquation.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedFp64Reduction.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedInstance.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedOpening.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedPallasReduction.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedRange.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedRingSwitch.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedTrace.Fixture
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+
+@[expose] public section
 
 /-!
 # Loading the Recovery key

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Bridge.Pallas
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Pallas
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the equation of the bit sumcheck's terminal

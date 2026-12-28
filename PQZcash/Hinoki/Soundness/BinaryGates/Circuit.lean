@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+
+@[expose] public section
 
 /-!
 # A circuit that `Circuit.read?` returns is well formed

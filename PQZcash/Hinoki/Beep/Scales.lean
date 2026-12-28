@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Beep.Mask
+module
+
+public import PQZcash.Hinoki.Beep.Mask
+
+@[expose] public section
 
 /-!
 # The BEEP opening: the bound on the reads of a scale

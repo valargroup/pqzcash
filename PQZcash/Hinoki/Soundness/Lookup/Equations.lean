@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Lookup.Projection
+module
+
+public import PQZcash.Hinoki.Soundness.Lookup.Projection
+
+@[expose] public section
 
 /-!
 # The split lookup: the two equations of a query in the relation

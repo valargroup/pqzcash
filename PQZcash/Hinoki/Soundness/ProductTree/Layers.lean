@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.ProductTree.Extension
-import PQZcash.Hinoki.Soundness.ProductTree.Round
+module
+
+public import PQZcash.Hinoki.Soundness.ProductTree.Extension
+public import PQZcash.Hinoki.Soundness.ProductTree.Round
+
+@[expose] public section
 
 /-!
 # The product tree: its layers, one after the other

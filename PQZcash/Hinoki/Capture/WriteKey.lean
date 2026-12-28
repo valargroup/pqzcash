@@ -1,7 +1,12 @@
-import PQZcash.Hinoki.Capture.Key
-import PQZcash.Hinoki.Relation.WriteBinaryRead
-import PQZcash.Hinoki.Relation.WriteBytes
-import PQZcash.Hinoki.Relation.WriteReader
+module
+
+public import PQZcash.Hinoki.Capture.Key
+public import PQZcash.Hinoki.Relation.WriteBinaryRead
+public import PQZcash.Hinoki.Relation.WriteBytes
+public import PQZcash.Hinoki.Relation.WriteReader
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # Writing a key file, and reading it back

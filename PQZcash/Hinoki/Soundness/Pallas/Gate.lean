@@ -1,6 +1,10 @@
-import Mathlib.Data.List.SplitBy
-import PQZcash.Hinoki.Soundness.Pallas.Equations
-import PQZcash.Hinoki.Soundness.Pallas.Products
+module
+
+public import Mathlib.Data.List.SplitBy
+public import PQZcash.Hinoki.Soundness.Pallas.Equations
+public import PQZcash.Hinoki.Soundness.Pallas.Products
+
+@[expose] public section
 
 /-!
 # The gate polynomial and the batch of the equations

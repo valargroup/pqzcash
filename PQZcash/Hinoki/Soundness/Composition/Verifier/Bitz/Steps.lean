@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Work
+
+@[expose] public section
 
 /-!
 # The steps of the fifth stage, with their queries

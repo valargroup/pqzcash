@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The classes of the binary circuit

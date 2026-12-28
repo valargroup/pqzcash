@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Relation.WriteBytes
+module
+
+public import PQZcash.Hinoki.Relation.WriteBytes
+
+@[expose] public section
 
 /-!
 # The binary circuit as a structure, and halo2's writer of it

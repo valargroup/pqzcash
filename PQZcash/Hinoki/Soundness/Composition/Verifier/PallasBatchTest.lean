@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
-import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+public import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+
+@[expose] public section
 
 /-!
 # Computed tests of the sets of the batch of the products, given the datum

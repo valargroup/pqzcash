@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
-import PQZcash.Hinoki.Soundness.Composition.Work
-import PQZcash.Oracle.Guess
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+public import PQZcash.Hinoki.Soundness.Composition.Work
+public import PQZcash.Oracle.Guess
+
+@[expose] public section
 
 /-!
 # The events of two queries

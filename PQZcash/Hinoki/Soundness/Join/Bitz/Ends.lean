@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Bridge.Extension
+module
+
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Bridge.Extension
+
+@[expose] public section
 
 /-!
 # The fourth stage, joined: its two ends

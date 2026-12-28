@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.RingSwitch.WriteCircuit
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+module
+
+public import PQZcash.Hinoki.RingSwitch.WriteCircuit
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The gates and the bindings that the sixth stage reads, for a circuit that halo2 wrote

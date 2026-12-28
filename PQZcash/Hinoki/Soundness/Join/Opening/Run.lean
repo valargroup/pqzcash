@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep
+module
+
+public import PQZcash.Hinoki.Soundness.Beep
+
+@[expose] public section
 
 /-!
 # From an accepted opening to the hypothesis of its soundness

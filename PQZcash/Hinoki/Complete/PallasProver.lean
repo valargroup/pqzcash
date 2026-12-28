@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.Pallas
-import PQZcash.Hinoki.Complete.Mirror
+module
+
+public import PQZcash.Hinoki.Complete.Pallas
+public import PQZcash.Hinoki.Complete.Mirror
+
+@[expose] public section
 
 /-!
 # The honest prover of the masked Pallas reduction, step by step

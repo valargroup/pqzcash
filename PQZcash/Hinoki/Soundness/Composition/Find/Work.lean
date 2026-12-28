@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Work
+
+@[expose] public section
 
 /-!
 # The finder of a block behind a proof of work

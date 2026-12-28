@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
+
+@[expose] public section
 
 /-!
 # The ties of the rounds of the gate sumcheck

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bridge.Layout
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Layout
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
+
+@[expose] public section
 
 /-!
 # The fifth stage of a key, as the ties take it

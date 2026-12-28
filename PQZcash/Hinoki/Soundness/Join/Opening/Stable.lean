@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep
+module
+
+public import PQZcash.Hinoki.Soundness.Beep
+
+@[expose] public section
 
 /-!
 # The word that a root commits to, by a log and by a longer one

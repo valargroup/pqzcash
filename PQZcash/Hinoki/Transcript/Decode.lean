@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Transcript
+module
+
+public import PQZcash.Hinoki.Transcript
+
+@[expose] public section
 
 /-!
 # The transcript's queries, read back

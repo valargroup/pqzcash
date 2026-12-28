@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+
+@[expose] public section
 
 /-!
 # Whether a limit is met in a log, decided

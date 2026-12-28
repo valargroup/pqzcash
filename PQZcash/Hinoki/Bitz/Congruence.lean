@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Bitz.Claim
+module
+
+public import PQZcash.Hinoki.Bitz.Claim
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: what the leaves of a congruence multiply to

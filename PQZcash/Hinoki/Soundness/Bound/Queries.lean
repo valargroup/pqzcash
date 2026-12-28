@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Bound.Limits
-import PQZcash.Hinoki.Soundness.Bound.ReadKey
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.Limits
+public import PQZcash.Hinoki.Soundness.Bound.ReadKey
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
+
+@[expose] public section
 
 /-!
 # The verifier's soundness error in queries, for a key that is read, within any limits

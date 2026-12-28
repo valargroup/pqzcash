@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Datum
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Datum
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+
+@[expose] public section
 
 /-!
 # A computed test of the set of a mix of the fourth stage, given the datum

@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
-import PQZcash.Hinoki.Soundness.Pallas.Stage
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+
+@[expose] public section
 
 /-!
 # The third stage's exchange, with its challenges as what it sampled

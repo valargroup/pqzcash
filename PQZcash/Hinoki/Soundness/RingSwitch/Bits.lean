@@ -1,5 +1,9 @@
-import Mathlib.Algebra.CharP.Two
-import PQZcash.Hinoki.Soundness.RingSwitch.Table
+module
+
+public import Mathlib.Algebra.CharP.Two
+public import PQZcash.Hinoki.Soundness.RingSwitch.Table
+
+@[expose] public section
 
 /-!
 # The bits of a word, and the maps that are linear in them

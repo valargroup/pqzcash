@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+
+@[expose] public section
 
 /-!
 # The place of the opening's second root

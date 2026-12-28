@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Step
-import PQZcash.Hinoki.Transcript
+module
+
+public import PQZcash.Hinoki.Step
+public import PQZcash.Hinoki.Transcript
+
+@[expose] public section
 
 /-!
 # What a stage of the verifier consumed of its stream

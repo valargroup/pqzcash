@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+
+@[expose] public section
 
 /-!
 # What the bit sumcheck absorbs, and the proof read back from it

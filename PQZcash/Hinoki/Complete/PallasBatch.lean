@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.PallasProver
-import PQZcash.Hinoki.Soundness.Pallas.Products
+module
+
+public import PQZcash.Hinoki.Complete.PallasProver
+public import PQZcash.Hinoki.Soundness.Pallas.Products
+
+@[expose] public section
 
 /-!
 # Completeness of the check of the products in one batch

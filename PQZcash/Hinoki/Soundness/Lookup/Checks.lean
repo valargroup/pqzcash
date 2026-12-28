@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.KeyConditions.Checks
-import PQZcash.Hinoki.Soundness.Lookup.Equations
+module
+
+public import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+public import PQZcash.Hinoki.Soundness.Lookup.Equations
+
+@[expose] public section
 
 /-!
 # The split lookup: the check that each query has its own equations

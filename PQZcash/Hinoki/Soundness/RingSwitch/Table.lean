@@ -1,7 +1,11 @@
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Algebra.BigOperators.Ring.Finset
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Soundness.BinaryGates
+module
+
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Soundness.BinaryGates
+
+@[expose] public section
 
 /-!
 # Sums with the weights of an array

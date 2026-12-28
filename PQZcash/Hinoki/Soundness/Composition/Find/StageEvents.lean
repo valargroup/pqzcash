@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Events
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Events
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+
+@[expose] public section
 
 /-!
 # The finders of the events that the stages add

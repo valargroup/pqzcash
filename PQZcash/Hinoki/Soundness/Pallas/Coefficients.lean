@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Pallas.Gate
+module
+
+public import PQZcash.Hinoki.Soundness.Pallas.Gate
+
+@[expose] public section
 
 /-!
 # The polynomials of the third stage's sumchecks, by their lists of coefficients

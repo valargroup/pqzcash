@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Bitz.Candidates
-import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+module
+
+public import PQZcash.Hinoki.Bitz.Candidates
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+
+@[expose] public section
 
 /-!
 # The limit on the candidates of a prime of the BitZ reduction

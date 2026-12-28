@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Limits.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+module
+
+public import PQZcash.Hinoki.Beep.Limits
+public import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+
+@[expose] public section
 
 /-!
 # A run that meets no limit is decided alike within any larger limits

@@ -1,6 +1,11 @@
-import PQZcash.Hinoki.Fixtures.Recovery.Honest.Replay
-import PQZcash.Hinoki.Fixtures.Recovery.Honest.Negative
-import PQZcash.Meta.AxiomCheck
+module
+
+public import PQZcash.Hinoki.Fixtures.Recovery.Honest.Replay
+public import PQZcash.Hinoki.Fixtures.Recovery.Honest.Negative
+public import PQZcash.Meta.AxiomCheck
+import all PQZcash.Hinoki.Fixtures.Recovery.Honest.Replay
+
+@[expose] public section
 
 /-!
 # Checked trust boundary of the accepted Recovery run

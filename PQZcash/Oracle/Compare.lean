@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Intercept
+module
+
+public import PQZcash.Oracle.Intercept
+
+@[expose] public section
 
 /-!
 # An event of one computation, bounded in the run of another

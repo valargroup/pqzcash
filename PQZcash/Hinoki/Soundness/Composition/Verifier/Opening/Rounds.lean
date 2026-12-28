@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+
+@[expose] public section
 
 /-!
 # The state that a round's block is sampled from

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
-import PQZcash.Hinoki.Soundness.Composition.Preamble
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+public import PQZcash.Hinoki.Soundness.Composition.Preamble
+
+@[expose] public section
 
 /-!
 # The finders of the blocks whose sets are asked for

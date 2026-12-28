@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep
-import PQZcash.Hinoki.Soundness.Beep.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.Beep
+public import PQZcash.Hinoki.Soundness.Beep.Batch
+
+@[expose] public section
 
 /-!
 # Tests that are computed for the sets of the opening

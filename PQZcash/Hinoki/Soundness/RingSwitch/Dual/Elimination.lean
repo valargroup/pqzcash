@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
+
+@[expose] public section
 
 /-!
 # The elimination that gives the dual basis

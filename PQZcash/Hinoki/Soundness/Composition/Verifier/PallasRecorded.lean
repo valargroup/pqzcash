@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Hinoki.Soundness.Composition.Recorded
-import PQZcash.Hinoki.Soundness.Pallas
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Hinoki.Soundness.Composition.Recorded
+public import PQZcash.Hinoki.Soundness.Pallas
+
+@[expose] public section
 
 /-!
 # What the circuit transcript records of the masked Pallas exchange

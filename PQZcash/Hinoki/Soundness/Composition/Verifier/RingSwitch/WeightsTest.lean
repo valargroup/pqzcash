@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
-import PQZcash.Hinoki.Soundness.BinaryGates.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+public import PQZcash.Hinoki.Soundness.BinaryGates.Tests
+
+@[expose] public section
 
 /-!
 # The computed twin of the set of the weights of the bound bits

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+
+@[expose] public section
 
 /-!
 # The classes of the third stage's exchange, one kind at a time

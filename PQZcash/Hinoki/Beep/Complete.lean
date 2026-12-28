@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+
+@[expose] public section
 
 /-!
 # The BEEP opening: an honest prover's messages pass the final test

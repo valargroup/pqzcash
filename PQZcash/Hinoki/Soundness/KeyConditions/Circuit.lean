@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.RingSwitch.Claim
-import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
+module
+
+public import PQZcash.Hinoki.RingSwitch.Claim
+public import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
+
+@[expose] public section
 
 /-!
 # What `Circuit.read?` gives of the shapes that halo2 cannot build

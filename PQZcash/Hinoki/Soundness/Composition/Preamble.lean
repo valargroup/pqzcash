@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Work
-import PQZcash.Oracle.Preamble
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Work
+public import PQZcash.Oracle.Preamble
+
+@[expose] public section
 
 /-!
 # A block whose set is asked for

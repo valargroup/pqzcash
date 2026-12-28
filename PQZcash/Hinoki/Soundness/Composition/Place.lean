@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Work
+
+@[expose] public section
 
 /-!
 # The place of a query in the transcript of its stage

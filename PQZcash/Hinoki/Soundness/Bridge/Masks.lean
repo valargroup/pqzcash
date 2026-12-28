@@ -1,5 +1,9 @@
-import Mathlib.Tactic.Ring
-import PQZcash.Hinoki.Bitz.Congruence
+module
+
+public import Mathlib.Tactic.Ring
+public import PQZcash.Hinoki.Bitz.Congruence
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: sums of set bits, and what a pad adds

@@ -1,4 +1,8 @@
-import PQZcash.Polynomial.AgreeTest
+module
+
+public import PQZcash.Polynomial.AgreeTest
+
+@[expose] public section
 
 /-!
 # A computed test of the set of a round of the sumcheck of a polynomial in several variables

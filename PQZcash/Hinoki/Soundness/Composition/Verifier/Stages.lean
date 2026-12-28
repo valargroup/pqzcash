@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Beep.Limits
+module
+
+public import PQZcash.Hinoki.Beep.Limits
+
+@[expose] public section
 
 /-!
 # The stages of an accepted verifier

@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Soundness.Beep.Committed
-import PQZcash.Hinoki.Soundness.Beep.Rounds
-import PQZcash.Hinoki.Soundness.Beep.Search
+module
+
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Soundness.Beep.Committed
+public import PQZcash.Hinoki.Soundness.Beep.Rounds
+public import PQZcash.Hinoki.Soundness.Beep.Search
+
+@[expose] public section
 
 /-!
 # The soundness of the BEEP opening, with the paper's theorem as a hypothesis

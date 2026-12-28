@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
-import PQZcash.Hinoki.Soundness.Join.Opening.Log
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
+public import PQZcash.Hinoki.Soundness.Join.Opening.Log
+
+@[expose] public section
 
 /-!
 # The class of a round of the opening

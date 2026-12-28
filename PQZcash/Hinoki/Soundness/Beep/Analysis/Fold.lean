@@ -1,5 +1,9 @@
-import Mathlib.Algebra.Polynomial.Degree.SmallDegree
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+module
+
+public import Mathlib.Algebra.Polynomial.Degree.SmallDegree
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+
+@[expose] public section
 
 /-!
 # A fold of the BEEP opening, round by round

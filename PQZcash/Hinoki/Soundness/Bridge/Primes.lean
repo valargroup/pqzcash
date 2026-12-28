@@ -1,8 +1,12 @@
-import Mathlib.Data.Nat.PrimeFin
-import Mathlib.Data.Set.Card
-import PQZcash.Hinoki.Bitz.Primality
-import PQZcash.Hinoki.Soundness.Bridge.Layout
-import PQZcash.Hinoki.Soundness.Bridge.Pallas
+module
+
+public import Mathlib.Data.Nat.PrimeFin
+public import Mathlib.Data.Set.Card
+public import PQZcash.Hinoki.Bitz.Primality
+public import PQZcash.Hinoki.Soundness.Bridge.Layout
+public import PQZcash.Hinoki.Soundness.Bridge.Pallas
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the three primes

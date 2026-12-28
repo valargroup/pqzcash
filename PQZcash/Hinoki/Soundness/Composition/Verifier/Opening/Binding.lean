@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
+
+@[expose] public section
 
 /-!
 # The tie of the binding points

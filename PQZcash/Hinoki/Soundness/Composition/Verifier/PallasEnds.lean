@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
+
+@[expose] public section
 
 /-!
 # The ties of the projection and of the batch of the forms

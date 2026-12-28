@@ -1,6 +1,12 @@
-import PQZcash.Hinoki.Capture.WriteKey
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Written
+module
+
+public import PQZcash.Hinoki.Capture.WriteKey
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Written
+import all Init.Data.String.Defs
+import all Init.Data.Array.Basic
+
+@[expose] public section
 
 /-!
 # A key that the round trip of a key file is about

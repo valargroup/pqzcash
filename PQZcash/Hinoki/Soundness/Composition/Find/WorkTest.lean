@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
-import PQZcash.Hinoki.Soundness.Composition.Positions
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+public import PQZcash.Hinoki.Soundness.Composition.Positions
+
+@[expose] public section
 
 /-!
 # The finder of a test behind a proof of work

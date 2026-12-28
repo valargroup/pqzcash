@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Complete.RingSwitchBinary
-import PQZcash.Hinoki.Complete.RingSwitchPacking
-import PQZcash.Hinoki.Soundness.Join.RingSwitch
+module
+
+public import PQZcash.Hinoki.Complete.RingSwitchBinary
+public import PQZcash.Hinoki.Complete.RingSwitchPacking
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch
+
+@[expose] public section
 
 /-!
 # The ring switch, for an honest prover

@@ -1,4 +1,10 @@
-import PQZcash.Hinoki.Beep.Policy
+module
+
+public import PQZcash.Hinoki.Beep.Policy
+-- `lean --run` interprets `main`, which takes the compiled code of what it calls from these.
+meta import PQZcash.Hinoki.Beep.Policy
+
+@[expose] public section
 
 /-!
 # Cases of the layouts, for halo2 to recompute

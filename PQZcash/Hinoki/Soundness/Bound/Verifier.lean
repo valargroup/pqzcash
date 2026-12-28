@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bound
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+module
+
+public import PQZcash.Hinoki.Soundness.Bound
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+
+@[expose] public section
 
 /-!
 # The verifier's soundness error at the Recovery key's numbers

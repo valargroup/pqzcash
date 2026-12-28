@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Join
-import PQZcash.Hinoki.Soundness.Composition.Find.Events
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Join
+public import PQZcash.Hinoki.Soundness.Composition.Find.Events
+
+@[expose] public section
 
 /-!
 # The finder of the eight events of two answers

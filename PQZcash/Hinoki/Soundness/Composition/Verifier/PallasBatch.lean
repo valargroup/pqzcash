@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
+
+@[expose] public section
 
 /-!
 # The ties of the check of the products in one batch

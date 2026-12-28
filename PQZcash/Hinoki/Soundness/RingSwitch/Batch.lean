@@ -1,5 +1,9 @@
-import Mathlib.Algebra.CharP.Two
-import PQZcash.Hinoki.Soundness.RingSwitch.Table
+module
+
+public import Mathlib.Algebra.CharP.Two
+public import PQZcash.Hinoki.Soundness.RingSwitch.Table
+
+@[expose] public section
 
 /-!
 # The batch of the two claims

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
+
+@[expose] public section
 
 /-!
 # The ties of the product tree's challenges

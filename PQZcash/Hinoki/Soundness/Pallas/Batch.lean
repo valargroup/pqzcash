@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Pallas
+module
+
+public import PQZcash.Hinoki.Soundness.Pallas
+
+@[expose] public section
 
 /-!
 # The batch of the equations of the masked Pallas reduction is sound

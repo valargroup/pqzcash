@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Encoding.Pallas
-import PQZcash.Hinoki.Encoding.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
+module
+
+public import PQZcash.Hinoki.Encoding.Pallas
+public import PQZcash.Hinoki.Encoding.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
+
+@[expose] public section
 
 /-!
 # The opening's part of the opening stream is fixed by what its transcript absorbed

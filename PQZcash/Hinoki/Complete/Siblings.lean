@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.OpeningStream
-import PQZcash.Hinoki.Soundness.Johnson
+module
+
+public import PQZcash.Hinoki.Complete.OpeningStream
+public import PQZcash.Hinoki.Soundness.Johnson
+
+@[expose] public section
 
 /-!
 # How many siblings a Merkle multiproof carries

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Lookup.Projection
-import PQZcash.Hinoki.Soundness.Pallas.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.Lookup.Projection
+public import PQZcash.Hinoki.Soundness.Pallas.Batch
+
+@[expose] public section
 
 /-!
 # What the relation says of the slots

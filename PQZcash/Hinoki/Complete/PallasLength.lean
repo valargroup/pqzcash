@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Complete.PallasStage
+module
+
+public import PQZcash.Hinoki.Complete.PallasStage
+
+@[expose] public section
 
 /-!
 # How many bytes the honest prover of the masked Pallas reduction writes

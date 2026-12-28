@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+
+@[expose] public section
 
 /-!
 # The spells of the other leads of the sixth stage

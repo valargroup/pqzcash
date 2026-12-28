@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Recorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Recorded
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+
+@[expose] public section
 
 /-!
 # The frame of the opening's exchange

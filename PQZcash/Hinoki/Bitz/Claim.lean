@@ -1,5 +1,11 @@
-import PQZcash.Fields.Binary128.Generator
-import PQZcash.Hinoki.Bitz
+module
+
+public import PQZcash.Fields.Binary128.Generator
+public import PQZcash.Hinoki.Bitz
+meta import PQZcash.Fields.Binary128.Generator
+meta import PQZcash.Hinoki.Bitz
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: the claim that it leaves

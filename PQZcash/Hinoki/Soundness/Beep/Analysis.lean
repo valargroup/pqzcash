@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
-import PQZcash.Hinoki.Soundness.Beep.Analysis.States
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.States
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
+
+@[expose] public section
 
 /-!
 # The round-by-round soundness of the BEEP opening

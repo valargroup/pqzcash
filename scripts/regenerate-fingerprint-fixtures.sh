@@ -9,6 +9,11 @@
 # through the canonical URL. Every Cargo invocation runs --locked. CI runs this script
 # (fixtures.yml).
 #
+# The exporter writes plain Lean files, and the files of this package are modules. Each
+# regenerated capture is therefore given the header of a module (`as_module` below) before it is
+# compared or written, so a committed capture is the exporter's output with that header and no
+# other change.
+#
 # Sources are cloned from the canonical public repository; set ORCHARD_SRC to a local checkout
 # that contains the pinned commit to clone Orchard from that instead. Set REGEN_WORK_DIR to
 # keep and reuse the build tree across runs, which is much faster; it is reset hard to the
@@ -95,6 +100,23 @@ check_artifact_set() {
     fi
   done < <(find "$FIXTURES" -type f -name '*.lean' | LC_ALL=C sort)
   echo "captures match the pinned regeneration list, with the exporter's header."
+}
+
+# The header of a module on a file that the exporter wrote, by a rule that knows nothing of the
+# capture: the exporter's first line stays first, `module` follows it, every `import` becomes a
+# `public import`, and what comes after the imports stands in an exposed public section. It
+# fails on a file that does not open with the exporter's line, its imports and an empty line.
+as_module() {
+  awk '
+    NR == 1 { print; print "module"; print ""; next }
+    !body && /^import / { print "public " $0; imports = 1; next }
+    !body {
+      if ($0 != "" || !imports) exit 1
+      print ""; print "@[expose] public section"; print ""; body = 1; next
+    }
+    { print }
+    END { if (!body) exit 1 }
+  ' "$1"
 }
 
 mode=check
@@ -234,11 +256,17 @@ outputs+=("ORCHARD_HINOKI_RECOVERY_KEY_OUT=$out_dir/recovery.key")
 
 status=0
 for pair in "${pairs[@]}"; do
-  generated="$out_dir/${pair%%:*}"
+  exported="$out_dir/${pair%%:*}"
+  generated="$exported.module"
   rest=${pair#*:}
   committed=${rest%%:*}
-  if [[ ! -f "$generated" ]]; then
-    echo "VIOLATION: capture run did not produce $generated" >&2
+  if [[ ! -f "$exported" ]]; then
+    echo "VIOLATION: capture run did not produce $exported" >&2
+    status=1
+    continue
+  fi
+  if ! as_module "$exported" > "$generated"; then
+    echo "VIOLATION: $exported does not open as the exporter's files do" >&2
     status=1
     continue
   fi
@@ -250,7 +278,7 @@ for pair in "${pairs[@]}"; do
     echo "VIOLATION: committed fixture $committed is missing" >&2
     status=1
   elif cmp -s "$generated" "$committed"; then
-    echo "OK: $committed matches the regenerated capture byte for byte."
+    echo "OK: $committed matches the regenerated capture, as a module, byte for byte."
   else
     echo "VIOLATION: $committed differs from the regenerated capture ($generated)" >&2
     status=1

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.ProductTree.Pads
+module
+
+public import PQZcash.Hinoki.Soundness.ProductTree.Pads
+
+@[expose] public section
 
 /-!
 # The soundness of the GKR product tree

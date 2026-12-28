@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Complete.PallasBatch
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Join.Bitz
+module
+
+public import PQZcash.Hinoki.Complete.PallasBatch
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Join.Bitz
+
+@[expose] public section
 
 /-!
 # Completeness of the fourth stage: the fp64 bit sumcheck

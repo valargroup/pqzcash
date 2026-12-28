@@ -1,7 +1,12 @@
-import Mathlib.Data.Set.Card
-import Mathlib.Tactic.LinearCombination
-import PQZcash.Hinoki.Soundness.Bridge.Layout
-import PQZcash.Hinoki.Soundness.Bridge.Pallas
+module
+
+public import Mathlib.Data.List.GetD
+public import Mathlib.Data.Set.Card
+public import Mathlib.Tactic.LinearCombination
+public import PQZcash.Hinoki.Soundness.Bridge.Layout
+public import PQZcash.Hinoki.Soundness.Bridge.Pallas
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the digits and the 25 column sums

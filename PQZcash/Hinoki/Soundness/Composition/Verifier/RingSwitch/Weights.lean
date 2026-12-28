@@ -1,7 +1,12 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # The weights of the bound bits: their class, and their reading

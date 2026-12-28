@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.CircuitWork
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.CircuitWork
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+
+@[expose] public section
 
 /-!
 # The finder of a test behind a proof of work of the circuit transcript

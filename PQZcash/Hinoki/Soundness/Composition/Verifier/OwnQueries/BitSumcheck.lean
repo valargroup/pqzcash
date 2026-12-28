@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+module
+
+public import PQZcash.Hinoki.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+
+@[expose] public section
 
 /-!
 # The queries of the fp64 bit sumcheck

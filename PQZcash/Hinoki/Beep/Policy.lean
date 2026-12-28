@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Layout
-import PQZcash.Hinoki.Merkle
-import PQZcash.Hinoki.Proof
+module
+
+public import PQZcash.Hinoki.Layout
+public import PQZcash.Hinoki.Merkle
+public import PQZcash.Hinoki.Proof
+
+@[expose] public section
 
 /-!
 # The parameters of the BEEP opening

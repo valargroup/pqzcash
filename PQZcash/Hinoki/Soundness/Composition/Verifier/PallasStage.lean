@@ -1,8 +1,13 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Pallas.Equations
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+public import PQZcash.Hinoki.Soundness.Pallas.Equations
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # What the circuit transcript records of the third stage

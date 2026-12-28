@@ -1,6 +1,11 @@
-import Mathlib.Tactic.LinearCombination
-import PQZcash.Hinoki.Soundness.Bridge.Equation
-import PQZcash.Hinoki.Soundness.Bridge.Layout
+module
+
+public import Mathlib.Data.List.GetD
+public import Mathlib.Tactic.LinearCombination
+public import PQZcash.Hinoki.Soundness.Bridge.Equation
+public import PQZcash.Hinoki.Soundness.Bridge.Layout
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the integer folds and the two fp64 congruences

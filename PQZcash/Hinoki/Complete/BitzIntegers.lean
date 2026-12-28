@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.BitSumcheck
-import PQZcash.Hinoki.Soundness.ProductTree
+module
+
+public import PQZcash.Hinoki.Complete.BitSumcheck
+public import PQZcash.Hinoki.Soundness.ProductTree
+
+@[expose] public section
 
 /-!
 # Completeness of the BitZ reduction: the integers

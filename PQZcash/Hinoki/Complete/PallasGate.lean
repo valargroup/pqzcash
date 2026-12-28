@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Complete.PallasProver
+module
+
+public import PQZcash.Hinoki.Complete.PallasProver
+
+@[expose] public section
 
 /-!
 # Completeness of the gate sumcheck of the masked Pallas reduction

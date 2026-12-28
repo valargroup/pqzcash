@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.KeySetup
-import PQZcash.Hinoki.Complete.LastStages
+module
+
+public import PQZcash.Hinoki.Complete.KeySetup
+public import PQZcash.Hinoki.Complete.LastStages
+
+@[expose] public section
 
 /-!
 # How many bytes the honest prover of the ring switch writes

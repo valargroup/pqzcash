@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Complete.BitzLength
-import PQZcash.Hinoki.Complete.BitzStage
-import PQZcash.Hinoki.Complete.OpeningLength
-import PQZcash.Hinoki.Complete.PallasLength
-import PQZcash.Hinoki.Complete.StreamLength
-import PQZcash.Hinoki.Complete.Verifier
-import PQZcash.Hinoki.Soundness.KeyConditions
+module
+
+public import PQZcash.Hinoki.Complete.BitzLength
+public import PQZcash.Hinoki.Complete.BitzStage
+public import PQZcash.Hinoki.Complete.OpeningLength
+public import PQZcash.Hinoki.Complete.PallasLength
+public import PQZcash.Hinoki.Complete.StreamLength
+public import PQZcash.Hinoki.Complete.Verifier
+public import PQZcash.Hinoki.Soundness.KeyConditions
+
+@[expose] public section
 
 /-!
 # The honest prover's proof

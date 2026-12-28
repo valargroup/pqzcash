@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Touched
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Touched
+
+@[expose] public section
 
 /-!
 # Samples in a row that will not do

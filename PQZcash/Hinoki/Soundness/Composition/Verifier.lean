@@ -1,9 +1,13 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
-import PQZcash.Hinoki.Soundness.KeyConditions
-import PQZcash.Oracle.Logged
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+public import PQZcash.Hinoki.Soundness.KeyConditions
+public import PQZcash.Oracle.Logged
+
+@[expose] public section
 
 /-!
 # The composition for Hinoki's verifier

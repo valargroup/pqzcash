@@ -1,4 +1,8 @@
-import PQZcash.Polynomial.Agreement
+module
+
+public import PQZcash.Polynomial.Agreement
+
+@[expose] public section
 
 /-!
 # From a set of challenges to a set of answers

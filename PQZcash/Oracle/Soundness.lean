@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Breaks
+module
+
+public import PQZcash.Oracle.Breaks
+
+@[expose] public section
 
 /-!
 # A verifier that takes its challenges from oracles

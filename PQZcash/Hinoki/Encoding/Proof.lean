@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Encoding.Opening
+module
+
+public import PQZcash.Hinoki.Encoding.Opening
+
+@[expose] public section
 
 /-!
 # A proof that the verifier accepts has one encoding

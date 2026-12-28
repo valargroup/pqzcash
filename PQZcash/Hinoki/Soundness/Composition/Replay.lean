@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Recorded
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Recorded
+
+@[expose] public section
 
 /-!
 # Replaying a run from the history that it leaves

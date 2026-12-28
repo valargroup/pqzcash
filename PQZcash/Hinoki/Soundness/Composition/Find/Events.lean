@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Search
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Search
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+
+@[expose] public section
 
 /-!
 # The finders of the events of two queries that are not two equal answers

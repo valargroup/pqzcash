@@ -1,6 +1,11 @@
-import PQZcash.Hinoki.Capture.Key
-import PQZcash.Hinoki.Soundness.KeyConditions
-import PQZcash.Hinoki.Soundness.KeyConditions.Parse
+module
+
+public import PQZcash.Hinoki.Capture.Key
+public import PQZcash.Hinoki.Soundness.KeyConditions
+public import PQZcash.Hinoki.Soundness.KeyConditions.Parse
+meta import PQZcash.Hinoki.Capture.Key
+
+@[expose] public section
 
 /-!
 # What reading a key from its bytes gives

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Bitz.Claim
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+module
+
+public import PQZcash.Hinoki.Bitz.Claim
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+
+@[expose] public section
 
 /-!
 # The queries of the BitZ reduction

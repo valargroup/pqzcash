@@ -1,6 +1,12 @@
-import PQZcash.Hinoki.Bitz.Claim
-import PQZcash.Hinoki.RingSwitch
-import PQZcash.Hinoki.RingSwitch.Circuit
+module
+
+public import PQZcash.Hinoki.Bitz.Claim
+public import PQZcash.Hinoki.RingSwitch
+public import PQZcash.Hinoki.RingSwitch.Circuit
+meta import PQZcash.Hinoki.RingSwitch
+meta import PQZcash.Hinoki.RingSwitch.Circuit
+
+@[expose] public section
 
 /-!
 # The binary circuit and the ring switch: the claim that they leave

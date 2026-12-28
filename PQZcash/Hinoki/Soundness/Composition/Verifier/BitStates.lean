@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.CircuitWork
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.CircuitWork
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+
+@[expose] public section
 
 /-!
 # The states that the challenges of the bit sumcheck are sampled from

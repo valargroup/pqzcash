@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+
+@[expose] public section
 
 /-!
 # The contexts of the queries of the BitZ reduction's exchange

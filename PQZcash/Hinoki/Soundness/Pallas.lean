@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Pallas
-import PQZcash.Polynomial.Sumcheck
+module
+
+public import PQZcash.Hinoki.Pallas
+public import PQZcash.Polynomial.Sumcheck
+
+@[expose] public section
 
 /-!
 # The gate sumcheck of the masked Pallas reduction: its rounds, sacrifices and forms

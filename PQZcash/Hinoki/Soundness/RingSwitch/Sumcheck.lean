@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+
+@[expose] public section
 
 /-!
 # The opening's sumcheck

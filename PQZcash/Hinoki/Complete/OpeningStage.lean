@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.Opening
-import PQZcash.Hinoki.Complete.OpeningMask
+module
+
+public import PQZcash.Hinoki.Complete.Opening
+public import PQZcash.Hinoki.Complete.OpeningMask
+
+@[expose] public section
 
 /-!
 # The opening, for an honest prover, as one stage

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Complete.BitzIntegers
+module
+
+public import PQZcash.Hinoki.Complete.BitzIntegers
+
+@[expose] public section
 
 /-!
 # Completeness of the BitZ reduction: the product tree

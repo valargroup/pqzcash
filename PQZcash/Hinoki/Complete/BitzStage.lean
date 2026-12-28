@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.BitzExchange
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+module
+
+public import PQZcash.Hinoki.Complete.BitzExchange
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+
+@[expose] public section
 
 /-!
 # Completeness of the BitZ reduction: the stage

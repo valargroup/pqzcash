@@ -1,5 +1,12 @@
-import PQZcash.Hinoki.Beep.Basis
-import PQZcash.Hinoki.Beep.Policy
+module
+
+public import PQZcash.Hinoki.Beep.Basis
+public import PQZcash.Hinoki.Beep.Policy
+meta import PQZcash.Hinoki.Beep.Basis
+import all Init.Data.Array.Basic
+import all Batteries.Data.Except
+
+@[expose] public section
 
 /-!
 # The BEEP opening: the compact mask

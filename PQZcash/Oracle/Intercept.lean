@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Breaks
+module
+
+public import PQZcash.Oracle.Breaks
+
+@[expose] public section
 
 /-!
 # A computation that asks more before each of its queries

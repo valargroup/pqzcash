@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Relation.WriteReader
-import PQZcash.Hinoki.Relation.WriteShift
+module
+
+public import PQZcash.Hinoki.Relation.WriteReader
+public import PQZcash.Hinoki.Relation.WriteShift
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # Reading back what `Relation.encode` writes

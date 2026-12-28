@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+
+@[expose] public section
 
 /-!
 # The test of the class of the primes

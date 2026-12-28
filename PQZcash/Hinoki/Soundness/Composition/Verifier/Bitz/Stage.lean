@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+
+@[expose] public section
 
 /-!
 # The ties of the fifth stage, for the verifier's theorem

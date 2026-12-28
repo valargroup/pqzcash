@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Opening
-import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
-import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
-import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Find.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
+public import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
+public import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Find.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
+
+@[expose] public section
 
 /-!
 # The break of a log, found

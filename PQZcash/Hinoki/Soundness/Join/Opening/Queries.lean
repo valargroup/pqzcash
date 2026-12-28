@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Join.Opening.Log
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Opening.Log
+
+@[expose] public section
 
 /-!
 # The queries that an accepted opening asks

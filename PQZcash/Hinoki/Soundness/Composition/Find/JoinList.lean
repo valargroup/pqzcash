@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Join
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Find.Join
+
+@[expose] public section
 
 /-!
 # Finders joined over a computed list of names

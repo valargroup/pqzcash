@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
-import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
-import PQZcash.Hinoki.Soundness.BinaryGates.Equality
-import PQZcash.Hinoki.Soundness.BinaryGates.Pass
-import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
+public import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
+public import PQZcash.Hinoki.Soundness.BinaryGates.Equality
+public import PQZcash.Hinoki.Soundness.BinaryGates.Pass
+public import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
+
+@[expose] public section
 
 /-!
 # The claim of the binary circuit holds only if the gates do

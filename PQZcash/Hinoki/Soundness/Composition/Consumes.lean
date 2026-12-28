@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.Step
+
+@[expose] public section
 
 /-!
 # A step reads a start of its stream

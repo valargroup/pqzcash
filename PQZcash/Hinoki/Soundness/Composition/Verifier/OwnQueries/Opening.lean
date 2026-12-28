@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+module
+
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+
+@[expose] public section
 
 /-!
 # The queries of the BEEP opening

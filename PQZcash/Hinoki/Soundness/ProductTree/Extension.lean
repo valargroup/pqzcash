@@ -1,7 +1,11 @@
-import Mathlib.Algebra.CharP.Two
-import Mathlib.Algebra.Polynomial.Degree.Lemmas
-import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.Ring
+module
+
+public import Mathlib.Algebra.CharP.Two
+public import Mathlib.Algebra.Polynomial.Degree.Lemmas
+public import Mathlib.Tactic.LinearCombination
+public import Mathlib.Tactic.Ring
+
+@[expose] public section
 
 /-!
 # The product tree: tables, their extensions, and the polynomial of a round

@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
-import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+
+@[expose] public section
 
 /-!
 # The bit sumcheck within more samples for a challenge

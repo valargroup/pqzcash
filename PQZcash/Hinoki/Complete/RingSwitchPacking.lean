@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.RingSwitchRounds
-import PQZcash.Hinoki.Soundness.RingSwitch
+module
+
+public import PQZcash.Hinoki.Complete.RingSwitchRounds
+public import PQZcash.Hinoki.Soundness.RingSwitch
+
+@[expose] public section
 
 /-!
 # The second part of the ring switch, for an honest prover

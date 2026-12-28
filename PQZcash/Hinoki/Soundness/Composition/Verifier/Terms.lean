@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Beep.Rounds
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Pallas.Stage
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Rounds
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+
+@[expose] public section
 
 /-!
 # The terms of the verifier's error

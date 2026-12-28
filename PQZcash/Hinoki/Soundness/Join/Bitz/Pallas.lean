@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Bridge.Columns
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Columns
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+
+@[expose] public section
 
 /-!
 # The third stage's claim, as the bridge proves it

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.RingSwitch.Claim
+module
+
+public import PQZcash.Hinoki.RingSwitch.Claim
+
+@[expose] public section
 
 /-!
 # The gates of the binary circuit, and what a claim says of the committed message

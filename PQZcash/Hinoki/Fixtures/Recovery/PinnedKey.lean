@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Proof
-import PQZcash.Hinoki.Relation
+module
+
+public import PQZcash.Hinoki.Proof
+public import PQZcash.Hinoki.Relation
+
+@[expose] public section
 
 /-!
 # The pinned Recovery key

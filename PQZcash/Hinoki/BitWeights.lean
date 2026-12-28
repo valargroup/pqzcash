@@ -1,5 +1,11 @@
-import PQZcash.Fields.Fp64
-import PQZcash.Hinoki.Pallas
+module
+
+public import PQZcash.Fields.Fp64
+public import PQZcash.Hinoki.Pallas
+meta import PQZcash.Hinoki.Pallas
+import all Init.Data.Array.Basic
+
+@[expose] public section
 
 /-!
 # The weights of the bit sumcheck

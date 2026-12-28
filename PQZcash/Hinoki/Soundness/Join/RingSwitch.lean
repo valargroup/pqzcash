@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
-import PQZcash.Hinoki.Soundness.RingSwitch
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+module
+
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+public import PQZcash.Hinoki.Soundness.RingSwitch
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+
+@[expose] public section
 
 /-!
 # The ring switch, joined to the binary circuit and to the product tree

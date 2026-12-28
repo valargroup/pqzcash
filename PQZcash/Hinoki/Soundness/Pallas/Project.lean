@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Pallas.Selections
+module
+
+public import PQZcash.Hinoki.Soundness.Pallas.Selections
+
+@[expose] public section
 
 /-!
 # The projection of the gate sumcheck's end onto the slots

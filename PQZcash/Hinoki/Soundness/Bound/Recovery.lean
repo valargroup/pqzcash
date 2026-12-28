@@ -1,5 +1,11 @@
-import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
-import PQZcash.Hinoki.Soundness.Bound.Quotient
+module
+
+public import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+public import PQZcash.Hinoki.Soundness.Bound.Quotient
+meta import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+meta import PQZcash.Hinoki.Soundness.Bound.Quotient
+
+@[expose] public section
 
 /-!
 # The terms of the verifier's error at the counts of the Recovery key

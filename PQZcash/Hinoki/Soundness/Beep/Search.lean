@@ -1,4 +1,8 @@
-import PQZcash.Fields.Binary128
+module
+
+public import PQZcash.Fields.Binary128
+
+@[expose] public section
 
 /-!
 # A search through every message of a length

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
+
+@[expose] public section
 
 /-!
 # The folds of a level of the BEEP opening, one after another

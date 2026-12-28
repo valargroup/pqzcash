@@ -1,10 +1,14 @@
-import Batteries.Data.List.Basic
-import Mathlib.Data.Nat.Digits.Defs
-import PQZcash.Hinoki.Capture
-import PQZcash.Hinoki.Merkle
-import PQZcash.Hinoki.Proof
-import PQZcash.Hinoki.Transcript
-import PQZcash.Polynomial.MultilinearFold
+module
+
+public import Batteries.Data.List.Basic
+public import Mathlib.Data.Nat.Digits.Defs
+public import PQZcash.Hinoki.Capture
+public import PQZcash.Hinoki.Merkle
+public import PQZcash.Hinoki.Proof
+public import PQZcash.Hinoki.Transcript
+public import PQZcash.Polynomial.MultilinearFold
+
+@[expose] public section
 
 /-!
 # Replaying a capture through the model

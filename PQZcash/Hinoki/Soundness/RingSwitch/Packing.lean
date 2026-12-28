@@ -1,7 +1,11 @@
-import Mathlib.Tactic.LinearCombination
-import PQZcash.Hinoki.Beep.Basis
-import PQZcash.Hinoki.Soundness.RingSwitch.Bits
-import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+module
+
+public import Mathlib.Tactic.LinearCombination
+public import PQZcash.Hinoki.Beep.Basis
+public import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+public import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+
+@[expose] public section
 
 /-!
 # The trace packing

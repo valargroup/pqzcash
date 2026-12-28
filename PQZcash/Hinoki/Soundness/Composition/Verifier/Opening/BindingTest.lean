@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
-import PQZcash.Hinoki.Soundness.Beep.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
+public import PQZcash.Hinoki.Soundness.Beep.Tests
+
+@[expose] public section
 
 /-!
 # The class of the binding points, decided by a function that is computed

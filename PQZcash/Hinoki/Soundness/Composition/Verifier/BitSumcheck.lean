@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+
+@[expose] public section
 
 /-!
 # The ties of the fourth stage

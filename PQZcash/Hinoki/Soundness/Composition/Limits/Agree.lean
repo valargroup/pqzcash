@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+
+@[expose] public section
 
 /-!
 # Two runs that agree unless a limit is met

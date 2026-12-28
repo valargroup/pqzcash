@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Counted
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Counted
+
+@[expose] public section
 
 /-!
 # A block of challenges behind a proof of work

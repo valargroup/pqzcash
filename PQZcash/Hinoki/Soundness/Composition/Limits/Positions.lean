@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
-import PQZcash.Hinoki.Soundness.Composition.Positions
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
+public import PQZcash.Hinoki.Soundness.Composition.Positions
+
+@[expose] public section
 
 /-!
 # The limit on the samples of the positions of a level's queries

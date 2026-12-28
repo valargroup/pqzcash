@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+
+@[expose] public section
 
 /-!
 # What the product tree's exchange leaves in the transcript

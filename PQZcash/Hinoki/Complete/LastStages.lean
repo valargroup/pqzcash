@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Complete.OpeningConditions
-import PQZcash.Hinoki.Complete.RingSwitchStream
+module
+
+public import PQZcash.Hinoki.Complete.OpeningConditions
+public import PQZcash.Hinoki.Complete.RingSwitchStream
+
+@[expose] public section
 
 /-!
 # The last two stages, for an honest prover

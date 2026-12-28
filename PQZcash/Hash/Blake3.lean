@@ -1,5 +1,10 @@
-import Mathlib.Data.Nat.Notation
-import Mathlib.Tactic.TypeStar
+module
+
+public import Mathlib.Data.Nat.Notation
+public import Mathlib.Tactic.TypeStar
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # BLAKE3

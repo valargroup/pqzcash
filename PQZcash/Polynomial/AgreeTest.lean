@@ -1,5 +1,9 @@
-import PQZcash.Polynomial.Sumcheck
-import Mathlib.LinearAlgebra.Lagrange
+module
+
+public import PQZcash.Polynomial.Sumcheck
+public import Mathlib.LinearAlgebra.Lagrange
+
+@[expose] public section
 
 /-!
 # A computed test of `agreeSet`

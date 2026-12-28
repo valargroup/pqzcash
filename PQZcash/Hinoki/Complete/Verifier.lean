@@ -1,10 +1,14 @@
-import PQZcash.Hinoki.Complete.BitSumcheck
-import PQZcash.Hinoki.Complete.KeySetup
-import PQZcash.Hinoki.Complete.LastStages
-import PQZcash.Hinoki.Complete.PallasStage
-import PQZcash.Hinoki.Complete.Start
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+module
+
+public import PQZcash.Hinoki.Complete.BitSumcheck
+public import PQZcash.Hinoki.Complete.KeySetup
+public import PQZcash.Hinoki.Complete.LastStages
+public import PQZcash.Hinoki.Complete.PallasStage
+public import PQZcash.Hinoki.Complete.Start
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+
+@[expose] public section
 
 /-!
 # The verifier accepts an honest prover, from its fifth stage on

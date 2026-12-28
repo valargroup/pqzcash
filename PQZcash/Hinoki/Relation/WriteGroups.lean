@@ -1,5 +1,9 @@
-import Mathlib.Data.List.SplitBy
-import PQZcash.Hinoki.Layout
+module
+
+public import Mathlib.Data.List.SplitBy
+public import PQZcash.Hinoki.Layout
+
+@[expose] public section
 
 /-!
 # The groups of the gate sumcheck, as halo2 makes them

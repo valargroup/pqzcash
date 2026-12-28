@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Equality
-import PQZcash.Hinoki.Soundness.Beep.Binding
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
-import PQZcash.Hinoki.Soundness.Beep.Search
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates.Equality
+public import PQZcash.Hinoki.Soundness.Beep.Binding
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+public import PQZcash.Hinoki.Soundness.Beep.Search
+
+@[expose] public section
 
 /-!
 # The switch between the levels of the BEEP opening, round by round

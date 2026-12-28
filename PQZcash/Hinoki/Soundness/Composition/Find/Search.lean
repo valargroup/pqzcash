@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
-import PQZcash.Hinoki.Transcript.Decode
-import PQZcash.Oracle.Preamble
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
+public import PQZcash.Hinoki.Transcript.Decode
+public import PQZcash.Oracle.Preamble
+
+@[expose] public section
 
 /-!
 # The search that finds a class behind a test

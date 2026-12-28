@@ -1,6 +1,12 @@
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+module
+
+public import PQZcash.Hinoki.Capture.Blake3
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+meta import PQZcash.Hinoki.Capture.Blake3
+meta import PQZcash.Hinoki.Fixtures.Recovery.RejectedWork.Fixture
+
+@[expose] public section
 
 /-!
 # The checks refuse changes to a transcript

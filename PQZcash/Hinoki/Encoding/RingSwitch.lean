@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Encoding.Bitz
-import PQZcash.Hinoki.RingSwitch.Claim
+module
+
+public import Batteries.Data.UInt
+public import PQZcash.Hinoki.Encoding.Bitz
+public import PQZcash.Hinoki.RingSwitch.Claim
+
+@[expose] public section
 
 /-!
 # The ring switch's part of the opening stream is fixed by what its transcript absorbed

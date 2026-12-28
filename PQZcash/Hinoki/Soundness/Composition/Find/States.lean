@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
-import PQZcash.Hinoki.Soundness.Composition.Verifier.States
-import PQZcash.Hinoki.Transcript.Decode
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+public import PQZcash.Hinoki.Transcript.Decode
+
+@[expose] public section
 
 /-!
 # Finders for the classes of single challenges

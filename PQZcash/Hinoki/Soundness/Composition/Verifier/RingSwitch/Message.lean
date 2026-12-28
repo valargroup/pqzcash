@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+
+@[expose] public section
 
 /-!
 # The committed message, where a block of the sixth stage is first touched

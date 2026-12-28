@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Written
-import PQZcash.Hinoki.Soundness.Composition.Verifier
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates.Written
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+
+@[expose] public section
 
 /-!
 # The binary relation of the soundness theorem, for a binary circuit that halo2 wrote

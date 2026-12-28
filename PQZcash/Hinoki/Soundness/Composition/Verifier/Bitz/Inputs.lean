@@ -1,9 +1,13 @@
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
-import PQZcash.Hinoki.Transcript.Decode
+module
+
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+public import PQZcash.Hinoki.Transcript.Decode
+
+@[expose] public section
 
 /-!
 # The inputs of the fifth stage, read from the log

@@ -1,8 +1,12 @@
-import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.RingSwitch
+module
+
+public import PQZcash.Hinoki.Beep.Limits
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.RingSwitch
+
+@[expose] public section
 
 /-!
 # The verifier's own queries

@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Bitz.Claim
-import PQZcash.Hinoki.Relation.Bytes
+module
+
+public import PQZcash.Hinoki.Bitz.Claim
+public import PQZcash.Hinoki.Relation.Bytes
+meta import PQZcash.Hinoki.Bitz.Claim
+
+@[expose] public section
 
 /-!
 # The binary circuit, read from its bytes

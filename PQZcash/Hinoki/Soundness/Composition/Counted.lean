@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Oracle.Charge
+module
+
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Oracle.Charge
+
+@[expose] public section
 
 /-!
 # The queries that a class counts

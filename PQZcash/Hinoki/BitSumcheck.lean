@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.BitWeights
-import PQZcash.Hinoki.Step
+module
+
+public import PQZcash.Hinoki.BitWeights
+public import PQZcash.Hinoki.Step
+meta import PQZcash.Hinoki.BitWeights
+
+@[expose] public section
 
 /-!
 # The fp64 bit sumcheck

@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Transcript.Decode
+module
+
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Transcript.Decode
+
+@[expose] public section
 
 /-!
 # The commitment that a transcript holds

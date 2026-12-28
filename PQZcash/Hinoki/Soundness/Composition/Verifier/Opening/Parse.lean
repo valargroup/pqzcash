@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+
+@[expose] public section
 
 /-!
 # What the opening read, read back from its history

@@ -1,4 +1,8 @@
-import Mathlib.Tactic.Ring
+module
+
+public import Mathlib.Tactic.Ring
+
+@[expose] public section
 
 /-!
 # The multilinear extension of a table, by folding

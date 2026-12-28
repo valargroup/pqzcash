@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+
+@[expose] public section
 
 /-!
 # The state fixes the set, for the families of the sixth stage

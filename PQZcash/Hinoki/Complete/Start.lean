@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Key
+module
+
+public import PQZcash.Hinoki.Key
+
+@[expose] public section
 
 /-!
 # Completeness of the start: the statement and the commitment

@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Relation.WriteBinary
-import PQZcash.Hinoki.Relation.WriteShift
+module
+
+public import PQZcash.Hinoki.Relation.WriteBinary
+public import PQZcash.Hinoki.Relation.WriteShift
+import all Init.Data.String.Defs
+
+@[expose] public section
 
 /-!
 # Reading back what halo2 writes of a binary circuit

@@ -1,4 +1,8 @@
-import PQZcash.Oracle.Random
+module
+
+public import PQZcash.Oracle.Random
+
+@[expose] public section
 
 /-!
 # From what a run against fixed functions shows to a probability

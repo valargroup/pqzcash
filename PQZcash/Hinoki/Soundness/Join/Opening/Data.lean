@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Beep
-import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+module
+
+public import PQZcash.Hinoki.Soundness.Beep
+public import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+
+@[expose] public section
 
 /-!
 # From the opening's claim to the ring switch's

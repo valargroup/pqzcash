@@ -1,7 +1,11 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.BindingTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
-import PQZcash.Hinoki.Soundness.Beep.Analysis.SetsTest
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.BindingTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.SetsTest
+
+@[expose] public section
 
 /-!
 # The classes of the opening's rounds and queries, decided by functions that are computed

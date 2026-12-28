@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Soundness.Bridge.Columns
-import PQZcash.Hinoki.Soundness.Bridge.Equation
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Soundness.Bridge.Columns
+public import PQZcash.Hinoki.Soundness.Bridge.Equation
+
+@[expose] public section
 
 /-!
 # The BitZ bridge: the weights of the bit sumcheck are those of the columns

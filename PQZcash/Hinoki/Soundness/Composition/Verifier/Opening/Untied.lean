@@ -1,9 +1,13 @@
-import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
+module
+
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
+
+@[expose] public section
 
 /-!
 # The tie of the positions of a level's queries, for the game

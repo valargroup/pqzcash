@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+module
+
+public import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+
+@[expose] public section
 
 /-!
 # The rounds of a sumcheck over the products of two tables, for an honest prover

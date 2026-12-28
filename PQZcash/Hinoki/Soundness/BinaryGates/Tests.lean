@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.BinaryGates
+module
+
+public import PQZcash.Hinoki.Soundness.BinaryGates
+
+@[expose] public section
 
 /-!
 # Tests of the sets of the binary gates

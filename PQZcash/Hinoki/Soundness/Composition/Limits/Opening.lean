@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
-import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+
+@[expose] public section
 
 /-!
 # The opening within larger bounds

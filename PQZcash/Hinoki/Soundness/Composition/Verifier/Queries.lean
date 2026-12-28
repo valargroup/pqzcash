@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+
+@[expose] public section
 
 /-!
 # The queries of an accepted verifier

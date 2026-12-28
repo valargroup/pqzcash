@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingLeads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingLeads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
+
+@[expose] public section
 
 /-!
 # The computed twins of the families through the weights of the bound bits

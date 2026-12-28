@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Pallas
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Basic
+module
+
+public import PQZcash.Hinoki.Pallas
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Basic
+
+@[expose] public section
 
 /-!
 # The queries of the start and of the masked Pallas reduction

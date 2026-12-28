@@ -1,6 +1,10 @@
-import Mathlib.Data.Nat.Choose.Central
-import Mathlib.Data.Nat.Choose.Factorization
-import Mathlib.NumberTheory.Primorial
+module
+
+public import Mathlib.Data.Nat.Choose.Central
+public import Mathlib.Data.Nat.Choose.Factorization
+public import Mathlib.NumberTheory.Primorial
+
+@[expose] public section
 
 /-!
 # The BitZ reduction: how many primes there are between `2 ^ 63` and `2 ^ 64`

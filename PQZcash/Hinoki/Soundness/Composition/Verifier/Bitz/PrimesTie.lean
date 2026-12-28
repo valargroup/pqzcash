@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Bridge.Primes
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+module
+
+public import PQZcash.Hinoki.Soundness.Bridge.Primes
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+
+@[expose] public section
 
 /-!
 # The tie of the three primes

@@ -1,4 +1,8 @@
-import PQZcash.Hinoki.Soundness.Join.Opening.Data
+module
+
+public import PQZcash.Hinoki.Soundness.Join.Opening.Data
+
+@[expose] public section
 
 /-!
 # The compact mask of the opening, for an honest prover

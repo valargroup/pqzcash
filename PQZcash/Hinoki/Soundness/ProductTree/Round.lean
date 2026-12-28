@@ -1,5 +1,10 @@
-import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
-import PQZcash.Polynomial.Agreement
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
+public import PQZcash.Polynomial.Agreement
+
+@[expose] public section
 
 /-!
 # The product tree: the challenges of a round and of the end of a layer

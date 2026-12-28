@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+module
+
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+
+@[expose] public section
 
 /-!
 # The ties of the opening, as the verifier's theorem takes them

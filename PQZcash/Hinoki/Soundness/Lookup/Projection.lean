@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Soundness.Lookup
-import PQZcash.Hinoki.Soundness.Pallas.Batch
+module
+
+public import PQZcash.Hinoki.Soundness.Lookup
+public import PQZcash.Hinoki.Soundness.Pallas.Batch
+
+@[expose] public section
 
 /-!
 # The split lookup: what the stage's projection computes

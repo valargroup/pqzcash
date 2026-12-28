@@ -1,6 +1,10 @@
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Hinoki.Soundness.Composition.Unusable
+module
+
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Hinoki.Soundness.Composition.Unusable
+
+@[expose] public section
 
 /-!
 # The limit on the samples of a challenge of the bit sumcheck

@@ -1,4 +1,9 @@
-import PQZcash.Hinoki.Bitz.Claim
+module
+
+public import Mathlib.Data.List.GetD
+public import PQZcash.Hinoki.Bitz.Claim
+
+@[expose] public section
 
 /-!
 # The BEEP opening: the basis of its code

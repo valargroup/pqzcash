@@ -1,5 +1,9 @@
-import PQZcash.Hinoki.Beep.Complete
-import PQZcash.Hinoki.Complete.OpeningMerkle
+module
+
+public import PQZcash.Hinoki.Beep.Complete
+public import PQZcash.Hinoki.Complete.OpeningMerkle
+
+@[expose] public section
 
 /-!
 # The opening, for an honest prover
