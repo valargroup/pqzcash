@@ -13,8 +13,11 @@ once, so it runs in time linear in that part.
 | `Relation.productsHaveForms` | every product has a form | `Pallas.ProductsHaveForms` |
 | `Relation.evenEquations` | each query's first equation is even | `Pallas.Lookup.EvenEquations` |
 | `Relation.slotsCounted` | the bit sumcheck counts every slot's bits | `Bitz.Bridge.SlotsCounted` |
+| `Relation.ownEquations` | no two queries of a selection share one | `Pallas.Lookup.OwnEquations` |
 
-`Key.soundnessConditions` is the three together, with the key's own layout for the last.
+`Key.soundnessConditions` is the first three together, with the key's own layout for the last.
+The fourth is a hypothesis of what the two equations of a query mean (`Pallas.Lookup.plain_of_added`
+in `PQZcash/Hinoki/Soundness/Lookup/Equations.lean`), and not of the top theorems.
 
 A compiled circuit that `Relation.parse` returns passes the first two: the reader refuses a
 product with fewer than two forms and a query on an odd equation
@@ -31,8 +34,8 @@ slot.
 
 This file has the functions and no proof, so that a program which runs them imports none:
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` runs them on the Recovery key.
-`PQZcash/Hinoki/Soundness/KeyConditions.lean` proves that each check holds exactly when its
-hypothesis does.
+`PQZcash/Hinoki/Soundness/KeyConditions.lean` proves that each of the first three holds exactly
+when its hypothesis does, and `PQZcash/Hinoki/Soundness/Lookup/Checks.lean` the fourth.
 
 ## What is checked
 
@@ -48,6 +51,20 @@ namespace Relation
 and `Relation.parse` refuses a product with fewer (`Relation.productsHaveTwoForms`). -/
 def productsHaveForms (r : Relation) : Bool :=
   r.products.all fun product => !product.forms.isEmpty
+
+/-- Whether each number of a list is less than the next one. -/
+def increasing : List ℕ → Bool
+  | first :: second :: rest => decide (first < second) && increasing (second :: rest)
+  | _ => true
+
+/-- Whether each query of a point selection has its own equations: no two queries of one
+selection have the same first equation. halo2's compiler gives each query two new equations
+(`split_lookup`), and neither `Relation.parse` nor halo2's verifier checks it. It sorts each
+selection's first equations and compares each with the next, so it runs in time `n log n` in
+the number of queries. -/
+def ownEquations (r : Relation) : Bool :=
+  r.selections.all fun selection =>
+    increasing ((selection.rows.map (·.equation)).mergeSort fun a b => decide (a ≤ b))
 
 end Relation
 
@@ -109,6 +126,23 @@ def testOdd : Relation :=
 
 -- A query whose first equation is odd fails the check.
 #guard !testOdd.evenEquations
+
+-- The small circuit's one query has its own equations.
+#guard testRelation.ownEquations
+
+/-- The small circuit with its query twice. -/
+def testTwice : Relation :=
+  { testRelation with
+    selections := testRelation.selections.map fun selection =>
+      { selection with rows := selection.rows ++ selection.rows } }
+
+-- Two queries on the same equations fail the check, and two on different ones pass it.
+#guard !testTwice.ownEquations
+#guard ({ testRelation with
+    selections := testRelation.selections.map fun selection =>
+      { selection with rows := selection.rows
+        ++ selection.rows.map fun row => { row with equation := 2 } } } : Relation).ownEquations
+#guard increasing [0, 2, 4] && !increasing [0, 4, 2] && !increasing [2, 2]
 
 /-- A layout on a grid of 8 columns of 128 bits. The witness ends at the bit 512, and the
 integer folds are over the first two columns, so the bit sumcheck counts the first 256 bits. -/

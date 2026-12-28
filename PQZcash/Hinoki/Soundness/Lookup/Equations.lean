@@ -18,8 +18,9 @@ for the tagged table, the query is disabled with the index and both coordinates 
   queries have the same. halo2's compiler gives each query two new equations, after an even
   number of them (`split_lookup`). `Relation.parse` refuses a query on an odd equation
   (`evenEquations_of_parse` in `PQZcash/Hinoki/Soundness/KeyConditions/Parse.lean`), and does
-  not check the second. halo2's verifier checks neither. Both can be computed for a given
-  relation.
+  not check the second. halo2's verifier checks neither. `Relation.evenEquations` and
+  `Relation.ownEquations` check them of every selection of a relation
+  (`PQZcash/Hinoki/Soundness/KeyConditions.lean`, `Hinoki/Soundness/Lookup/Checks.lean`).
 * `Lowered`: the bits of the index are bits and the subsets of each group are linked by them, as
   `Hinoki/Soundness/Lookup.lean` says, with the equations of the bit products that enforce the
   links (`group_of_bitProduct`).
@@ -47,7 +48,8 @@ local notation "Fp" => PallasBaseField
 
 /-- **Each query has its own equations**: no two queries of the selection have the same first
 equation. halo2's compiler gives each query two new equations (`split_lookup`). `Relation.parse`
-does not check it, and neither does halo2's verifier. -/
+does not check it, and neither does halo2's verifier. `Relation.ownEquations` checks it
+(`ownEquations_iff`). -/
 def OwnEquations (selection : Relation.Selection) : Prop :=
   (selection.rows.map (·.equation)).Nodup
 

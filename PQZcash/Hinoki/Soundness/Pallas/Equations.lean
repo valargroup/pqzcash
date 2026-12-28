@@ -76,8 +76,8 @@ of every equation is zero. This is what the verifier is for. It follows `failing
 `circuit/relation/mod.rs`, which is the Rust's own check that values satisfy a relation. For the
 point selections it has the reading of the split lookup (`Lookup.added`). That reading is the
 sum of `SplitSelection::evaluate` in `split_lookup.rs` with the high group of index bits
-written with its indicators, where the Rust has the monomial coefficients of the points: that
-the two forms agree is not proved here. It was not compared with the Rust how the key's bytes
+written with its indicators, where the Rust has the monomial coefficients of the points: the
+two forms agree (`Lookup.getD_evaluate`). It was not compared with the Rust how the key's bytes
 become the `Relation` here, nor what a slot's value is for the committed bits. -/
 def EquationsHold (r : Relation) (publicInputs : List (List Fp)) (slots : ℕ → Fp) : Prop :=
   ∀ i < r.equations.size, equationValue r publicInputs slots i = 0

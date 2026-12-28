@@ -201,8 +201,11 @@ import PQZcash.Hinoki.Soundness.KeyConditions.Circuit
 import PQZcash.Hinoki.Soundness.KeyConditions.Parse
 import PQZcash.Hinoki.Soundness.KeyConditions.Read
 import PQZcash.Hinoki.Soundness.Lookup
+import PQZcash.Hinoki.Soundness.Lookup.Checks
 import PQZcash.Hinoki.Soundness.Lookup.Equations
+import PQZcash.Hinoki.Soundness.Lookup.Evaluate
 import PQZcash.Hinoki.Soundness.Lookup.Projection
+import PQZcash.Hinoki.Soundness.Lookup.Reads
 import PQZcash.Hinoki.Soundness.Pallas
 import PQZcash.Hinoki.Soundness.Pallas.Batch
 import PQZcash.Hinoki.Soundness.Pallas.Equations
@@ -4440,3 +4443,23 @@ assert_axioms PQZcash.Hinoki.Bitz.card_primes_ge
 assert_axioms PQZcash.Hinoki.Bitz.two_mul_two_pow_lt
 assert_axioms PQZcash.Hinoki.Bitz.centralBinom_le_mul_pow
 assert_axioms PQZcash.Hinoki.Bitz.prod_small_primes_le
+
+/-! ## What the lookups' equations mean -/
+
+-- halo2's evaluation of a point selection (`SplitSelection::evaluate`), transcribed loop for loop
+-- (`PQZcash/Hinoki/Soundness/Lookup/Evaluate.lean`), adds to each equation in the array what the
+-- model's reading of the selection (`Lookup.added`) adds to it.
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.getD_evaluate
+
+-- The check that no two queries of a point selection share an equation
+-- (`Relation.ownEquations`, `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`) is true exactly
+-- when every selection has `Lookup.OwnEquations`. It is not part of `Key.soundnessConditions`.
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.ownEquations_iff
+
+-- What the top theorems' conclusion means for a query of a point selection
+-- (`PQZcash/Hinoki/Soundness/Lookup/Reads.lean`): where the message satisfies the relation and
+-- the key passes the checks of its range and of the queries' equations, minus the rest of the
+-- query's two equations is the table's point at the index, times the unit slot or the query's
+-- flag. That the bits of the index meet `Lowered` is a hypothesis: it is about the slots' values.
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.reads_of_equationsHold
+assert_axioms PQZcash.Hinoki.Pallas.Lookup.reads_table

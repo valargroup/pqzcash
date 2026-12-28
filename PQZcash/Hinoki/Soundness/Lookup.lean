@@ -32,8 +32,8 @@ linear form in the values of the subsets. `selected selection v row coordinate` 
 `row` adds to the equation of a coordinate, for the values `v` of the slots: the sum, over the
 1024 indices, of the product of the three groups' indicators at the index's three masks and the
 table's coordinate at the index. `evaluate` has the same sum with the high group on the other
-side of a pairing, the monomial coefficients of the table against the values of the subsets, and
-the two are not compared here.
+side of a pairing, the monomial coefficients of the table against the values of the subsets.
+`Hinoki/Soundness/Lookup/Evaluate.lean` transcribes it and proves that the two agree.
 
 ## The lemma
 
@@ -90,8 +90,9 @@ does halo2's verifier: it is a property of the compiler. So `Lowered` stays a hy
 * `selected_of_lowered`, `plain_of_equations`, `tagged_of_equations`: the lemma, and what the two
   equations of a query say.
 
-Not proved: that a compiled circuit meets `Lowered`, which is about halo2's compiler, and that
-`selected` is the sum that `SplitSelection::evaluate` computes.
+Not proved here: that a compiled circuit meets `Lowered`, which is about halo2's compiler. That
+`selected` is the sum that `SplitSelection::evaluate` computes is `getD_evaluate`, in
+`Hinoki/Soundness/Lookup/Evaluate.lean`.
 -/
 
 namespace PQZcash.Hinoki.Pallas.Lookup
