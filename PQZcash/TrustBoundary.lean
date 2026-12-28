@@ -32,6 +32,7 @@ import PQZcash.Hinoki.Capture.Replay
 import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
 import PQZcash.Hinoki.Capture.WriteKey
+import PQZcash.Hinoki.Capture.WriteKeyWitness
 import PQZcash.Hinoki.Complete.Opening
 import PQZcash.Hinoki.Complete.OpeningMask
 import PQZcash.Hinoki.Complete.OpeningMerkle
@@ -4477,12 +4478,15 @@ assert_axioms PQZcash.Hinoki.Bitz.prod_small_primes_le
 
 -- halo2's evaluation of a point selection (`SplitSelection::evaluate`), transcribed loop for loop
 -- (`PQZcash/Hinoki/Soundness/Lookup/Evaluate.lean`), adds to each equation in the array what the
--- model's reading of the selection (`Lookup.added`) adds to it.
+-- model's reading of the selection (`Lookup.added`) adds to it. The transcription is computed.
+assert_computable PQZcash.Hinoki.Pallas.Lookup.evaluate +choice
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.getD_evaluate
 
 -- The check that no two queries of a point selection share an equation
 -- (`Relation.ownEquations`, `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`) is true exactly
 -- when every selection has `Lookup.OwnEquations`. It is not part of `Key.soundnessConditions`.
+-- The check is computed, for the key check to run.
+assert_computable PQZcash.Hinoki.Relation.ownEquations
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.ownEquations_iff
 
 -- What the top theorems' conclusion means for a query of a point selection
@@ -4500,6 +4504,10 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.reads_table
 -- of the key file, of a length, and of the key digest's input. The whole file reads back to
 -- the key for a key that halo2 can export and whose compiled circuit has what `Relation.parse`
 -- checks (`PQZcash/Hinoki/Relation/WriteBytes.lean`) and numbers that fit in their bytes.
+-- The writers are computed.
+assert_computable PQZcash.Hinoki.Capture.KeyFile.write
+assert_computable PQZcash.Hinoki.Capture.keyInputBytes
+assert_computable PQZcash.Hinoki.Capture.exportKey
 assert_axioms PQZcash.Hinoki.Capture.readU64_putU64
 assert_axioms PQZcash.Hinoki.Capture.KeyFile.parse_write
 assert_axioms PQZcash.Hinoki.Capture.KeyInput.parse_keyInputBytes
@@ -4550,6 +4558,15 @@ assert_axioms PQZcash.Hinoki.Relation.Reader.shifts_additionStep
 assert_axioms PQZcash.Hinoki.Relation.Reader.shifts_placementStep
 assert_axioms PQZcash.Hinoki.Relation.Reader.shifts_binaryCircuit
 assert_axioms PQZcash.Hinoki.Relation.Reader.binaryFrames
+
+-- A key that the round trip of a key file is about (`PQZcash/Hinoki/Capture/WriteKeyWitness.lean`):
+-- the small key of the verifier's witness meets `Exportable`, `Compiled` and `Fits`, and the
+-- two theorems hold at it.
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_exportable
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_compiled
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_fits
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_parse_encode
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_exportKey
 /-! ## The completeness of the ring switch (`PQZcash/Hinoki/Complete/RingSwitch*.lean`) -/
 
 -- An honest prover's rounds of a sumcheck over the products of two tables, for any challenges.

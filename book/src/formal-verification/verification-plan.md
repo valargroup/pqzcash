@@ -190,9 +190,23 @@ of that order, or concurrently, where it makes sense.
   claim (`Beep.Folded.opens_honest`, `PQZcash/Hinoki/Beep/Complete.lean`): for the policy of every
   key and for any challenges, the messages of an honest prover that holds a message of which the
   packed claim holds pass the final test of the opening. That is the test of the final message
-  alone. No theorem says that the verifier accepts an honest prover's proof: nothing is proved of an
-  honest prover's transcript, proofs of work, Merkle checks or stream, or of the six stages before
-  the opening, and the prover is a non-goal. That a prover who is accepted holds a message with the
+  alone. The rest of the opening and the stage before it are proved to accept an honest prover, for
+  what they read and sample (`PQZcash/Hinoki/Complete/`). If the claim of the BitZ reduction and the
+  gates and bindings of the binary circuit hold of the message, the ring switch accepts an honest
+  prover's messages and leaves a packed claim that holds (`Complete.RingSwitch.packed_of_holds`). If
+  the packed claim holds, both Merkle checks of the opening, its final test and the rebuilt rows of
+  its second level pass (`Complete.Opening.checks_of_packedHolds`). The predicates are the soundness
+  side's, so the two stages meet at the packed claim. Both take that the committed masks are an
+  honest prover's and that the claim's weights extend to the mask, and neither holds for a sacrifice
+  challenge of zero, which the verifier refuses. Before them, the start of the verifier accepts the
+  bytes of an honest proof whose nonce passes the proof of work
+  (`Complete.Key.startOfBytes_complete`), and each step of the masked Pallas reduction that reads
+  the proof accepts what an honest prover sends (`PQZcash/Hinoki/Complete/Pallas.lean`). No theorem
+  says yet that the verifier accepts an honest prover's proof. The third stage as a whole, the bit
+  sumcheck and the BitZ reduction are not proved complete, the ring switch and the opening are not
+  proved for their transcripts, proofs of work, sampled positions and bytes, and the stages are not
+  joined. The prover's program is a non-goal: the honest messages are defined from the committed
+  message and from what the verifier samples. That a prover who is accepted holds a message with the
   claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round
   in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`), and the chance of each
   round is bounded in the composition below. An accepted verifier is proved to have got to the
@@ -201,6 +215,12 @@ of that order, or concurrently, where it makes sense.
   stages before the opening checked of the proof is put together with this in the composition below:
   stage by stage in the joins, and in one theorem for the verifier
   (`Composition.verify_soundness_prob_le`), from hypotheses that it names.
+  A proof has one encoding (`PQZcash/Hinoki/Encoding/Proof.lean`). The streams of a proof that the
+  stages accept are fixed by what the stages decoded from them, which their transcripts record. Each
+  value that is read has one encoding, and each stage refuses a stream that it did not use up. So
+  two byte strings that the verifier accepts for the same public inputs, against the same oracles,
+  from which it decoded the same frame and whose stages absorbed the same values, are the same bytes
+  (`Encoding.eq_of_verify`). Nothing is said of two proofs that decode to different values.
 - [x] Statement binding: before the first challenge, the Lean transcript absorbs the domain, the
   circuit digest, the row count, each instance column with its length, the Merkle root, and the
   BEEP frame, as `verify` does.
@@ -283,13 +303,23 @@ of that order, or concurrently, where it makes sense.
     three tables is the selection's share of the batched equations. Both are identities, with no set
     of challenges of their own: the mix of the two coordinates of a point is the first coordinate of
     the batching point, which the batch of the equations counts.
-    Three properties of a compiled circuit are hypotheses, which halo2's compiler meets and
-    `Relation.parse` does not check: that the subsets of a query are linked by its bits, that the
-    first equation of each query is even, and that each query has its own two equations.
+    These lemmas take three properties of a compiled circuit, which halo2's compiler meets. That the
+    first equation of each query is even is checked by `Relation.parse` (`Relation.evenEquations`).
+    That each query has its own two equations is a check of a key beside it
+    (`Relation.ownEquations`, `Lookup.ownEquations_iff`), which the top theorems do not take. That
+    the subsets of a query are linked by its bits (`Lookup.Lowered`) stays a hypothesis: it is about
+    the values of the slots, and the relation does not record which slots are the bits of an index.
     The third stage's lemmas use the second statement
     (`PQZcash/Hinoki/Soundness/Pallas/Selections.lean`), with the even first equations as a
     hypothesis, and the equations of the relation have for a selection the reading that the first
-    statement is about.
+    statement is about. That reading, `Lookup.added`, is what halo2's own evaluation of a selection
+    adds to each equation (`Lookup.getD_evaluate`, against a transcription of
+    `SplitSelection::evaluate`).
+    What the conclusion of the soundness theorem means for a lookup is stated
+    (`Lookup.reads_table`): where the relation holds of a message and the key passes the checks, for
+    every query whose index bits meet `Lowered`, minus the rest of its two equations is its table's
+    point at the index, times the unit slot or the query's flag. That the tables are the ones that
+    the circuit's author meant is about halo2's compiler.
   - [x] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints).
     The bridge is proved from the products of the leaves on, for a fixed committed message
@@ -620,7 +650,14 @@ of that order, or concurrently, where it makes sense.
   the comparison, with at most `2^bits` queries in all, the verifier within any larger limits
   accepts public inputs that the key does not take, or for which the relation holds of no message,
   with probability at most `1 / 2^(118 - bits)`
-  (`Recovery.verifyWithin_soundness_read_prob_le_of_queries`). The relation of the composition's
+  (`Recovery.verifyWithin_soundness_read_prob_le_of_queries`). Those queries are the game's: the
+  adversary's and the verifier's own. The verifier's are counted from the key, stage by stage, with
+  every sampling loop at its limit (`Key.ownQueries`), and the count bounds the verifier for every
+  input (`Key.queryBound_verify`). At a key with the Recovery key's numbers and its 16,732 bound
+  bits (`Recovery.hasBoundBits`, one more comparison for the key check, which does not run it yet)
+  the count is 37,238 (`Recovery.sum_ownQueries_eq`). So the same bound holds for an adversary whose
+  own queries, with 37,238 added, are at most `2^bits`
+  (`Recovery.verifyWithin_soundness_read_prob_le_of_adversary`). The relation of the composition's
   theorem does not say that the key takes the public inputs, which the verifier checks first: an
   accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
   the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). It
@@ -667,6 +704,22 @@ of that order, or concurrently, where it makes sense.
     halo2 cannot build and at which the two verifiers would differ: a product with fewer than two
     forms, a query on an odd equation, a slot or a binding wider than 255 bits, a derived wire that
     names itself or a later one, and a binary circuit whose bits do not end in a machine word.
+  - [x] The key file, written and read back. `PQZcash/Hinoki/Capture/WriteKey.lean` transcribes
+    halo2's `export_key` and `key_input` (`Capture.exportKey`, `Capture.keyInputBytes`), and the
+    readers are proved to give back what these write: the key file, the input of the key digest, and
+    the whole key (`Capture.key_of_exportKey`). It takes of the key what halo2 guarantees of one
+    that it exports (`Capture.Exportable`), what `Relation.parse` checks (`Relation.Compiled`), and
+    that the numbers of the circuit fit in their bytes (`Relation.Fits`). Every part of a compiled
+    circuit reads back from what `Relation.encode` writes (`Relation.parse_encode`,
+    `PQZcash/Hinoki/Relation/WriteBytes.lean`), and no tag is read where none is written. The binary
+    circuit is kept as its bytes, and its reader reads them among the circuit's bytes as it reads
+    them alone (`Relation.Reader.binaryFrames`), so no hypothesis about a reader is left. One small
+    key is proved to meet the three conditions (`Composition.Witness.smallKey_exportKey`): its
+    circuit has factored gates, a binary circuit, a bit product and a point selection, and no row
+    limit, word addition, binding or placement. That halo2's keys meet the conditions is read from
+    the Rust, and so is that halo2's writer is this transcription: on the Recovery key the readers
+    take halo2's own file, in the key check. There is no Lean writer of the binary circuit, so that
+    halo2 writes a section which its reader takes is part of `Relation.Compiled`.
   - [ ] The binary circuit as a structure. The key loader keeps it as the bytes that are hashed.
     It reads every wire and refuses one that names no bit and no derived wire of the circuit, and
     it does not keep the wires. The stage that checks the binary circuit reads them from the
