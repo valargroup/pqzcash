@@ -1,45 +1,31 @@
 # Hinoki's Measurements and Estimates
 
-Hinoki is measured on one circuit, the IronwoodJoinSplit, at seven profiles of its opening. This
-page has those measurements, what each stage of a proof follows, and how the model estimates a
-circuit that the prototype does not build. Its last section has the checks of that method, which
-were made at earlier revisions of the prototype.
-[Hinoki's Arithmetization](hinoki-arithmetization.md) describes the relation that is proved, and the
-[frontier page](pareto-template.html#hinoki) says which configurations it plots.
-[Regenerating the Study's Numbers](../book/src/proof-systems/regenerating.md) has the recipe for
-every figure here.
-
-The prototype changes every few hours. The section on [the hybrid prover](#the-hybrid-prover) is
-of its own, later revision. Every other figure on this page but the last section's is of one
-revision: [zcash/orchard#605](https://github.com/zcash/orchard/pull/605)
-at <!--fig:hinoki_orchard_rev-->c454be8<!--/fig-->, which pins
-[zcash/halo2#1021](https://github.com/zcash/halo2/pull/1021)
-at <!--fig:hinoki_halo2_rev-->65459b3<!--/fig-->.
+These tables document the workloads behind the [PCS frontier](pareto-template.html#hinoki). The
+study compares opening profiles, measures the cost of masking, and estimates other circuits from the
+rates of the unmasked baseline. [Regenerating the Study's
+Numbers](../book/src/proof-systems/regenerating.md#hinoki) gives the inputs and patches for each
+run.
 
 ## The measured circuit
 
-Hinoki's circuit for the IronwoodJoinSplit has one signed net value, as the statement has, and its
-anchor is public in two limbs. Its tree is BLAKE3, of <!--fig:hinoki_tree_levels-->32<!--/fig-->
-levels where the statement's has <!--fig:recovery_tree_height-->27<!--/fig-->, and its BLAKE2b
-computations are checked in the binary field. The compiled relation
-is <!--fig:hinoki_equations-->18,836<!--/fig--> equations
+The baseline IronwoodJoinSplit had one signed net value and a public anchor in two limbs. Its BLAKE3
+tree had <!--fig:hinoki_tree_levels-->32<!--/fig--> levels, compared with the study
+statement's <!--fig:recovery_tree_height-->27<!--/fig-->. The binary circuit checked the paths and
+BLAKE2b calls. The compiled relation had <!--fig:hinoki_equations-->18,836<!--/fig--> equations
 with <!--fig:hinoki_products-->33,668<!--/fig--> products,
 on <!--fig:hinoki_witness_bits_m-->3.70 million<!--/fig--> witness bits, of
-which <!--fig:hinoki_binary_bits_m-->1.30 million<!--/fig--> are the hashes'. The witness is padded
+which <!--fig:hinoki_binary_bits_m-->1.30 million<!--/fig--> were for hashes. The witness was padded
 to <!--fig:hinoki_padded_bits-->$2^{22}$<!--/fig--> bits, in a grid
 of <!--fig:hinoki_rows-->$2^{16}$<!--/fig--> rows.
 
-The benchmark's own opening is at rates <!--fig:hinoki_rate_first-->1/64<!--/fig-->
-and <!--fig:hinoki_rate_second-->1/256<!--/fig-->,
-with <!--fig:hinoki_query_grinding_bits-->18<!--/fig--> bits of grinding on the queries, for a
-target of 128 bits at the Johnson bound, which is the [hash-based
-soundness](pareto-template.html#hash-based-soundness) level that it is shown at. The backend's own
-documentation says that it still needs a soundness analysis, and the frontier ranks it with the
-configurations derived from BEEP.
+The baseline used rates <!--fig:hinoki_rate_first-->1/64<!--/fig-->
+and <!--fig:hinoki_rate_second-->1/256<!--/fig-->
+with <!--fig:hinoki_query_grinding_bits-->18<!--/fig--> bits of query grinding. The frontier groups
+it with the configurations derived from BEEP at the 128-bit [hash-based
+soundness](pareto-template.html#hash-based-soundness) target.
 
-Its figures are measured, on one thread of an Apple M4 Max, by the revision's own benchmark: the
-medians of ten proofs after a warm-up. With no masking, a proof
-takes <!--fig:hinoki_prove_s-->0.353<!--/fig--> s and
+The times are medians of ten proofs after a warm-up on one thread of an Apple M4 Max. With no
+masking, a proof takes <!--fig:hinoki_prove_s-->0.353<!--/fig--> s and
 is <!--fig:hinoki_proof_kb-->66 kbytes<!--/fig-->, and its verifier
 takes <!--fig:hinoki_verify_ms-->85.3<!--/fig--> ms. The prover allocates at
 most <!--fig:hinoki_prove_peak_mb-->128<!--/fig--> Mbytes beyond what is held before a proof starts,
@@ -47,18 +33,16 @@ which is <!--fig:hinoki_held_mb-->166<!--/fig--> Mbytes and mostly the key. Syn
 circuit's advice, <!--fig:hinoki_synthesis_ms-->13.7<!--/fig--> ms, is not in the prover's time; the
 benchmark is patched to time the two apart, and to count the allocated bytes.
 
-Hinoki implements zero-knowledge masking. <!--guard:hinoki_masking_cost:2a57e3-->With its compact
-form at the same profile, a proof
+At the same profile, <!--guard:hinoki_masking_cost:2a57e3-->a proof with compact masking
 takes <!--fig:hinoki_masked_prove_s-->0.386<!--/fig--> s, which
 is <!--fig:hinoki_masking_time_pct-->9.5<!--/fig-->% longer, and
 is <!--fig:hinoki_masked_proof_kb-->72 kbytes<!--/fig-->,
 about <!--fig:hinoki_masking_bytes-->5,400<!--/fig--> bytes larger. Its verifier
-takes <!--fig:hinoki_masked_verify_ms-->91.0<!--/fig--> ms.<!--/guard--> The end-to-end
-zero-knowledge analysis remains open.
+takes <!--fig:hinoki_masked_verify_ms-->91.0<!--/fig--> ms.<!--/guard-->
 
 Ten traced proofs with no masking give the stages' shares, by their
-medians. <!--guard:hinoki_stages:0a2c56-->The largest is the product trees of the opening, by which
-BitZ lifts a claim over Pallas into the binary field,
+medians. <!--guard:hinoki_stages:0a2c56-->The largest share went to the opening's product trees,
+which in this baseline lifted a Pallas claim into the binary field,
 at <!--fig:hinoki_product_trees_pct-->26<!--/fig-->%. The commitment
 is <!--fig:hinoki_commitment_pct-->9<!--/fig-->%.<!--/guard--> The two sum-checks over Pallas
 are <!--fig:hinoki_sumchecks_pct-->21<!--/fig-->%, the hashes' sum-check over the binary
@@ -68,10 +52,10 @@ apart: the masked prover interleaves them.
 
 ## The opening's profiles
 
-The same circuit was proved at <!--fig:hinoki_profiles-->7<!--/fig--> profiles: with no masking,
-with compact masking, and with full masking; at two ladders of rates, each with its own arity for
-the later folds; and with the grid in three shapes. The first row of each kind is the profile with
-the least product of a proof's time and its size, and the others are set against it.
+The study measured <!--fig:hinoki_profiles-->7<!--/fig--> opening profiles on the same circuit. It
+varied the masking (none, compact, or full), the two code rates, the second fold, and the shape of
+the grid. The first row of each kind is the profile with the least product of a proof's time and its
+size, and the others are set against it.
 
 <table class="compact">
 <thead><tr><th>Masking</th><th>Rates</th><th>Later folds</th><th>Grinding</th><th>Rows</th><th>Proof</th><th>Verifier</th><th>Proof size</th><th>Prover's peak</th><th>Time × size</th><th>Plotted</th></tr></thead>
@@ -96,15 +80,12 @@ for <!--fig:hinoki_masked_full_kb-->78.0<!--/fig--> kbytes, longer and larger t
 masking.<!--/guard--> <!--guard:hinoki_masking_peak:928ca4-->The prover's peak is lower in every
 masked profile than in either unmasked one.<!--/guard-->
 
-The shape of the grid of bits is a parameter of the profile. The witness is laid out in rows and
-columns, and the opening treats the two directions differently. Down a column it proves: a product
-tree shows that an integer, sent in the proof, is the sum of the rows' weights over the column's set
-bits. Across the columns the verifier combines those integers itself. So a column costs bytes of
-proof, <!--fig:hinoki_shape_fold_bytes-->16<!--/fig--> for each integer, and a row costs work in the
-trees. Hinoki builds a tree for each of <!--fig:hinoki_shape_digits-->3<!--/fig--> digits of a row's
-weight over Pallas. A digit has 86 bits, so that its sum over a column stays below the order of the
-128-bit field's multiplicative group. <!--guard:hinoki_profile_rows:943f70-->With compact masking
-the product is least at the benchmark's own <!--fig:hinoki_rows-->$2^{16}$<!--/fig-->
+More columns increased the proof size by <!--fig:hinoki_shape_fold_bytes-->16<!--/fig--> bytes per
+integer fold sum. More rows increased the work in the product trees. The baseline built a tree for
+each of <!--fig:hinoki_shape_digits-->3<!--/fig--> digits of a row's weight over Pallas. A digit has
+86 bits, so that its sum over a column stays below the order of the 128-bit field's multiplicative
+group. <!--guard:hinoki_profile_rows:943f70-->With compact masking the product is least at the
+benchmark's own <!--fig:hinoki_rows-->$2^{16}$<!--/fig-->
 rows: <!--fig:hinoki_rows_wide-->$2^{15}$<!--/fig--> rows give a
 proof <!--fig:hinoki_rows_wide_bytes_pct-->27<!--/fig-->% larger,
 and <!--fig:hinoki_rows_tall-->$2^{17}$<!--/fig--> rows one that
@@ -112,10 +93,9 @@ takes <!--fig:hinoki_rows_tall_time_pct-->10<!--/fig-->% longer.<!--/guard-->
 
 ### The masking by layer
 
-The backend can mask one layer of a proof at a time, and <!--fig:hinoki_layers-->6<!--/fig--> of
-its profiles add the layers in turn. <!--guard:hinoki_layers:a5bb8f-->They were measured at the
-benchmark's own rates and rows, in the full form of the masking and not the compact one. Only the
-last masks everything, so only it is zero-knowledge.<!--/guard-->
+Starting from the unmasked baseline, the study added masking in <!--fig:hinoki_layers-->6<!--/fig-->
+steps. The <!--guard:hinoki_layers:a5bb8f-->rates, folds, grinding, and grid stayed fixed. Only the
+last row includes masks at every layer.<!--/guard-->
 
 <table>
 <thead><tr><th>Masked so far, adding</th><th>Proof</th><th>Added</th><th>Proof size</th><th>Verifier</th><th>Prover's peak</th></tr></thead>
@@ -144,13 +124,9 @@ with every layer masked.
 
 ## The hybrid prover
 
-At a later revision (orchard <!--fig:hinoki_hybrid_orchard_rev-->b869a8b<!--/fig-->, which pins
-halo2 <!--fig:hinoki_hybrid_halo2_rev-->480c663<!--/fig-->) the prototype has a second prover. It
-keeps Pallas for the gates and the lookups, runs the bit sum-check over a 64-bit field, and binds
-that sum-check's integer sums to the claim over Pallas by fingerprints modulo primes. It is always
-masked. The binary relation's witness can have columns of its own, which the arithmetic opening then
-leaves out. It is a hybrid of the prover above and [Tanuki](tanuki.md), and the study calls it
-Hinoki.
+The study calls the masked profile with Pallas gates and an fp64 bit sum-check the *hybrid*. Prime
+fingerprints connect the integer sums to the Pallas claim. The first two rows compare separate
+binary columns with a layout that includes those bits in the arithmetic opening.
 
 <table>
 <thead><tr><th>Prover and profile</th><th>Proof</th><th>Verifier</th><th>Proof size</th><th>Prover's peak</th></tr></thead>
@@ -161,14 +137,13 @@ Hinoki.
 <tr><td>the record's prover, no masking (control)</td><td style="text-align: right">321 ms</td><td style="text-align: right">75 ms</td><td style="text-align: right">66.3 kbytes</td><td style="text-align: right">138 Mbytes</td></tr><!--/fig--></tbody>
 </table>
 
-The <!--guard:hinoki_hybrid_controls:1c4e84-->last two rows are the prover of the sections above,
-measured again at this revision. It has become faster
-too: <!--fig:hinoki_hybrid_control_faster_min_pct-->9<!--/fig-->%
-and <!--fig:hinoki_hybrid_control_faster_max_pct-->10<!--/fig-->% under its own table, which is of
-its own revision.<!--/guard--> A <!--guard:hinoki_hybrid_faster:4cd72f-->proof by the hybrid
-takes <!--fig:hinoki_hybrid_prove_s-->0.272<!--/fig--> s, <!--fig:hinoki_hybrid_less_pct-->30<!--/fig-->%
-less than that prover takes with compact masking, and less than it takes with no masking at
-all.<!--/guard--> It is <!--fig:hinoki_hybrid_proof_kb-->63 kbytes<!--/fig-->, its verifier
+The <!--guard:hinoki_hybrid_controls:1c4e84-->last two rows repeat the baseline profiles as
+controls. Proving took <!--fig:hinoki_hybrid_control_faster_min_pct-->9<!--/fig-->%
+to <!--fig:hinoki_hybrid_control_faster_max_pct-->10<!--/fig-->% less time than in the first
+table.<!--/guard--> With separate columns, the <!--guard:hinoki_hybrid_faster:4cd72f-->hybrid
+took <!--fig:hinoki_hybrid_prove_s-->0.272<!--/fig--> s, faster than both controls
+and <!--fig:hinoki_hybrid_less_pct-->30<!--/fig-->% below the original compact-masking
+time.<!--/guard--> It is <!--fig:hinoki_hybrid_proof_kb-->63 kbytes<!--/fig-->, its verifier
 takes <!--fig:hinoki_hybrid_verify_ms-->69.6<!--/fig--> ms, and its prover's peak
 is <!--fig:hinoki_hybrid_prove_peak_mb-->61<!--/fig--> Mbytes. <!--guard:hinoki_hybrid_separate:fed616-->Without
 the binary witness in its own columns a proof
@@ -191,10 +166,10 @@ switch is <!--fig:hinoki_hybrid_ring_switch_ms-->12.0<!--/fig--> ms.
 
 ### Other rates of the first code
 
-The hybrid's two profiles and the earlier prover with no masking were also measured at four rates of
+The study measured both hybrid profiles and the unmasked baseline at four rates of
 the first code, from <!--fig:hinoki_rates_first-->1/16<!--/fig-->
 to <!--fig:hinoki_rates_last-->1/128<!--/fig-->, with the rest of the profile as the benchmark's
-own. The prototype's policy takes no rate of the first code outside that range.
+own. These cover the full range of the policy used for the comparison.
 
 <table class="compact">
 <thead><tr><th>Prover</th><th>First rate</th><th>Proof</th><th>Verifier</th><th>Proof size</th><th>Commitment</th><th>Grinding</th></tr></thead>
@@ -229,19 +204,17 @@ commitment and no more.
 
 The <!--guard:hinoki_rates_control:8fbea7-->hybrid at its own rate agrees with its table
 above.<!--/guard--> The times are good to a few percent: the opening's grinding is a random
-search. <!--guard:hinoki_rates_grinding:40a49f-->The earlier prover's time is not monotone in the
+search. <!--guard:hinoki_rates_grinding:40a49f-->The baseline's time is not monotone in the
 rate, because the grinding that its profile needs differs from one rate to the
 next.<!--/guard--> <!--guard:hinoki_rates_plotted:ec4c04-->The hybrid at the two rates above its own
 is a configuration of the family as well, shown where zero knowledge is required.<!--/guard-->
 
-The prototype's own profile for the hybrid has since set the slack below the Johnson bound
-explicitly, at $2^{-14}$ and $2^{-10}$ for the two codes, and counts its queries as distinct.
-Measured <!--guard:hinoki_slack_size:f5faf2-->at three rates, that changes the proof's size by at
-most <!--fig:hinoki_slack_size_pct-->1.9<!--/fig-->%.<!--/guard--> The configurations here are
-without it.
+A separate run used distinct queries with explicit slacks of $2^{-14}$ and $2^{-10}$ at the two
+levels. Measured <!--guard:hinoki_slack_size:f5faf2-->at three rates, that changes the proof's size
+by at most <!--fig:hinoki_slack_size_pct-->1.9<!--/fig-->%.<!--/guard--> The plotted runs use the
+original query settings.
 
-The rates and the estimates below are still the earlier prover's, with no masking. No estimate
-for another circuit is of the hybrid.
+The estimates below use the unmasked baseline.
 
 ## The verifier's stages
 
@@ -261,15 +234,13 @@ timed apart either.
 
 ## What the circuits are made of
 
-The prototype's compiler can be made to record what each gate and lookup row adds to the relation,
-and those counts summed by the Halo 2 region that holds the gate. That was done for two circuits
-that the prototype builds: the measured IronwoodJoinSplit, and Orchard's Action circuit (a separate
-circuit, not part of the IronwoodJoinSplit). <!--guard:hinoki_census_sums:11c79d-->The
+The study counted each gate and lookup row by Halo 2 region in two circuits, the baseline
+IronwoodJoinSplit and Orchard's Action. <!--guard:hinoki_census_sums:11c79d-->The
 IronwoodJoinSplit's regions sum to the compiled relation's totals
 exactly.<!--/guard--> <!--guard:hinoki_census_action:b70134-->The Action circuit's sum to the
 relation that the [replay](#checks-made-at-earlier-revisions) proved.<!--/guard-->
 
-The prototype builds the IronwoodJoinSplit with a chip of its own, which uses the [cheaper
+The measured IronwoodJoinSplit used a chip with the [cheaper
 additions](statement-ironwood-joinsplit.md#elliptic-curve-operations) that the statement allows:
 incomplete ones inside a scalar multiplication, and in Sinsemilla ones that exclude the exceptional
 cases by a running product of the differences of the operands'
@@ -295,7 +266,7 @@ and <!--fig:hinoki_gadget_chunk_products-->9<!--/fig--> products; and a Poseidon
 about <!--fig:hinoki_gadget_poseidon_bits-->35,100<!--/fig--> bits
 and <!--fig:hinoki_gadget_poseidon_products-->1,664<!--/fig--> products.
 
-The <!--guard:hinoki_binary_census:2be011-->binary relation is the two inputs'
+The <!--guard:hinoki_binary_census:2be011-->baseline binary relation covers the two inputs'
 paths, <!--fig:hinoki_binary_path_bits-->379,106<!--/fig--> bits each on average for the leaf and 32
 levels of BLAKE3, about <!--fig:hinoki_binary_blake3_bits-->11,500<!--/fig--> a compression, and
 the <!--fig:hinoki_binary_blake2b_compressions-->16<!--/fig--> BLAKE2b compressions of the keys,
@@ -313,18 +284,16 @@ for each product over Pallas; <!--fig:hinoki_rate_binary_gate_ns-->47<!--/fig-->
 the binary relation in its sum-check, and <!--fig:hinoki_rate_binary_bit_ns-->35<!--/fig--> ns for
 each in packing the witness; <!--fig:hinoki_rate_codeword_ns-->0.12<!--/fig--> ns for each bit of
 the codeword, in the commitment; and <!--fig:hinoki_rate_profile_ms-->16<!--/fig--> ms of grinding
-at this profile. These are the measured IronwoodJoinSplit's rates alone, and no second circuit has
-been measured at this revision. That rates of this kind carry from one circuit to another was
-[checked at earlier revisions](#checks-made-at-earlier-revisions), where the binary relation's rate
-was the least sure of them.
+at this profile. The IronwoodJoinSplit supplied all these rates. In [cross-circuit
+checks](#checks-made-at-earlier-revisions), the estimate for the binary relation was the least
+accurate.
 
 ## Estimating another circuit
 
-A <!--guard:hinoki_inventory:e35ad8-->circuit that the prototype does not build is priced by its
-inventory of gadgets, each at what the census shows it to compile to. The model's inventory of the
-IronwoodJoinSplit agrees with the census of the prototype's circuit in every kind of gadget: its
-fixed-base and variable-base multiplications, its Sinsemilla chunks, its Poseidon permutations, its
-BLAKE2b compressions, and its
+The <!--guard:hinoki_inventory:e35ad8-->model prices an unmeasured circuit by its inventory of
+gadgets, using the compiled counts from the census. Its inventory of the IronwoodJoinSplit agrees
+with the census for all of the circuit's fixed-base and variable-base multiplications, its
+Sinsemilla chunks, its Poseidon permutations, its BLAKE2b compressions, and its
 paths.<!--/guard--> <!--guard:hinoki_inventory_share:625a4d-->The gadgets account
 for <!--fig:hinoki_inventory_bits_pct-->91<!--/fig-->% of its witness bits outside the binary
 relation and <!--fig:hinoki_inventory_products_pct-->91<!--/fig-->% of its products.<!--/guard-->
@@ -344,6 +313,7 @@ configuration from a frontier.
 <tr><td>A recovery transaction of one input</td><td>as built</td><td style="text-align: right">1.59 million</td><td style="text-align: right">16,200</td><td style="text-align: right">0.164 s</td><td style="text-align: right">59 kbytes</td><td style="text-align: right">45 ms</td></tr>
 <tr><td>A Bonsai verifier</td><td>hashes alone</td><td style="text-align: right">15.8 million</td><td style="text-align: right">0</td><td style="text-align: right">2.21 s</td><td style="text-align: right">80 kbytes</td><td style="text-align: right">686 ms</td></tr>
 <tr><td>A Bonsai verifier with BLAKE3 for BLAKE2s</td><td>hashes alone</td><td style="text-align: right">13.8 million</td><td style="text-align: right">0</td><td style="text-align: right">1.95 s</td><td style="text-align: right">80 kbytes</td><td style="text-align: right">608 ms</td></tr>
+<tr><td>A Bonsai Lite verifier</td><td>hashes alone</td><td style="text-align: right">6.73 million</td><td style="text-align: right">0</td><td style="text-align: right">0.964 s</td><td style="text-align: right">73 kbytes</td><td style="text-align: right">304 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with BLAKE3</td><td>hashes alone</td><td style="text-align: right">3.16 million</td><td style="text-align: right">0</td><td style="text-align: right">0.463 s</td><td style="text-align: right">66 kbytes</td><td style="text-align: right">150 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with BLAKE2s</td><td>hashes alone</td><td style="text-align: right">4.52 million</td><td style="text-align: right">0</td><td style="text-align: right">0.674 s</td><td style="text-align: right">73 kbytes</td><td style="text-align: right">218 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with SHA-3</td><td>hashes alone</td><td style="text-align: right">10.3 million</td><td style="text-align: right">0</td><td style="text-align: right">1.49 s</td><td style="text-align: right">80 kbytes</td><td style="text-align: right">471 ms</td></tr>
@@ -365,6 +335,7 @@ profile's grinding.
 <tr><td>A recovery transaction of one input</td><td>as built</td><td style="text-align: right">80 ms</td><td style="text-align: right">7 ms</td><td style="text-align: right">26 ms</td><td style="text-align: right">20 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">164 ms</td></tr>
 <tr><td>A Bonsai verifier</td><td>hashes alone</td><td style="text-align: right">790 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">730 ms</td><td style="text-align: right">548 ms</td><td style="text-align: right">131 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">2,214 ms</td></tr>
 <tr><td>A Bonsai verifier with BLAKE3 for BLAKE2s</td><td>hashes alone</td><td style="text-align: right">689 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">637 ms</td><td style="text-align: right">478 ms</td><td style="text-align: right">131 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">1,950 ms</td></tr>
+<tr><td>A Bonsai Lite verifier</td><td>hashes alone</td><td style="text-align: right">337 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">312 ms</td><td style="text-align: right">234 ms</td><td style="text-align: right">65 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">964 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with BLAKE3</td><td>hashes alone</td><td style="text-align: right">158 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">146 ms</td><td style="text-align: right">110 ms</td><td style="text-align: right">33 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">463 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with BLAKE2s</td><td>hashes alone</td><td style="text-align: right">226 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">209 ms</td><td style="text-align: right">157 ms</td><td style="text-align: right">65 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">674 ms</td></tr>
 <tr><td>A leanSPHINCS verifier with SHA-3</td><td>hashes alone</td><td style="text-align: right">514 ms</td><td style="text-align: right">0 ms</td><td style="text-align: right">475 ms</td><td style="text-align: right">356 ms</td><td style="text-align: right">131 ms</td><td style="text-align: right">16 ms</td><td style="text-align: right">1,491 ms</td></tr>
@@ -379,13 +350,11 @@ to half the measured circuit's length, and its estimated proof
 takes <!--fig:hinoki_recovery_estimate_ms-->164<!--/fig--> ms.<!--/guard-->
 
 The <!--guard:hinoki_hash_rows_pallas_side:4427aa-->first column is charged on every bit of the
-witness, those of the binary relation among them, because the prototype carries all of them through
-the Pallas side of the proof. For a circuit of hashes alone that is
+witness, those of the binary relation among them, because the baseline carries all of them through
+the Pallas bit sum-check. For a circuit of hashes alone that is
 about <!--fig:hinoki_hash_bits_share_pct-->35<!--/fig-->% of the time, spent on bits that take part
-in no Pallas arithmetic, and it is the largest part.<!--/guard--> So those rows price the prototype
-as it is. A system for circuits with no Pallas arithmetic would not need the first column's work,
-and the prototype is not such a system: it is a prover for circuits that are mostly Pallas
-arithmetic with some hashing.
+in no Pallas arithmetic, and it is the largest part.<!--/guard--> With separate columns, those bits
+skip the arithmetic sum-check and row folds but still enter the commitment.
 
 For another circuit the verifier's time is taken from [the measured circuit's
 stages](#the-verifiers-stages): the opening's verification as it is, since the grid's rows set it;
@@ -396,7 +365,7 @@ and <!--fig:hinoki_verify_gate_ns-->39<!--/fig--> ns for each bit of the binary
 An estimated proof's size is the measured one's, with a growth for each doubling of the padded
 witness that was [measured at an earlier revision](#checks-made-at-earlier-revisions). A circuit of
 hashes alone, such as a signature's verifier, is priced by the AND gates of its Boolean circuit,
-which the model counts for every hash. <!--guard:hinoki_and_bits:247ecd-->The prototype's binary
+which the model counts for every hash. <!--guard:hinoki_and_bits:247ecd-->The baseline's binary
 relation takes <!--fig:hinoki_and_bits_blake3-->1.10<!--/fig--> bits for each AND gate of BLAKE3
 and <!--fig:hinoki_and_bits_blake2b-->0.936<!--/fig--> for each of BLAKE2b,<!--/guard--> and their
 mean is taken for any hash. <!--guard:hinoki_hash_priced:0430d9-->Such a circuit is priced where its
@@ -408,12 +377,9 @@ kind lie outside the range and have no estimate.
 
 ### Limitations
 
-An estimate by these rates has limitations:
-
-- One circuit is measured at this revision, so nothing here checks that its rates are another
-  circuit's. The [checks at earlier revisions](#checks-made-at-earlier-revisions) are of the same
-  method on an earlier prover.
-- The binary relation's rate was the least sure there, and the relation has been rebuilt since.
+- Only one circuit supplied the rates. The [cross-circuit checks](#checks-made-at-earlier-revisions)
+  used other builds.
+- The cost per bit of the binary relation varied most across the runs.
 - The grinding is taken as the measured profile's. It is a random search, so its time varies from
   proof to proof, and it is longer at a lower rate.
 - The measured witness fills <!--fig:hinoki_fill_pct-->88<!--/fig-->% of the power of two that it
@@ -421,32 +387,128 @@ An estimate by these rates has limitations:
   length, and a circuit just over a power of two may cost up to twice its estimate.
 - The <!--guard:hinoki_trace_overhead:7dff8f-->rates are of traced proofs, whose median is
   within <!--fig:hinoki_trace_overhead_pct-->0.60<!--/fig-->% of the untraced ones'.<!--/guard-->
-  They are for one thread, leave out synthesis, and are of a proof with no masking: no estimate here
-  is of a proof with zero knowledge.
-- A circuit's counts come from the prototype's compiler. Counts taken from this study's own
+  They measure one thread and exclude synthesis and masking.
+- The counts come from the compiler used in the study. Counts taken from this study's own
   accounting of bits and multiplications would be a further approximation.
+
+## In the Zakura repository
+
+A separate comparison used a patched build of Zakura Common. Its baseline used BLAKE2s-256 for the
+JoinSplit tree and the prover's own hashes. The [study
+patches](../book/src/proof-systems/regenerating.md#the-statements-sizes-and-times-in-the-zakura-repository)
+varied the hash, tree depth, and JoinSplit size. The tables below use that build's pad budget, fold
+schedule, and timing method.
+
+### What a statement occupies
+
+The study used a power-of-two domain of 128-bit words. Its masked message began
+with <!--fig:zakura_pad_words-->2,048<!--/fig--> pad words, followed by the statement's words. Both
+must fit in the domain. The table has the largest IronwoodJoinSplit that each layout holds, with the
+words that it occupies and its proof's size. A proof's size varies by about half a kbyte from run to
+run.
+
+| | $2^{15}$ words | $2^{16}$ words | $2^{17}$ words |
+|---|---|---|---|
+| BLAKE2s, 32 levels | <!--fig:zakura_plain_blake2s_32_15-->none<!--/fig--> | <!--fig:zakura_plain_blake2s_32_16-->4×4, 56,512 words, 69.2 kbytes<!--/fig--> | <!--fig:zakura_plain_blake2s_32_17-->9×9, 120,425 words, 82.1 kbytes<!--/fig--> |
+| BLAKE2s, 30 levels | <!--fig:zakura_plain_blake2s_30_15-->2×2, 30,426 words, 63.4 kbytes<!--/fig--> | <!--fig:zakura_plain_blake2s_30_16-->4×4, 55,531 words, 68.8 kbytes<!--/fig--> | <!--fig:zakura_plain_blake2s_30_17-->9×9, 118,218 words, 81.5 kbytes<!--/fig--> |
+| BLAKE3, 32 levels | <!--fig:zakura_plain_blake3_32_15-->2×2, 28,616 words, 62.4 kbytes<!--/fig--> | <!--fig:zakura_plain_blake3_32_16-->4×4, 51,915 words, 67.5 kbytes<!--/fig--> | <!--fig:zakura_plain_blake3_32_17-->10×10, 121,717 words, 82.6 kbytes<!--/fig--> |
+| BLAKE3, 30 levels | <!--fig:zakura_plain_blake3_30_15-->2×2, 28,265 words, 62.4 kbytes<!--/fig--> | <!--fig:zakura_plain_blake3_30_16-->5×5, 62,671 words, 70.6 kbytes<!--/fig--> | <!--fig:zakura_plain_blake3_30_17-->10×10, 119,961 words, 81.9 kbytes<!--/fig--> |
+
+The 2×2 with BLAKE2s and 32 levels is <!--fig:zakura_plain_blake2s_over-->196<!--/fig--> words over
+$2^{15}$, and the 5×5 with BLAKE3 and 32 levels is <!--fig:zakura_plain_blake3_over-->61<!--/fig-->
+words over $2^{16}$. A level of one path is <!--fig:zakura_level_words_blake2s-->122.5<!--/fig-->
+words with BLAKE2s and <!--fig:zakura_level_words_blake3-->87.8<!--/fig--> with BLAKE3.
+
+The payment circuit in this study used a Bonsai Lite signature in place of the spending key. Its
+signature check occupies <!--fig:zakura_signature_words-->31,364<!--/fig--> words more than the
+derivation that it replaces, whatever the number of notes. This study's [IronwoodJoinSplit with
+Bonsai Lite auth](auth-bonsai.md#the-ironwoodjoinsplit-with-bonsai-lite-auth) allows either
+authorization in one statement. So it also derives the keys from a spending key, which
+adds <!--fig:zakura_sk_words-->1,177<!--/fig--> words at up to 9 notes here, and it selects between
+the two sets of keys. The selection is not built, and is not counted here. The next table is of the
+statement with Bonsai Lite auth and that derivation, before the selection.
+
+| | $2^{16}$ words | $2^{17}$ words | $2^{18}$ words |
+|---|---|---|---|
+| BLAKE2s, 32 levels | <!--fig:zakura_both_blake2s_32_16-->2×2, 63,457 words, 71.5 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_32_17-->7×7, 127,378 words, 83.0 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_32_18-->9×9, 152,964 words, 86.2 kbytes<!--/fig--> |
+| BLAKE2s, 30 levels | <!--fig:zakura_both_blake2s_30_16-->2×2, 62,966 words, 70.4 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_17-->7×7, 125,661 words, 82.9 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_18-->9×9, 150,756 words, 85.5 kbytes<!--/fig--> |
+| BLAKE3, 32 levels | <!--fig:zakura_both_blake3_32_16-->2×2, 61,159 words, 70.4 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_17-->7×7, 119,335 words, 82.0 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_18-->10×10, 154,256 words, 86.6 kbytes<!--/fig--> |
+| BLAKE3, 30 levels | <!--fig:zakura_both_blake3_30_16-->2×2, 60,807 words, 69.8 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_17-->7×7, 118,105 words, 81.7 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_18-->10×10, 152,499 words, 86.6 kbytes<!--/fig--> |
+
+The two smaller layouts hold the same sizes
+throughout. <!--guard:zakura_either_two_and_seven:a4a566-->For every hash and depth, the largest is
+2×2 in $2^{16}$ words and 7×7 in $2^{17}$.<!--/guard--> The 2×2 with BLAKE2s and 32 levels
+has <!--fig:zakura_both_spare-->31<!--/fig--> words to spare.
+
+### The mask's limit on the largest layout
+
+The policy in this run rejected parameters that disclosed more values than the mask had pad words.
+What it discloses is 16 values for each query of the first level, 7 for each of the second, a few
+for each fold, and the final message. With folds of 16 and 8 the final message is the occupied
+length over 128. <!--guard:zakura_mask_whole_domain:f0ca02-->Up to $2^{17}$ words the join-split's
+profile accepts the whole domain.<!--/guard--> A full domain of $2^{17}$ words
+discloses <!--fig:zakura_views_17-->1,926<!--/fig--> values. At $2^{18}$ words the final message
+alone would approach the pad words, and the profile
+accepts <!--fig:zakura_accepted_profile0-->156,032<!--/fig--> occupied words
+of <!--fig:zakura_domain_18-->260,096<!--/fig-->. That is why the last column above stops where it
+does. Other profiles accept more. The table has what each accepts at $2^{18}$ words, and the largest
+statement with either authorization that it then holds.
+
+| Profile | Accepts | BLAKE2s, 32 levels | BLAKE2s, 30 levels | BLAKE3, 32 levels | BLAKE3, 30 levels |
+|---|---|---|---|---|---|
+| The join-split's own | <!--fig:zakura_accepted_profile0-->156,032<!--/fig--> | <!--fig:zakura_both_blake2s_32_18-->9×9, 152,964 words, 86.2 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_18-->9×9, 150,756 words, 85.5 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_18-->10×10, 154,256 words, 86.6 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_18-->10×10, 152,499 words, 86.6 kbytes<!--/fig--> |
+| A second fold of 16 | <!--fig:zakura_accepted_profile1-->234,496<!--/fig--> | <!--fig:zakura_both_blake2s_32_profile1-->15×15, 230,124 words, 89.2 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_profile1-->15×15, 226,445 words, 89.3 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_profile1-->16×16, 224,511 words, 89.3 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_profile1-->17×17, 233,149 words, 90.7 kbytes<!--/fig--> |
+| And a first rate of 1/128 | <!--fig:zakura_accepted_profile2-->254,976<!--/fig--> | <!--fig:zakura_both_blake2s_32_profile2-->16×16, 242,897 words, 88.4 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_profile2-->17×17, 251,500 words, 89.3 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_profile2-->18×18, 247,759 words, 89.3 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_profile2-->18×18, 244,597 words, 89.1 kbytes<!--/fig--> |
+| And 24 bits of query grinding | <!--fig:zakura_accepted_profile3-->260,096<!--/fig--> | <!--fig:zakura_both_blake2s_32_profile3-->17×17, 255,669 words, 87.1 kbytes<!--/fig--> | <!--fig:zakura_both_blake2s_30_profile3-->17×17, 251,500 words, 87.1 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_32_profile3-->19×19, 259,392 words, 88.4 kbytes<!--/fig--> | <!--fig:zakura_both_blake3_30_profile3-->19×19, 256,055 words, 87.1 kbytes<!--/fig--> |
+
+### The times
+
+These runs used one worker. A figure is the mean of <!--fig:zakura_samples-->200<!--/fig--> proofs,
+taken in <!--fig:zakura_rounds-->4<!--/fig--> rounds that interleave the variants, and a time is
+synthesis and proof together. A cell has the layout that the statement lands in.
+
+| | BLAKE2s, 32 levels | BLAKE2s, 30 levels | BLAKE3, 32 levels | BLAKE3, 30 levels |
+|---|---|---|---|---|
+| IronwoodJoinSplit, 2×2 | <!--fig:zakura_ms_join_split_2_blake2s_32-->345 ms in $2^{16}$<!--/fig--> | <!--fig:zakura_ms_join_split_2_blake2s_30-->251 ms in $2^{15}$<!--/fig--> | <!--fig:zakura_ms_join_split_2_blake3_32-->212 ms in $2^{15}$<!--/fig--> | <!--fig:zakura_ms_join_split_2_blake3_30-->212 ms in $2^{15}$<!--/fig--> |
+| IronwoodJoinSplit, 5×5 | <!--fig:zakura_ms_join_split_5_blake2s_32-->702 ms in $2^{17}$<!--/fig--> | <!--fig:zakura_ms_join_split_5_blake2s_30-->704 ms in $2^{17}$<!--/fig--> | <!--fig:zakura_ms_join_split_5_blake3_32-->568 ms in $2^{17}$<!--/fig--> | <!--fig:zakura_ms_join_split_5_blake3_30-->418 ms in $2^{16}$<!--/fig--> |
+| OrchardRecovery | <!--fig:zakura_ms_orchard_recovery_2_blake2s_32-->397 ms in $2^{16}$<!--/fig--> |  | <!--fig:zakura_ms_orchard_recovery_2_blake3_32-->300 ms in $2^{16}$<!--/fig--> |  |
+| SaplingRecovery | <!--fig:zakura_ms_sapling_recovery_2_blake2s_32-->533 ms in $2^{16}$<!--/fig--> |  | <!--fig:zakura_ms_sapling_recovery_2_blake3_32-->457 ms in $2^{16}$<!--/fig--> |  |
+
+The hash matters more than the depth. <!--guard:zakura_blake2s_slower:742df6-->BLAKE2s takes longer
+than BLAKE3 for every statement.<!--/guard--> Where the two share a layout, it is
+by <!--fig:zakura_pct_js2_30-->18<!--/fig-->% for the 2×2 at 30
+levels, <!--fig:zakura_pct_js5_32-->24<!--/fig-->% for the 5×5 at 32
+levels, <!--fig:zakura_pct_orchard-->32<!--/fig-->% for OrchardRecovery,
+and <!--fig:zakura_pct_sapling-->17<!--/fig-->% for SaplingRecovery. The 2×2 at 32 levels also lands
+in a larger layout with BLAKE2s, and takes <!--fig:zakura_pct_js2_32-->63<!--/fig-->%
+longer. <!--guard:zakura_depth_no_difference:19d756-->Where a tree of 30 levels leaves the layout as
+it was, the time changes by under 1%.<!--/guard--> Where it brings the 2×2 with BLAKE2s into the
+smaller layout, the tree of 32 levels takes <!--fig:zakura_depth_pct_js2-->37<!--/fig-->% longer
+than it.
+
+The statement with Bonsai Lite auth alone was timed beside the plain IronwoodJoinSplit of its size,
+with BLAKE2s and 32 levels, in rounds of their own. It costs one signature check whatever its size.
+
+| | With the spending key | With Bonsai Lite auth alone | Longer by | Verifying | Proof |
+|---|---|---|---|---|---|
+| 2×2 | <!--fig:zakura_ijs_bonsai_lite_only_2_js_ms-->352<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_2_ms-->536<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_2_pct-->52<!--/fig-->% | <!--fig:zakura_ijs_bonsai_lite_only_2_js_verify-->23.9<!--/fig--> ms, then <!--fig:zakura_ijs_bonsai_lite_only_2_verify-->39.3<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_2_js_kb-->60.5<!--/fig--> kbytes, then <!--fig:zakura_ijs_bonsai_lite_only_2_kb-->70.4<!--/fig--> kbytes |
+| 5×5 | <!--fig:zakura_ijs_bonsai_lite_only_5_js_ms-->700<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_5_ms-->899<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_5_pct-->29<!--/fig-->% | <!--fig:zakura_ijs_bonsai_lite_only_5_js_verify-->50.9<!--/fig--> ms, then <!--fig:zakura_ijs_bonsai_lite_only_5_verify-->65.6<!--/fig--> ms | <!--fig:zakura_ijs_bonsai_lite_only_5_js_kb-->70.8<!--/fig--> kbytes, then <!--fig:zakura_ijs_bonsai_lite_only_5_kb-->77.4<!--/fig--> kbytes |
 
 ## Checks made at earlier revisions
 
-The method above was checked on two earlier revisions of the prototype, and the checks have not
-been made again. The first is an earlier measurement of the IronwoodJoinSplit
-(orchard <!--fig:hinoki_earlier_orchard_rev-->05a7fc3<!--/fig-->,
-halo2 <!--fig:hinoki_earlier_halo2_rev-->63b32e6<!--/fig-->), whose circuit added by complete
-additions throughout and whose proof had no
-masking. <!--guard:hinoki_earlier_slower:2f4021-->Its witness
-was <!--fig:hinoki_earlier_witness_bits_m-->8.23 million<!--/fig--> bits
+The study checked its estimates against two archived benchmarks. The first used an IronwoodJoinSplit
+with complete additions throughout and no masking. <!--guard:hinoki_earlier_slower:2f4021-->Its
+witness was <!--fig:hinoki_earlier_witness_bits_m-->8.23 million<!--/fig--> bits
 with <!--fig:hinoki_earlier_products-->72,691<!--/fig--> products, and a proof
-took <!--fig:hinoki_earlier_prove_s-->0.594<!--/fig--> s: the proof with no masking now
-takes <!--fig:hinoki_earlier_less_time_pct-->41<!--/fig-->% less.<!--/guard--> It
+took <!--fig:hinoki_earlier_prove_s-->0.594<!--/fig--> s. The unmasked baseline
+took <!--fig:hinoki_earlier_less_time_pct-->41<!--/fig-->% less.<!--/guard--> It
 was <!--fig:hinoki_earlier_proof_kb-->75 kbytes<!--/fig-->, and its verifier
-took <!--fig:hinoki_earlier_verify_ms-->130<!--/fig--> ms. The second is a replay of the prototype's
-archived benchmark at a revision before that
-(orchard <!--fig:hinoki_replay_orchard_rev-->5050d27<!--/fig-->,
-halo2 <!--fig:hinoki_replay_halo2_rev-->a88d251<!--/fig-->): its Action circuit, which
+took <!--fig:hinoki_earlier_verify_ms-->130<!--/fig--> ms. The second benchmark replayed two
+circuits, an Action and an earlier recovery circuit. The Action
 has <!--fig:hinoki_replay_action_bits_m-->4.16 million<!--/fig--> witness
-bits, <!--fig:hinoki_replay_action_products-->44,613<!--/fig--> products, and no binary relation,
-and an earlier recovery circuit. In this section "the measured circuit" is the first of these, and
-its rates are that measurement's, taken as the rates above are.
+bits, <!--fig:hinoki_replay_action_products-->44,613<!--/fig--> products, and no binary relation.
+Here the measured circuit is the IronwoodJoinSplit with complete additions. The estimates use its
+rates.
 
 ### The rates
 
@@ -507,7 +569,7 @@ for <!--fig:hinoki_recovery_r4_kb-->79.7<!--/fig--> kbytes at
 for <!--fig:hinoki_recovery_r5_kb-->75.7<!--/fig--> kbytes at 1/32,
 and <!--fig:hinoki_recovery_r6_ms-->619<!--/fig--> ms
 for <!--fig:hinoki_recovery_r6_kb-->72.5<!--/fig--> kbytes at 1/64. The product of the two was least
-at 1/32, the prototype's choice then.<!--/guard--> <!--guard:hinoki_size_by_length:4adbba-->A proof
+at 1/32, the rate used in the replay.<!--/guard--> <!--guard:hinoki_size_by_length:4adbba-->A proof
 grows with the witness's length. At one profile the earlier recovery circuit's proof, whose witness
 is padded to twice the Action circuit's, has <!--fig:hinoki_doubling_bytes_min-->6,600<!--/fig-->
 to <!--fig:hinoki_doubling_bytes_max-->7,100<!--/fig--> bytes more of opening and arithmetic
@@ -519,7 +581,7 @@ each doubling.
 
 The BitZ proof of concept, which is the paper's own implementation and what the model's BitZ rests
 on, opens at a random prime of <!--fig:bitz_shape_prime_bits-->113<!--/fig--> bits and has one
-product tree a column, where Hinoki has a tree for each
+product tree per column. The replay used a separate tree for each
 of <!--fig:hinoki_shape_digits-->3<!--/fig--> digits.
 
 For <!--guard:hinoki_shape_gap:06d09a--><!--fig:hinoki_shape_bits-->$2^{23}$<!--/fig--> bits on one
@@ -533,12 +595,12 @@ rest. <!--guard:bitz_shape_tall:0af160-->In <!--fig:hinoki_shape_own_rows-->$2^{
 the proof of concept's trees
 take <!--fig:bitz_shape_own_ms-->86.7<!--/fig--> ms, <!--fig:bitz_shape_tall_x-->4.2<!--/fig-->
 times what they take in its own shape, and more than
-the <!--fig:hinoki_shape_digit_ms-->63<!--/fig--> ms of one of Hinoki's
-digits.<!--/guard--> <!--guard:hinoki_shape_flat:336e17-->Hinoki's trees took the same time in any
-shape of up to <!--fig:hinoki_shape_flat_rows-->$2^{15}$<!--/fig-->
+the <!--fig:hinoki_shape_digit_ms-->63<!--/fig--> ms of one digit in the
+replay.<!--/guard--> <!--guard:hinoki_shape_flat:336e17-->The replay's trees took the same time in
+any shape of up to <!--fig:hinoki_shape_flat_rows-->$2^{15}$<!--/fig-->
 rows, <!--fig:hinoki_shape_digit_wide_ms-->55<!--/fig--> ms a digit
 at <!--fig:hinoki_shape_wide_rows-->$2^{13}$<!--/fig-->, and longer in each taller one.<!--/guard-->
-So neither is slow: the proof of concept is built for a wide grid, where Hinoki gains little.
+A wider grid saved more time in the proof of concept than in the replay.
 
 The table gives the earlier recovery circuit by shape, with the proof of concept's
 trees. <!--guard:hinoki_shape_bytes:51b4b0-->A proof grows with each halving of the rows, by nearly

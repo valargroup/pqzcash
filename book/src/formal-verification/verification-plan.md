@@ -70,8 +70,7 @@ of that order, or concurrently, where it makes sense.
   changes that are needed to the statements in order to make their knowledge soundness
   sufficient for their intended roles in the protocol.
 - [x] Decide which Lean and Mathlib toolchain version to pin.
-- [x] Add the dependencies on that toolchain: Mathlib, CompElliptic, and Clean for the Halo 2
-  gadgets.
+- [x] Add the dependencies on that toolchain: Mathlib and CompElliptic.
 - [ ] Add Ironwood's `Zcash` package for the specifications that the Circuit track reuses, or a
   copy of them.
 - [x] Port the trust discipline: `assert_axioms` and `assert_computable`, a `TrustBoundary`
@@ -363,7 +362,7 @@ of that order, or concurrently, where it makes sense.
     every query whose index bits meet `Lowered`, minus the rest of its two equations is its table's
     point at the index, times the unit slot or the query's flag. That the tables are the ones that
     the circuit's author meant is about halo2's compiler.
-  - [x] the [BitZ](https://opencryptology.org/2026/2141) bridge (20-bit digits, integer folds, and
+  - [x] the [BitZ](https://eprint.iacr.org/2026/2141) bridge (20-bit digits, integer folds, and
     three-prime fingerprints).
     The bridge is proved from the products of the leaves on, for a fixed committed message
     (`PQZcash/Hinoki/Soundness/Bridge.lean`). That the products are what the verifier takes them to
@@ -432,7 +431,7 @@ of that order, or concurrently, where it makes sense.
     rows that the same row of the other half chooses; and the kernel computes that the matrix ends
     as the identity, with no compiled code. So the hypothesis of the sixth stage's lemmas, that the
     basis is dual, is proved.
-  - [x] the [BEEP](https://opencryptology.org/2026/2930) opening.
+  - [x] the [BEEP](https://eprint.iacr.org/2026/2930) opening.
 
     **The lemma of the opening** (`PQZcash/Hinoki/Soundness/Beep.lean`) has two parts, and both are
     proved. The Merkle part: the queries that a prover has made when it fixes a root say which row
@@ -919,8 +918,8 @@ of that order, or concurrently, where it makes sense.
   intermediate security property (e.g. ZIP 2005 key binding).
 - [ ] Specifications of the primitives: BLAKE2b, BLAKE3, and $\mathsf{PRF^{expand}}$, reusing
   Ironwood's specifications of Sinsemilla and Pallas.
-- [ ] Gadget soundness: complete addition, scalar multiplication, Sinsemilla over complete
-  addition, the 512-bit limb reduction, and the binary hash circuits.
+- [ ] Gadget soundness: complete addition, scalar multiplication, Sinsemilla with
+  exception-excluding additions, the 512-bit limb reduction, and the binary hash circuits.
 - [ ] Binding between the Pallas circuit and the binary circuit: each bound field cell equals the
   value of its binary slots, read least-significant bit first and below the modulus at full
   width, and every cell of a column marked with `require_binary_binding`, such as a delegated
@@ -934,9 +933,9 @@ of that order, or concurrently, where it makes sense.
 
 - [ ] The compiler bridge: if Hinoki's compiled bit and limb relation is satisfied, then so are
   the Halo 2 constraint system and the binary circuit.
-  - **The binary relation and the compiler bridge have no analogue in Ironwood.** Clean models
-    PLONKish Halo 2 circuits, not Hinoki's binary gates or `require_binary_binding`, so these need
-    a model of their own.
+  - **The binary relation and the compiler bridge have no analogue in Ironwood.** Ironwood's
+    circuit layer models PLONKish Halo 2 circuits, not Hinoki's binary gates or
+    `require_binary_binding`, so the latter need a model of their own.
 
 ### Ledger track
 
@@ -994,5 +993,6 @@ The book is to be kept up-to-date in parallel with other changes.
   - [ ] the advantage function: $\varepsilon$ at the pinned parameters, term by term;
   - [ ] a proof map from the capstone down to each reduction lemma;
   - [ ] a source map from each Lean definition to the Rust that it mirrors;
-  - [ ] the binary-relation boundary: what Clean models, and what needs a model of its own;
+  - [ ] the binary-relation boundary: what the model of PLONKish circuits covers, and what
+    needs a model of its own;
   - [ ] the CI checks.

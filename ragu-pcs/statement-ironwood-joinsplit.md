@@ -7,6 +7,11 @@ two notes out, and one public value, the net value that leaves the pool. Its inp
 notes as they are today. So it needs no new pool, and a wallet's addresses and keys stay as they
 are. It is meant to be proved in one step, without recursion.
 
+It is also the only statement of the interim protocol that makes an Ironwood note. Value that a
+recovery statement takes out of an older pool [enters the Ironwood
+pool](interim-shielded.md#recovering-into-the-ironwood-pool) through an IronwoodJoinSplit, which can
+have inputs of value zero.
+
 This page gives the statement that the model prices, and what the model charges for each of its
 conditions. It is not a specification. [What is not
 settled](#what-is-not-settled) lists the points that are open.
@@ -16,19 +21,31 @@ settled](#what-is-not-settled) lists the points that are open.
 The notation and the types are the protocol specification's, and the functions $\mathsf{H^{ask}}$,
 $\mathsf{H^{nk}}$, $\mathsf{H^{rivk\_legacy}}$, $\mathsf{H^{rivk\_int}_{rivk\_ext}}$,
 $\mathsf{H^{\text{ψ},Orchard}_{rseed}}$, and $\mathsf{H^{rcm,Orchard}_{rseed}}$ are those that ZIP
-2005 defines or imports. Inputs are indexed by $i \in \{1, 2\}$ and outputs by $j \in \{1, 2\}$.
-$\mathsf{MerkleRehashDepth}$, the depth of the rehashed commitment tree,
+2005 defines or imports. Inputs are indexed by $i \in \{0, 1\}$ and outputs by $j \in \{0, 1\}$.
+$\mathsf{MerkleRehashDepth^{Ironwood}}$, the depth of the rehashed commitment tree,
 is <!--fig:ironwood_joinsplit_tree_height-->32<!--/fig-->, for the reasons under [Note commitment
-tree](#note-commitment-tree), and $\mathsf{MerkleRehash}$ is the type of its hashes.
+tree](#note-commitment-tree), and $\mathsf{MerkleRehashNode^{Ironwood}}$ is the type of its hashes.
+The commitment tree's page [defines a valid Merkle path](commitment-tree-hash.md#merkle-paths) in
+that tree. An entry of a path is the empty byte sequence $[\,]$ where the node on the path has no
+sibling.
+
+A leaf of the tree holds a note commitment with the note's $\text{ρ}$:
+
+$$
+\mathsf{MerkleLeafHash^{Ironwood}}(\mathsf{pos}, \mathsf{cm}, \text{ρ}) = \mathsf{MerkleRehash^{Ironwood}}(\textsf{LEAF\_TAG}, \mathsf{pos},\; \mathsf{cm} \;||\; \mathsf{I2LEOSP}_{256}(\text{ρ}))
+$$
+
+$\mathsf{MerkleRehash}$ and $\textsf{LEAF\_TAG}$ are as on the [commitment tree's
+page](commitment-tree-hash.md).
 
 A valid instance of an IronwoodJoinSplit statement assures that given a primary input:
 
 $$
 \begin{array}{rl}
-  ( \mathsf{rt^{rehashed}} \!\!\!\!&{\small ⦂}\; \mathsf{MerkleRehash}, \\
-    \mathsf{nf}^{\mathsf{old}}_{1..2} \!\!\!\!&{\small ⦂}\; \mathbb{F}_{q_{\mathbb{P}}}^{[2]}, \\
-    \mathsf{cm}^{\mathsf{new}}_{x,1..2} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,q_{\mathbb{P}}-1 \}^{[2]}, \\
-    \mathsf{v^{net}} \!\!\!\!&{\small ⦂}\; \{ -2^{63}\,..\,2^{63}-1 \}, \\
+  ( \mathsf{rt^{rehashed}} \!\!\!\!&{\small ⦂}\; \mathsf{MerkleRehashNode^{Ironwood}}, \\
+    \mathsf{nf}^{\mathsf{old}}_{0..1} \!\!\!\!&{\small ⦂}\; \mathbb{F}_{q_{\mathbb{P}}}^{[2]}, \\
+    \mathsf{cm}^{\mathsf{new}}_{x,0..1} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,q_{\mathbb{P}}-1 \}^{[2]}, \\
+    \mathsf{v}^{\textit{IronwoodPoolBalance}} \!\!\!\!&{\small ⦂}\; \{ -2^{63}\,..\,2^{63}-1 \}, \\
     \mathsf{SigHash} \!\!\!\!&{\small ⦂}\; \mathsf{MessageHash} )
 \end{array}
 $$
@@ -38,17 +55,17 @@ the prover knows an auxiliary input:
 $$
 \begin{array}{rl}
   ( \mathsf{sk} \!\!\!\!&{\small ⦂}\; \mathbb{B}^{[\ell_{\mathsf{sk}}]}, \\
-    \mathsf{path}_{1..2} \!\!\!\!&{\small ⦂}\; \big(\mathsf{MerkleRehash}^{[\mathsf{MerkleRehashDepth}]}\big)^{[2]}, \\
-    \mathsf{pos}_{1..2} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\mathsf{MerkleRehashDepth}}-1 \}^{[2]}, \\
-    \mathsf{internal}_{1..2} \!\!\!\!&{\small ⦂}\; \mathbb{B}^{[2]}, \\
-    \mathsf{rseed}^{\mathsf{old}}_{1..2} \!\!\!\!&{\small ⦂}\; \big(\mathbb{B}^{{\kern-0.1em\tiny\mathbb{Y}}[32]}\big)^{[2]}, \\
-    \mathsf{g_d}^{\mathsf{old}}_{1..2} \!\!\!\!&{\small ⦂}\; {\mathbb{P}^*}^{[2]}, \\
-    \mathsf{v}^{\mathsf{old}}_{1..2} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\ell_{\mathsf{value}}}-1 \}^{[2]}, \\
-    \text{ρ}^{\mathsf{old}}_{1..2} \!\!\!\!&{\small ⦂}\; \mathbb{F}_{q_{\mathbb{P}}}^{[2]}, \\
-    \mathsf{g_d}^{\mathsf{new}}_{1..2} \!\!\!\!&{\small ⦂}\; {\mathbb{P}^*}^{[2]}, \\
-    \mathsf{pk_d}^{\mathsf{new}}_{1..2} \!\!\!\!&{\small ⦂}\; \mathbb{P}^{[2]}, \\
-    \mathsf{v}^{\mathsf{new}}_{1..2} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\ell_{\mathsf{value}}}-1 \}^{[2]}, \\
-    \mathsf{rseed}^{\mathsf{new}}_{1..2} \!\!\!\!&{\small ⦂}\; \big(\mathbb{B}^{{\kern-0.1em\tiny\mathbb{Y}}[32]}\big)^{[2]} )
+    \mathsf{path}_{0..1} \!\!\!\!&{\small ⦂}\; \big(\mathsf{MerkleRehashNode^{Ironwood}}^{[\mathsf{MerkleRehashDepth^{Ironwood}}]}\big)^{[2]}, \\
+    \mathsf{pos}_{0..1} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\mathsf{MerkleRehashDepth^{Ironwood}}}-1 \}^{[2]}, \\
+    \mathsf{internal}_{0..1} \!\!\!\!&{\small ⦂}\; \mathbb{B}^{[2]}, \\
+    \mathsf{rseed}^{\mathsf{old}}_{0..1} \!\!\!\!&{\small ⦂}\; \big(\mathbb{B}^{{\kern-0.1em\tiny\mathbb{Y}}[32]}\big)^{[2]}, \\
+    \mathsf{g_d}^{\mathsf{old}}_{0..1} \!\!\!\!&{\small ⦂}\; {\mathbb{P}^*}^{[2]}, \\
+    \mathsf{v}^{\mathsf{old}}_{0..1} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\ell_{\mathsf{value}}}-1 \}^{[2]}, \\
+    \text{ρ}^{\mathsf{old}}_{0..1} \!\!\!\!&{\small ⦂}\; \mathbb{F}_{q_{\mathbb{P}}}^{[2]}, \\
+    \mathsf{g_d}^{\mathsf{new}}_{0..1} \!\!\!\!&{\small ⦂}\; {\mathbb{P}^*}^{[2]}, \\
+    \mathsf{pk_d}^{\mathsf{new}}_{0..1} \!\!\!\!&{\small ⦂}\; \mathbb{P}^{[2]}, \\
+    \mathsf{v}^{\mathsf{new}}_{0..1} \!\!\!\!&{\small ⦂}\; \{ 0\,..\,2^{\ell_{\mathsf{value}}}-1 \}^{[2]}, \\
+    \mathsf{rseed}^{\mathsf{new}}_{0..1} \!\!\!\!&{\small ⦂}\; \big(\mathbb{B}^{{\kern-0.1em\tiny\mathbb{Y}}[32]}\big)^{[2]} )
 \end{array}
 $$
 
@@ -66,13 +83,13 @@ $$
 \wedge\; \text{let } \mathsf{rivk\_int} = \mathsf{H^{rivk\_int}_{rivk\_ext}}(\mathsf{ak}, \mathsf{nk}) \\
 \wedge\; \text{let } \mathsf{ivk\_ext} = \mathsf{Commit^{ivk}_{rivk\_ext}}(\mathsf{ak}, \mathsf{nk}) \\
 \wedge\; \text{let } \mathsf{ivk\_int} = \mathsf{Commit^{ivk}_{rivk\_int}}(\mathsf{ak}, \mathsf{nk}) \\
-\wedge\; \mathsf{ivk\_ext} \neq 0 \\
-\wedge\; \mathsf{ivk\_int} \neq 0
+\wedge\; \mathsf{ivk\_ext} \notin \{0, \bot\} \\
+\wedge\; \mathsf{ivk\_int} \notin \{0, \bot\}
 \;\}
 \end{array}
 $$
 
-For each input $i \in \{1, 2\}$:
+For each input $i \in \{0, 1\}$:
 
 $$
 \begin{array}{l}
@@ -81,15 +98,18 @@ $$
 \wedge\; \text{let } \mathsf{pk_d}^{\mathsf{old}}_i = [\mathsf{ivk}_i]\, \mathsf{g_d}^{\mathsf{old}}_i \\
 \wedge\; \text{let } \text{ψ}^{\mathsf{old}}_i = \mathsf{H^{\text{ψ},Orchard}_{rseed^{old}_\mathit{i}}}(\underline{\text{ρ}}^{\mathsf{old}}_i) \\
 \wedge\; \text{let } \mathsf{noterepr}^{\mathsf{old}}_i = \big(\mathsf{repr}_{\mathbb{P}}(\mathsf{g_d}^{\mathsf{old}}_i), \mathsf{repr}_{\mathbb{P}}(\mathsf{pk_d}^{\mathsf{old}}_i), \mathsf{v}^{\mathsf{old}}_i, \underline{\text{ρ}}^{\mathsf{old}}_i, \text{ψ}^{\mathsf{old}}_i\big) \\
-\wedge\; \text{let } \mathsf{rcm}^{\mathsf{old}}_i = \mathsf{H^{rcm,Orchard}_{rseed^{old}_\mathit{i}}}(\mathtt{0x03}, \mathsf{noterepr}^{\mathsf{old}}_i) \\
+\wedge\; \text{let } \mathsf{rcm}^{\mathsf{old}}_i = \mathsf{H^{rcm,Orchard}_{rseed^{old}_\mathit{i}}}(\mathsf{noterepr}^{\mathsf{old}}_i) \\
 \wedge\; \text{let } \mathsf{cm}^{\mathsf{old}}_i = \mathsf{NoteCommit^{Orchard}_{rcm^{old}_\mathit{i}}}(\mathsf{noterepr}^{\mathsf{old}}_i) \\
-\wedge\; \big(\, \mathsf{v}^{\mathsf{old}}_i = 0 \;\vee\; \mathsf{path}_i \textsf{ is a path from the leaf of } (\mathsf{Extract}_{\mathbb{P}}(\mathsf{cm}^{\mathsf{old}}_i), \text{ρ}^{\mathsf{old}}_i) \textsf{ at position } \mathsf{pos}_i \textsf{ to } \mathsf{rt^{rehashed}} \,\big) \\
+\wedge\; \mathsf{cm}^{\mathsf{old}}_i \neq \bot \\
+\wedge\; \text{let } \mathsf{leaf}_i = \mathsf{MerkleLeafHash^{Ironwood}}\big(\mathsf{pos}_i, \mathsf{Extract}_{\mathbb{P}}(\mathsf{cm}^{\mathsf{old}}_i), \text{ρ}^{\mathsf{old}}_i\big) \\
+\wedge\; \big(\, \mathsf{v}^{\mathsf{old}}_i = 0 \;\vee\; (\mathsf{path}_i, \mathsf{pos}_i) \textsf{ is a valid Merkle path of depth } \mathsf{MerkleRehashDepth^{Ironwood}} \\
+\qquad\qquad \textsf{from } \mathsf{leaf}_i \textsf{ to } \mathsf{rt^{rehashed}} \,\big) \\
 \wedge\; \mathsf{nf}^{\mathsf{old}}_i = \mathsf{DeriveNullifier_{nk}}(\text{ρ}^{\mathsf{old}}_i, \text{ψ}^{\mathsf{old}}_i, \mathsf{cm}^{\mathsf{old}}_i)
 \;\}
 \end{array}
 $$
 
-For each output $j \in \{1, 2\}$:
+For each output $j \in \{0, 1\}$:
 
 $$
 \begin{array}{l}
@@ -97,8 +117,10 @@ $$
 \wedge\; \text{let } \underline{\text{ρ}}^{\mathsf{new}}_j = \mathsf{I2LEOSP}_{256}(\text{ρ}^{\mathsf{new}}_j) \\
 \wedge\; \text{let } \text{ψ}^{\mathsf{new}}_j = \mathsf{H^{\text{ψ},Orchard}_{rseed^{new}_\mathit{j}}}(\underline{\text{ρ}}^{\mathsf{new}}_j) \\
 \wedge\; \text{let } \mathsf{noterepr}^{\mathsf{new}}_j = \big(\mathsf{repr}_{\mathbb{P}}(\mathsf{g_d}^{\mathsf{new}}_j), \mathsf{repr}_{\mathbb{P}}(\mathsf{pk_d}^{\mathsf{new}}_j), \mathsf{v}^{\mathsf{new}}_j, \underline{\text{ρ}}^{\mathsf{new}}_j, \text{ψ}^{\mathsf{new}}_j\big) \\
-\wedge\; \text{let } \mathsf{rcm}^{\mathsf{new}}_j = \mathsf{H^{rcm,Orchard}_{rseed^{new}_\mathit{j}}}(\mathtt{0x03}, \mathsf{noterepr}^{\mathsf{new}}_j) \\
-\wedge\; \mathsf{cm}^{\mathsf{new}}_{x,j} = \mathsf{Extract}_{\mathbb{P}}\big(\mathsf{NoteCommit^{Orchard}_{rcm^{new}_\mathit{j}}}(\mathsf{noterepr}^{\mathsf{new}}_j)\big)
+\wedge\; \text{let } \mathsf{rcm}^{\mathsf{new}}_j = \mathsf{H^{rcm,Orchard}_{rseed^{new}_\mathit{j}}}(\mathsf{noterepr}^{\mathsf{new}}_j) \\
+\wedge\; \text{let } \mathsf{cm}^{\mathsf{new}}_j = \mathsf{NoteCommit^{Orchard}_{rcm^{new}_\mathit{j}}}(\mathsf{noterepr}^{\mathsf{new}}_j) \\
+\wedge\; \mathsf{cm}^{\mathsf{new}}_j \neq \bot \\
+\wedge\; \mathsf{cm}^{\mathsf{new}}_{x,j} = \mathsf{Extract}_{\mathbb{P}}(\mathsf{cm}^{\mathsf{new}}_j)
 \;\}
 \end{array}
 $$
@@ -106,16 +128,247 @@ $$
 For balance, over the integers:
 
 $$
-\mathsf{v}^{\mathsf{old}}_1 + \mathsf{v}^{\mathsf{old}}_2 = \mathsf{v^{net}} + \mathsf{v}^{\mathsf{new}}_1 + \mathsf{v}^{\mathsf{new}}_2
+\mathsf{v}^{\mathsf{old}}_0 + \mathsf{v}^{\mathsf{old}}_1 = \mathsf{v}^{\textit{IronwoodPoolBalance}} + \mathsf{v}^{\mathsf{new}}_0 + \mathsf{v}^{\mathsf{new}}_1
 $$
 
-The types carry three of the conditions. Each $\mathsf{g_d}$ is in $\mathbb{P}^*$, so it is a point
+The types carry some of the conditions. Each $\mathsf{g_d}$ is in $\mathbb{P}^*$, so it is a point
 of the curve other than the identity, and each $\mathsf{pk_d}^{\mathsf{new}}$ is a point of the
-curve. Each $\text{ρ}^{\mathsf{old}}$ is a field element, so its encoding is the canonical one.
-Each value is in its range.
+curve. Each $\text{ρ}^{\mathsf{old}}$ is a field element, so its encoding is the canonical one. Each
+value is in its range.
+
+An incoming viewing key or a note commitment that is $\bot$ does not have a proof. The protocol
+specification's Sinsemilla gives $\bot$ in its exceptional cases, and an adversary that can find
+discrete logarithms can find such cases. So the statement does not accept them, where the Action
+statement does, as [Elliptic curve operations](#elliptic-curve-operations) explains.
 
 $\mathsf{SigHash}$ is not used in any condition. The proof is a signature of knowledge of the
 auxiliary input on it.
+
+The statement does not require its two inputs' nullifiers to differ. [Consensus accepts a nullifier
+once](interim-shielded.md#a-nullifier-is-accepted-once), within a statement as well as between them,
+so one note cannot be in both inputs.
+
+## Flow diagram for the IronwoodJoinSplit statement
+
+These diagrams show, approximately, the derivation of the Orchard protocol's keys, notes, note
+commitments, and nullifiers, as the statement enforces it. They follow the flow diagram for the
+Orchard protocol in ZIP 2005 [\[ZIP-2005\]](#ref-zip2005), which is of its Recovery Statement. That
+statement leaves the key derivation to a signature of knowledge, and it does not have any outputs.
+The diagrams omit type conversions between curve points, field elements, byte sequences, and bit
+sequences, so they are not precise enough to be used directly as a guide for an implementation.
+
+```mermaid
+---
+title: "Key to flow diagrams"
+config:
+  flowchart:
+    diagramPadding: 24
+---
+graph BT
+  classDef default stroke:#111111;
+  classDef func fill:#d0ffb8;
+  classDef sensitive fill:#ffb0b0;
+
+  key([sensitive key]):::sensitive ~~~ function:::func
+  value([value]) ~~~ cond{{conditional value}}
+  dummyA( ) -->|in the Action statement| dummyB( )
+  dummyC( ) ==>|only in this statement| dummyD( )
+```
+
+A thin line is a derivation that the Orchard protocol's Action statement enforces as well. A bold
+line is one that only this statement enforces. The Action statement takes $\mathsf{ak}$,
+$\mathsf{nk}$, $\mathsf{rivk}$, $\text{ψ}$, and $\mathsf{rcm}$ as auxiliary inputs, and its Merkle
+path is in the commitment tree as that tree was built, and not in the rehashed one.
+
+The first diagram is of one output. Its $\text{ρ}$ is an input's nullifier, which the second diagram
+derives. $\mathsf{noterepr}$ stands for $\mathsf{g_d}$, $\mathsf{pk_d}$, $\mathsf{v}$, $\text{ρ}$,
+and $\text{ψ}$ together. The $\mathsf{Orchard}$ superscripts on $\mathsf{H^{\text{ψ},Orchard}}$ and
+$\mathsf{H^{rcm,Orchard}}$ are omitted.
+
+```mermaid
+graph BT
+  classDef default stroke:#111111;
+  classDef func fill:#d0ffb8;
+  classDef sensitive fill:#ffb0b0;
+  classDef circuit stroke:#000000, fill:#fffff0;
+  classDef spacer opacity:0;
+  %% The order of the lines below sets the layout, so it is not to be tidied.
+
+  Output:::circuit
+  subgraph Output["<div style='margin:1.1em;font-size:20px'><b>IronwoodJoinSplit per-output</b></div>"]
+    direction BT
+    gd([g<sub>d</sub>]) --> noterepr([noterepr])
+    pkd([pk<sub>d</sub>]) --> noterepr
+    v([#8239;v#8239;]) --> noterepr
+    nf([nf<sup>old</sup>]) --> rho([#8239;ρ#8239;])
+    rho --> noterepr
+    rho ==> Hpsi["H<sup>ψ</sup>"]:::func
+    rseed([rseed]) ==> Hpsi
+    Hpsi ==> psi([#8239;ψ#8239;])
+    psi --> noterepr
+    noterepr ~~~ side1( ):::spacer
+    side2( ):::spacer ~~~ NoteCommit:::func
+    noterepr --> NoteCommit
+    noterepr ==> Hrcm["H<sup>rcm</sup>"]:::func
+    rseed ==> Hrcm
+    Hrcm ==> rcm([rcm])
+    rcm --> NoteCommit
+    NoteCommit --> cm([cm])
+    cm --> cmx([cm<sub>x</sub>])
+    cmx ~~~ top1( ):::spacer
+  end
+```
+
+The second diagram is of one input. It starts from the keys that the third diagram derives. A label
+on a line into a conditional value is the condition under which the line applies. The
+$\mathsf{Orchard}$ superscripts on $\mathsf{H^{\text{ψ},Orchard}}$ and $\mathsf{H^{rcm,Orchard}}$,
+and the $\mathsf{Ironwood}$ superscript on $\mathsf{MerkleLeafHash^{Ironwood}}$, are omitted.
+
+```mermaid
+graph BT
+  classDef default stroke:#111111;
+  classDef func fill:#d0ffb8;
+  classDef sensitive fill:#ffb0b0;
+  classDef circuit stroke:#000000, fill:#fffff0;
+  classDef spacer opacity:0;
+  %% The order of the lines below sets the layout, so it is not to be tidied.
+
+  Input:::circuit
+  subgraph Input["<div style='margin:1.1em;font-size:20px'><b>IronwoodJoinSplit per-input</b></div>"]
+    direction BT
+    NoteCommit:::func
+    DeriveNullifier:::func
+    cm([cm])
+    Hpsi["H<sup>ψ</sup>"]:::func
+    Leaf[MerkleLeafHash]:::func
+    rcm([rcm])
+    ivk_int([ivk_int])
+    path([path])
+    rt([rt<sup>rehashed</sup>])
+    psi([#8239;ψ#8239;])
+    block( ):::spacer
+    ivk{{ivk}}
+    v([#8239;v#8239;])
+    pkd([pk<sub>d</sub>])
+    Hrcm["H<sup>rcm</sup>"]:::func
+    Path[Merkle path check]:::func
+    rseed([rseed])
+    ivkmul["［ivk］g<sub>d</sub>"]:::func
+    pos([pos])
+    ivk_ext([ivk_ext])
+    gd([g<sub>d</sub>])
+    nf([nf])
+    noterepr([noterepr])
+    nk([nk])
+    rho([#8239;ρ#8239;])
+    leaf([leaf])
+    rho ~~~ dummyRL( ):::spacer
+    nf ~~~ top1( ):::spacer
+    Hpsi ~~~ dummyL( ):::spacer
+    Hpsi ==> psi
+    Hpsi ~~~ block
+    block ~~~ noterepr
+    ivk_ext ==>|¬internal| ivk
+    psi --> noterepr
+    psi ~~~ dummyT( ):::spacer
+    rseed ==> Hrcm
+    dummyN1( ):::spacer ~~~ noterepr
+    rho --> noterepr
+    dummyR( ):::spacer ~~~ Hpsi
+    rho ====> Hpsi
+    rseed ==> Hpsi
+    Path ==> rt
+    ivk --> ivkmul
+    rho --> DeriveNullifier
+    gd --> ivkmul
+    v --> noterepr
+    pkd --> noterepr
+    ivk_int ==>|internal| ivk
+    psi --> DeriveNullifier
+    rcm --> NoteCommit
+    gd --> noterepr
+    dummyN2( ):::spacer ~~~ noterepr
+    noterepr ~~~ side1( ):::spacer
+    rt ~~~ top2( ):::spacer
+    nk --> DeriveNullifier
+    NoteCommit --> cm
+    pos ~~~ dummyP( ):::spacer
+    pos ==> Path
+    pos ==> Leaf
+    cm ===> Leaf
+    rho ==> Leaf
+    leaf ==> Path
+    DeriveNullifier --> nf
+    cm --> DeriveNullifier
+    noterepr --> NoteCommit
+    Hrcm ==> rcm
+    side2( ):::spacer ~~~ NoteCommit
+    ivkmul --> pkd
+    path ==> Path
+    noterepr ==> Hrcm
+    Leaf ==> leaf
+  end
+```
+
+The third diagram is of the keys, which the statement derives once. This is identical to the [key
+derivation for the OrchardRecovery
+statement](statement-orchard-recovery.md#flow-diagram-for-the-orchardrecovery-statement).
+$(\mathsf{ak}, \mathsf{nk})$ stands for the two together, as $\mathsf{H^{rivk\_int}}$ and
+$\mathsf{Commit^{ivk}}$ take them.
+
+```mermaid
+graph BT
+  classDef default stroke:#111111;
+  classDef func fill:#d0ffb8;
+  classDef sensitive fill:#ffb0b0;
+  classDef circuit stroke:#000000, fill:#fffff0;
+  classDef spacer opacity:0;
+  %% The order of the lines below sets the layout, so it is not to be tidied.
+
+  Keys:::circuit
+  subgraph Keys["<div style='margin:1.1em;font-size:20px'><b>IronwoodJoinSplit key derivation</b></div>"]
+    direction BT
+    sk([sk]):::sensitive
+    Hnk["H<sup>nk</sup>"]:::func
+    nk([nk])
+    Hask["H<sup>ask</sup>"]:::func
+    ask([ask]):::sensitive
+    DerivePublic:::func
+    ak([ak])
+    Hrivk["H<sup>rivk_legacy</sup>"]:::func
+    rivk_ext([rivk_ext])
+    fvk(["(ak, nk)"])
+    Hint["H<sup>rivk_int</sup>"]:::func
+    rivk_int([rivk_int])
+    Cint["Commit<sup>ivk</sup>"]:::func
+    ivk_int([ivk_int])
+    Cext["Commit<sup>ivk</sup>"]:::func
+    ivk_ext([ivk_ext])
+    top1( ):::spacer
+    top2( ):::spacer
+    sk ==> Hnk
+    Hnk ==> nk
+    sk ==> Hask
+    Hask ==> ask
+    ask ==> DerivePublic
+    DerivePublic ==> ak
+    sk ==> Hrivk
+    Hrivk ==> rivk_ext
+    nk --> fvk
+    ak --> fvk
+    fvk --> Cint
+    fvk ==> Hint
+    rivk_ext ===> Hint
+    Hint ==> rivk_int
+    rivk_int --> Cint
+    Cint --> ivk_int
+    fvk ----> Cext
+    rivk_ext ----> Cext
+    Cext --> ivk_ext
+    ivk_int ~~~ top1
+    ivk_ext ~~~ top2
+  end
+```
 
 ## Design rationale
 
@@ -123,10 +376,15 @@ auxiliary input on it.
 
 The commitment tree is the Ironwood pool's, rehashed. It is not closed to note creation, since notes
 are still added to it. So none of its levels can be selected from a static cap, as the highest
-levels of a pool that is closed to note creation can, and $\mathsf{MerkleRehashDepth}$ has to leave
-room for the notes to come. So we choose it to
+levels of a pool that is closed to note creation can, and $\mathsf{MerkleRehashDepth^{Ironwood}}$
+has to leave room for the notes to come. So we choose it to
 be <!--fig:ironwood_joinsplit_tree_height-->32<!--/fig-->, the same depth as the Orchard and
 Ironwood commitment trees.
+
+Consensus accepts as $\mathsf{rt^{rehashed}}$ the root of that tree at the end of the block
+preceding activation of the interim PQ shielded protocol, or at the end of a later block that
+precedes the transaction's own. [Commitment tree rehashing](commitment-tree-hash.md) gives the
+reason for the first bound.
 
 A level costs the circuit one hash for each
 input, <!--fig:ijs_tree_level_pct-->1.0<!--/fig-->% of the circuit in Kishu at the 147-bit floor,
@@ -138,11 +396,14 @@ in <!--fig:ijs_tree_bound_days-->185<!--/fig--> days. That is not a load to plan
 had reduced its block time and raised its block size so far would also have changed the circuit, or
 moved to another shielded pool.
 
-The tree's hashes carry domain separators: one for the leaf of a note,
-which hashes the note's $\mathsf{cm}_x$ and $\text{ρ}$; one for an empty leaf; and one for the nodes
-of each level, which hash their two children. So a leaf cannot be taken for a node, nor a node of
-one level for a node of another. The separators cost nothing under BLAKE3 or BLAKE2b, which take
-them outside the message.
+The tree's hashes carry domain separators: one for the leaf of a note, which hashes the note's
+$\mathsf{cm}_x$ and $\text{ρ}$, and one for the nodes of each level, which hash their children. So a
+leaf cannot be taken for a node, nor a node of one level for a node of another. The separators cost
+nothing under BLAKE3 or BLAKE2b, which take them outside the message.
+
+A node hashes the roots of its two subtrees, and the root of an empty subtree is the empty byte
+sequence. So a node with no right child hashes its left child alone, and the length of the input
+tells the two cases apart. There is no empty leaf to hash.
 
 ### Elliptic curve operations
 
@@ -196,10 +457,15 @@ exceptional cases, and conclude that an output that has none cannot be included.
 
 ## What changes from the Recovery Statement
 
-- **Only $\mathsf{use\_qsk} = \mathsf{false}$.** For the time being, we only model
-  $\mathsf{use\_qsk} = \mathsf{false}$. The statement proves the key derivations from $\mathsf{sk}$,
-  which is ZIP 2005's $\mathsf{BindKeys^{sk}}$ taken into the statement. It has no $\mathsf{qk}$ and
-  no $\mathsf{SoK^{qsk}}$.
+- **$\mathsf{derivation}$ in place of $\mathsf{use\_qsk}$.** An auxiliary input
+  $\mathsf{derivation}$ is to choose how a spend is authorized, as the SaplingRecovery statement's
+  [input of that name](statement-sapling-recovery.md#the-statement) chooses a key derivation. Its
+  values are $\textsf{SK}$ and $\textsf{BONSAI\_LITE}$. A third value, $\textsf{QSK}$, is reserved,
+  and it is not planned to be implemented initially. For the time being, the statement above is the
+  case $\textsf{SK}$ alone. It proves the key derivations from $\mathsf{sk}$, which is ZIP 2005's
+  $\mathsf{BindKeys^{sk}}$ taken into the statement, as where ZIP 2005 has
+  $\mathsf{use\_qsk} = \mathsf{false}$. It has no $\mathsf{qk}$ and no $\mathsf{SoK^{qsk}}$. The
+  [Bonsai Lite option](#the-bonsai-lite-option) describes the case $\textsf{BONSAI\_LITE}$.
 - **No spend authorization signature.** RedDSA rests on discrete logarithms. So there is no
   $\mathsf{rk}$ and no $\alpha$, and knowledge of $\mathsf{sk}$ authorizes the spend.
 - **Two inputs under one set of keys.** The inputs share $\mathsf{ak}$, $\mathsf{nk}$, and
@@ -209,8 +475,10 @@ exceptional cases, and conclude that an output that has none cannot be included.
   with its change, and leak less about the values of notes than one input and one output would.
   A large part of the circuit is shared between inputs under the same spending key.
 - **Dummy notes.** An input of value zero needs no path, as in Sprout and Orchard. Without that a
-  wallet might be unable to spend its last note. An output of value zero is an output like any
-  other.
+  wallet might be unable to spend its last note. It is also how value enters the pool: an
+  IronwoodJoinSplit that makes notes for [recovered
+  value](interim-shielded.md#recovering-into-the-ironwood-pool) can have both of its inputs of value
+  zero. An output of value zero is an output like any other.
 - **Outputs.** Each output is a new note's commitment. Its $\text{ρ}$ is an input's nullifier, as an
   Orchard action's is. Nothing restricts its address. Its $\text{ψ}$ and $\mathsf{rcm}$ are derived
   from its $\mathsf{rseed}$ in the statement, as an input's are. ZIP 2005 has no statement for
@@ -218,9 +486,9 @@ exceptional cases, and conclude that an output that has none cannot be included.
   $\mathsf{rcm}$ free. This statement makes notes at a time when discrete logarithms may no longer
   be hard. A commitment whose $\mathsf{rcm}$ is free could then be made for one note and opened
   later, by these derivations, to another of greater value.
-- **Balance in the statement.** The statement has the notes' values and one public value, the
-  signed net value that leaves the pool, so there are no value commitments and no binding
-  signature.
+- **Balance in the statement.** The statement has the notes' values and one public value,
+  $\mathsf{v}^{\textit{IronwoodPoolBalance}}$, the signed net value that leaves the pool, so there
+  are no value commitments and no binding signature.
 
 ## What the model charges
 
@@ -314,12 +582,65 @@ takes <!--fig:tx_ironwood_joinsplit_one_step_less_pct-->21<!--/fig-->% less time
 makes the opening proof as well.<!--/guard--> The steps' time leaves the opening proof to an
 aggregator.
 
+## The Bonsai Lite option
+
+Proving the statement above needs $\mathsf{sk}$ where the proof is made. So a hardware wallet would
+have to give its spending key to a host, or prove the statement itself.
+
+The IronwoodJoinSplit with Bonsai Lite auth is this statement with a second way to authorize a
+spend. A device signs $\mathsf{SigHash}$ and a range of input indices with [Bonsai
+Lite](auth-bonsai.md#bonsai-lite), and the host's proof verifies the signature.
+
+It is one statement that allows either authorization. An auxiliary input $\mathsf{derivation}$
+chooses between them, and it takes the place of ZIP 2005's $\mathsf{use\_qsk}$
+[\[ZIP-2005\]](#ref-zip2005). Its value is $\textsf{SK}$ or $\textsf{BONSAI\_LITE}$. A third value,
+$\textsf{QSK}$, is reserved, and it is not planned to be implemented initially. So a spend of either
+kind is the same statement, and it does not show which kind of wallet made it. That improves
+privacy, and it costs little beside the signature's verifier.
+
+If $\mathsf{derivation} = \textsf{SK}$, the conditions are those above. If
+$\mathsf{derivation} = \textsf{BONSAI\_LITE}$, the design that the model prices has these in place
+of the derivations from $\mathsf{sk}$:
+
+- $\mathsf{ak}$ and $\mathsf{nk}$ are auxiliary inputs.
+- $\mathsf{qk}$ is a hash of the Bonsai Lite public key.
+- $\mathsf{rivk\_ext}$ is ZIP 2005's $\mathsf{H^{rivk\_ext}_{qk}}(\mathsf{ak}, \mathsf{nk})$, with
+  another first byte for its $\mathsf{PRF^{expand}}$. Each value of $\mathsf{derivation}$ is to have
+  its own byte: ZIP 2005's $\mathtt{0x0D}$ is that of $\textsf{QSK}$, and $\mathtt{0x0E}$ is that of
+  $\textsf{BONSAI\_LITE}$. So a full viewing key can be authorized only by the derivation that was
+  intended for it.
+- A Bonsai Lite signature verifies under the public key. It is over $\mathsf{SigHash}$ and a
+  half-open range $i \leq \mathsf{index} < j$ of the transaction's Ironwood input indices, each end
+  $i, j$ a 16-bit integer. Its signing context is
+  $\texttt{“Zcash ZIP XXXX Bonsai Lite auth”}$, with the number of the ZIP that defines it.
+- The statement has its starting index as a primary input, and $i$ and $j$ as auxiliary inputs.
+  The range $i \leq \mathsf{index} < j$ has to cover all of the statement's Ironwood input
+  indices. $\mathsf{SigHash}$ commits to the nullifiers in their positions. So one signature
+  authorizes the inputs in its range and no others, and several proofs can share it.
+
+The public key and the signature are auxiliary inputs, so the statement does not reveal either.
+
+The option is priced, and it is not specified. The [Bonsai
+page](auth-bonsai.md#the-ironwoodjoinsplit-with-bonsai-lite-auth) has the design that the model
+prices it by, in which the two authorizations share three compressions of BLAKE2b. It also has both
+statements at three sizes, in each family. At this page's size, in Kishu at the 147-bit floor with
+zero knowledge:
+
+| | Circuit | One proof |
+|---|---|---|
+| The IronwoodJoinSplit | <!--fig:app_ironwood_joinsplit_kishu-->2.25 million<!--/fig--> digits | <!--fig:tx_ironwood_joinsplit_one_step_s-->0.320<!--/fig--> s |
+| With Bonsai Lite auth | <!--fig:app_ijs_with_bonsai_lite_kishu-->9.32 million<!--/fig--> digits | <!--fig:tx_ijs_with_bonsai_lite_one_step_s-->0.656<!--/fig--> s |
+
+Hinoki's prototype has a statement with Bonsai Lite auth alone, and no spending key. Its [measured
+times](hinoki-measurements.md#in-the-zakura-repository) are of that statement.
+
 ## What is not settled
 
-- **Hardware wallets.** Proving this statement needs $\mathsf{sk}$ where the proof is made. A route
-  by which a device authorizes a spend with a hash-based signature, which the host's proof verifies,
-  is under discussion and is not modelled. The frontier page prices a [Bonsai](auth-bonsai.md)
-  verifier alone as an application.
+- **The Bonsai Lite option.** [The option](#the-bonsai-lite-option) is priced by a design that has
+  not been built, and its conditions are not written out as a statement. The values of
+  $\mathsf{derivation}$ do not have an encoding yet. The signed range is defined for Ironwood
+  inputs alone, and its form for another pool is left for later. Bonsai Lite is an experimental
+  profile, and it has changed since the release that the model prices.
 - **What an output's memo and ciphertext need.** The statement says nothing about note encryption.
 
 ## References

@@ -310,13 +310,11 @@ and the sum over rounds from its `commit ... samples N` lines.
 
 ## Hinoki
 
-The measured configurations are of a prototype, a BitZ with BEEP backend for Halo 2,
-zcash/halo2#1021, on its circuit of the IronwoodJoinSplit in zcash/orchard#605. The prototype
-changes often, and the model holds three revisions of it: the one that its configurations and
-estimates are of (`HINOKI`), an earlier measurement of the same circuit (`HINOKI_EARLIER`), and a
-replay of the prototype's archived benchmark before that (`HINOKI_REPLAY`). The model names the
-orchard revision and the halo2 revision of each. The last two serve only the checks in the last
-section of [Hinoki's Measurements and Estimates](../../../ragu-pcs/hinoki-measurements.md).
+These instructions reproduce the PCS study in [Hinoki's Measurements and
+Estimates](../../../ragu-pcs/hinoki-measurements.md). The model records the Orchard and Halo 2
+revisions for the baseline (`HINOKI`), the masked profiles (`HINOKI_HYBRID_REVISIONS`), and two
+cross-checks (`HINOKI_EARLIER` and `HINOKI_REPLAY`). The [Bonsai payment
+measurements](hinoki/protocol/performance.md) come from a separate run in Zakura Common.
 
 ### The revision of the configurations
 
@@ -326,9 +324,8 @@ a halo2 checkout beside the orchard one, lets the opening's profile be set from 
 counts the prover's allocated bytes, and has the census's tests; and
 [`scripts/patches/halo2/0004-*`](../../../ragu-pcs/scripts/patches/halo2/) and `0005-*`, which time
 synthesis apart from proving, time the verifier's stages, and record what each gate and lookup row
-adds to the relation. None changes what is proved. They apply to a clone of zcash/halo2 at the
-model's halo2 revision, named `halo2`, beside a clone of the orchard pull request's branch at the
-model's orchard revision.
+adds to the relation. None changes what is proved. Apply them to side-by-side `halo2` and `orchard`
+clones at the revisions recorded in `HINOKI`.
 
 - **The profiles' table** (`HINOKI_VARIANTS`, from which `HINOKI` and the measured configurations
   are read) is [`estimates/hinoki-variants.tsv`](../../../ragu-pcs/estimates/hinoki-variants.tsv),
@@ -419,6 +416,106 @@ scripts/hinoki-variants.sh run DIRECTORY target/release/deps/recovery-* \
 scripts/hinoki-variants.sh table DIRECTORY > estimates/tanuki-experiment.tsv
 ```
 
+### The tree's hash
+
+`HINOKI_HASH_COUNTS` and `HINOKI_TREE_HASH_ROWS` compare two note tree hashes at the revisions
+given by `HINOKI_TREE_HASH_REVISIONS`. The baseline used BLAKE3 keyed by level. The other variant
+used BLAKE2s-256 with the level and position in its personalization.
+
+- **The counts** are
+  [`estimates/hinoki-blake2s-counts.tsv`](../../../ragu-pcs/estimates/hinoki-blake2s-counts.tsv),
+  written by [`scripts/hinoki-blake2s-count.sh`](../../../ragu-pcs/scripts/hinoki-blake2s-count.sh).
+  The patch [`scripts/patches/halo2/0009-*`](../../../ragu-pcs/scripts/patches/halo2/) adds a
+  BLAKE2s gadget on the gadgets' own mixing function, and the tests that count. A test checks the
+  gadget against digests from Python's `hashlib`. Nothing is proved or timed. The model asserts that
+  the two BLAKE3 paths match the count in the census.
+- **The benchmark's table** is
+  [`estimates/hinoki-tree-hash.tsv`](../../../ragu-pcs/estimates/hinoki-tree-hash.tsv), written by
+  [`scripts/hinoki-tree-hash.sh`](../../../ragu-pcs/scripts/hinoki-tree-hash.sh) through
+  [`scripts/hinoki-tree-hash.py`](../../../ragu-pcs/scripts/hinoki-tree-hash.py). The patch
+  [`scripts/patches/orchard/0009-*`](../../../ragu-pcs/scripts/patches/orchard/) chooses the tree's
+  hash at run time, and takes the three budgets of word additions from the environment. It builds
+  against a halo2 clone beside the orchard one, named `halo2`, with the halo2 patch applied. With
+  the default settings the key matches the digest pinned in that build.
+
+```
+scripts/hinoki-blake2s-count.sh HALO2_CLONE > estimates/hinoki-blake2s-counts.tsv
+RUSTFLAGS='-C target-cpu=native' cargo +1.97.1 bench \
+    --features recovery-circuit --bench recovery --no-run
+scripts/hinoki-tree-hash.sh run DIRECTORY target/release/deps/recovery-* \
+    "0 3900 all" "0" "0 1400 all"
+scripts/hinoki-tree-hash.sh run REPEAT_DIRECTORY target/release/deps/recovery-* \
+    "0 3900 all" "0" "0 1400 all"
+scripts/hinoki-tree-hash.sh run DIRECTORY target/release/deps/recovery-* \
+    "3900 all" "all" "1400 all"
+scripts/hinoki-tree-hash.sh table DIRECTORY REPEAT_DIRECTORY > estimates/hinoki-tree-hash.tsv
+```
+
+The first settings were run twice, and the table's `repeat_ms` is the second run's time.
+
+### The statements' sizes and times in the Zakura repository
+
+This comparison uses a clone of [Zakura Common](https://github.com/zakura-core/common) at
+`ZAKURA_REVISION` in the model, with the ten patches from
+[`scripts/patches/zakura/`](../../../ragu-pcs/scripts/patches/zakura/) applied in order. The patches
+add three compiler flags. One hashes the prover's messages and the statements' trees with BLAKE3,
+with vector code that mirrors the repository's own for BLAKE2s. One gives the join-split's tree 30
+levels. One compiles join-splits of other sizes, and prints what an opening occupies. With none of
+the flags set, the circuits and their keys are the repository's own.
+
+- **The sizes** are [`estimates/zakura-sizes.tsv`](../../../ragu-pcs/estimates/zakura-sizes.tsv),
+  written by [`scripts/zakura-sizes.sh`](../../../ragu-pcs/scripts/zakura-sizes.sh) through
+  [`scripts/zakura-sizes.py`](../../../ragu-pcs/scripts/zakura-sizes.py). It compiles a key for a
+  statement of each number of notes, for each of the two hashes and the two depths. It makes one
+  proof with each key, which it verifies. Nothing is timed. The statements are the
+  IronwoodJoinSplit, the repository's payment statement, and the latter with the option to derive
+  its keys from a spending key. As counted, the last has both sets of keys and not the selection
+  between them, so it is what such a statement occupies before that selection.
+- **The map of the opening's policy** is
+  [`estimates/zakura-policy-map.tsv`](../../../ragu-pcs/estimates/zakura-policy-map.tsv), by the
+  same script. A test prints the most occupied words that the prover's constructor of a policy
+  accepts, for each packed length and each of ten opening profiles.
+
+```
+scripts/zakura-sizes.sh build CLONE
+scripts/zakura-sizes.sh count CLONE DIRECTORY
+scripts/zakura-sizes.sh table DIRECTORY > estimates/zakura-sizes.tsv
+scripts/zakura-sizes.sh map CLONE > estimates/zakura-policy-map.tsv
+```
+
+`build` and `count` take the variants to do after their other arguments, so that the four can run
+side by side.
+
+- **The times with each hash and each depth** are
+  [`estimates/zakura-bench.tsv`](../../../ragu-pcs/estimates/zakura-bench.tsv), and **the times of
+  the statement with Bonsai Lite auth alone** beside the plain one of its size are
+  [`estimates/zakura-ijs-bonsai-lite-only-bench.tsv`](../../../ragu-pcs/estimates/zakura-ijs-bonsai-lite-only-bench.tsv).
+  Both are written by [`scripts/zakura-bench.sh`](../../../ragu-pcs/scripts/zakura-bench.sh) through
+  [`scripts/zakura-bench.py`](../../../ragu-pcs/scripts/zakura-bench.py). Each table is four rounds
+  of 50 measured proofs for each of its benchmarks, on one worker, with the rounds in alternating
+  order. These builds do not set the flag for other sizes, so the repository's own variant is
+  checked against the key digests that the repository pins.
+
+```
+scripts/zakura-bench.sh build CLONE
+scripts/zakura-bench.sh run CLONE HASHES 1 hashes forward 50
+scripts/zakura-bench.sh run CLONE HASHES 2 hashes reverse 50
+scripts/zakura-bench.sh run CLONE HASHES 3 hashes forward 50
+scripts/zakura-bench.sh run CLONE HASHES 4 hashes reverse 50
+scripts/zakura-bench.sh table HASHES > estimates/zakura-bench.tsv
+scripts/zakura-bench.sh run CLONE AUTH 1 ijs_bonsai_lite_only forward 50
+scripts/zakura-bench.sh run CLONE AUTH 2 ijs_bonsai_lite_only reverse 50
+scripts/zakura-bench.sh run CLONE AUTH 3 ijs_bonsai_lite_only forward 50
+scripts/zakura-bench.sh run CLONE AUTH 4 ijs_bonsai_lite_only reverse 50
+scripts/zakura-bench.sh table AUTH > estimates/zakura-ijs-bonsai-lite-only-bench.tsv
+```
+
+The rounds of the two tables were run before the last patches were written: the hashes' with `0001`
+to `0005` applied, and the other table's with `0001` to `0006`. The later patches leave what these
+builds prove as it was, and with no flag set the keys still match the pinned digests. The rounds
+were taken by an earlier form of the script with the same settings, and each table is the script's
+from their outputs.
+
 ### The earlier measurement
 
 `HINOKI_EARLIER` and `HINOKI_EARLIER_VERIFY_STAGE_MS` are typed from runs at the earlier revision,
@@ -457,14 +554,14 @@ from the environment, are of analyses that the later revision's table and census
 
 ### The replay
 
-- **The check of the rates** is a replay of the prototype's archived benchmark, at the orchard and
+- **The check of the rates** is a replay of the archived benchmark, at the orchard and
   halo2 revisions that `HINOKI_REPLAY` in the model names:
   [`scripts/hinoki-replay.sh`](../../../ragu-pcs/scripts/hinoki-replay.sh). Its `build` exports
   the archived revision from a clone of the pull request's branch into a new directory, pins Halo 2
-  as the prototype's own replay does, and compiles. Its `bench`, on mains with nothing else
+  as the archived replay does, and compiles. Its `bench`, on mains with nothing else
   running, proves the Action circuit and the earlier recovery circuit at their own profiles on one
   thread, prints the relations' counts and the medians of the stages, and compares every proof with
-  the prototype's reference table of lengths and digests. Its `sweep` proves the two at other
+  the reference table of lengths and digests. Its `sweep` proves the two at other
   opening profiles, ten measured proofs each, and writes
   [`estimates/hinoki-profiles.tsv`](../../../ragu-pcs/estimates/hinoki-profiles.tsv) through
   [`scripts/hinoki-profiles.py`](../../../ragu-pcs/scripts/hinoki-profiles.py); the model reads

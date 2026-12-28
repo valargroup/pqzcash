@@ -147,6 +147,7 @@ class HashPolicy(enum.Enum):
     floor."""
 
     BLAKE3 = "blake3"
+    BLAKE2S = "blake2s"
     POSEIDON = "poseidon"
     LEVEL3_BLAKE3 = "level3_blake3"
     LEVEL3_BLAKE2B = "level3_blake2b"
@@ -158,6 +159,7 @@ class TranscriptHash(enum.Enum):
     """The hash of a transcript under a conventional hash policy (TRANSCRIPT_HASH)."""
 
     BLAKE3 = "blake3"
+    BLAKE2S = "blake2s"
     BLAKE2B_384 = "blake2b_384"
     SHA3_384 = "sha3_384"
 
@@ -244,6 +246,7 @@ LEVEL3_MATCHING = (LEVEL3_BLAKE2B, LEVEL3_SHA3_384)
 # listed is an error wherever a transcript is hashed.
 TRANSCRIPT_HASH = {
     HashPolicy.BLAKE3: TranscriptHash.BLAKE3,
+    HashPolicy.BLAKE2S: TranscriptHash.BLAKE2S,
     LEVEL3_BLAKE3: TranscriptHash.BLAKE3,
     LEVEL3_BLAKE2B: TranscriptHash.BLAKE2B_384,
     LEVEL3_SHA3_384: TranscriptHash.SHA3_384,
@@ -989,7 +992,24 @@ SUMCHECK_ATOMS = 120  # two range/norm sum-checks of about 20 rounds and 3 eleme
 # Pedersen-IPA configurations exist only under that option. The 𝔽₂ family and BitZ hash with BLAKE3
 # natively and appear under both. A point's `hashes` is the policy it was priced under, or
 # HashPolicy.ANY.
-HASH_POLICIES = (HashPolicy.BLAKE3, HashPolicy.POSEIDON)
+HASH_POLICIES = (HashPolicy.BLAKE3, HashPolicy.BLAKE2S, HashPolicy.POSEIDON)
+# The page's baseline among the conventional hashes, whose configurations the arithmetic-hash
+# option adds Poseidon's to. BLAKE2s is priced beside it, as a comparison.
+BASELINE_POLICY = HashPolicy.BLAKE3
+
+
+def conventional_policy(policy):
+    """The policy of the conventional hash that a hash policy's configurations are priced
+    under: its own for BLAKE3 or BLAKE2s, and the baseline's under the arithmetic option."""
+    return policy if policy in (HashPolicy.BLAKE3, HashPolicy.BLAKE2S) else BASELINE_POLICY
+
+
+# A hash-based variant, and an Akita variant whose merge is a prime-field circuit, is not made
+# under BLAKE2s: a prime field's count of a BLAKE2s compression and its native cost are not in
+# the model. Kishu, which counts a hash in digits, is.
+PRIME_FIELD_HASH_POLICIES = tuple(hp for hp in HASH_POLICIES if hp != HashPolicy.BLAKE2S)
+
+
 BLAKE3_GATES = 14900
 # A BLAKE2b compression in the same R1CS, an estimate scaled from BLAKE3's count and not a
 # circuit's: its 96 G functions on 64-bit words at twice a quarter-round's 262 gates, and its
@@ -1002,6 +1022,17 @@ BLAKE2B_G_GATES = 12 * 8 * 2 * 262
 BLAKE2B_GATES = BLAKE2B_G_GATES + 64 * BLAKE2B_OUTPUT_WORDS
 BLAKE2B_384_GATES = BLAKE2B_G_GATES + 64 * BLAKE2B_384_OUTPUT_WORDS
 BLAKE3_BLOCK = 64
+# BLAKE2s is sequential: a compression for each BLAKE2S_BLOCK bytes, and at least one. Its
+# personalization is in its parameter block, and takes no compression.
+BLAKE2S_BLOCK = 64
+
+
+def blake2s_compressions(bytes_, whole=True):
+    """BLAKE2s compressions to absorb `bytes_`: whole ones for a whole message, and the
+    quotient for a share of a larger one."""
+    return max(1, ceil_div(bytes_, BLAKE2S_BLOCK)) if whole else bytes_ / BLAKE2S_BLOCK
+
+
 # BLAKE3 as specified: a message is split into chunks of BLAKE3_CHUNK bytes, each a chain of
 # compressions over its blocks, and the chunks' outputs are joined by a binary tree of parent
 # compressions, one fewer than the chunks. The tree is binary, a parent compressing two
@@ -1054,6 +1085,7 @@ def transcript_compressions(bytes_, whole=True):
 
 HASH_LABEL = {
     HashPolicy.BLAKE3: ", BLAKE3",
+    HashPolicy.BLAKE2S: ", BLAKE2s",
     HashPolicy.POSEIDON: ", Poseidon",
     LEVEL3_BLAKE3: ", BLAKE3",
     LEVEL3_BLAKE2B: ", BLAKE2b-384",
@@ -1344,7 +1376,7 @@ LABEL = {
     Family.KISHU_FP64_CONVENTIONAL: "Kishu over 𝔽<sub>2<sup>64</sup> − 59</sub>, conventional hashes (draft)",
     Family.KISHU_FP64_POSEIDON: "Kishu over 𝔽<sub>2<sup>64</sup> − 59</sub>, Poseidon hashes (draft)",
     Family.FLOCK_AKITA_Q128: "Flock-Akita experiment over 𝔽<sub>2</sub> (Akita commitments over 𝔽<sub>2<sup>128</sup> − 2<sup>32</sup> + 22537</sub>)",
-    Family.HINOKI_PASTA: "Hinoki: BitZ with BEEP over Pasta 𝔽<sub>q<sub>ℙ</sub></sub> (prototype)",
+    Family.HINOKI_PASTA: "Hinoki: BitZ with BEEP over Pasta 𝔽<sub>q<sub>ℙ</sub></sub>",
     Family.TANUKI: "Tanuki: Kishu's arithmetization over Hinoki's commitment (estimated)",
 }
 
@@ -1661,14 +1693,9 @@ BLAKE2B_384_BITS_KISHU = blake2or3_bits(12, 64, 66, 68, BLAKE2B_384_OUTPUT_WORDS
 # an uncommitted XOR word; a 64-bit one two halves; a Sinsemilla chunk its committed subset
 # products and its two coordinates' constraints (SINSEMILLA_CHUNK_PIOP below); the reductions
 # and linking one term each.
-# The prototype's later revision adds a prover that keeps Pallas for the gates and the lookups
-# and runs the bit sum-check over the 64-bit field, with fingerprints modulo primes that bind
-# its integer sums to the claim over Pallas. It is a hybrid of Hinoki and Tanuki, and the model
-# calls it Hinoki (the user). It is masked. Its two profiles have the binary relation's
-# witness in columns of its own, outside the arithmetic opening, or not. The same benchmark
-# still runs the prover of the record, and two of that prover's profiles were measured again
-# beside the hybrid's as controls (estimates/hinoki-hybrid.tsv, by scripts/hinoki-variants.sh
-# at the revisions below with the later patches).
+# The study's masked hybrid runs compare the binary witness in separate columns with the
+# same bits included in the arithmetic opening. Two baseline profiles served as controls.
+# See estimates/hinoki-hybrid.tsv and scripts/hinoki-variants.sh.
 HINOKI_HYBRID_REVISIONS = dict(
     orchard="b869a8bdb874eaf6dcc44bf8a15d38f3dde51034",
     halo2="480c663ee5423a44ce726b79c46739122959b000",
@@ -2635,7 +2662,8 @@ class Op(enum.Enum):
     JUBJUB_ADDITION = "a single complete addition on Jubjub"
     JUBJUB_DOUBLING = "a single doubling on Jubjub"
     JUBJUB_MULT = "a multiplication over Jubjub's base field"
-    CIPHERTEXT_LEAF = "the hash of a leaf that holds a commitment with its ciphertext"
+    CIPHERTEXT_LEAF = "the hash of a leaf that holds a commitment with the start of its ciphertext"
+    CIPHERTEXT_RHO_LEAF = "the hash of such a leaf that holds the note's rho as well"
     FROZEN_PATH = "a Merkle path in a frozen tree"
     FROZEN_PATH_BARE = "a Merkle path in a frozen tree, from a leaf that is not hashed"
     LIVE_PATH = "a Merkle path in a tree that still grows"
@@ -2971,7 +2999,7 @@ BLAKE2S_PIOP = blake2or3_piop(BLAKE2S_ROUNDS, 32, "blake2")
 # BLAKE2's G function without its two additions of message words: four additions of two words,
 # four XORs in two chains of two, and rotations, which are wiring. It has 20 rounds of four
 # quarter-rounds, so 80 of them, as BLAKE2s has 80 G functions. The block ends by adding the
-# initial state to the working state, a word each. SaplingToIronwood reads 52 bytes of the
+# initial state to the working state, a word each. SaplingRecovery reads 52 bytes of the
 # output, so 13 of the 16 words, and XORs them with the ciphertext's bytes: the plaintext's
 # bits are committed already, so that is a product a bit and no further digit. Nothing here is
 # measured, and no circuit for it has been written.
@@ -3416,6 +3444,7 @@ def hash_app_piop(hash_, calls, input_bytes=0):
 # are not this study's and do not change.
 STUDY_HASH = {
     HashPolicy.BLAKE3: ApplicationHash.BLAKE3,
+    HashPolicy.BLAKE2S: ApplicationHash.BLAKE2S,
     HashPolicy.POSEIDON: ApplicationHash.BLAKE3,
     LEVEL3_BLAKE3: ApplicationHash.BLAKE3,
     LEVEL3_BLAKE2B: ApplicationHash.BLAKE2B_384,
@@ -3450,16 +3479,22 @@ MESSAGES = {
     "payment_key": (1, 1, 0, 0),  # the nullifier key and the quantum key, a digest
     "nullifier": (0, 1, EPOCH_BYTES, KEY_BYTES),  # rho and the epoch; the nullifier key
     "note": (1, 2, 8, 0),  # the payment key; rho and the randomness; the value
-    # A rehashed tree's leaf that holds a note commitment with its ciphertext: a digest of the
-    # ciphertext's other bytes; the commitment and the ephemeral key; and the 52 bytes that
-    # encode the note. That is 148 bytes and three compressions of BLAKE3, and 164 bytes and
-    # two of BLAKE2b-384, whose digest is longer and whose block is twice as long.
-    "ciphertext_leaf": (1, 2, 52, 0),
+    # A rehashed tree's leaf that holds a note commitment with the start of its ciphertext: the
+    # commitment and the ephemeral key, and the 52 bytes that encode the note. That is 116
+    # bytes: two compressions of BLAKE3, and one of BLAKE2b-384, whose block is twice as long.
+    # The leaf does not hold a digest of the ciphertext's other bytes, which would be a third
+    # compression of BLAKE3.
+    "ciphertext_leaf": (0, 2, 52, 0),
+    # The same with the note's rho, as the OrchardRecovery statement's leaf holds it: 148 bytes,
+    # which is three compressions of BLAKE3, and two of BLAKE2b-384.
+    "ciphertext_rho_leaf": (0, 3, 52, 0),
 }
 
-# Zoodles's own messages: all but the rehashed tree's leaf with a ciphertext, which the
-# ToIronwood statements hash.
-ZOODLES_MESSAGES = tuple(name for name in MESSAGES if name != "ciphertext_leaf")
+# Zoodles's own messages: all but the rehashed trees' leaves with a ciphertext, which the
+# recovery statements hash.
+ZOODLES_MESSAGES = tuple(
+    name for name in MESSAGES if name not in ("ciphertext_leaf", "ciphertext_rho_leaf")
+)
 
 
 def digest_bytes(hp):
@@ -3476,6 +3511,7 @@ def message_bytes(name, hp):
 # The bytes that one call absorbs of a long message: a block, or SHA3-384's rate.
 HASH_BLOCK = {
     ApplicationHash.BLAKE3: BLAKE3_BLOCK,
+    ApplicationHash.BLAKE2S: BLAKE2S_BLOCK,
     ApplicationHash.BLAKE2B_384: BLAKE2B_BLOCK,
     ApplicationHash.KECCAK: SHA3_384_RATE,
 }
@@ -3485,6 +3521,7 @@ def hash_calls(hash_, bytes_):
     """Calls of a hash's compression or permutation to hash `bytes_` as the hash specifies."""
     return {
         ApplicationHash.BLAKE3: blake3_compressions,
+        ApplicationHash.BLAKE2S: blake2s_compressions,
         ApplicationHash.BLAKE2B_384: blake2b_compressions,
         ApplicationHash.KECCAK: sha3_384_permutations,
     }[hash_](bytes_)
@@ -3506,8 +3543,10 @@ def study_piop(hp, *names, times=1):
 
 
 assert [study_calls(HashPolicy.BLAKE3, name) for name in ZOODLES_MESSAGES] == [1, 1, 1, 1, 2]
-assert study_calls(HashPolicy.BLAKE3, "ciphertext_leaf") == 3
-assert study_calls(LEVEL3_BLAKE2B, "ciphertext_leaf") == 2
+assert study_calls(HashPolicy.BLAKE3, "ciphertext_leaf") == 2
+assert study_calls(LEVEL3_BLAKE2B, "ciphertext_leaf") == 1
+assert study_calls(HashPolicy.BLAKE3, "ciphertext_rho_leaf") == 3
+assert study_calls(LEVEL3_BLAKE2B, "ciphertext_rho_leaf") == 2
 
 
 def cap_limbs(hp):
@@ -3617,6 +3656,8 @@ def absorb_digits(bytes_, hp, whole=False):
 
     hashing = {
         TranscriptHash.BLAKE3: blake3,
+        # Sequential BLAKE2s: every compression outputs all eight words, the last one too.
+        TranscriptHash.BLAKE2S: lambda: blake2s_compressions(bytes_, whole) * BLAKE2S_BITS,
         TranscriptHash.BLAKE2B_384: lambda: (
             (blake2b_compressions(bytes_, whole) - whole) * BLAKE2B_BITS_KISHU
             + whole * BLAKE2B_384_BITS_KISHU
@@ -3636,6 +3677,7 @@ def absorb_piop(bytes_, hp, whole=False):
 
     hashing = {
         TranscriptHash.BLAKE3: blake3,
+        TranscriptHash.BLAKE2S: lambda: ((blake2s_compressions(bytes_, whole), BLAKE2S_PIOP),),
         TranscriptHash.BLAKE2B_384: lambda: (
             (blake2b_compressions(bytes_, whole) - whole, BLAKE2B_PIOP),
             (whole, BLAKE2B_384_PIOP),
@@ -3921,6 +3963,7 @@ def ops_kishu(part, route, hp):
     mult_digits, mult_piop = MULT_ROUTES[route]
     fixed = part.get(Op.FIXED_BASE, 0) + part.get(Op.FIXED_BASE_JUBJUB, 0)
     chunks, leaves = part.get(Op.PEDERSEN_CHUNK, 0), part.get(Op.CIPHERTEXT_LEAF, 0)
+    rho_leaves = part.get(Op.CIPHERTEXT_RHO_LEAF, 0)
     frozen, live = part.get(Op.FROZEN_PATH, 0), part.get(Op.LIVE_PATH, 0)
     bare = part.get(Op.FROZEN_PATH_BARE, 0)
     values, elements = part.get(Op.RANGE_VALUE, 0), part.get(Op.RANGE_FIELD, 0)
@@ -3931,6 +3974,7 @@ def ops_kishu(part, route, hp):
         + fixed * sum(n * selection(w)[0] for w, n in widths.items())
         + chunks * selection(PEDERSEN_CHUNK_BITS)[0]
         + (leaves * study_cost(field, hp, "ciphertext_leaf") if leaves else 0)
+        + (rho_leaves * study_cost(field, hp, "ciphertext_rho_leaf") if rho_leaves else 0)
         + (frozen * recovery_path(field, hp) if frozen else 0)
         + (bare * recovery_path(field, hp, False) if bare else 0)
         + (live * ironwood_joinsplit_path(field, hp) if live else 0)
@@ -3943,6 +3987,7 @@ def ops_kishu(part, route, hp):
         *((fixed * n, selection(w)[1]) for w, n in widths.items()),
         (chunks, selection(PEDERSEN_CHUNK_BITS)[1]),
         study_piop(hp, "ciphertext_leaf", times=leaves),
+        study_piop(hp, "ciphertext_rho_leaf", times=rho_leaves),
         (
             frozen * (RECOVERY_PATH_HASHES - cap)
             + bare * (RECOVERY_PATH_HASHES - 1 - cap)
@@ -3986,6 +4031,7 @@ def ops_units(part, field, hp):
         return ops_kishu(part, kishu_route(field), hp)[0]
     fixed = part.get(Op.FIXED_BASE, 0) + part.get(Op.FIXED_BASE_JUBJUB, 0)
     chunks, leaves = part.get(Op.PEDERSEN_CHUNK, 0), part.get(Op.CIPHERTEXT_LEAF, 0)
+    rho_leaves = part.get(Op.CIPHERTEXT_RHO_LEAF, 0)
     if field in AND_LOGIC_ARITHS:
         widths = and_logic_widths(field)
         selections = fixed * sum(
@@ -4009,6 +4055,7 @@ def ops_units(part, field, hp):
         * jubjub_mult(field)
         + selections
         + (leaves * study_cost(field, hp, "ciphertext_leaf") if leaves else 0)
+        + (rho_leaves * study_cost(field, hp, "ciphertext_rho_leaf") if rho_leaves else 0)
         + (frozen * recovery_path(field, hp) if frozen else 0)
         + (bare * recovery_path(field, hp, False) if bare else 0)
         + (live * ironwood_joinsplit_path(field, hp) if live else 0)
@@ -4077,9 +4124,11 @@ def recovery_shared_cost(field, hp, notes):
 # commitments and no binding signature. Each of the five values is charged a range check of
 # its width.
 #
-# Only use_qsk = false is supported (the user, 2026-12-06). RedDSA rests on discrete
-# logarithms, so the circuit has no rk and no alpha: knowledge of sk, with SigHash a public
-# input, authorizes the spend. Against the recovery circuit the key's part has no BLAKE3
+# The keys are derived from sk, as where ZIP 2005 has use_qsk = false (the user, 2026-12-06).
+# An auxiliary input, `derivation`, takes the place of use_qsk (the user, 2026-12-28), and
+# this statement is its case SK. RedDSA rests on discrete logarithms, so the circuit has no rk
+# and no alpha: knowledge of sk, with SigHash a public input, authorizes the spend. Against
+# the recovery circuit the key's part has no BLAKE3
 # compression of H^qk, and an input has neither [alpha] G nor its addition to ak. An input or an output may be a dummy
 # note of value zero, as in Sprout: an input's Merkle path is checked only if its value is
 # not zero, at one field multiplication an input. An output proves nothing about its address
@@ -4178,6 +4227,7 @@ OP_NOUNS = {  # an operation in a table's cell: one of it, and several
     ),
     Op.RANGE_FIELD: ("field element's bits", "field elements' bits"),
     Op.CIPHERTEXT_LEAF: ("hash of the leaf", "hashes of leaves"),
+    Op.CIPHERTEXT_RHO_LEAF: ("hash of the leaf", "hashes of leaves"),
 }
 NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 
@@ -4231,118 +4281,114 @@ def ironwood_joinsplit_piop(route, hp=HashPolicy.BLAKE3):
     return ops_kishu(IRONWOOD_JOINSPLIT, route, hp)[1]
 
 
-# The hash to the twist of Pallas, which gives an output of a ToIronwood statement its rho:
-# the group hash's hash to the field, the simplified SWU map's two candidates on iso-Pallas,
-# the one off the curve, and the isogeny's x-coordinate. The hash to the field is the
-# specification's hash_to_field with XMD:BLAKE2b, as DiversifyHash^Orchard has it (the user,
-# 2026-12-13), with the first of its two elements taken: BLAKE2b-512 of the message, whose
-# first block is 128 zero bytes and so a constant state, then BLAKE2b-512 of that digest,
-# and a reduction of the 512 bits. The second element's compression is not needed. Its
-# multiplications over Pallas's base field are counted by hand from the specification's
-# algorithm, with every multiplication by a constant included, since an emulated one still
-# needs a reduction:
-#   - 20 for the two candidates and g at each;
-#   - 9 to choose the candidate and check that g there is a nonsquare;
-#   - 2 for the division;
-#   - 8 for the isogeny's x-coordinate;
-#   - 3 for the one exceptional case, u = 0, and the constant that replaces it.
-# This is an estimate until a gadget is written.
-HASH_TO_TWIST_MULTS = 42
-HASH_TO_TWIST = {Op.BLAKE2B: 2, Op.REDUCTION: 1, Op.FIELD_MULT: HASH_TO_TWIST_MULTS}
-
-# The SproutToIronwood circuit: two Sprout notes in and two Ironwood notes out. An input is
+# The SproutRecovery circuit: two Sprout notes in, and no outputs. An input is
 # the JoinSplit statement's conditions for an old note, which are all SHA-256: the paying key
 # from the spending key and the nullifier are a compression each, and the note commitment is
 # two, its message being 840 bits. Its path is in the Sprout pool's rehashed tree, charged as
 # the model's frozen tree without a hash of the leaf, which is the note commitment itself:
 # RECOVERY_TREE_HEIGHT levels for now (the user, 2026-12-13), though the Sprout tree's
-# commitments, not yet counted, might need fewer. The inputs share no key. An output is the
-# IronwoodJoinSplit's, with its rho by the hash to the twist. Balance is the
-# IronwoodJoinSplit's, and the checks are a dummy input's path and the outputs' points.
-SPROUT_TO_IRONWOOD_INPUTS, SPROUT_TO_IRONWOOD_OUTPUTS = 2, 2
-SPROUT_TO_IRONWOOD_PARTS = {
-    "input": (SPROUT_TO_IRONWOOD_INPUTS, {Op.SHA256: 4}),
-    "input_path": (SPROUT_TO_IRONWOOD_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
-    "rho": (SPROUT_TO_IRONWOOD_OUTPUTS, HASH_TO_TWIST),
-    "output": (SPROUT_TO_IRONWOOD_OUTPUTS, IRONWOOD_JOINSPLIT_PARTS["output"][1]),
-    "balance": (1, {Op.RANGE_VALUE: IRONWOOD_RANGED_VALUES}),
-    "checks": (
-        1,
-        {
-            # each input's dummy path; each output's g_d and pk_d
-            Op.FIELD_MULT: SPROUT_TO_IRONWOOD_INPUTS
-            + SPROUT_TO_IRONWOOD_OUTPUTS * 2 * POINT_CHECK_MULTS
-        },
-    ),
+# commitments, not yet counted, might need fewer. The inputs share no key. Balance is a range
+# check of each input's value and of the public value that leaves the pool, and the checks are
+# a dummy input's path.
+SPROUT_RECOVERY_INPUTS = 2
+SPROUT_RECOVERY_PARTS = {
+    "input": (SPROUT_RECOVERY_INPUTS, {Op.SHA256: 4}),
+    "input_path": (SPROUT_RECOVERY_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
+    # each input's value, and the public value that leaves the pool
+    "balance": (1, {Op.RANGE_VALUE: SPROUT_RECOVERY_INPUTS + 1}),
+    "checks": (1, {Op.FIELD_MULT: SPROUT_RECOVERY_INPUTS}),  # each input's dummy path
 }
-SPROUT_TO_IRONWOOD = ops_sum(*SPROUT_TO_IRONWOOD_PARTS.values())
-SPROUT_TO_IRONWOOD_PART_NOTES = {
+SPROUT_RECOVERY = ops_sum(*SPROUT_RECOVERY_PARTS.values())
+SPROUT_RECOVERY_PART_NOTES = {
     "input": {
         Op.SHA256: r"$\mathsf{PRF^{addr}}$, $\mathsf{PRF^{nfSprout}}$, and two for $\mathsf{NoteCommit^{Sprout}}$"
     },
 }
 
 
-def sprout_to_ironwood_part(name, field, hp):
-    """One of the SproutToIronwood circuit's parts, once, in the unit of `field`'s
+def sprout_recovery_part(name, field, hp):
+    """One of the SproutRecovery circuit's parts, once, in the unit of `field`'s
     arithmetization."""
-    return ops_units(SPROUT_TO_IRONWOOD_PARTS[name][1], field, hp)
+    return ops_units(SPROUT_RECOVERY_PARTS[name][1], field, hp)
 
 
-def sprout_to_ironwood_cost(field, hp):
-    """The SproutToIronwood circuit in the unit of `field`'s arithmetization."""
-    return ops_units(SPROUT_TO_IRONWOOD, field, hp)
+def sprout_recovery_cost(field, hp):
+    """The SproutRecovery circuit in the unit of `field`'s arithmetization."""
+    return ops_units(SPROUT_RECOVERY, field, hp)
 
 
-# The SaplingToIronwood circuit: two Sapling notes in and two Ironwood notes out.
+# The SaplingRecovery circuit: two Sapling notes in, and no outputs.
 #
-# The keys, once, are one ZIP 32 step from a parent's key: PRF^expand for I, whose message of
-# 165 bytes is two BLAKE2b compressions, and for each of the two child scalars, with their
-# reductions; [ask] G and [nsk] H; the encodings of ak and nk, each a field element's bits;
-# CRH^ivk, a BLAKE2s compression; and that ivk is not zero.
+# The keys, once, are ask and ak. The statement derives ask from a spending key, as the
+# specification's § 4.2.2 has it, or by one ZIP 32 step from a parent's key. Each derivation
+# has one call of
+# PRF^expand for ask, and the circuit shares that call between the derivations. The selection
+# between the derivations is not counted. The count is:
 #
-# An input decrypts its ciphertext and opens its commitment: the shared secret [ivk] epk and
-# the transmission key [ivk] g_d; KDF^Sapling and PRF^expand for rcm, a BLAKE2b compression
-# each, with rcm's reduction; a ChaCha20 block; DiversifyHash, a BLAKE2s compression after
-# its constant first block, and the nullifier's PRF, another; NoteCommit's Pedersen hash of
-# 582 bits, 194 chunks, and its randomness [rcm] R. It has six single doublings, for the
-# cofactor on the shared secret and in DiversifyHash, and single additions: of each of the
-# Pedersen hash's four segments, of NoteCommit's two parts, and in the mixing hash, [pos] J
-# in eleven windows and its addition to the commitment. Its other multiplications over
-# Jubjub's base field are counted by hand: two checks that a point is on the curve, of epk
-# and of DiversifyHash's; each segment's conversion from the Montgomery form; that g_d is
-# not of small order; and the dummy note's condition. Seven values are a field
-# element's bits: the encodings of epk, the shared secret, g_d, pk_d, and the nullifier's
-# point; DiversifyHash's decoding; and the commitment's coordinate in the leaf. The leaf
-# holds the commitment, the ephemeral key, 52 bytes, and a digest, and its hash is a message
-# of the tree's hash, with as many compressions as that hash needs. The path is the model's
-# frozen tree from that leaf.
+# - PRF^expand for I, with a message of 165 bytes, which is two BLAKE2b compressions;
+# - PRF^expand for ask, a compression, with its reduction;
+# - [ask] G; and
+# - the encoding of ak, a field element's bits.
+#
+# An input has its own nk and ivk. nk is the multiple by the cofactor of a witnessed point,
+# and ivk is CRH^ivk of ak and nk, a BLAKE2s compression. The input decrypts its ciphertext
+# and opens its commitment:
+#
+# - the shared secret [ivk] epk and the transmission key [ivk] g_d;
+# - KDF^Sapling and PRF^expand for rcm, a BLAKE2b compression each, with rcm's reduction;
+# - a ChaCha20 block;
+# - DiversifyHash, a BLAKE2s compression after its constant first block, and the nullifier's
+#   PRF, another;
+# - NoteCommit's Pedersen hash of 582 bits, 194 chunks, and its randomness [rcm] R;
+# - nine single doublings, for the cofactor on nk's witnessed point, on the shared secret,
+#   and in DiversifyHash;
+# - single additions:
+#   - of each of the Pedersen hash's four segments;
+#   - of NoteCommit's two parts; and
+#   - in the mixing hash, [pos] J in eleven windows and its addition to the commitment;
+# - other multiplications over Jubjub's base field, counted by hand:
+#   - three checks that a point is on the curve, of nk's witnessed point, of epk, and of
+#     DiversifyHash's;
+#   - each segment's conversion from the Montgomery form;
+#   - that g_d is not of small order;
+#   - that ivk is not zero; and
+#   - the dummy note's condition;
+# - eight values as a field element's bits:
+#   - the encodings of nk, epk, the shared secret, g_d, pk_d, and the nullifier's point;
+#   - DiversifyHash's decoding; and
+#   - the commitment's coordinate in the leaf; and
+# - the leaf's hash. The leaf holds the commitment, the ephemeral key, and 52 bytes, and its
+#   hash is a message of the tree's hash, with as many compressions as that hash needs.
+#
+# The path is the model's frozen tree from that leaf.
+#
+# An input of value zero reveals the nullifier's hash under another personalization. That
+# selection is not counted: it sets constant bits of the hash's initial state from one bit.
 SAPLING_NOTE_COMMIT_BITS = 6 + 2 * 256 + 64
 SAPLING_PEDERSEN_CHUNKS = ceil_div(SAPLING_NOTE_COMMIT_BITS, PEDERSEN_CHUNK_BITS)
 SAPLING_PEDERSEN_SEGMENTS = ceil_div(SAPLING_PEDERSEN_CHUNKS, 63)
 SAPLING_POSITION_WINDOWS = ceil_div(32, 3)
 SAPLING_INPUT_ADDITIONS = SAPLING_PEDERSEN_SEGMENTS + 1 + SAPLING_POSITION_WINDOWS + 1
-SAPLING_INPUT_DOUBLINGS = 2 * 3  # the cofactor, twice
-# two points on the curve, each segment's conversion, g_d's order, and the dummy note
-SAPLING_INPUT_OTHER_MULTS = 2 * 4 + SAPLING_PEDERSEN_SEGMENTS * 2 + 2 + 1
-SAPLING_TO_IRONWOOD_INPUTS, SAPLING_TO_IRONWOOD_OUTPUTS = 2, 2
-SAPLING_TO_IRONWOOD_PARTS = {
+SAPLING_INPUT_DOUBLINGS = 3 * 3  # the cofactor, three times
+# three points on the curve, each segment's conversion, g_d's order, that ivk is not zero, and
+# the dummy note
+SAPLING_INPUT_OTHER_MULTS = 3 * 4 + SAPLING_PEDERSEN_SEGMENTS * 2 + 2 + 2 + 1
+SAPLING_RECOVERY_INPUTS = 2
+SAPLING_RECOVERY_PARTS = {
     "keys": (
         1,
         {
-            Op.BLAKE2B: 4,
-            Op.BLAKE2S: 1,
-            Op.FIXED_BASE_JUBJUB: 2,
-            Op.JUBJUB_MULT: 2,
-            Op.REDUCTION: 2,
-            Op.RANGE_FIELD: 2,
+            Op.BLAKE2B: 3,
+            Op.FIXED_BASE_JUBJUB: 1,
+            Op.REDUCTION: 1,
+            Op.RANGE_FIELD: 1,
         },
     ),
     "input": (
-        SAPLING_TO_IRONWOOD_INPUTS,
+        SAPLING_RECOVERY_INPUTS,
         {
             Op.BLAKE2B: 2,
-            Op.BLAKE2S: 2,
+            Op.BLAKE2S: 3,
             Op.CHACHA20: 1,
             Op.FIXED_BASE_JUBJUB: 1,
             Op.VARIABLE_BASE_JUBJUB: 2,
@@ -4351,64 +4397,68 @@ SAPLING_TO_IRONWOOD_PARTS = {
             Op.JUBJUB_DOUBLING: SAPLING_INPUT_DOUBLINGS,
             Op.JUBJUB_MULT: SAPLING_INPUT_OTHER_MULTS,
             Op.REDUCTION: 1,
-            Op.RANGE_FIELD: 7,
+            Op.RANGE_FIELD: 8,
             Op.CIPHERTEXT_LEAF: 1,
         },
     ),
-    "input_path": (SAPLING_TO_IRONWOOD_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
-    "rho": (SAPLING_TO_IRONWOOD_OUTPUTS, HASH_TO_TWIST),
-    "output": (SAPLING_TO_IRONWOOD_OUTPUTS, IRONWOOD_JOINSPLIT_PARTS["output"][1]),
-    "balance": (1, {Op.RANGE_VALUE: IRONWOOD_RANGED_VALUES}),
-    "checks": (
-        1,
-        {Op.FIELD_MULT: SAPLING_TO_IRONWOOD_OUTPUTS * 2 * POINT_CHECK_MULTS},  # the outputs' points
-    ),
+    "input_path": (SAPLING_RECOVERY_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
+    # each input's value, and the public value that leaves the pool
+    "balance": (1, {Op.RANGE_VALUE: SAPLING_RECOVERY_INPUTS + 1}),
+    # The pre-quantum spend limit: a range check of the limit, the comparison of the value that
+    # leaves the pool with it, and the witnessed ask as a field element's bits. The selection of
+    # whether ask has to be derived is not counted, as the selection between the derivations
+    # is not.
+    "limit": (1, {Op.RANGE_VALUE: 2, Op.RANGE_FIELD: 1}),
 }
-SAPLING_TO_IRONWOOD = ops_sum(*SAPLING_TO_IRONWOOD_PARTS.values())
-SAPLING_TO_IRONWOOD_PART_NOTES = {
+SAPLING_RECOVERY = ops_sum(*SAPLING_RECOVERY_PARTS.values())
+SAPLING_RECOVERY_PART_NOTES = {
     "keys": {
-        Op.BLAKE2B: r"two for $I$, and one for each child scalar",
-        Op.BLAKE2S: r"$\mathsf{CRH^{ivk}}$",
-        Op.FIXED_BASE_JUBJUB: r"$[\mathsf{ask}]\, \mathcal{G}$ and $[\mathsf{nsk}]\, \mathcal{H}$",
-        Op.RANGE_FIELD: r"the encodings of $\mathsf{ak}$ and $\mathsf{nk}$",
+        Op.BLAKE2B: r"two for $I$, and one for $\mathsf{ask}$",
+        Op.FIXED_BASE_JUBJUB: r"$[\mathsf{ask}]\, \mathcal{G}$",
+        Op.RANGE_FIELD: r"the encoding of $\mathsf{ak}$",
     },
     "input": {
         Op.BLAKE2B: r"$\mathsf{KDF^{Sapling}}$, and $\mathsf{rcm}$'s",
-        Op.BLAKE2S: r"$\mathsf{DiversifyHash}$'s and the nullifier's",
+        Op.BLAKE2S: r"$\mathsf{CRH^{ivk}}$, $\mathsf{DiversifyHash}$'s, and the nullifier's",
         Op.FIXED_BASE_JUBJUB: r"$\mathsf{NoteCommit}$'s randomness",
         Op.VARIABLE_BASE_JUBJUB: r"$[\mathsf{ivk}]\, \mathsf{epk}$ and $[\mathsf{ivk}]\, \mathsf{g_d}$",
         Op.PEDERSEN_CHUNK: r"$\mathsf{NoteCommit}$'s",
-        Op.RANGE_FIELD: r"six points' encodings or decodings, and the commitment's coordinate",
+        Op.RANGE_FIELD: r"seven points' encodings or decodings, and the commitment's coordinate",
     },
 }
 
 
-def sapling_to_ironwood_part(name, field, hp):
-    """One of the SaplingToIronwood circuit's parts, once, in the unit of `field`'s
+def sapling_recovery_part(name, field, hp):
+    """One of the SaplingRecovery circuit's parts, once, in the unit of `field`'s
     arithmetization."""
-    return ops_units(SAPLING_TO_IRONWOOD_PARTS[name][1], field, hp)
+    return ops_units(SAPLING_RECOVERY_PARTS[name][1], field, hp)
 
 
-def sapling_to_ironwood_cost(field, hp):
-    """The SaplingToIronwood circuit in the unit of `field`'s arithmetization."""
-    return ops_units(SAPLING_TO_IRONWOOD, field, hp)
+def sapling_recovery_cost(field, hp):
+    """The SaplingRecovery circuit in the unit of `field`'s arithmetization."""
+    return ops_units(SAPLING_RECOVERY, field, hp)
 
 
-def sapling_to_ironwood_piop(route, hp=HashPolicy.BLAKE3):
-    """The SaplingToIronwood circuit's constraint counts in Kishu."""
-    return ops_kishu(SAPLING_TO_IRONWOOD, route, hp)[1]
+def sapling_recovery_piop(route, hp=HashPolicy.BLAKE3):
+    """The SaplingRecovery circuit's constraint counts in Kishu."""
+    return ops_kishu(SAPLING_RECOVERY, route, hp)[1]
 
 
 # DiversifyHash^Orchard in a circuit: the group hash into Pallas of a diversifier. Its hash to
 # the field is three BLAKE2b compressions after the constant first block, for the digest and
 # the two elements, with their reductions. Each element is mapped to a point of iso-Pallas and
-# taken through the isogeny, and the two points are added. A map with its isogeny is taken
-# from the hash to the twist's multiplications, which has the same candidates and the
-# isogeny's x-coordinate: its 39 without the exceptional case, and 13 for a y-coordinate, its
-# passage through the isogeny, and its sign. That is DIVERSIFY_HASH_MAP_MULTS, a count by
-# hand. Two more are for the result's not being the
-# identity. No gadget for it has been written.
-DIVERSIFY_HASH_MAP_MULTS = 52
+# taken through the isogeny, and the two points are added. A map with its isogeny is
+# DIVERSIFY_HASH_MAP_MULTS multiplications over Pallas's base field. They are counted by hand
+# from the specification's algorithm, with every multiplication by a constant included, since
+# an emulated one still needs a reduction:
+#   - 20 for the simplified SWU map's two candidates and g at each;
+#   - 9 to choose the candidate and check that g there is a square;
+#   - 2 for the division;
+#   - 8 for the isogeny's x-coordinate;
+#   - 13 for a y-coordinate, its passage through the isogeny, and its sign.
+# Two more are for the result's not being the identity. This is an estimate until a gadget is
+# written.
+DIVERSIFY_HASH_MAP_MULTS = 20 + 9 + 2 + 8 + 13
 DIVERSIFY_HASH = {
     Op.BLAKE2B: 3,
     Op.REDUCTION: 2,
@@ -4416,9 +4466,9 @@ DIVERSIFY_HASH = {
     Op.ADDITION: 1,
 }
 
-# The OrchardToIronwood circuit, in its form with the ciphertext and with the diversified base
-# pinned by DiversifyHash (the user, 2026-12-12): two Orchard notes in and two Ironwood notes
-# out. Its keys are the IronwoodJoinSplit's, both incoming viewing keys. An input has Orchard's
+# The OrchardRecovery circuit, in its form with the ciphertext and with the diversified base
+# pinned by DiversifyHash (the user, 2026-12-12): two Orchard notes in, and no outputs. Its
+# keys are the IronwoodJoinSplit's, both incoming viewing keys. An input has Orchard's
 # derivations, the decryption, and DiversifyHash:
 #   - psi and rcm, a BLAKE2b compression each, where the IronwoodJoinSplit's rcm takes two,
 #     with their reductions;
@@ -4429,16 +4479,20 @@ DIVERSIFY_HASH = {
 #   - DiversifyHash of the decrypted diversifier;
 #   - three values as a field element's bits: the encodings of the ephemeral key and of the
 #     shared secret, and the commitment's coordinate in the leaf;
-#   - the leaf's hash, and the path from it in the model's frozen tree.
+#   - the hash of the leaf, which holds the note's rho as well as what a Sapling leaf holds,
+#     and the path from it in the model's frozen tree.
 # The checks are that ak is not the identity; for each input, the dummy note's condition and
-# that the ephemeral key is a point of the curve and not the identity; the outputs' four
-# points; and each input's canonical rho.
-ORCHARD_TO_IRONWOOD_INPUTS, ORCHARD_TO_IRONWOOD_OUTPUTS = 2, 2
-ORCHARD_TO_IRONWOOD_PARTS = {
+# that the ephemeral key is a point of the curve and not the identity; and each input's
+# canonical rho.
+#
+# An input of value zero reveals the coordinate of [psi] K in place of a nullifier. That
+# selection is not counted.
+ORCHARD_RECOVERY_INPUTS = 2
+ORCHARD_RECOVERY_PARTS = {
     "keys": IRONWOOD_JOINSPLIT_PARTS["keys"],
     "second_ivk": IRONWOOD_JOINSPLIT_PARTS["second_ivk"],
     "input": (
-        ORCHARD_TO_IRONWOOD_INPUTS,
+        ORCHARD_RECOVERY_INPUTS,
         ops_sum(
             (
                 1,
@@ -4452,28 +4506,25 @@ ORCHARD_TO_IRONWOOD_PARTS = {
                     Op.ADDITION: 1,  # of cm, in the nullifier
                     Op.REDUCTION: 2,
                     Op.RANGE_FIELD: 3,
-                    Op.CIPHERTEXT_LEAF: 1,
+                    Op.CIPHERTEXT_RHO_LEAF: 1,
                 },
             ),
             (1, DIVERSIFY_HASH),
         ),
     ),
-    "input_path": (ORCHARD_TO_IRONWOOD_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
-    "rho": (ORCHARD_TO_IRONWOOD_OUTPUTS, HASH_TO_TWIST),
-    "output": (ORCHARD_TO_IRONWOOD_OUTPUTS, IRONWOOD_JOINSPLIT_PARTS["output"][1]),
-    "balance": (1, {Op.RANGE_VALUE: IRONWOOD_RANGED_VALUES}),
+    "input_path": (ORCHARD_RECOVERY_INPUTS, {Op.FROZEN_PATH_BARE: 1}),
+    # each input's value, and the public value that leaves the pool
+    "balance": (1, {Op.RANGE_VALUE: ORCHARD_RECOVERY_INPUTS + 1}),
     "checks": (
         1,
         {
-            Op.FIELD_MULT: 1
-            + ORCHARD_TO_IRONWOOD_INPUTS * (1 + POINT_CHECK_MULTS + 1)
-            + ORCHARD_TO_IRONWOOD_OUTPUTS * 2 * POINT_CHECK_MULTS,
-            Op.RANGE_FIELD: ORCHARD_TO_IRONWOOD_INPUTS,  # each input's canonical rho
+            Op.FIELD_MULT: 1 + ORCHARD_RECOVERY_INPUTS * (1 + POINT_CHECK_MULTS + 1),
+            Op.RANGE_FIELD: ORCHARD_RECOVERY_INPUTS,  # each input's canonical rho
         },
     ),
 }
-ORCHARD_TO_IRONWOOD = ops_sum(*ORCHARD_TO_IRONWOOD_PARTS.values())
-ORCHARD_TO_IRONWOOD_PART_NOTES = {
+ORCHARD_RECOVERY = ops_sum(*ORCHARD_RECOVERY_PARTS.values())
+ORCHARD_RECOVERY_PART_NOTES = {
     "input": {
         Op.BLAKE2B: r"$\text{ψ}$, $\mathsf{rcm}$, the ciphertext's key, and three for $\mathsf{DiversifyHash}$",
         Op.FIXED_BASE: r"$\mathsf{NoteCommit}$'s randomness and the nullifier's",
@@ -4485,25 +4536,25 @@ ORCHARD_TO_IRONWOOD_PART_NOTES = {
 }
 
 
-def orchard_to_ironwood_part(name, field, hp):
-    """One of the OrchardToIronwood circuit's parts, once, in the unit of `field`'s
+def orchard_recovery_part(name, field, hp):
+    """One of the OrchardRecovery circuit's parts, once, in the unit of `field`'s
     arithmetization."""
-    return ops_units(ORCHARD_TO_IRONWOOD_PARTS[name][1], field, hp)
+    return ops_units(ORCHARD_RECOVERY_PARTS[name][1], field, hp)
 
 
-def orchard_to_ironwood_cost(field, hp):
-    """The OrchardToIronwood circuit in the unit of `field`'s arithmetization."""
-    return ops_units(ORCHARD_TO_IRONWOOD, field, hp)
+def orchard_recovery_cost(field, hp):
+    """The OrchardRecovery circuit in the unit of `field`'s arithmetization."""
+    return ops_units(ORCHARD_RECOVERY, field, hp)
 
 
-def orchard_to_ironwood_piop(route, hp=HashPolicy.BLAKE3):
-    """The OrchardToIronwood circuit's constraint counts in Kishu."""
-    return ops_kishu(ORCHARD_TO_IRONWOOD, route, hp)[1]
+def orchard_recovery_piop(route, hp=HashPolicy.BLAKE3):
+    """The OrchardRecovery circuit's constraint counts in Kishu."""
+    return ops_kishu(ORCHARD_RECOVERY, route, hp)[1]
 
 
-def sprout_to_ironwood_piop(route, hp=HashPolicy.BLAKE3):
-    """The SproutToIronwood circuit's constraint counts in Kishu."""
-    return ops_kishu(SPROUT_TO_IRONWOOD, route, hp)[1]
+def sprout_recovery_piop(route, hp=HashPolicy.BLAKE3):
+    """The SproutRecovery circuit's constraint counts in Kishu."""
+    return ops_kishu(SPROUT_RECOVERY, route, hp)[1]
 
 
 def path_piop(hp=HashPolicy.BLAKE3):
@@ -4748,7 +4799,6 @@ BONSAI_VARIANTS = {
     "bonsai_blake3": "blake3",
     "bonsai_blake2b": "blake2b",
 }
-BLAKE2S_BLOCK = 64
 BONSAI_BLAKE2S = bonsai_sha256(lambda n: blake2_blocks(n, BLAKE2S_BLOCK))
 BONSAI_BLAKE2B = bonsai_sha512(lambda n: blake2_blocks(n, BLAKE2B_BLOCK))
 assert sum(BONSAI_BLAKE2S.values()) == 442 and sum(BONSAI_BLAKE2B.values()) == 245
@@ -4757,6 +4807,69 @@ BONSAI_BLAKE2B_NARROW = {
     for words, n in bonsai_sha256(lambda n: blake2_blocks(n, BLAKE2B_BLOCK)).items()
 }
 assert sum(BONSAI_BLAKE2B_NARROW.values()) == 439
+# Bonsai Lite is an experimental profile of Bonsai with nodes of 18 bytes, which Hinoki's
+# prototype verifies in a circuit. It is counted at its release, and its messages are that
+# release's specification's, which personalizes BLAKE2 where the revision above labels. F, a
+# chain step or a FORS leaf, and H, a parent, are BLAKE2s-256 after the padded seed's block. T,
+# of the FORS roots and of a one-time key's chain ends, is BLAKE2b-512 after the padded seed's
+# block. The digit hash is personalized BLAKE2s-256, and the digest's two stages are
+# personalized BLAKE2b-512. A chain has one step, so a layer's remaining steps are its chains
+# less the digit sum. The message is a transaction's digest under the prototype's context.
+BONSAI_LITE_RELEASE = "zpq-blake2-160-v0.5.0-alpha.1"
+BONSAI_LITE_SIG_BYTES = 9134
+BONSAI_LITE_NODE = 18
+BONSAI_LITE_HEIGHTS = (9, 11)  # the hypertree's layers, bottom first
+BONSAI_LITE_CHAINS, BONSAI_LITE_DIGIT_SUM = 144, 91
+BONSAI_LITE_LAYER_STEPS = BONSAI_LITE_CHAINS - BONSAI_LITE_DIGIT_SUM
+BONSAI_LITE_FORS_TREES, BONSAI_LITE_FORS_HEIGHT = 18, 10
+BONSAI_LITE_COUNTER_BYTES = 4
+BONSAI_LITE_CONTEXT_BYTES, BONSAI_LITE_MESSAGE_BYTES = 23, 32
+BONSAI_APPS = (*BONSAI_VARIANTS, "bonsai_lite")
+
+
+def bonsai_lite_calls(wide_seed_block=True):
+    """Bonsai Lite's compressions in one verification, of BLAKE2s and of BLAKE2b, each by the
+    words output: a call's last compression at its truncated digest's words, and a compression
+    within a message, or the digest's first stage, at all eight. Without
+    `wide_seed_block`, the count leaves out the block of the padded seed that starts the
+    wide hash, for a statement that has that compression in its own record."""
+    node, address, layers = BONSAI_LITE_NODE, BONSAI_ADDRESS, len(BONSAI_LITE_HEIGHTS)
+    narrow = lambda n: blake2_blocks(n, BLAKE2S_BLOCK)
+    wide = lambda n: blake2_blocks(n, BLAKE2B_BLOCK)
+    # After the seed's block, a chain step or a leaf is one block, and so is a parent. The
+    # digit hash has no seed's block: it is the seed, an address, a node, and a counter.
+    assert narrow(address + node) == narrow(address + 2 * node) == 1
+    assert narrow(node + address + node + BONSAI_LITE_COUNTER_BYTES) == 1
+    steps = BONSAI_LITE_FORS_TREES + layers * BONSAI_LITE_LAYER_STEPS
+    parents = BONSAI_LITE_FORS_TREES * BONSAI_LITE_FORS_HEIGHT + sum(BONSAI_LITE_HEIGHTS)
+    roots = wide(address + BONSAI_LITE_FORS_TREES * node)
+    key = wide(address + BONSAI_LITE_CHAINS * node)
+    # The first stage is over the randomizer, the public key, and the framed message: a zero
+    # byte, the context's length, the context, and the message. The second is over the
+    # randomizer, the seed, and the first stage's 64 bytes.
+    first = wide(3 * node + 2 + BONSAI_LITE_CONTEXT_BYTES + BONSAI_LITE_MESSAGE_BYTES)
+    second = wide(2 * node + 64)
+    assert first == second == 1
+    return (
+        {
+            ceil_div(8 * node, 32): steps + parents + layers,  # with each layer's digit hash
+            BLAKE2OR3_OUTPUT_WORDS: 1,  # the padded seed's block
+        },
+        {
+            ceil_div(8 * node, 64): 1 + layers,  # the FORS roots' hash, and a one-time key
+            BLAKE2OR3_OUTPUT_WORDS: (1 if wide_seed_block else 0)
+            + (roots - 1)
+            + layers * (key - 1)
+            + first,
+            BONSAI_DIGEST_WORDS: second,
+        },
+    )
+
+
+BONSAI_LITE_BLAKE2S, BONSAI_LITE_BLAKE2B = bonsai_lite_calls()
+assert sum(BONSAI_LITE_BLAKE2S.values()) == 327 and sum(BONSAI_LITE_BLAKE2B.values()) == 48
+BONSAI_LITE_BLAKE2B_SHARED = bonsai_lite_calls(wide_seed_block=False)[1]
+assert sum(BONSAI_LITE_BLAKE2B_SHARED.values()) == 47
 
 
 def bonsai_narrow_calls(narrow):
@@ -4841,6 +4954,268 @@ def bonsai_piop(narrow="blake2s"):
     return piop_sum(
         *((calls, sha2_piop(64, 32, 1, words)) for words, calls in BONSAI_SHA256.items()),
         *((calls, sha2_piop(80, 64, 2, words)) for words, calls in BONSAI_SHA512.items()),
+    )
+
+
+def bonsai_lite_cost(field, blake2b=BONSAI_LITE_BLAKE2B):
+    """Bonsai Lite's verifier and its signature in the unit of `field`'s arithmetization, as
+    bonsai_cost has Bonsai's with BLAKE2s, with `blake2b` as its compressions of BLAKE2b."""
+    kind = HASH_UNIT.get(logic_unit(field), HashUnit.GATES)
+    bits = 8 * BONSAI_LITE_SIG_BYTES
+    inputs = (
+        0
+        if field == Arithmetization.BOOLEAN
+        else word_digits(bits)
+        if field in KISHU_ARITHS
+        else bits
+    )
+    return (
+        sum(n * blake_units(kind, "blake2s", words) for words, n in BONSAI_LITE_BLAKE2S.items())
+        + sum(n * blake_units(kind, "blake2b", words) for words, n in blake2b.items())
+        + inputs
+    )
+
+
+def bonsai_lite_piop(blake2b=BONSAI_LITE_BLAKE2B):
+    """The same in Kishu's PIOP."""
+    return piop_sum(
+        *((n, blake_piop("blake2s", w)) for w, n in BONSAI_LITE_BLAKE2S.items()),
+        *((n, blake_piop("blake2b", w)) for w, n in blake2b.items()),
+        (1, word_range_piop(8 * BONSAI_LITE_SIG_BYTES)),
+    )
+
+
+# The IronwoodJoinSplit at other sizes, and with Bonsai Lite auth.
+#
+# The IronwoodJoinSplit with Bonsai Lite auth is one statement that either a spending key or a
+# Bonsai Lite signature authorizes (the user, 2026-12-27). An auxiliary input, `derivation`,
+# chooses which: SK or BONSAI_LITE, with QSK reserved and not planned to be implemented
+# initially (the user, 2026-12-28). It is priced as one bit, which the comments below call the
+# choice's bit. A spend of either kind is then the same statement, which improves privacy, and
+# allowing the spending key costs little beside the signature's verifier. It has not been
+# built: what follows is a design to price it by. Hinoki's prototype has a statement with
+# Bonsai Lite auth alone, which it calls its payment statement.
+#
+# In this statement ak and nk are witnesses, each checked to be canonical. With the spending
+# key they have to equal the keys that are derived from it: ak by H^ask and [ask] G, and nk by
+# H^nk. With the signature, qk is a hash of the Bonsai Lite public key, and the external rivk
+# is a hash of ak and nk under qk. The signature verifies under the public key.
+#
+# The signature is over SigHash and a half-open range of the transaction's Ironwood input
+# indices, each end a uint16 (the user, 2026-12-28). SigHash commits to the nullifiers in their
+# positions, so the range stands for those inputs. A proof has its starting index as a public
+# input and the range as a witness, and it checks that the range covers all of its inputs. So
+# a signature authorizes the inputs in its range and no others, and several proofs can share
+# it.
+#
+# Each of the spending key's three hashes is one BLAKE2b compression. It shares that
+# compression with a hash that only the signature needs, which is one compression too:
+#   - H^ask shares with the hash of the public key to qk. Their messages start with the same
+#     32 bytes of the witness: the spending key, or the start of the public key. The next four
+#     bytes are selected: the hash's domain byte, or the rest of the public key.
+#   - H^nk shares with the block of the padded seed, which starts Bonsai Lite's wide hash. The
+#     seed is the public key's first 18 bytes, so the messages start with the same bytes
+#     again. The spending key's other 14 bytes are gated.
+#   - H^rivk_legacy shares with the hash of ak and nk under qk. Both are PRF^expand. The key
+#     is selected, the spending key or qk, and ak and nk are gated. Either way the output is
+#     reduced to the external rivk, so the reduction is shared as well. PRF^expand's first
+#     byte is a constant of each derivation (the user, 2026-12-28), so that this hash pins the
+#     derivation.
+# A shared compression's initial state, its counter, and its last-block flag are constants of
+# each use. A selection between two constants is linear in the choice's bit, so it costs
+# nothing in any arithmetization.
+#
+# With the spending key, three of the verifier's compressions hash other messages, so the
+# signature cannot verify. The verifier's checks are gated by the choice: its root against the
+# public key's, the digest's bits that have to be zero, and each layer's digit sum.
+#
+# So the statement is priced as four parts:
+#   - the IronwoodJoinSplit's record, with a range check of each of ak and nk;
+#   - the selection;
+#   - the signed range; and
+#   - Bonsai Lite's verifier, without the block of its padded seed.
+IJS_VARIANT_NOTES = (5, 7)  # beside the statement's own two
+IJS_VARIANTS = {  # a variant: its notes, in as out, and whether it has Bonsai Lite auth
+    **{f"ironwood_joinsplit_{n}x{n}": (n, False) for n in IJS_VARIANT_NOTES},
+    "ijs_with_bonsai_lite": (IRONWOOD_JOINSPLIT_INPUTS, True),
+    **{f"ijs_with_bonsai_lite_{n}x{n}": (n, True) for n in IJS_VARIANT_NOTES},
+}
+IJS_VARIANT_TITLES = {
+    app: "An IronwoodJoinSplit"
+    + (" with Bonsai Lite auth" if bonsai_lite_auth else "")
+    + f": {notes} Ironwood notes in under one key, {notes} out"
+    for app, (notes, bonsai_lite_auth) in IJS_VARIANTS.items()
+}
+BLAKE2B_ROUNDS = 12
+SPENDING_KEY_BYTES = 32
+# What the choice selects or gates in each shared compression's message: its bits, and the
+# 64-bit message words that hold them.
+IJS_AUTH_MESSAGE_SELECTS = {
+    # the public key's bytes beyond the spending key's length
+    "ask_or_qk": (8 * (2 * BONSAI_LITE_NODE - SPENDING_KEY_BYTES), 1),
+    # the spending key's bytes beyond the seed's length
+    "nk_or_seed": (8 * (SPENDING_KEY_BYTES - BONSAI_LITE_NODE), 2),
+    # the key, in four words; then ak and nk, from the 34th byte, in nine
+    "rivk": (8 * SPENDING_KEY_BYTES + 2 * BITS_PER_VALUE, 4 + 9),
+}
+# The bits of each value that the choice gates outside the messages. They are ak and nk
+# against the derived keys, the verifier's root, the digest's bits that have to be zero, and
+# each layer's digit sum.
+BONSAI_LITE_ZERO_BITS = 6
+IJS_AUTH_GATED_BITS = (
+    BITS_PER_VALUE,
+    BITS_PER_VALUE,
+    8 * BONSAI_LITE_NODE,
+    BONSAI_LITE_ZERO_BITS,
+    *(BONSAI_LITE_CHAINS.bit_length() for _ in BONSAI_LITE_HEIGHTS),
+)
+# The witness that the statement adds is the choice's bit and the public key's last four
+# bytes. These are the bits of those bytes.
+IJS_AUTH_KEY_BITS = 8 * (2 * BONSAI_LITE_NODE - SPENDING_KEY_BYTES)
+# The bits of a value that one field element holds, for a product that selects or gates the
+# element whole. A Pasta value is one element over Pasta. Elsewhere an element holds what stays
+# below its modulus.
+SELECT_ELEMENT_BITS = {
+    Arithmetization.PASTA: BITS_PER_VALUE,
+    Arithmetization.FIELD128: 127,
+    Arithmetization.FIELD64: 63,
+    **{a: 63 for a in KISHU_ARITHS},
+}
+
+
+def select_products(field, bits):
+    """The products that select or gate a value of `bits` bits by a bit: an AND gate for each
+    bit where bit logic is AND gates, and elsewhere a product for each field element that the
+    value takes."""
+    if field in AND_LOGIC_ARITHS:
+        return bits
+    return ceil_div(bits, SELECT_ELEMENT_BITS[field])
+
+
+def ijs_auth_selection_units(field):
+    """What the choice between the authorizations takes in the unit of `field`'s
+    arithmetization: the selection and its witness. Where bit logic is AND gates, a selected
+    bit is a gate. In a prime field, a selected message word or a gated value is a gate for
+    each element that it takes. In Kishu the selection's products are terms of constraints
+    (ijs_auth_selection_piop), so only the witness has digits."""
+    if field in KISHU_ARITHS:
+        return 1 + word_digits(IJS_AUTH_KEY_BITS)
+    products = sum(
+        bits if field in AND_LOGIC_ARITHS else words * select_products(field, 64)
+        for bits, words in IJS_AUTH_MESSAGE_SELECTS.values()
+    ) + sum(select_products(field, bits) for bits in IJS_AUTH_GATED_BITS)
+    return products + (0 if field == Arithmetization.BOOLEAN else 1 + IJS_AUTH_KEY_BITS)
+
+
+# In Kishu a message word is an addend of one addition in each round, which is in two halves.
+# A selected word enters each as the choice's bit times a difference of two words: a product
+# term for each half of each use, and no digit. A gated value is a term for each element.
+SELECT_TERM_PIOP = (1, 3, 0)  # the bit, and the two entries of the difference
+
+
+def ijs_auth_selection_terms():
+    """The selection's product terms in Kishu's PIOP."""
+    kishu = KISHU_ARITHS[0]
+    words = sum(words for _, words in IJS_AUTH_MESSAGE_SELECTS.values())
+    return words * BLAKE2B_ROUNDS * select_products(kishu, 64) + sum(
+        select_products(kishu, bits) for bits in IJS_AUTH_GATED_BITS
+    )
+
+
+def ijs_auth_selection_piop():
+    """The selection's constraint counts in Kishu's PIOP, with its witness's range check."""
+    return piop_sum(
+        (ijs_auth_selection_terms(), SELECT_TERM_PIOP), (1, word_range_piop(IJS_AUTH_KEY_BITS))
+    )
+
+
+# The signed range. The check that it covers a proof's inputs is two comparisons. The range's
+# start is at most the proof's starting index, and the index after the proof's last input is
+# at most the range's end. Each is an addition of a difference that is a uint16. So the
+# witness gains four uint16s: the range's two ends, and the two differences.
+IJS_AUTH_INDEX_BITS = 16
+IJS_AUTH_RANGE_WORDS = 4
+IJS_AUTH_RANGE_ADDITIONS = 2
+# The digest's first stage holds the range after SigHash. Its context is "Zcash ZIP XXXX
+# Bonsai Lite auth", with the number of the ZIP that defines it. It is still one compression.
+IJS_AUTH_CONTEXT_BYTES = len("Zcash ZIP XXXX Bonsai Lite auth")
+IJS_AUTH_FIRST_STAGE_BYTES = (
+    3 * BONSAI_LITE_NODE
+    + 2
+    + IJS_AUTH_CONTEXT_BYTES
+    + BONSAI_LITE_MESSAGE_BYTES
+    + 2 * IJS_AUTH_INDEX_BITS // 8
+)
+assert blake2_blocks(IJS_AUTH_FIRST_STAGE_BYTES, BLAKE2B_BLOCK) == 1
+
+
+def ijs_auth_range_units(field):
+    """What the signed range takes in the unit of `field`'s arithmetization: its witness, and
+    where bit logic is AND gates, a gate for each bit of the two additions that compare. An
+    addition is linear elsewhere."""
+    if field in KISHU_ARITHS:
+        return IJS_AUTH_RANGE_WORDS * word_digits(IJS_AUTH_INDEX_BITS)
+    additions = IJS_AUTH_RANGE_ADDITIONS * IJS_AUTH_INDEX_BITS if field in AND_LOGIC_ARITHS else 0
+    witness = IJS_AUTH_RANGE_WORDS * IJS_AUTH_INDEX_BITS
+    return additions + (0 if field == Arithmetization.BOOLEAN else witness)
+
+
+def ijs_auth_range_piop():
+    """The signed range's constraint counts in Kishu's PIOP: its witness's range checks."""
+    return piop_sum((IJS_AUTH_RANGE_WORDS, word_range_piop(IJS_AUTH_INDEX_BITS)))
+
+
+def ironwood_joinsplit_sized(notes, bonsai_lite_auth=False):
+    """The record of an IronwoodJoinSplit of `notes` inputs and as many outputs:
+    IRONWOOD_JOINSPLIT_PARTS with each input's and each output's part taken `notes` times,
+    and a range check of each note's value and of the net value. With `bonsai_lite_auth`, ak
+    and nk are witnesses with a range check each. The selection, the signed range, and the
+    verifier are not operations of the record: ijs_variant_cost adds them."""
+    parts = dict(IRONWOOD_JOINSPLIT_PARTS)
+    for name in ("input", "input_path", "output"):
+        parts[name] = (notes, parts[name][1])
+    parts["balance"] = (1, {Op.RANGE_VALUE: 2 * notes + 1})
+    parts["checks"] = (
+        1,
+        {
+            # ak; each input's dummy path and its g_d; each output's g_d and pk_d
+            Op.FIELD_MULT: 1 + notes * (1 + POINT_CHECK_MULTS) + notes * 2 * POINT_CHECK_MULTS,
+            # each input's canonical rho, and ak and nk where they are witnesses
+            Op.RANGE_FIELD: notes + (2 if bonsai_lite_auth else 0),
+        },
+    )
+    return ops_sum(*parts.values())
+
+
+assert IRONWOOD_JOINSPLIT_INPUTS == IRONWOOD_JOINSPLIT_OUTPUTS
+assert ironwood_joinsplit_sized(IRONWOOD_JOINSPLIT_INPUTS) == IRONWOOD_JOINSPLIT
+
+
+def ijs_variant_cost(field, hp, notes, bonsai_lite_auth):
+    """A variant of the IronwoodJoinSplit in the unit of `field`'s arithmetization. One Bonsai
+    Lite signature authorizes every input in its range, so the selection, the range, and the
+    verifier are added once."""
+    units = ops_units(ironwood_joinsplit_sized(notes, bonsai_lite_auth), field, hp)
+    if not bonsai_lite_auth:
+        return units
+    return (
+        units
+        + ijs_auth_selection_units(field)
+        + ijs_auth_range_units(field)
+        + bonsai_lite_cost(field, BONSAI_LITE_BLAKE2B_SHARED)
+    )
+
+
+def ijs_variant_piop(route, hp, notes, bonsai_lite_auth):
+    """The same variant's constraint counts in Kishu."""
+    piop = ops_kishu(ironwood_joinsplit_sized(notes, bonsai_lite_auth), route, hp)[1]
+    if not bonsai_lite_auth:
+        return piop
+    return piop_sum(
+        (1, piop),
+        (1, ijs_auth_selection_piop()),
+        (1, ijs_auth_range_piop()),
+        (1, bonsai_lite_piop(BONSAI_LITE_BLAKE2B_SHARED)),
     )
 
 
@@ -5543,21 +5918,21 @@ APPLICATIONS["ironwood_joinsplit"] = {
 }
 PIOP_WORK["ironwood_joinsplit"] = by_statement(ironwood_joinsplit_piop)
 APPLICATION_MULTS["ironwood_joinsplit"] = True
-APPLICATIONS["sprout_to_ironwood"] = {
-    a: {hp: round(sprout_to_ironwood_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
+APPLICATIONS["sprout_recovery"] = {
+    a: {hp: round(sprout_recovery_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
 }
-PIOP_WORK["sprout_to_ironwood"] = by_statement(sprout_to_ironwood_piop)
-APPLICATION_MULTS["sprout_to_ironwood"] = True
-APPLICATIONS["sapling_to_ironwood"] = {
-    a: {hp: round(sapling_to_ironwood_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
+PIOP_WORK["sprout_recovery"] = by_statement(sprout_recovery_piop)
+APPLICATION_MULTS["sprout_recovery"] = True
+APPLICATIONS["sapling_recovery"] = {
+    a: {hp: round(sapling_recovery_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
 }
-PIOP_WORK["sapling_to_ironwood"] = by_statement(sapling_to_ironwood_piop)
-APPLICATION_MULTS["sapling_to_ironwood"] = True
-APPLICATIONS["orchard_to_ironwood"] = {
-    a: {hp: round(orchard_to_ironwood_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
+PIOP_WORK["sapling_recovery"] = by_statement(sapling_recovery_piop)
+APPLICATION_MULTS["sapling_recovery"] = True
+APPLICATIONS["orchard_recovery"] = {
+    a: {hp: round(orchard_recovery_cost(a, hp)) for hp in statement_policies(a)} for a in ARITHS
 }
-PIOP_WORK["orchard_to_ironwood"] = by_statement(orchard_to_ironwood_piop)
-APPLICATION_MULTS["orchard_to_ironwood"] = True
+PIOP_WORK["orchard_recovery"] = by_statement(orchard_recovery_piop)
+APPLICATION_MULTS["orchard_recovery"] = True
 # A Bonsai verifier alone, as specified and in its variants: its hashes are the scheme's
 # under every policy.
 for _app, _narrow in BONSAI_VARIANTS.items():
@@ -5566,6 +5941,22 @@ for _app, _narrow in BONSAI_VARIANTS.items():
     }
     PIOP_WORK[_app] = by_statement(lambda route, hp, _narrow=_narrow: bonsai_piop(_narrow))
     APPLICATION_MULTS[_app] = False
+# A Bonsai Lite verifier alone.
+APPLICATIONS["bonsai_lite"] = {
+    a: {hp: round(bonsai_lite_cost(a)) for hp in statement_policies(a)} for a in ARITHS
+}
+PIOP_WORK["bonsai_lite"] = by_statement(lambda route, hp: bonsai_lite_piop())
+APPLICATION_MULTS["bonsai_lite"] = False
+# The IronwoodJoinSplit at other sizes, and with Bonsai Lite auth at each size.
+for _app, _variant in IJS_VARIANTS.items():
+    APPLICATIONS[_app] = {
+        a: {hp: round(ijs_variant_cost(a, hp, *_variant)) for hp in statement_policies(a)}
+        for a in ARITHS
+    }
+    PIOP_WORK[_app] = by_statement(
+        lambda route, hp, _variant=_variant: ijs_variant_piop(route, hp, *_variant)
+    )
+    APPLICATION_MULTS[_app] = True
 # The applications whose user hands over a bare leaf without a fuse of their own, so that the
 # masking fold covers the leaf's 2^(step rank) digits rather than a chain's accumulator, and the merge
 # that folds the leaf is the host's (DATA.leaf_handoff; the hardware-wallets chapter). Every
@@ -5603,12 +5994,17 @@ def sized_application(app, a, hp):
         )
     if app == "ironwood_joinsplit":
         return round(ironwood_joinsplit_cost(a, hp)), work(ironwood_joinsplit_piop(route, hp))
-    if app == "sprout_to_ironwood":
-        return round(sprout_to_ironwood_cost(a, hp)), work(sprout_to_ironwood_piop(route, hp))
-    if app == "orchard_to_ironwood":
-        return round(orchard_to_ironwood_cost(a, hp)), work(orchard_to_ironwood_piop(route, hp))
-    if app == "sapling_to_ironwood":
-        return round(sapling_to_ironwood_cost(a, hp)), work(sapling_to_ironwood_piop(route, hp))
+    if app == "sprout_recovery":
+        return round(sprout_recovery_cost(a, hp)), work(sprout_recovery_piop(route, hp))
+    if app == "orchard_recovery":
+        return round(orchard_recovery_cost(a, hp)), work(orchard_recovery_piop(route, hp))
+    if app == "sapling_recovery":
+        return round(sapling_recovery_cost(a, hp)), work(sapling_recovery_piop(route, hp))
+    if app in IJS_VARIANTS:
+        return (
+            round(ijs_variant_cost(a, hp, *IJS_VARIANTS[app])),
+            work(ijs_variant_piop(route, hp, *IJS_VARIANTS[app])),
+        )
     if app in MIGRATIONS:
         nodes = migration_nodes(*MIGRATIONS[app])
         return (
@@ -6001,7 +6397,7 @@ for variant, hp in itertools.product(
         LatticeVariant.PASTA_SIS,
         LatticeVariant.PASTA,
     ),
-    (*HASH_POLICIES, *LEVEL3_POLICIES),
+    (*PRIME_FIELD_HASH_POLICIES, *LEVEL3_POLICIES),
 ):
     K = STAGES + 1
     for floor in FLOORS:
@@ -6492,7 +6888,7 @@ def whir_extra_trees(variant, rate, log_elems, grind=GRIND_DEFAULT, hp=HashPolic
     )
 
 
-for variant, hp in itertools.product(HASH_VARIANTS, HASH_POLICIES):
+for variant, hp in itertools.product(HASH_VARIANTS, PRIME_FIELD_HASH_POLICIES):
     for grind in GRINDS:
         for floor in variant_floors(variant):
             for zk in (False, True):
@@ -7035,7 +7431,7 @@ def rec_per_coefficient(variant, rate, log_len, hp=HashPolicy.BLAKE3):
     return (fft + tree) * 4 / 3
 
 
-for variant, hp in itertools.product(HASH_VARIANTS, HASH_POLICIES):
+for variant, hp in itertools.product(HASH_VARIANTS, PRIME_FIELD_HASH_POLICIES):
     for grind in GRINDS:
         for floor in variant_floors(variant):
             for zk in (False, True):
@@ -7602,6 +7998,103 @@ HINOKI["binary_bits"] = sum(
     r["bits"] for k, r in HINOKI_CENSUS["joinsplit"].items() if k.startswith("binary relation: ")
 )
 HINOKI["binary_gates"] = HINOKI["binary_bits"]
+# The prototype's commitment tree with each of two hashes, at a later revision than the
+# configurations': BLAKE3 keyed by level, which is the prototype's own, and BLAKE2s-256 with a
+# hash's level and position in its personalization. The counts are of what the binary circuit
+# takes, by the prototype's own builder (estimates/hinoki-blake2s-counts.tsv, by
+# scripts/hinoki-blake2s-count.sh): nothing in them is scaled from one hash to the other. The
+# rows are the prototype's benchmark at several budgets of word additions
+# (estimates/hinoki-tree-hash.tsv, by scripts/hinoki-tree-hash.sh).
+HINOKI_TREE_HASH_REVISIONS = dict(
+    orchard_revision="2755aa152c4930c91cc45cf9908ed1c2ecf109b9",
+    halo2_revision="af667e2583f4f417a15e3ed21a284a131f9f2f2d",
+)
+with (HERE / "estimates" / "hinoki-blake2s-counts.tsv").open() as f:
+    HINOKI_HASH_COUNTS = {
+        (_r["circuit"], _r["folded"] == "true", _r["word additions"]): {
+            k: int(_r[k]) for k in ("slots", "inputs", "gates", "products", "additions")
+        }
+        for _r in csv.DictReader(f, delimiter="\t")
+    }
+with (HERE / "estimates" / "hinoki-tree-hash.tsv").open() as f:
+    HINOKI_TREE_HASH_ROWS = list(csv.DictReader(f, delimiter="\t"))
+# The count reproduces the census: the prototype's two paths at its own budget.
+assert (
+    HINOKI_HASH_COUNTS["two paths of BLAKE3, keyed by level", True, "3900"]["slots"]
+    == HINOKI_CENSUS["joinsplit"]["binary relation: BLAKE3 path of 32 levels"]["bits"]
+)
+# Hinoki in the Zakura repository (zakura-core/common), where the prototype has moved, with the
+# patches of scripts/patches/zakura/. What each size of statement occupies in the opening's
+# layouts, for two hashes and two depths of the join-split's tree, is
+# estimates/zakura-sizes.tsv, and the most occupied words that each opening profile accepts is
+# estimates/zakura-policy-map.tsv (both by scripts/zakura-sizes.sh). The benchmarks are
+# estimates/zakura-bench.tsv and estimates/zakura-ijs-bonsai-lite-only-bench.tsv (by
+# scripts/zakura-bench.sh). There are three statements:
+#   - `plain` is the IronwoodJoinSplit.
+#   - `ijs_bonsai_lite_only` is the same authorized by a Bonsai Lite signature alone, which the
+#     repository calls its payment statement.
+#   - `both` is the payment statement with the option to derive its keys from a spending
+#     key. It is counted with both sets of keys, and without the selection between them.
+ZAKURA_REVISION = "b3d85e74b4a894c9d340ff6a8ff3c2c35a1692c1"
+ZAKURA_PAD_WORDS = 2048
+ZAKURA_VARIANTS = (("blake2s", 32), ("blake2s", 30), ("blake3", 32), ("blake3", 30))
+# The join-split's own opening profile, and three others: a second fold of 16; with a first
+# rate of 1/128 as well; and with 24 bits of query grinding as well.
+ZAKURA_PROFILE = "6-8~14-10,3,18"
+ZAKURA_OTHER_PROFILES = ("6-8~14-10,4,18", "7-8~14-10,4,18", "7-8~14-10,4,24")
+with (HERE / "estimates" / "zakura-policy-map.tsv").open() as f:
+    ZAKURA_POLICY_MAP = {
+        (int(_r["packed_log"]), _r["profile"]): dict(
+            domain=int(_r["domain_words"]),
+            accepted=int(_r["accepted_words"]),
+            views=int(_r["views"]),
+        )
+        for _r in csv.DictReader(f, delimiter="\t")
+    }
+ZAKURA_SIZES = {}
+with (HERE / "estimates" / "zakura-sizes.tsv").open() as f:
+    for _r in csv.DictReader(f, delimiter="\t"):
+        if _r["accepted"] != "yes":
+            continue
+        _key = (_r["statement"], _r["hash"], int(_r["levels"]), _r["profile"], int(_r["notes"]))
+        assert _key not in ZAKURA_SIZES, _key
+        ZAKURA_SIZES[_key] = {
+            k: int(_r[k]) for k in ("packed_log", "data_words", "views", "proof_bytes")
+        }
+for _key, _row in ZAKURA_SIZES.items():
+    # A layout is the least power of two that holds the occupied words and the pad words.
+    assert (
+        1 << (_row["packed_log"] - 1)
+        < _row["data_words"] + ZAKURA_PAD_WORDS
+        <= 1 << _row["packed_log"]
+    ), _key
+    # What the prover accepted is within what the map says that its profile accepts.
+    assert _row["data_words"] <= ZAKURA_POLICY_MAP[_row["packed_log"], _key[3]]["accepted"], _key
+    assert _row["views"] <= ZAKURA_PAD_WORDS, _key
+
+
+def zakura_largest(statement, hash_name, levels, packed_log, profile=ZAKURA_PROFILE):
+    """The largest size of a statement that was accepted into a layout, with its row, or None.
+    The size above it was tried too, and went to a larger layout or was refused."""
+    fits = [
+        (notes, row)
+        for (s, h, lv, p, notes), row in ZAKURA_SIZES.items()
+        if (s, h, lv, p) == (statement, hash_name, levels, profile)
+        and row["packed_log"] == packed_log
+    ]
+    return max(fits, key=lambda fit: fit[0]) if fits else None
+
+
+def zakura_bench(name):
+    with (HERE / "estimates" / name).open() as f:
+        return {
+            (_r["statement"], int(_r["notes"]), _r["hash"], int(_r["levels"])): _r
+            for _r in csv.DictReader(f, delimiter="\t")
+        }
+
+
+ZAKURA_BENCH = zakura_bench("zakura-bench.tsv")
+ZAKURA_IJS_BONSAI_LITE_ONLY_BENCH = zakura_bench("zakura-ijs-bonsai-lite-only-bench.tsv")
 BLAKE2B_BLOCK_BYTES = 128
 HINOKI_RATE_ROWS = [
     r for r in HINOKI_PROFILE_ROWS if all(r[k] == v for k, v in HINOKI_PROFILE.items())
@@ -7917,6 +8410,7 @@ HINOKI_APP_TITLES = {
     "recovery": "A recovery transaction of one input",
     "bonsai": "A Bonsai verifier",
     "bonsai_blake3": "A Bonsai verifier with BLAKE3 for BLAKE2s",
+    "bonsai_lite": "A Bonsai Lite verifier",
     "leansphincs_blake3": "A leanSPHINCS verifier with BLAKE3",
     "leansphincs_blake2s": "A leanSPHINCS verifier with BLAKE2s",
     "leansphincs_keccak": "A leanSPHINCS verifier with SHA-3",
@@ -7950,14 +8444,16 @@ HINOKI_APP_TITLES = {
 #     slot is one variable where Kishu recomposes a value from its digits, so Tanuki's linear
 #     forms have fewer coefficients and this is an upper estimate.
 TANUKI_OPENING_DIGITS = 2
-# The applications priced: those that Hinoki's estimates cover, and the SproutToIronwood
+# The applications priced: those that Hinoki's estimates cover, and the SproutRecovery
 # circuit, each from Kishu's counts for it. Tanuki's price needs nothing of an application
 # but those counts, so a circuit with no estimate in Hinoki can have one here.
 TANUKI_APP_TITLES = {
-    **{app: HINOKI_APP_TITLES[app] for app in ("ironwood_joinsplit", "recovery")},
-    "sprout_to_ironwood": "A SproutToIronwood",
-    "sapling_to_ironwood": "A SaplingToIronwood",
-    "orchard_to_ironwood": "An OrchardToIronwood",
+    "ironwood_joinsplit": HINOKI_APP_TITLES["ironwood_joinsplit"],
+    **IJS_VARIANT_TITLES,
+    "recovery": HINOKI_APP_TITLES["recovery"],
+    "sprout_recovery": "A SproutRecovery",
+    "sapling_recovery": "A SaplingRecovery",
+    "orchard_recovery": "An OrchardRecovery",
     **HINOKI_APP_TITLES,
 }
 TANUKI_APPS = tuple(TANUKI_APP_TITLES)
@@ -9558,7 +10054,10 @@ for (cls, zk, floor), hp in itertools.product(
             if p["pq"] == cls
             and p["zk"] in (zk, None)
             and p["floor"] == floor
-            and (p["hashes"] in (HashPolicy.BLAKE3, HashPolicy.ANY) or hp == HashPolicy.POSEIDON)
+            and (
+                p["hashes"] in (conventional_policy(hp), HashPolicy.ANY)
+                or (hp == HashPolicy.POSEIDON and p["hashes"] == HashPolicy.POSEIDON)
+            )
             and p.get("grind") in (None, grind)
             and not p.get("measured")  # one proof, with none of a merge's measures
             and not p.get("nopcd_only")
@@ -9909,7 +10408,7 @@ def shown(family, policy=HashPolicy.BLAKE3, zk=False, floor=DEFAULT_FLOOR, nopcd
     a floor, with the grinding chosen per configuration; `where` pins further fields. A
     configuration that exists only for a proof with no proof-carrying data is among them only
     with `nopcd`."""
-    allowed = (HashPolicy.ANY, HashPolicy.BLAKE3, *LEVEL3_POLICIES) + (
+    allowed = (HashPolicy.ANY, conventional_policy(policy), *LEVEL3_POLICIES) + (
         (HashPolicy.POSEIDON,) if policy == HashPolicy.POSEIDON else ()
     )
     return [
@@ -10047,13 +10546,14 @@ PAGE_APPLICATIONS = (
     ("recovery", 1),
     ("recovery", 4),
     ("ironwood_joinsplit", 1),
-    ("sprout_to_ironwood", 1),
-    ("sapling_to_ironwood", 1),
-    ("orchard_to_ironwood", 1),
+    *((app, 1) for app in IJS_VARIANTS),
+    ("sprout_recovery", 1),
+    ("sapling_recovery", 1),
+    ("orchard_recovery", 1),
     *((app, 1) for app in MIGRATIONS),
     ("qk", 1),
     *((f"leansphincs_{h.value}", 1) for h in LEANSPHINCS_VERIFY),
-    *((app, 1) for app in BONSAI_VARIANTS),
+    *((app, 1) for app in BONSAI_APPS),
     *((f"zoodles_{auth}", 1) for auth in ZOODLES_AUTHS),
     *((f"zoodles_merkle_{auth}", 1) for auth in ZOODLES_AUTHS),
     ("zoodles_epoch", 1),
@@ -10698,6 +11198,9 @@ def define_figures():
     fig("bonsai_signature_tribits", fmt(word_digits(8 * BONSAI_SIG_BYTES)))
     fig("bonsai_blake2s_compressions", sum(BONSAI_BLAKE2S.values()))
     fig("bonsai_blake2b_compressions", sum(BONSAI_BLAKE2B.values()))
+    fig("bonsai_lite_blake2s_compressions", sum(BONSAI_LITE_BLAKE2S.values()))
+    fig("bonsai_lite_blake2b_compressions", sum(BONSAI_LITE_BLAKE2B.values()))
+    fig("bonsai_lite_context_bytes", BONSAI_LITE_CONTEXT_BYTES)
     fig(
         "bonsai_blake2s_digits",
         millions(
@@ -12398,26 +12901,83 @@ def define_figures():
         all(max(v) < 1.05 * min(v) for v in fills.values() if len(v) > 1)
         and sum(len(v) > 1 for v in fills.values()) >= 10,
     )
+
+    def one_step(app, **level):
+        """Kishu's zero-knowledge configuration of least work among those that prove `app` in
+        one step with no proof-carrying data, and that work."""
+        p = min(
+            (
+                p
+                for p in shown(Family.KISHU_FP64_CONVENTIONAL, HashPolicy.BLAKE3, zk=True, **level)
+                if p["step_prover"] is not None
+                and tx_steps(p, app, HashPolicy.BLAKE3, 1, True) == 1
+            ),
+            key=lambda p: tx_work(p, app, HashPolicy.BLAKE3, 1, True),
+        )
+        return p, tx_work(p, app, HashPolicy.BLAKE3, 1, True)
+
     # A Bonsai verifier alone, as specified and in its variants, in one step at each floor.
     bonsai_w = {}
-    for app in BONSAI_VARIANTS:
+    for app in BONSAI_APPS:
         for tag, level in (("level3_", level3), ("", {})):
-            b_p = min(
-                (
-                    p
-                    for p in shown(
-                        Family.KISHU_FP64_CONVENTIONAL, HashPolicy.BLAKE3, zk=True, **level
-                    )
-                    if p["step_prover"] is not None
-                    and tx_steps(p, app, HashPolicy.BLAKE3, 1, True) == 1
-                ),
-                key=lambda p: tx_work(p, app, HashPolicy.BLAKE3, 1, True),
-            )
-            bonsai_w[app, tag] = tx_work(b_p, app, HashPolicy.BLAKE3, 1, True)
+            b_p, bonsai_w[app, tag] = one_step(app, **level)
             fig(f"tx_{app}_{tag}one_step_s", secs(bonsai_w[app, tag]))
             fig(f"tx_{app}_{tag}one_step_rank", tex_step(step_rank_text(b_p)))
             fig(f"tx_{app}_{tag}one_step_kb", kb(b_p["bytes"]))
         fig(f"app_{app}_kishu", millions(APP[app][KISHU_ARITHS[0]][HashPolicy.BLAKE3], 3))
+    # The IronwoodJoinSplit's variants likewise, each with its digits as that proof has them.
+    for app in IJS_VARIANTS:
+        for tag, level in (("level3_", level3), ("", {})):
+            v_p, v_w = one_step(app, **level)
+            fig(f"tx_{app}_{tag}one_step_s", secs(v_w))
+            fig(f"tx_{app}_{tag}one_step_rank", tex_step(step_rank_text(v_p)))
+            fig(f"tx_{app}_{tag}one_step_kb", kb(v_p["bytes"]))
+        fig(f"app_{app}_kishu", millions(APP[app][v_p["arith"]][HashPolicy.BLAKE3], 3))
+    # What Bonsai Lite auth adds to the IronwoodJoinSplit, by the route of its one proof.
+    auth_added = {
+        notes: ijs_variant_cost(one_p["arith"], HashPolicy.BLAKE3, notes, True)
+        - ijs_variant_cost(one_p["arith"], HashPolicy.BLAKE3, notes, False)
+        for notes in (IRONWOOD_JOINSPLIT_INPUTS, *IJS_VARIANT_NOTES)
+    }
+    fig("ijs_auth_added_kishu", millions(auth_added[IRONWOOD_JOINSPLIT_INPUTS], 3))
+    guard(
+        "ijs_bonsai_lite_auth_adds_the_same_at_every_size",
+        "Bonsai Lite auth adds the same digits to the IronwoodJoinSplit in Kishu at each size that the model has",
+        len(auth_added) > 1
+        and all(
+            math.isclose(added, auth_added[IRONWOOD_JOINSPLIT_INPUTS])
+            for added in auth_added.values()
+        ),
+    )
+    # The compressions that the two authorizations share, and the selection that sharing takes.
+    shared_ops = {Op.BLAKE2B: len(IJS_AUTH_MESSAGE_SELECTS), Op.REDUCTION: 1}
+    fig("ijs_auth_shared_compressions", NUMBER_WORDS[shared_ops[Op.BLAKE2B]])
+    fig(
+        "ijs_auth_shared_kishu",
+        fmt(round(ops_units(shared_ops, one_p["arith"], HashPolicy.BLAKE3))),
+    )
+    fig(
+        "ijs_auth_shared_ands",
+        fmt(round(ops_units(shared_ops, Arithmetization.BOOLEAN, HashPolicy.BLAKE3))),
+    )
+    fig("ijs_auth_selection_kishu_digits", ijs_auth_selection_units(one_p["arith"]))
+    fig("ijs_auth_selection_kishu_terms", fmt(ijs_auth_selection_terms()))
+    fig("ijs_auth_selection_ands", fmt(ijs_auth_selection_units(Arithmetization.BOOLEAN)))
+    fig("ijs_auth_range_kishu_digits", ijs_auth_range_units(one_p["arith"]))
+    fig("ijs_auth_range_ands", ijs_auth_range_units(Arithmetization.BOOLEAN))
+    fig("ijs_auth_first_stage_bytes", IJS_AUTH_FIRST_STAGE_BYTES)
+    fig(
+        "ijs_auth_blake2b_compressions",
+        IRONWOOD_JOINSPLIT_PARTS["keys"][1][Op.BLAKE2B] + sum(BONSAI_LITE_BLAKE2B_SHARED.values()),
+    )
+    guard(
+        "ijs_largest_variant_is_largest_either_auth_in_17",
+        "the model's largest IronwoodJoinSplit has as many notes as the largest statement with either authorization that fits the prototype's layout of 2^17 words, for each hash and depth",
+        all(
+            zakura_largest("both", *variant, 17)[0] == max(IJS_VARIANT_NOTES)
+            for variant in ZAKURA_VARIANTS
+        ),
+    )
     # The same applications in the other families that compete, BitZ and Flock, each at its
     # best configuration with zero knowledge. Neither has a configuration at the 170-bit floor.
     others = {}
@@ -12425,7 +12985,7 @@ def define_figures():
     for name, family in (("bitz", Family.BITZ_ARC), ("flock", Family.FLOCK_ARC)):
         assert not shown(family, zk=True, **level3)
         others[name] = {}
-        for app in (js, *BONSAI_VARIANTS, "leansphincs_blake3"):
+        for app in (js, *IJS_VARIANTS, *BONSAI_APPS, "leansphincs_blake3"):
             # In one proof with no proof-carrying data where a configuration proves it so, and
             # with it otherwise. The leanSPHINCS verifier is a hardware wallet's leaf, which is
             # handed over, so it is priced with proof-carrying data.
@@ -12454,8 +13014,6 @@ def define_figures():
     hyv = HINOKI_HYBRID_VARIANTS
     hk_verify = statistics.median(hk["verify_ms"])
     hk_traced = hk["traced_prove_ms"]
-    fig("hinoki_orchard_rev", hk["orchard_revision"][:7])
-    fig("hinoki_halo2_rev", hk["halo2_revision"][:7])
     fig("hinoki_prove_s", sig(HINOKI_PROVE_S, 3))
     fig("hinoki_verify_ms", sig(hk_verify, 3))
     fig("hinoki_synthesis_ms", sig(statistics.median(hk["synthesis_ms"]), 3))
@@ -12494,13 +13052,11 @@ def define_figures():
         "Hinoki's measured time for the IronwoodJoinSplit with zero-knowledge masking is over three times this model's time for BitZ in one proof with zero knowledge",
         hy["prove_ms"][0] / 1000 * RATE_PER_S > 3 * bitz_js[1],
     )
-    # The hybrid prover at the later revision.
-    fig("hinoki_hybrid_orchard_rev", HINOKI_HYBRID_REVISIONS["orchard"][:7])
+    # Masked hybrid profiles and baseline controls.
     fig("hinoki_plotted_hybrid", len(HINOKI_PLOTTED_HYBRID))
     fig("hinoki_plotted_rates", len(HINOKI_PLOTTED_RATES))
     assert len(HINOKI_PLOTTED_HYBRID) + len(HINOKI_PLOTTED_RATES) > 1  # the page says "rates"
     fig("hinoki_plotted_hybrid_rates", len(HINOKI_PLOTTED_HYBRID) + len(HINOKI_PLOTTED_RATES))
-    fig("hinoki_hybrid_halo2_rev", HINOKI_HYBRID_REVISIONS["halo2"][:7])
     fig("hinoki_hybrid_prove_s", sig(hy["prove_ms"][0] / 1000, 3))
     fig("hinoki_hybrid_proof_kb", kb(hy["proof_bytes"]))
     fig("hinoki_hybrid_verify_ms", sig(hy["verify_ms"][0], 3))
@@ -13112,8 +13668,6 @@ def define_figures():
     )
     # ---- At earlier revisions: the replay's checks, the opening's profiles, and the grid's shape.
     he, her, replay = HINOKI_EARLIER, HINOKI_EARLIER_RATES, HINOKI_REPLAY["circuits"]
-    fig("hinoki_earlier_orchard_rev", he["orchard_revision"][:7])
-    fig("hinoki_earlier_halo2_rev", he["halo2_revision"][:7])
     fig("hinoki_earlier_prove_s", sig(HINOKI_EARLIER_PROVE_S, 3))
     fig("hinoki_earlier_verify_ms", sig(statistics.median(he["verify_ms"]), 3))
     fig("hinoki_earlier_proof_kb", kb(he["proof_bytes"]))
@@ -13159,8 +13713,6 @@ def define_figures():
     )
     fig("hinoki_earlier_rate_binary_gate_ns", sig(her["binary_gate_ns"], 2))
     # The replay's check of the earlier revision's rates.
-    fig("hinoki_replay_orchard_rev", HINOKI_REPLAY["orchard_revision"][:7])
-    fig("hinoki_replay_halo2_rev", HINOKI_REPLAY["halo2_revision"][:7])
     fig("hinoki_replay_action_bits_m", millions(replay["action"]["witness_bits"], 3))
     fig("hinoki_replay_action_products", fmt(replay["action"]["products"]))
 
@@ -14111,137 +14663,134 @@ def define_figures():
         ),
     )
     fig("ijs_checks_digits", fmt(round(js_checks)))
-    # The SproutToIronwood circuit by part, in the same digits.
-    for name, notes in SPROUT_TO_IRONWOOD_PART_NOTES.items():
-        fig(f"sprout_ironwood_ops_{name}", ops_text(SPROUT_TO_IRONWOOD_PARTS[name][1], notes))
-    sprout_ironwood_part = lambda name, hp: sprout_to_ironwood_part(name, js_a, hp)
-    sprout_ironwood_fixed = {
-        name: sprout_ironwood_part(name, HashPolicy.BLAKE3)
-        for name in ("input", "rho", "output", "balance", "checks")
+    # The SproutRecovery circuit by part, in the same digits.
+    for name, notes in SPROUT_RECOVERY_PART_NOTES.items():
+        fig(f"sprout_recovery_ops_{name}", ops_text(SPROUT_RECOVERY_PARTS[name][1], notes))
+    sprout_part = lambda name, hp: sprout_recovery_part(name, js_a, hp)
+    sprout_recovery_fixed = {
+        name: sprout_part(name, HashPolicy.BLAKE3) for name in ("input", "balance", "checks")
     }
-    for name, digits in sprout_ironwood_fixed.items():
-        assert digits == sprout_ironwood_part(
-            name, LEVEL3_BLAKE2B
-        )  # only a path differs between the floors
-        fig(f"sprout_ironwood_{name}_digits", fmt(round(digits)))
+    for name, digits in sprout_recovery_fixed.items():
+        assert digits == sprout_part(name, LEVEL3_BLAKE2B)  # only a path differs between the floors
+        fig(f"sprout_recovery_{name}_digits", fmt(round(digits)))
     for tag, hp in (("", HashPolicy.BLAKE3), ("level3_", LEVEL3_BLAKE2B)):
-        sprout_ironwood_total = sprout_to_ironwood_cost(js_a, hp)
+        sprout_recovery_total = sprout_recovery_cost(js_a, hp)
         assert (
             abs(
-                sprout_ironwood_total
+                sprout_recovery_total
                 - sum(
-                    times * sprout_ironwood_part(name, hp)
-                    for name, (times, _) in SPROUT_TO_IRONWOOD_PARTS.items()
+                    times * sprout_part(name, hp)
+                    for name, (times, _) in SPROUT_RECOVERY_PARTS.items()
                 )
             )
             < 1e-6
         )
-        fig(f"sprout_ironwood_{tag}path_digits", fmt(round(sprout_ironwood_part("input_path", hp))))
-        fig(f"sprout_ironwood_{tag}total_digits", fmt(round(sprout_ironwood_total)))
+        fig(f"sprout_recovery_{tag}path_digits", fmt(round(sprout_part("input_path", hp))))
+        fig(f"sprout_recovery_{tag}total_digits", fmt(round(sprout_recovery_total)))
         fig(
-            f"sprout_ironwood_{tag}over_ijs_pct",
-            round(100 * sprout_ironwood_total / APP[js][js_a][hp]),
+            f"sprout_recovery_{tag}over_ijs_pct",
+            round(100 * sprout_recovery_total / APP[js][js_a][hp]),
         )
-    fig("sprout_ironwood_rho_mults", HASH_TO_TWIST_MULTS)
-    fig("sprout_ironwood_check_mults", SPROUT_TO_IRONWOOD_PARTS["checks"][1][Op.FIELD_MULT])
-    fig("sprout_ironwood_tree_height", RECOVERY_TREE_HEIGHT)
-    # The SaplingToIronwood circuit by part, in the same digits.
-    for name, notes in SAPLING_TO_IRONWOOD_PART_NOTES.items():
-        fig(f"sapling_ironwood_ops_{name}", ops_text(SAPLING_TO_IRONWOOD_PARTS[name][1], notes))
-    sapling_ironwood_part = lambda name, hp: sapling_to_ironwood_part(name, js_a, hp)
-    for name in ("keys", "rho", "output", "balance", "checks"):
-        digits = sapling_ironwood_part(name, HashPolicy.BLAKE3)
-        assert digits == sapling_ironwood_part(
-            name, LEVEL3_BLAKE2B
-        )  # no hash of the tree's in them
-        fig(f"sapling_ironwood_{name}_digits", fmt(round(digits)))
+    fig("sprout_recovery_check_mults", SPROUT_RECOVERY_PARTS["checks"][1][Op.FIELD_MULT])
+    fig("sprout_recovery_tree_height", RECOVERY_TREE_HEIGHT)
+    # The SaplingRecovery circuit by part, in the same digits.
+    for name, notes in SAPLING_RECOVERY_PART_NOTES.items():
+        fig(f"sapling_recovery_ops_{name}", ops_text(SAPLING_RECOVERY_PARTS[name][1], notes))
+    sapling_part = lambda name, hp: sapling_recovery_part(name, js_a, hp)
+    for name in ("keys", "balance", "limit"):
+        digits = sapling_part(name, HashPolicy.BLAKE3)
+        assert digits == sapling_part(name, LEVEL3_BLAKE2B)  # no hash of the tree's in them
+        fig(f"sapling_recovery_{name}_digits", fmt(round(digits)))
     for tag, hp in (("", HashPolicy.BLAKE3), ("level3_", LEVEL3_BLAKE2B)):
-        sapling_ironwood_total = sapling_to_ironwood_cost(js_a, hp)
+        sapling_recovery_total = sapling_recovery_cost(js_a, hp)
         assert (
             abs(
-                sapling_ironwood_total
+                sapling_recovery_total
                 - sum(
-                    times * sapling_ironwood_part(name, hp)
-                    for name, (times, _) in SAPLING_TO_IRONWOOD_PARTS.items()
+                    times * sapling_part(name, hp)
+                    for name, (times, _) in SAPLING_RECOVERY_PARTS.items()
                 )
             )
             < 1e-6
         )
-        fig(f"sapling_ironwood_{tag}input_digits", fmt(round(sapling_ironwood_part("input", hp))))
+        fig(f"sapling_recovery_{tag}input_digits", fmt(round(sapling_part("input", hp))))
         fig(
-            f"sapling_ironwood_{tag}path_digits",
-            fmt(round(sapling_ironwood_part("input_path", hp))),
+            f"sapling_recovery_{tag}path_digits",
+            fmt(round(sapling_part("input_path", hp))),
         )
-        fig(f"sapling_ironwood_{tag}total_digits", fmt(round(sapling_ironwood_total)))
+        fig(f"sapling_recovery_{tag}total_digits", fmt(round(sapling_recovery_total)))
         fig(
-            f"sapling_ironwood_{tag}over_ijs_pct",
-            round(100 * sapling_ironwood_total / APP[js][js_a][hp]),
+            f"sapling_recovery_{tag}over_ijs_pct",
+            round(100 * sapling_recovery_total / APP[js][js_a][hp]),
         )
-    sapling_ironwood_input = SAPLING_TO_IRONWOOD_PARTS["input"][1]
-    sapling_ironwood_mults = lambda part, reduced: ops_jubjub_mults(
+    sapling_recovery_input = SAPLING_RECOVERY_PARTS["input"][1]
+    sapling_recovery_mults = lambda part, reduced: ops_jubjub_mults(
         part, sum(curve_counts("fixed_base_full", kishu_route(js_a))[1].values()), False, reduced
     )
-    fig("sapling_ironwood_input_mults", fmt(sapling_ironwood_mults(sapling_ironwood_input, False)))
+    fig("sapling_recovery_input_mults", fmt(sapling_recovery_mults(sapling_recovery_input, False)))
     fig(
-        "sapling_ironwood_input_mults_reduced",
-        fmt(sapling_ironwood_mults(sapling_ironwood_input, True)),
+        "sapling_recovery_input_mults_reduced",
+        fmt(sapling_recovery_mults(sapling_recovery_input, True)),
     )
     fig(
-        "sapling_ironwood_variable_base_pct",
+        "sapling_recovery_variable_base_pct",
         round(
             100
-            * sapling_ironwood_mults(
-                {Op.VARIABLE_BASE_JUBJUB: sapling_ironwood_input[Op.VARIABLE_BASE_JUBJUB]}, False
+            * sapling_recovery_mults(
+                {Op.VARIABLE_BASE_JUBJUB: sapling_recovery_input[Op.VARIABLE_BASE_JUBJUB]}, False
             )
-            / sapling_ironwood_mults(sapling_ironwood_input, False)
+            / sapling_recovery_mults(sapling_recovery_input, False)
         ),
     )
-    # The OrchardToIronwood circuit by part, in the same digits.
-    for name, notes in ORCHARD_TO_IRONWOOD_PART_NOTES.items():
-        fig(f"orchard_ironwood_ops_{name}", ops_text(ORCHARD_TO_IRONWOOD_PARTS[name][1], notes))
-    orchard_part = lambda name, hp: orchard_to_ironwood_part(name, js_a, hp)
-    for name in ("keys", "second_ivk", "rho", "output", "balance", "checks"):
+    # The OrchardRecovery circuit by part, in the same digits.
+    for name, notes in ORCHARD_RECOVERY_PART_NOTES.items():
+        fig(f"orchard_recovery_ops_{name}", ops_text(ORCHARD_RECOVERY_PARTS[name][1], notes))
+    orchard_part = lambda name, hp: orchard_recovery_part(name, js_a, hp)
+    for name in ("keys", "second_ivk", "balance", "checks"):
         digits = orchard_part(name, HashPolicy.BLAKE3)
         assert digits == orchard_part(name, LEVEL3_BLAKE2B)  # no hash of the tree's in them
-        fig(f"orchard_ironwood_{name}_digits", fmt(round(digits)))
+        fig(f"orchard_recovery_{name}_digits", fmt(round(digits)))
     for tag, hp in (("", HashPolicy.BLAKE3), ("level3_", LEVEL3_BLAKE2B)):
-        orchard_total = orchard_to_ironwood_cost(js_a, hp)
+        orchard_total = orchard_recovery_cost(js_a, hp)
         assert (
             abs(
                 orchard_total
                 - sum(
                     times * orchard_part(name, hp)
-                    for name, (times, _) in ORCHARD_TO_IRONWOOD_PARTS.items()
+                    for name, (times, _) in ORCHARD_RECOVERY_PARTS.items()
                 )
             )
             < 1e-6
         )
-        fig(f"orchard_ironwood_{tag}input_digits", fmt(round(orchard_part("input", hp))))
-        fig(f"orchard_ironwood_{tag}path_digits", fmt(round(orchard_part("input_path", hp))))
-        fig(f"orchard_ironwood_{tag}total_digits", fmt(round(orchard_total)))
-        fig(f"orchard_ironwood_{tag}over_ijs_pct", round(100 * orchard_total / APP[js][js_a][hp]))
-    fig("orchard_ironwood_check_mults", ORCHARD_TO_IRONWOOD_PARTS["checks"][1][Op.FIELD_MULT])
+        fig(f"orchard_recovery_{tag}input_digits", fmt(round(orchard_part("input", hp))))
+        fig(f"orchard_recovery_{tag}path_digits", fmt(round(orchard_part("input_path", hp))))
+        fig(f"orchard_recovery_{tag}total_digits", fmt(round(orchard_total)))
+        fig(f"orchard_recovery_{tag}over_ijs_pct", round(100 * orchard_total / APP[js][js_a][hp]))
+    fig("orchard_recovery_check_mults", ORCHARD_RECOVERY_PARTS["checks"][1][Op.FIELD_MULT])
     fig("diversify_hash_map_mults", DIVERSIFY_HASH_MAP_MULTS)
     fig(
         "ciphertext_leaf_blake3_calls",
         NUMBER_WORDS[study_calls(HashPolicy.BLAKE3, "ciphertext_leaf")],
     )
-    fig("sapling_ironwood_check_mults", SAPLING_TO_IRONWOOD_PARTS["checks"][1][Op.FIELD_MULT])
-    fig("sapling_ironwood_chacha20_digits", fmt(CHACHA20_BITS))
-    fig("sapling_ironwood_blake2s_digits", fmt(BLAKE2S_BITS))
+    fig(
+        "ciphertext_rho_leaf_blake3_calls",
+        NUMBER_WORDS[study_calls(HashPolicy.BLAKE3, "ciphertext_rho_leaf")],
+    )
+    fig("sapling_recovery_chacha20_digits", fmt(CHACHA20_BITS))
+    fig("sapling_recovery_blake2s_digits", fmt(BLAKE2S_BITS))
     guard(
-        "sapling_to_ironwood_larger",
-        "in Kishu's digits the SaplingToIronwood circuit is larger than the IronwoodJoinSplit",
-        sapling_to_ironwood_cost(js_a, HashPolicy.BLAKE3) > APP[js][js_a][HashPolicy.BLAKE3],
+        "sapling_recovery_smaller",
+        "in Kishu's digits the SaplingRecovery circuit is smaller than the IronwoodJoinSplit",
+        sapling_recovery_cost(js_a, HashPolicy.BLAKE3) < APP[js][js_a][HashPolicy.BLAKE3],
     )
     guard(
         "sapling_input_variable_base_most",
-        "a SaplingToIronwood input's two variable-base multiplications are over half of its multiplications over Jubjub's base field",
+        "a SaplingRecovery input's two variable-base multiplications are over half of its multiplications over Jubjub's base field",
         2
-        * sapling_ironwood_mults(
-            {Op.VARIABLE_BASE_JUBJUB: sapling_ironwood_input[Op.VARIABLE_BASE_JUBJUB]}, False
+        * sapling_recovery_mults(
+            {Op.VARIABLE_BASE_JUBJUB: sapling_recovery_input[Op.VARIABLE_BASE_JUBJUB]}, False
         )
-        > sapling_ironwood_mults(sapling_ironwood_input, False),
+        > sapling_recovery_mults(sapling_recovery_input, False),
     )
     shared_others = {
         "flock": best_for(Family.FLOCK_ARC, "recovery_shared4")[1],
@@ -14834,7 +15383,7 @@ def define_figures():
     a16 = {
         (v, hp): pick(AKITA_FAMILY[v], step_rank=16, hashes=hp)
         for v in VARIANTS
-        for hp in HASH_POLICIES
+        for hp in PRIME_FIELD_HASH_POLICIES
     }
     Kg = STAGES + 1
     absorbed = [
@@ -15410,7 +15959,7 @@ def define_figures():
     w13 = {
         (f, hp): pick(f, rate="1/8", step_rank=13, hashes=hp)
         for f in WHIR_TYPES
-        for hp in HASH_POLICIES
+        for hp in PRIME_FIELD_HASH_POLICIES
     }
     whir8 = w13[(Family.WHIR_PASTA_ARC, HashPolicy.POSEIDON)]
     arc_pos = [
@@ -15529,7 +16078,7 @@ def define_figures():
         <= fri_rec8["prover"] / w13[(Family.PLONKY3_GOLD_ARC, HashPolicy.POSEIDON)]["prover"]
         <= 2.4,
     )
-    for hp in HASH_POLICIES:
+    for hp in PRIME_FIELD_HASH_POLICIES:
         fig(f"whir13_{hp.value}_gates", mil(w13[(Family.WHIR_PASTA_ARC, hp)]["gates"]))
         fig(f"whir13_{hp.value}_circuits", fmt(w13[(Family.WHIR_PASTA_ARC, hp)]["circuits"]))
     g_ratio = sorted(
@@ -16260,7 +16809,7 @@ def define_figures():
         all(
             abs(z["verify"] / a["verify"] - 1) < 0.1
             for v in VARIANTS
-            for hp in HASH_POLICIES
+            for hp in PRIME_FIELD_HASH_POLICIES
             for a in shown(AKITA_FAMILY[v], HashPolicy.POSEIDON, hashes=hp)
             for z in shown(AKITA_FAMILY[v], HashPolicy.POSEIDON, zk=True, hashes=hp)
             if z["step_rank"] == a["step_rank"]
@@ -16304,7 +16853,7 @@ def define_figures():
         the Akita variants under both policies, Kishu under the arithmetic-hash option."""
         configurations = []
         for v in DIGITS:
-            for hp in HASH_POLICIES:
+            for hp in PRIME_FIELD_HASH_POLICIES:
                 for zk in (False, True):
                     for p in shown(AKITA_FAMILY[v], hp, zk=zk, floor=floor, hashes=hp):
                         n = accumulator_coefficients(v, p["step_rank"], p["circuits"]) * DIGITS[v]
@@ -16625,6 +17174,162 @@ assert {
 } <= STEP_RANK_BOXES, "a configuration's step rank has no box in the page's step-rank control"
 
 define_figures()
+
+
+def define_zakura_figures():
+    """The figures and claims of the measurements page's section on the Zakura repository."""
+
+    def cell(fit):
+        if fit is None:
+            return "none"
+        notes, row = fit
+        return (
+            f"{notes}×{notes}, {fmt(row['data_words'])}\u00a0words, "
+            f"{row['proof_bytes'] / 1000:.1f}\u00a0kbytes"
+        )
+
+    def words(statement, variant, notes):
+        return ZAKURA_SIZES[statement, *variant, ZAKURA_PROFILE, notes]["data_words"]
+
+    def ms(table, statement, notes, variant):
+        return float(table[statement, notes, *variant]["prove_mean_ms"])
+
+    def pct(longer, shorter):
+        return f"{(longer / shorter - 1) * 100:.0f}"
+
+    own, blake2s, blake3 = ZAKURA_PROFILE, ("blake2s", 32), ("blake3", 32)
+    fig("zakura_pad_words", fmt(ZAKURA_PAD_WORDS))
+    for variant in ZAKURA_VARIANTS:
+        v = f"{variant[0]}_{variant[1]}"
+        for k in (15, 16, 17):
+            fig(f"zakura_plain_{v}_{k}", cell(zakura_largest("plain", *variant, k)))
+        for k in (16, 17, 18):
+            fig(f"zakura_both_{v}_{k}", cell(zakura_largest("both", *variant, k)))
+        for i, profile in enumerate(ZAKURA_OTHER_PROFILES, 1):
+            fig(f"zakura_both_{v}_profile{i}", cell(zakura_largest("both", *variant, 18, profile)))
+    for i, profile in enumerate((own, *ZAKURA_OTHER_PROFILES)):
+        fig(f"zakura_accepted_profile{i}", fmt(ZAKURA_POLICY_MAP[18, profile]["accepted"]))
+    fig("zakura_domain_18", fmt(ZAKURA_POLICY_MAP[18, own]["domain"]))
+    fig("zakura_views_17", fmt(ZAKURA_POLICY_MAP[17, own]["views"]))
+    guard(
+        "zakura_mask_whole_domain",
+        "Up to 2^17 words the join-split's profile accepts the whole domain.",
+        all(
+            ZAKURA_POLICY_MAP[k, own]["accepted"] == ZAKURA_POLICY_MAP[k, own]["domain"]
+            for k in (15, 16, 17)
+        ),
+    )
+    guard(
+        "zakura_either_two_and_seven",
+        "With either authorization the largest statement is 2x2 in 2^16 words and 7x7 in 2^17, "
+        "for every hash and depth.",
+        all(
+            zakura_largest("both", *variant, 16)[0] == 2
+            and zakura_largest("both", *variant, 17)[0] == 7
+            for variant in ZAKURA_VARIANTS
+        ),
+    )
+    # What the parts occupy, by differences of the counts with BLAKE2s and 32 levels.
+    fig(
+        "zakura_signature_words",
+        fmt(words("ijs_bonsai_lite_only", blake2s, 2) - words("plain", blake2s, 2)),
+    )
+    fig(
+        "zakura_sk_words",
+        fmt(words("both", blake2s, 2) - words("ijs_bonsai_lite_only", blake2s, 2)),
+    )
+    fig(
+        "zakura_both_spare",
+        fmt((1 << 16) - ZAKURA_PAD_WORDS - words("both", blake2s, 2)),
+    )
+    fig(
+        "zakura_plain_blake2s_over",
+        fmt(words("plain", blake2s, 2) + ZAKURA_PAD_WORDS - (1 << 15)),
+    )
+    fig(
+        "zakura_plain_blake3_over",
+        fmt(words("plain", blake3, 5) + ZAKURA_PAD_WORDS - (1 << 16)),
+    )
+    # A join-split of two notes opens two paths, so two levels fewer are four levels of a path.
+    for hash_name in ("blake2s", "blake3"):
+        level = (words("plain", (hash_name, 32), 2) - words("plain", (hash_name, 30), 2)) / 4
+        fig(f"zakura_level_words_{hash_name}", f"{level:.1f}")
+
+    # The times, of synthesis and proof together.
+    bench = ZAKURA_BENCH
+    fig("zakura_samples", next(iter(bench.values()))["samples"])
+    fig("zakura_rounds", next(iter(bench.values()))["rounds"])
+    assert len({(r["samples"], r["rounds"]) for r in bench.values()}) == 1
+    for (statement, notes, hash_name, levels), row in bench.items():
+        layout = int(row["packed_words"]).bit_length() - 1
+        fig(
+            f"zakura_ms_{statement.replace('-', '_')}_{notes}_{hash_name}_{levels}",
+            f"{float(row['prove_mean_ms']):.0f}\u00a0ms in $2^{{{layout}}}$",
+        )
+    js = "join-split"
+    fig("zakura_pct_js2_32", pct(ms(bench, js, 2, blake2s), ms(bench, js, 2, blake3)))
+    fig(
+        "zakura_pct_js2_30",
+        pct(ms(bench, js, 2, ("blake2s", 30)), ms(bench, js, 2, ("blake3", 30))),
+    )
+    fig("zakura_pct_js5_32", pct(ms(bench, js, 5, blake2s), ms(bench, js, 5, blake3)))
+    for statement in ("orchard-recovery", "sapling-recovery"):
+        fig(
+            f"zakura_pct_{statement.split('-')[0]}",
+            pct(ms(bench, statement, 2, blake2s), ms(bench, statement, 2, blake3)),
+        )
+    guard(
+        "zakura_blake2s_slower",
+        "BLAKE2s takes longer than BLAKE3 for every statement measured.",
+        all(
+            ms(bench, statement, notes, ("blake2s", levels))
+            > ms(bench, statement, notes, ("blake3", levels))
+            for (statement, notes, hash_name, levels) in bench
+            if hash_name == "blake2s"
+        ),
+    )
+    same_layout = [
+        ms(bench, statement, notes, (hash_name, 30)) / ms(bench, statement, notes, (hash_name, 32))
+        for (statement, notes, hash_name, levels), row in bench.items()
+        if levels == 30
+        and row["packed_words"] == bench[statement, notes, hash_name, 32]["packed_words"]
+    ]
+    guard(
+        "zakura_depth_no_difference",
+        "Where a tree of 30 levels leaves the layout as it was, the time changes by under 1%.",
+        same_layout and all(abs(ratio - 1) < 0.01 for ratio in same_layout),
+    )
+    fig("zakura_depth_pct_js2", pct(ms(bench, js, 2, blake2s), ms(bench, js, 2, ("blake2s", 30))))
+
+    # The statement with Bonsai Lite auth alone beside the plain one of its size, in rounds
+    # of their own.
+    pay = ZAKURA_IJS_BONSAI_LITE_ONLY_BENCH
+    for notes in (2, 5):
+        plain, payment = pay[js, notes, *blake2s], pay["ijs_bonsai_lite_only", notes, *blake2s]
+        fig(f"zakura_ijs_bonsai_lite_only_{notes}_js_ms", f"{float(plain['prove_mean_ms']):.0f}")
+        fig(f"zakura_ijs_bonsai_lite_only_{notes}_ms", f"{float(payment['prove_mean_ms']):.0f}")
+        fig(
+            f"zakura_ijs_bonsai_lite_only_{notes}_pct",
+            pct(float(payment["prove_mean_ms"]), float(plain["prove_mean_ms"])),
+        )
+        fig(
+            f"zakura_ijs_bonsai_lite_only_{notes}_js_verify",
+            f"{float(plain['verify_mean_ms']):.1f}",
+        )
+        fig(
+            f"zakura_ijs_bonsai_lite_only_{notes}_verify", f"{float(payment['verify_mean_ms']):.1f}"
+        )
+        fig(
+            f"zakura_ijs_bonsai_lite_only_{notes}_js_kb",
+            f"{int(plain['proof_bytes_median']) / 1000:.1f}",
+        )
+        fig(
+            f"zakura_ijs_bonsai_lite_only_{notes}_kb",
+            f"{int(payment['proof_bytes_median']) / 1000:.1f}",
+        )
+
+
+define_zakura_figures()
 
 # ---- Filling the markers --------------------------------------------------------------
 PROSE_FILES = (
@@ -16968,7 +17673,6 @@ def write_book_files(page, data_json):
         "kishu-made-of": ("kishu-made-of.md", "kishu/made-of.html"),
         "kishu-circuits": ("kishu-circuits.md", "kishu/circuits.html"),
         "hinoki-arithmetization": ("hinoki-arithmetization.md", "hinoki/arithmetization.html"),
-        "hinoki-measurements": ("hinoki-measurements.md", "hinoki/measurements.html"),
         "tanuki": ("tanuki.md", "tanuki.html"),
         "hardware-wallets": (
             "hardware-wallets.md",

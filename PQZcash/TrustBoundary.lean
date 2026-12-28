@@ -1,399 +1,413 @@
-import CompElliptic.Fields.Pasta
-import PQZcash.Coding.Johnson
-import PQZcash.Coding.Pretenders
-import PQZcash.Coding.ReedSolomon
-import PQZcash.Fields.Binary128
-import PQZcash.Fields.Binary128.Generator
-import PQZcash.Fields.Binary128.Product
-import PQZcash.Fields.Fp64
-import PQZcash.Fields.PowMod
-import PQZcash.Hash.Blake3
-import PQZcash.Hash.Blake3.Bytes
-import PQZcash.Hinoki.Beep.Basis
-import PQZcash.Hinoki.Beep.Claim
-import PQZcash.Hinoki.Beep.Complete
-import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Hinoki.Beep.Mask
-import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Beep.Scales
-import PQZcash.Hinoki.BitSumcheck
-import PQZcash.Hinoki.Bitz
-import PQZcash.Hinoki.Bitz.Candidates
-import PQZcash.Hinoki.Bitz.Claim
-import PQZcash.Hinoki.Bitz.Congruence
-import PQZcash.Hinoki.Bitz.Primality
-import PQZcash.Hinoki.Bitz.PrimeCount
-import PQZcash.Hinoki.Capture.Beep
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Fingerprint
-import PQZcash.Hinoki.Capture.Key
-import PQZcash.Hinoki.Capture.Proof
-import PQZcash.Hinoki.Capture.Replay
-import PQZcash.Hinoki.Capture.RingSwitch
-import PQZcash.Hinoki.Capture.Verifier
-import PQZcash.Hinoki.Capture.WriteKey
-import PQZcash.Hinoki.Capture.WriteKeyWitness
-import PQZcash.Hinoki.Complete.BeepStream
-import PQZcash.Hinoki.Complete.BitSumcheck
-import PQZcash.Hinoki.Complete.BitzExchange
-import PQZcash.Hinoki.Complete.BitzIntegers
-import PQZcash.Hinoki.Complete.BitzLength
-import PQZcash.Hinoki.Complete.BitzStage
-import PQZcash.Hinoki.Complete.BitzTree
-import PQZcash.Hinoki.Complete.HonestProof
-import PQZcash.Hinoki.Complete.KeySetup
-import PQZcash.Hinoki.Complete.LastStages
-import PQZcash.Hinoki.Complete.Mirror
-import PQZcash.Hinoki.Complete.Opening
-import PQZcash.Hinoki.Complete.OpeningConditions
-import PQZcash.Hinoki.Complete.OpeningExchange
-import PQZcash.Hinoki.Complete.OpeningLength
-import PQZcash.Hinoki.Complete.OpeningMask
-import PQZcash.Hinoki.Complete.OpeningMerkle
-import PQZcash.Hinoki.Complete.OpeningStage
-import PQZcash.Hinoki.Complete.OpeningStream
-import PQZcash.Hinoki.Complete.Pallas
-import PQZcash.Hinoki.Complete.PallasBatch
-import PQZcash.Hinoki.Complete.PallasGate
-import PQZcash.Hinoki.Complete.PallasLength
-import PQZcash.Hinoki.Complete.PallasProver
-import PQZcash.Hinoki.Complete.PallasStage
-import PQZcash.Hinoki.Complete.RingSwitchBinary
-import PQZcash.Hinoki.Complete.RingSwitchPacking
-import PQZcash.Hinoki.Complete.RingSwitchRounds
-import PQZcash.Hinoki.Complete.RingSwitchStage
-import PQZcash.Hinoki.Complete.RingSwitchStream
-import PQZcash.Hinoki.Complete.Siblings
-import PQZcash.Hinoki.Complete.SmallKey
-import PQZcash.Hinoki.Complete.Start
-import PQZcash.Hinoki.Complete.Stream
-import PQZcash.Hinoki.Complete.StreamLength
-import PQZcash.Hinoki.Complete.Verifier
-import PQZcash.Hinoki.Encoding
-import PQZcash.Hinoki.Encoding.Bitz
-import PQZcash.Hinoki.Encoding.Opening
-import PQZcash.Hinoki.Encoding.Pallas
-import PQZcash.Hinoki.Encoding.Proof
-import PQZcash.Hinoki.Encoding.Reads
-import PQZcash.Hinoki.Encoding.RingSwitch
-import PQZcash.Hinoki.Key
-import PQZcash.Hinoki.Merkle
-import PQZcash.Hinoki.Pallas
-import PQZcash.Hinoki.Proof
-import PQZcash.Hinoki.Relation.Bytes
-import PQZcash.Hinoki.Relation.WriteBinary
-import PQZcash.Hinoki.Relation.WriteBinaryRead
-import PQZcash.Hinoki.Relation.WriteBytes
-import PQZcash.Hinoki.Relation.WriteGroups
-import PQZcash.Hinoki.Relation.WriteReader
-import PQZcash.Hinoki.Relation.WriteShift
-import PQZcash.Hinoki.RingSwitch
-import PQZcash.Hinoki.RingSwitch.Circuit
-import PQZcash.Hinoki.RingSwitch.Claim
-import PQZcash.Hinoki.RingSwitch.Trace
-import PQZcash.Hinoki.RingSwitch.WriteCircuit
-import PQZcash.Hinoki.Soundness.Beep
-import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Computed
-import PQZcash.Hinoki.Soundness.Beep.Analysis.DeepTest
-import PQZcash.Hinoki.Soundness.Beep.Analysis.PointsTest
-import PQZcash.Hinoki.Soundness.Beep.Analysis.SetsTest
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Tests
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
-import PQZcash.Hinoki.Soundness.Beep.Analysis.States
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
-import PQZcash.Hinoki.Soundness.Beep.Batch
-import PQZcash.Hinoki.Soundness.Beep.Binding
-import PQZcash.Hinoki.Soundness.Beep.Committed
-import PQZcash.Hinoki.Soundness.Beep.Count
-import PQZcash.Hinoki.Soundness.Beep.Rounds
-import PQZcash.Hinoki.Soundness.Beep.Search
-import PQZcash.Hinoki.Soundness.Beep.Tests
-import PQZcash.Hinoki.Soundness.BinaryGates
-import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
-import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
-import PQZcash.Hinoki.Soundness.BinaryGates.Equality
-import PQZcash.Hinoki.Soundness.BinaryGates.Gates
-import PQZcash.Hinoki.Soundness.BinaryGates.Pass
-import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
-import PQZcash.Hinoki.Soundness.BinaryGates.Tests
-import PQZcash.Hinoki.Soundness.BinaryGates.Written
-import PQZcash.Hinoki.Soundness.BitSumcheck
-import PQZcash.Hinoki.Soundness.Bound
-import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
-import PQZcash.Hinoki.Soundness.Bound.Limits
-import PQZcash.Hinoki.Soundness.Bound.Opening
-import PQZcash.Hinoki.Soundness.Bound.OwnQueries
-import PQZcash.Hinoki.Soundness.Bound.Queries
-import PQZcash.Hinoki.Soundness.Bound.Quotient
-import PQZcash.Hinoki.Soundness.Bound.ReadKey
-import PQZcash.Hinoki.Soundness.Bound.Recovery
-import PQZcash.Hinoki.Soundness.Bound.Reduction
-import PQZcash.Hinoki.Soundness.Bound.BreakFound
-import PQZcash.Hinoki.Soundness.Bound.Verifier
-import PQZcash.Hinoki.Soundness.Bridge
-import PQZcash.Hinoki.Soundness.Bridge.Columns
-import PQZcash.Hinoki.Soundness.Bridge.Equation
-import PQZcash.Hinoki.Soundness.Bridge.Extension
-import PQZcash.Hinoki.Soundness.Bridge.Layout
-import PQZcash.Hinoki.Soundness.Bridge.Masks
-import PQZcash.Hinoki.Soundness.Bridge.Pallas
-import PQZcash.Hinoki.Soundness.Bridge.Primes
-import PQZcash.Hinoki.Soundness.Bridge.Terminal
-import PQZcash.Hinoki.Soundness.Bridge.Weights
-import PQZcash.Hinoki.Soundness.Composition
-import PQZcash.Hinoki.Soundness.Composition.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Challenges
-import PQZcash.Hinoki.Soundness.Composition.CircuitWork
-import PQZcash.Hinoki.Soundness.Composition.Consumes
-import PQZcash.Hinoki.Soundness.Composition.Counted
-import PQZcash.Hinoki.Soundness.Composition.Find.Asked
-import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
-import PQZcash.Hinoki.Soundness.Composition.Find.Datum
-import PQZcash.Hinoki.Soundness.Composition.Find.Events
-import PQZcash.Hinoki.Soundness.Composition.Find.Join
-import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
-import PQZcash.Hinoki.Soundness.Composition.Find.Opening
-import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
-import PQZcash.Hinoki.Soundness.Composition.Find.Break
-import PQZcash.Hinoki.Soundness.Composition.Find.Limits
-import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
-import PQZcash.Hinoki.Soundness.Composition.Find.Primes
-import PQZcash.Hinoki.Soundness.Composition.Find.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Find.Search
-import PQZcash.Hinoki.Soundness.Composition.Find.StageData
-import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
-import PQZcash.Hinoki.Soundness.Composition.Find.States
-import PQZcash.Hinoki.Soundness.Composition.Find.Weights
-import PQZcash.Hinoki.Soundness.Composition.Find.Work
-import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
-import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
-import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
-import PQZcash.Hinoki.Soundness.Composition.Limits.Opening
-import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
-import PQZcash.Hinoki.Soundness.Composition.Limits.Prime
-import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
-import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Place
-import PQZcash.Hinoki.Soundness.Composition.Positions
-import PQZcash.Hinoki.Soundness.Composition.Preamble
-import PQZcash.Hinoki.Soundness.Composition.Recorded
-import PQZcash.Hinoki.Soundness.Composition.Replay
-import PQZcash.Hinoki.Soundness.Composition.Touched
-import PQZcash.Hinoki.Soundness.Composition.Unusable
-import PQZcash.Hinoki.Soundness.Composition.Verifier
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitAbsorbs
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitMixTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRoundTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Sets
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.TreeParse
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.WayTests
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
-import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
-import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.MixRoundReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.BindingTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.ClassTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Untied
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Basic
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.BitSumcheck
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Opening
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
-import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatchTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEndsTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGateTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPrefixReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificeTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStartReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
-import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
-import PQZcash.Hinoki.Soundness.Composition.Verifier.ReadKey
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingLeads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingReplay
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.DecodeSwitch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Plays
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayFamilies
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayLeads
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTest
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
-import PQZcash.Hinoki.Soundness.Composition.Verifier.States
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Written
-import PQZcash.Hinoki.Soundness.Composition.Work
-import PQZcash.Hinoki.Soundness.Composition.WorkTest
-import PQZcash.Hinoki.Soundness.Johnson
-import PQZcash.Hinoki.Soundness.Join.Bitz
-import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
-import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
-import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
-import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
-import PQZcash.Hinoki.Soundness.Join.Opening
-import PQZcash.Hinoki.Soundness.Join.Opening.Data
-import PQZcash.Hinoki.Soundness.Join.Opening.Log
-import PQZcash.Hinoki.Soundness.Join.Opening.Queries
-import PQZcash.Hinoki.Soundness.Join.Opening.Run
-import PQZcash.Hinoki.Soundness.Join.Opening.Stable
-import PQZcash.Hinoki.Soundness.Join.Opening.Verify
-import PQZcash.Hinoki.Soundness.Join.RingSwitch
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
-import PQZcash.Hinoki.Soundness.KeyConditions
-import PQZcash.Hinoki.Soundness.KeyConditions.Checks
-import PQZcash.Hinoki.Soundness.KeyConditions.Circuit
-import PQZcash.Hinoki.Soundness.KeyConditions.Parse
-import PQZcash.Hinoki.Soundness.KeyConditions.Read
-import PQZcash.Hinoki.Soundness.Lookup
-import PQZcash.Hinoki.Soundness.Lookup.Checks
-import PQZcash.Hinoki.Soundness.Lookup.Equations
-import PQZcash.Hinoki.Soundness.Lookup.Evaluate
-import PQZcash.Hinoki.Soundness.Lookup.Projection
-import PQZcash.Hinoki.Soundness.Lookup.Reads
-import PQZcash.Hinoki.Soundness.Pallas
-import PQZcash.Hinoki.Soundness.Pallas.Batch
-import PQZcash.Hinoki.Soundness.Pallas.Coefficients
-import PQZcash.Hinoki.Soundness.Pallas.Equations
-import PQZcash.Hinoki.Soundness.Pallas.Gate
-import PQZcash.Hinoki.Soundness.Pallas.Products
-import PQZcash.Hinoki.Soundness.Pallas.Project
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
-import PQZcash.Hinoki.Soundness.Pallas.Selections
-import PQZcash.Hinoki.Soundness.Pallas.Stage
-import PQZcash.Hinoki.Soundness.ProductTree
-import PQZcash.Hinoki.Soundness.ProductTree.Extension
-import PQZcash.Hinoki.Soundness.ProductTree.Layers
-import PQZcash.Hinoki.Soundness.ProductTree.Leaves
-import PQZcash.Hinoki.Soundness.ProductTree.Linear
-import PQZcash.Hinoki.Soundness.ProductTree.Pads
-import PQZcash.Hinoki.Soundness.ProductTree.Replay
-import PQZcash.Hinoki.Soundness.ProductTree.Root
-import PQZcash.Hinoki.Soundness.ProductTree.Round
-import PQZcash.Hinoki.Soundness.ProductTree.Weights
-import PQZcash.Hinoki.Soundness.RingSwitch
-import PQZcash.Hinoki.Soundness.RingSwitch.Batch
-import PQZcash.Hinoki.Soundness.RingSwitch.Bits
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Powers
-import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
-import PQZcash.Hinoki.Soundness.RingSwitch.Packing
-import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
-import PQZcash.Hinoki.Soundness.RingSwitch.Table
-import PQZcash.Hinoki.Soundness.RingSwitch.Tests
-import PQZcash.Hinoki.Step
-import PQZcash.Hinoki.Verifier
-import PQZcash.Hinoki.Transcript
-import PQZcash.Hinoki.Transcript.Decode
-import PQZcash.Meta.AxiomCheck
-import PQZcash.Oracle.Breaks
-import PQZcash.Oracle.Charge
-import PQZcash.Oracle.Compare
-import PQZcash.Oracle.Guess
-import PQZcash.Oracle.Intercept
-import PQZcash.Oracle.Logged
-import PQZcash.Oracle.Potential
-import PQZcash.Oracle.Preamble
-import PQZcash.Oracle.Preimage
-import PQZcash.Oracle.Scan
-import PQZcash.Oracle.Soundness
-import PQZcash.Polynomial.AgreeTest
-import PQZcash.Polynomial.Agreement
-import PQZcash.Polynomial.MultilinearFold
-import PQZcash.Polynomial.RoundTest
-import PQZcash.Polynomial.SchwartzZippel
-import PQZcash.Polynomial.Sumcheck
+module
+
+public import CompElliptic.Fields.Pasta
+public import PQZcash.Coding.Johnson
+public import PQZcash.Coding.Pretenders
+public import PQZcash.Coding.ReedSolomon
+public import PQZcash.Fields.Binary128
+public import PQZcash.Fields.Binary128.Generator
+public import PQZcash.Fields.Binary128.Product
+public import PQZcash.Fields.Fp64
+public import PQZcash.Fields.PowMod
+public import PQZcash.Hash.Blake3
+public import PQZcash.Hash.Blake3.Bytes
+public import PQZcash.Hinoki.Beep.Basis
+public import PQZcash.Hinoki.Beep.Claim
+public import PQZcash.Hinoki.Beep.Complete
+public import PQZcash.Hinoki.Beep.Limits
+public import PQZcash.Hinoki.Beep.Mask
+public import PQZcash.Hinoki.Beep.Opening
+public import PQZcash.Hinoki.Beep.Scales
+public import PQZcash.Hinoki.BitSumcheck
+public import PQZcash.Hinoki.Bitz
+public import PQZcash.Hinoki.Bitz.Candidates
+public import PQZcash.Hinoki.Bitz.Claim
+public import PQZcash.Hinoki.Bitz.Congruence
+public import PQZcash.Hinoki.Bitz.Primality
+public import PQZcash.Hinoki.Bitz.PrimeCount
+public import PQZcash.Hinoki.Capture.Beep
+public import PQZcash.Hinoki.Capture.Blake3
+public import PQZcash.Hinoki.Capture.Fingerprint
+public import PQZcash.Hinoki.Capture.Key
+public import PQZcash.Hinoki.Capture.Proof
+public import PQZcash.Hinoki.Capture.Replay
+public import PQZcash.Hinoki.Capture.RingSwitch
+public import PQZcash.Hinoki.Capture.Verifier
+public import PQZcash.Hinoki.Capture.WriteKey
+public import PQZcash.Hinoki.Capture.WriteKeyWitness
+public import PQZcash.Hinoki.Complete.BeepStream
+public import PQZcash.Hinoki.Complete.BitSumcheck
+public import PQZcash.Hinoki.Complete.BitzExchange
+public import PQZcash.Hinoki.Complete.BitzIntegers
+public import PQZcash.Hinoki.Complete.BitzLength
+public import PQZcash.Hinoki.Complete.BitzStage
+public import PQZcash.Hinoki.Complete.BitzTree
+public import PQZcash.Hinoki.Complete.HonestProof
+public import PQZcash.Hinoki.Complete.KeySetup
+public import PQZcash.Hinoki.Complete.LastStages
+public import PQZcash.Hinoki.Complete.Mirror
+public import PQZcash.Hinoki.Complete.Opening
+public import PQZcash.Hinoki.Complete.OpeningConditions
+public import PQZcash.Hinoki.Complete.OpeningExchange
+public import PQZcash.Hinoki.Complete.OpeningLength
+public import PQZcash.Hinoki.Complete.OpeningMask
+public import PQZcash.Hinoki.Complete.OpeningMerkle
+public import PQZcash.Hinoki.Complete.OpeningStage
+public import PQZcash.Hinoki.Complete.OpeningStream
+public import PQZcash.Hinoki.Complete.Pallas
+public import PQZcash.Hinoki.Complete.PallasBatch
+public import PQZcash.Hinoki.Complete.PallasGate
+public import PQZcash.Hinoki.Complete.PallasLength
+public import PQZcash.Hinoki.Complete.PallasProver
+public import PQZcash.Hinoki.Complete.PallasStage
+public import PQZcash.Hinoki.Complete.RingSwitchBinary
+public import PQZcash.Hinoki.Complete.RingSwitchPacking
+public import PQZcash.Hinoki.Complete.RingSwitchRounds
+public import PQZcash.Hinoki.Complete.RingSwitchStage
+public import PQZcash.Hinoki.Complete.RingSwitchStream
+public import PQZcash.Hinoki.Complete.Siblings
+public import PQZcash.Hinoki.Complete.SmallKey
+public import PQZcash.Hinoki.Complete.Start
+public import PQZcash.Hinoki.Complete.Stream
+public import PQZcash.Hinoki.Complete.StreamLength
+public import PQZcash.Hinoki.Complete.Verifier
+public import PQZcash.Hinoki.Encoding
+public import PQZcash.Hinoki.Encoding.Bitz
+public import PQZcash.Hinoki.Encoding.Opening
+public import PQZcash.Hinoki.Encoding.Pallas
+public import PQZcash.Hinoki.Encoding.Proof
+public import PQZcash.Hinoki.Encoding.Reads
+public import PQZcash.Hinoki.Encoding.RingSwitch
+public import PQZcash.Hinoki.Key
+public import PQZcash.Hinoki.Merkle
+public import PQZcash.Hinoki.Pallas
+public import PQZcash.Hinoki.Proof
+public import PQZcash.Hinoki.Relation.Bytes
+public import PQZcash.Hinoki.Relation.WriteBinary
+public import PQZcash.Hinoki.Relation.WriteBinaryRead
+public import PQZcash.Hinoki.Relation.WriteBytes
+public import PQZcash.Hinoki.Relation.WriteGroups
+public import PQZcash.Hinoki.Relation.WriteReader
+public import PQZcash.Hinoki.Relation.WriteShift
+public import PQZcash.Hinoki.RingSwitch
+public import PQZcash.Hinoki.RingSwitch.Circuit
+public import PQZcash.Hinoki.RingSwitch.Claim
+public import PQZcash.Hinoki.RingSwitch.Trace
+public import PQZcash.Hinoki.RingSwitch.WriteCircuit
+public import PQZcash.Hinoki.Soundness.Beep
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Computed
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.DeepTest
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.PointsTest
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.SetsTest
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Tests
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.States
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
+public import PQZcash.Hinoki.Soundness.Beep.Batch
+public import PQZcash.Hinoki.Soundness.Beep.Binding
+public import PQZcash.Hinoki.Soundness.Beep.Committed
+public import PQZcash.Hinoki.Soundness.Beep.Count
+public import PQZcash.Hinoki.Soundness.Beep.Rounds
+public import PQZcash.Hinoki.Soundness.Beep.Search
+public import PQZcash.Hinoki.Soundness.Beep.Tests
+public import PQZcash.Hinoki.Soundness.BinaryGates
+public import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
+public import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
+public import PQZcash.Hinoki.Soundness.BinaryGates.Equality
+public import PQZcash.Hinoki.Soundness.BinaryGates.Gates
+public import PQZcash.Hinoki.Soundness.BinaryGates.Pass
+public import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
+public import PQZcash.Hinoki.Soundness.BinaryGates.Tests
+public import PQZcash.Hinoki.Soundness.BinaryGates.Written
+public import PQZcash.Hinoki.Soundness.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Bound
+public import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
+public import PQZcash.Hinoki.Soundness.Bound.Limits
+public import PQZcash.Hinoki.Soundness.Bound.Opening
+public import PQZcash.Hinoki.Soundness.Bound.OwnQueries
+public import PQZcash.Hinoki.Soundness.Bound.Queries
+public import PQZcash.Hinoki.Soundness.Bound.Quotient
+public import PQZcash.Hinoki.Soundness.Bound.ReadKey
+public import PQZcash.Hinoki.Soundness.Bound.Recovery
+public import PQZcash.Hinoki.Soundness.Bound.Reduction
+public import PQZcash.Hinoki.Soundness.Bound.BreakFound
+public import PQZcash.Hinoki.Soundness.Bound.Verifier
+public import PQZcash.Hinoki.Soundness.Bridge
+public import PQZcash.Hinoki.Soundness.Bridge.Columns
+public import PQZcash.Hinoki.Soundness.Bridge.Equation
+public import PQZcash.Hinoki.Soundness.Bridge.Extension
+public import PQZcash.Hinoki.Soundness.Bridge.Layout
+public import PQZcash.Hinoki.Soundness.Bridge.Masks
+public import PQZcash.Hinoki.Soundness.Bridge.Pallas
+public import PQZcash.Hinoki.Soundness.Bridge.Primes
+public import PQZcash.Hinoki.Soundness.Bridge.Terminal
+public import PQZcash.Hinoki.Soundness.Bridge.Weights
+public import PQZcash.Hinoki.Soundness.Composition
+public import PQZcash.Hinoki.Soundness.Composition.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Challenges
+public import PQZcash.Hinoki.Soundness.Composition.CircuitWork
+public import PQZcash.Hinoki.Soundness.Composition.Consumes
+public import PQZcash.Hinoki.Soundness.Composition.Counted
+public import PQZcash.Hinoki.Soundness.Composition.Find.Asked
+public import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
+public import PQZcash.Hinoki.Soundness.Composition.Find.Datum
+public import PQZcash.Hinoki.Soundness.Composition.Find.Events
+public import PQZcash.Hinoki.Soundness.Composition.Find.Join
+public import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
+public import PQZcash.Hinoki.Soundness.Composition.Find.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
+public import PQZcash.Hinoki.Soundness.Composition.Find.Break
+public import PQZcash.Hinoki.Soundness.Composition.Find.Limits
+public import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
+public import PQZcash.Hinoki.Soundness.Composition.Find.Primes
+public import PQZcash.Hinoki.Soundness.Composition.Find.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Find.Search
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageData
+public import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
+public import PQZcash.Hinoki.Soundness.Composition.Find.States
+public import PQZcash.Hinoki.Soundness.Composition.Find.Weights
+public import PQZcash.Hinoki.Soundness.Composition.Find.Work
+public import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
+public import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Challenge
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Prime
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Soundness
+public import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Place
+public import PQZcash.Hinoki.Soundness.Composition.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Preamble
+public import PQZcash.Hinoki.Soundness.Composition.Recorded
+public import PQZcash.Hinoki.Soundness.Composition.Replay
+public import PQZcash.Hinoki.Soundness.Composition.Touched
+public import PQZcash.Hinoki.Soundness.Composition.Unusable
+public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitAbsorbs
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitMixTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRoundTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Context
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Data
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.InputsAt
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Sets
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.TreeParse
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.WayTests
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.LeavesReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.MixRoundReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.BindingTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.ClassTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Untied
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Basic
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.BitSumcheck
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Opening
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasAtReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatchTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEnds
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasEndsTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGate
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasGateTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPrefixReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificeTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStartReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.ReadKey
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Reduction
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingLeads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingReplay
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.DecodeSwitch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Plays
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayFamilies
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayLeads
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTest
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.States
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Written
+public import PQZcash.Hinoki.Soundness.Composition.Work
+public import PQZcash.Hinoki.Soundness.Composition.WorkTest
+public import PQZcash.Hinoki.Soundness.Johnson
+public import PQZcash.Hinoki.Soundness.Join.Bitz
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Ends
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Leaves
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Pallas
+public import PQZcash.Hinoki.Soundness.Join.Bitz.Runs
+public import PQZcash.Hinoki.Soundness.Join.Opening
+public import PQZcash.Hinoki.Soundness.Join.Opening.Data
+public import PQZcash.Hinoki.Soundness.Join.Opening.Log
+public import PQZcash.Hinoki.Soundness.Join.Opening.Queries
+public import PQZcash.Hinoki.Soundness.Join.Opening.Run
+public import PQZcash.Hinoki.Soundness.Join.Opening.Stable
+public import PQZcash.Hinoki.Soundness.Join.Opening.Verify
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
+public import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+public import PQZcash.Hinoki.Soundness.KeyConditions
+public import PQZcash.Hinoki.Soundness.KeyConditions.Checks
+public import PQZcash.Hinoki.Soundness.KeyConditions.Circuit
+public import PQZcash.Hinoki.Soundness.KeyConditions.Parse
+public import PQZcash.Hinoki.Soundness.KeyConditions.Read
+public import PQZcash.Hinoki.Soundness.Lookup
+public import PQZcash.Hinoki.Soundness.Lookup.Checks
+public import PQZcash.Hinoki.Soundness.Lookup.Equations
+public import PQZcash.Hinoki.Soundness.Lookup.Evaluate
+public import PQZcash.Hinoki.Soundness.Lookup.Projection
+public import PQZcash.Hinoki.Soundness.Lookup.Reads
+public import PQZcash.Hinoki.Soundness.Pallas
+public import PQZcash.Hinoki.Soundness.Pallas.Batch
+public import PQZcash.Hinoki.Soundness.Pallas.Coefficients
+public import PQZcash.Hinoki.Soundness.Pallas.Equations
+public import PQZcash.Hinoki.Soundness.Pallas.Gate
+public import PQZcash.Hinoki.Soundness.Pallas.Products
+public import PQZcash.Hinoki.Soundness.Pallas.Project
+public import PQZcash.Hinoki.Soundness.Pallas.Reduce
+public import PQZcash.Hinoki.Soundness.Pallas.Selections
+public import PQZcash.Hinoki.Soundness.Pallas.Stage
+public import PQZcash.Hinoki.Soundness.ProductTree
+public import PQZcash.Hinoki.Soundness.ProductTree.Extension
+public import PQZcash.Hinoki.Soundness.ProductTree.Layers
+public import PQZcash.Hinoki.Soundness.ProductTree.Leaves
+public import PQZcash.Hinoki.Soundness.ProductTree.Linear
+public import PQZcash.Hinoki.Soundness.ProductTree.Pads
+public import PQZcash.Hinoki.Soundness.ProductTree.Replay
+public import PQZcash.Hinoki.Soundness.ProductTree.Root
+public import PQZcash.Hinoki.Soundness.ProductTree.Round
+public import PQZcash.Hinoki.Soundness.ProductTree.Weights
+public import PQZcash.Hinoki.Soundness.RingSwitch
+public import PQZcash.Hinoki.Soundness.RingSwitch.Batch
+public import PQZcash.Hinoki.Soundness.RingSwitch.Bits
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Elimination
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Powers
+public import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
+public import PQZcash.Hinoki.Soundness.RingSwitch.Packing
+public import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
+public import PQZcash.Hinoki.Soundness.RingSwitch.Table
+public import PQZcash.Hinoki.Soundness.RingSwitch.Tests
+public import PQZcash.Hinoki.Step
+public import PQZcash.Hinoki.Verifier
+public import PQZcash.Hinoki.Transcript
+public import PQZcash.Hinoki.Transcript.Decode
+public import PQZcash.Meta.AxiomCheck
+public import PQZcash.Oracle.Breaks
+public import PQZcash.Oracle.Charge
+public import PQZcash.Oracle.Compare
+public import PQZcash.Oracle.Guess
+public import PQZcash.Oracle.Intercept
+public import PQZcash.Oracle.Logged
+public import PQZcash.Oracle.Potential
+public import PQZcash.Oracle.Preamble
+public import PQZcash.Oracle.Preimage
+public import PQZcash.Oracle.Scan
+public import PQZcash.Oracle.Soundness
+public import PQZcash.Polynomial.AgreeTest
+public import PQZcash.Polynomial.Agreement
+public import PQZcash.Polynomial.MultilinearFold
+public import PQZcash.Polynomial.RoundTest
+public import PQZcash.Polynomial.SchwartzZippel
+public import PQZcash.Polynomial.Sumcheck
+public import PQZcash.Ledger.Model
+public import PQZcash.Ledger.Effects
+public import PQZcash.Ledger.Balance
+public import PQZcash.Ledger.BalanceSubset
+public import PQZcash.Ledger.IronwoodJoinSplit
+public import PQZcash.Ledger.IronwoodBalance
+public import PQZcash.Ledger.IronwoodPool
+public import PQZcash.Ledger.Merkle
+public import PQZcash.Security.KeyBinding.Basic
+-- The module that owns the one `native_decide` certificate named below: `+native` checks where
+-- its auxiliary axiom was emitted, which needs that module's private declaration ranges.
+import all CompElliptic.Fields.Pasta
 
 /-!
 # Trust boundary, build-checked
@@ -442,6 +456,13 @@ markers `_error_bound`, `_finite_security`, `_prob_le` (or its other spellings `
 `_prob_le_of_<premise>`, `_prob_le_at_<instance>`, `_measure_le_for` — never retires its pin.
 
 Entries are grouped under a heading for the layer they belong to as that layer lands.
+
+Entries with no flag rest on Lean's three standard axioms alone. An entry with
+`+native(pallasBase)` also trusts one compiled check, about the order of the root of unity
+that the Pallas base field's square roots use. It enters through the definition of the
+simplified SWU map's parameters. It also enters through one of CompElliptic's lemmas about
+that map, `sqrtRatio_true_iff`: the map's test for a square accepts every square. The proof
+that the map's other candidate is off the curve uses that lemma.
 -/
 
 /-! ## Fields (`PQZcash/Fields/`) -/
@@ -7303,3 +7324,108 @@ assert_axioms PQZcash.Hinoki.Composition.bitSumcheckTies_extra
 assert_computable PQZcash.Hinoki.Composition.BitSumcheckClass.finder +choice
 assert_computable PQZcash.Hinoki.Composition.bitSumcheckWaysFinder +choice
 assert_computable PQZcash.Hinoki.Composition.bitSumcheckExtraFinder +choice
+
+/-! ## The ledger (`Ledger/Model.lean`) -/
+
+assert_axioms PQZcash.Ledger.Model.heightsMonotone_of_heightsStep
+
+/-! ## Effects (`Ledger/Effects.lean`) -/
+
+assert_computable PQZcash.Ledger.Effects.positionedOutputs
+assert_computable PQZcash.Ledger.Effects.blocksBefore
+assert_computable PQZcash.Ledger.Effects.nonZeroSpends
+assert_axioms PQZcash.Ledger.Effects.nodup_positioned
+assert_axioms PQZcash.Ledger.Effects.mem_positioned_iff
+assert_axioms PQZcash.Ledger.Effects.takeWhile_prefix_takeWhile
+assert_axioms PQZcash.Ledger.Effects.blocksBefore_prefix_take
+
+/-! ## Multi-pool balance integrity (`Ledger/Balance.lean`) -/
+
+assert_computable PQZcash.Ledger.Balance.shieldedBalance
+assert_computable PQZcash.Ledger.Balance.transparentBalance
+assert_computable PQZcash.Ledger.Balance.issuanceTotal
+assert_computable PQZcash.Ledger.Balance.removedTotal
+assert_axioms PQZcash.Ledger.Balance.sum_creditsFrom_none
+assert_computable PQZcash.Ledger.Balance.chainValuePoolBalance
+assert_computable PQZcash.Ledger.Balance.blockEnd
+assert_axioms PQZcash.Ledger.Balance.take_blockEnd
+assert_axioms PQZcash.Ledger.Balance.sum_subsidy_take
+assert_axioms PQZcash.Ledger.Balance.blocksBefore_eq_filter
+assert_axioms PQZcash.Ledger.Balance.sum_feeDelta_blocksBefore
+assert_axioms PQZcash.Ledger.Balance.sum_chainValuePoolBalances_eq_issuance
+assert_axioms PQZcash.Ledger.Balance.chainValuePoolBalance_eq_shieldedBalance
+assert_axioms PQZcash.Ledger.Balance.shieldedBalance_nonneg
+assert_axioms PQZcash.Ledger.Balance.balanceIntegrityBefore_of_balanceSubset
+
+/-! ## Balance-subset, from pinned spends (`Ledger/BalanceSubset.lean`) -/
+
+assert_computable PQZcash.Ledger.BalanceSubset.collect
+assert_computable PQZcash.Ledger.BalanceSubset.findRepeat
+assert_computable PQZcash.Ledger.BalanceSubset.balanceSubsetOrBreak
+assert_axioms PQZcash.Ledger.BalanceSubset.coe_map_le_of_injective
+assert_axioms PQZcash.Ledger.BalanceSubset.coe_map_positioned_le
+assert_axioms PQZcash.Ledger.BalanceSubset.injective_of_findRepeat_eq_none
+
+/-! ## A path in a rehashed tree (`Ledger/Merkle.lean`) -/
+
+assert_computable PQZcash.Vocabulary.RehashedTree.pathRoot
+assert_computable PQZcash.Vocabulary.RehashedTree.treeRoot
+assert_computable PQZcash.Ledger.Merkle.leafOrCollision +choice
+assert_axioms PQZcash.Ledger.Merkle.nodePos_add
+assert_axioms PQZcash.Ledger.Merkle.testBit_add
+assert_axioms PQZcash.Ledger.Merkle.leafOrCollision
+
+/-! ## Pinning a spend of the IronwoodJoinSplit (`Ledger/IronwoodJoinSplit.lean`) -/
+
+assert_computable PQZcash.Vocabulary.IronwoodJoinSplit.NoteTuple.note +choice
+assert_computable PQZcash.Vocabulary.IronwoodJoinSplit.Creation.note +choice
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.spentTuple +choice
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.createdTuple +choice
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.pinOrBreak +choice
+assert_axioms PQZcash.Ledger.IronwoodJoinSplit.spentNote_cmx
+assert_axioms PQZcash.Ledger.IronwoodJoinSplit.pinOrBreak
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.derivedKeys +choice
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.nullifierEqOrBreak +choice
+assert_axioms PQZcash.Ledger.IronwoodJoinSplit.commitIvk_rivk
+assert_axioms PQZcash.Ledger.IronwoodJoinSplit.nullifierEqOrBreak
+assert_computable PQZcash.Ledger.IronwoodJoinSplit.actionNullifierEqOrBreak +choice
+assert_axioms PQZcash.Ledger.IronwoodJoinSplit.actionNullifierEqOrBreak
+
+/-! ## Key binding, ported from the Ironwood formalization (`Security/KeyBinding/Basic.lean`)
+
+The entries are the Ironwood formalization's own, for the declarations ported. -/
+
+assert_computable PQZcash.Vocabulary.RandomOracle.CollisionUpToSign.ofOpeningBreak +choice
+assert_computable PQZcash.Vocabulary.RandomOracle.CollisionUpToSign.ofBreak +choice
+assert_axioms PQZcash.Security.KeyBinding.Extractor.card_ivk_ge
+assert_axioms PQZcash.Security.KeyBinding.commit_scalar_pm
+assert_axioms PQZcash.Security.KeyBinding.rivk_eq_finalOracle
+assert_axioms PQZcash.Security.KeyBinding.sameIvk_finalOracle_pm
+assert_axioms PQZcash.Security.KeyBinding.openingBreak_finalOracle_pm
+assert_axioms PQZcash.Security.KeyBinding.break_finalOracle_pm
+assert_axioms PQZcash.Security.KeyBinding.residual_of_finalQuery_eq
+assert_axioms PQZcash.Security.KeyBinding.nk_pinned
+assert_axioms PQZcash.Security.KeyBinding.ak_pinned
+assert_axioms PQZcash.Security.KeyBinding.qk_or_sk_pinned
+assert_axioms PQZcash.Security.KeyBinding.collision_mem_shifted_pm
+
+/-! ## Balance-subset for the Ironwood pool (`Ledger/IronwoodPool.lean`) -/
+
+assert_computable PQZcash.Ledger.IronwoodPool.pinSpend +choice
+assert_computable PQZcash.Ledger.IronwoodPool.pinAt +choice
+assert_computable PQZcash.Ledger.IronwoodPool.repeatBreak +choice
+assert_computable PQZcash.Ledger.IronwoodPool.balanceSubsetOrBreak +choice
+assert_axioms PQZcash.Ledger.IronwoodPool.createdBefore_eq_append
+assert_axioms PQZcash.Ledger.IronwoodPool.exists_anchor
+assert_axioms PQZcash.Ledger.IronwoodPool.nf_ne
+assert_axioms PQZcash.Ledger.IronwoodPool.action_positioned_ne
+assert_axioms PQZcash.Ledger.IronwoodPool.balanceSubsetOrBreak
+
+/-! ## The Ironwood pool in the model's ledger (`Ledger/IronwoodBalance.lean`) -/
+
+assert_computable PQZcash.Ledger.IronwoodBalance.balanceSubsetOrBreak +choice
+assert_computable PQZcash.Ledger.IronwoodBalance.ironwoodJoinSplitBundle +choice
+assert_axioms PQZcash.Ledger.IronwoodBalance.Agrees.nonZeroSpends
+assert_axioms PQZcash.Ledger.IronwoodBalance.Agrees.positionedOutputs
+assert_axioms PQZcash.Ledger.IronwoodBalance.balanceSubsetOrBreak
+assert_axioms PQZcash.Ledger.IronwoodBalance.ironwoodJoinSplitBundle_conserves
