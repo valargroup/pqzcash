@@ -1,5 +1,3 @@
-import Mathlib.Data.Fin.Basic
-import Mathlib.Data.List.Basic
 import Mathlib.Tactic.Ring
 
 /-!

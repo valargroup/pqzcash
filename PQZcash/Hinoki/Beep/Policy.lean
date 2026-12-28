@@ -1,4 +1,3 @@
-import Mathlib.Data.Nat.Sqrt
 import PQZcash.Hinoki.Layout
 import PQZcash.Hinoki.Merkle
 import PQZcash.Hinoki.Proof

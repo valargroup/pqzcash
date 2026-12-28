@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
-import PQZcash.Hinoki.Soundness.Beep.Search
 
 /-!
 # The codeword of a level, computed, and the test of a near message

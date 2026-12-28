@@ -1,6 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition.Find.Opening
 import PQZcash.Hinoki.Soundness.Composition.Find.Pairs
-import PQZcash.Hinoki.Soundness.Composition.Find.Limits
 import PQZcash.Hinoki.Soundness.Composition.Find.Bitz
 import PQZcash.Hinoki.Soundness.Composition.Find.Pallas
 import PQZcash.Hinoki.Soundness.Composition.Find.BitSumcheck

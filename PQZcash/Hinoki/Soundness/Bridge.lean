@@ -1,8 +1,5 @@
-import PQZcash.Hinoki.Soundness.Bridge.Columns
-import PQZcash.Hinoki.Soundness.Bridge.Extension
 import PQZcash.Hinoki.Soundness.Bridge.Primes
 import PQZcash.Hinoki.Soundness.Bridge.Terminal
-import PQZcash.Hinoki.Soundness.Bridge.Weights
 
 /-!
 # The soundness of the BitZ bridge

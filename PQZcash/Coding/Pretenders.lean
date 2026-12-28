@@ -2,7 +2,6 @@ import Mathlib.Algebra.Module.LinearMap.Defs
 import Mathlib.Algebra.Module.Pi
 import Mathlib.Algebra.Module.Submodule.Defs
 import Mathlib.Combinatorics.Enumerative.DoubleCounting
-import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Tactic.Module
 import PQZcash.Coding.Johnson
 

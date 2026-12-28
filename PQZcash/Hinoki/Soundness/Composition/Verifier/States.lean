@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition
+import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Hinoki.Soundness.Composition.Counted
 
 /-!

@@ -1,4 +1,3 @@
-import Mathlib.Algebra.BigOperators.Intervals
 import PQZcash.Hinoki.Beep.Basis
 import PQZcash.Hinoki.Beep.Policy
 

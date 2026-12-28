@@ -4,6 +4,7 @@ import PQZcash.Hinoki.Soundness.Composition.Find.Weights
 import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.BindingFamilies
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayFamilies
 
 /-!
 # The finders of the sixth stage's classes

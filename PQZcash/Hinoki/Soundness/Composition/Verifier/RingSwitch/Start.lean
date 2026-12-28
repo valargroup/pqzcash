@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 
 /-!
@@ -24,7 +23,7 @@ namespace PQZcash.Hinoki.Composition.RingSwitchTie
 open CompPoly CompPoly.Bytes CompPoly.DelimitedCodec CompElliptic.Fields.Pasta
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
-open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
+open PQZcash.Hinoki.RingSwitch
 
 variable {scales : ℕ}
 

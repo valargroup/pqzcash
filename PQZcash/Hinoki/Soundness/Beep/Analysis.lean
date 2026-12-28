@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
 import PQZcash.Hinoki.Soundness.Beep.Analysis.States
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
 
 /-!
 # The round-by-round soundness of the BEEP opening

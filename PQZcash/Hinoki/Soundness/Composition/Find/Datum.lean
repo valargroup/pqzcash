@@ -1,5 +1,3 @@
-import Mathlib.Init
-
 /-!
 # A test of a set that is given through the datum at a state
 

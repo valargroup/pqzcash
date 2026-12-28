@@ -1,5 +1,3 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Rounds
 
 /-!

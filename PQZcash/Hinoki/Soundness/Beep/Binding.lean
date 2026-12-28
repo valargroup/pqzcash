@@ -1,4 +1,3 @@
-import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Set.Card.Arithmetic
 import PQZcash.Hinoki.Soundness.Beep
 

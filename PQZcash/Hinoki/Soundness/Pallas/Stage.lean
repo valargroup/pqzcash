@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Soundness.Pallas.Project
-import PQZcash.Hinoki.Soundness.Pallas.Reduce
 
 /-!
 # The masked Pallas reduction: what joins its steps

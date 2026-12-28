@@ -1,4 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.ReplayLeads
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTest
 
 /-!
 # The computed twins of the families of the sixth stage, with no hypothesis

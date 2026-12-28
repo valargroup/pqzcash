@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bitz
+import PQZcash.Hinoki.Soundness.RingSwitch
 import PQZcash.Hinoki.Soundness.RingSwitch.Dual
 
 /-!

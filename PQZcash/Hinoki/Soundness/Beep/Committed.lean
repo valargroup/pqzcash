@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Merkle
-import PQZcash.Polynomial.Agreement
 
 /-!
 # The rows that a Merkle root commits to

@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Beep.Scales
 
 /-!
 # The verifier within limits on its samples

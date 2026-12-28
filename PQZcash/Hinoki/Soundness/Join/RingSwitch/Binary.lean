@@ -1,5 +1,4 @@
-import PQZcash.Hinoki.Soundness.Join.RingSwitch.Bits
-import PQZcash.Hinoki.Soundness.RingSwitch
+import PQZcash.Hinoki.Soundness.RingSwitch.Batch
 
 /-!
 # The first part of the ring switch, with the binary circuit behind it

@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Complete.BitSumcheck
-import PQZcash.Hinoki.Soundness.Bridge
 import PQZcash.Hinoki.Soundness.ProductTree
 
 /-!

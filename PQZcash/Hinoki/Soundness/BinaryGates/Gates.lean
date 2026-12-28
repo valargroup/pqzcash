@@ -1,4 +1,3 @@
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import PQZcash.Hinoki.RingSwitch.Claim
 
 /-!

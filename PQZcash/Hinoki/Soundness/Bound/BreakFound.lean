@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Bound.Reduction
 import PQZcash.Hinoki.Soundness.Composition.Find.Break
+import PQZcash.Hinoki.Soundness.Composition.Find.Limits
 
 /-!
 # The reduction, with the break returned

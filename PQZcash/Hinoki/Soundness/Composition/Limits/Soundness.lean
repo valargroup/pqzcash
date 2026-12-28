@@ -1,6 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition.Limits.Verifier
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Tied
-import PQZcash.Oracle.Compare
 
 /-!
 # Soundness of the verifier, with the chance that a run meets a limit

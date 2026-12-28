@@ -1,6 +1,4 @@
 import PQZcash.Hinoki.Beep.Opening
-import PQZcash.Hinoki.Capture.Blake3
-import PQZcash.Hinoki.Capture.Key
 import PQZcash.Hinoki.Capture.RingSwitch
 
 /-!

@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
+import PQZcash.Hinoki.Soundness.Pallas.Reduce
 
 /-!
 # The check of the products in one batch, as what the exchange sampled

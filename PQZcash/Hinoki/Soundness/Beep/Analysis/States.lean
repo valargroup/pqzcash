@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
-import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
 
 /-!
 # The folds of a level of the BEEP opening, one after another

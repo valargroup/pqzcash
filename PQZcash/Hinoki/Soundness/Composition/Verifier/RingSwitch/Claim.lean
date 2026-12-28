@@ -1,6 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 
 /-!
 # The claim of the BitZ reduction, asked for from a state of the sixth stage's transcript

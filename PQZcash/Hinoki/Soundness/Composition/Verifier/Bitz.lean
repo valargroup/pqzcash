@@ -1,7 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
-import PQZcash.Hinoki.Soundness.Join.Bitz
 
 /-!
 # The fifth stage, for a run

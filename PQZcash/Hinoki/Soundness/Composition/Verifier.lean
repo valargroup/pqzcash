@@ -3,6 +3,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
 import PQZcash.Hinoki.Soundness.KeyConditions
+import PQZcash.Oracle.Logged
 
 /-!
 # The composition for Hinoki's verifier

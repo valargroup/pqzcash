@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 
 /-!

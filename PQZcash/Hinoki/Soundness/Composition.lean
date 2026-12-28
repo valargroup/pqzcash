@@ -1,5 +1,4 @@
 import PQZcash.Hinoki.Beep.Limits
-import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Oracle.Soundness
 
 /-!

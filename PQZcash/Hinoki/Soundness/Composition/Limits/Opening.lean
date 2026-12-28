@@ -1,4 +1,3 @@
-import PQZcash.Hinoki.Beep.Scales
 import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
 import PQZcash.Hinoki.Soundness.Composition.Limits.Positions
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties

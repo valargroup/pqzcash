@@ -2,7 +2,6 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.FoldPoints
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Merkle
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
-import PQZcash.Hinoki.Soundness.Join.Opening.Verify
 
 /-!
 # The opening, for the log of a run

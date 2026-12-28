@@ -1,4 +1,3 @@
-import Mathlib.Algebra.CharP.Basic
 import Mathlib.Data.Nat.PrimeFin
 import Mathlib.Data.Set.Card
 import PQZcash.Hinoki.Bitz.Primality

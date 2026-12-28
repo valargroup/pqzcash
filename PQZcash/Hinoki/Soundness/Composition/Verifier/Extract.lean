@@ -1,7 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
 import PQZcash.Hinoki.Soundness.Join.Opening.Verify
-import PQZcash.Oracle.Logged
 
 /-!
 # The extractor reads the same message from the game's log and from the log with the binding

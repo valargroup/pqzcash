@@ -1,4 +1,3 @@
-import Mathlib.Algebra.Order.Field.Basic
 import Mathlib.Data.Nat.Choose.Basic
 import Mathlib.Tactic.Positivity
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms

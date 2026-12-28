@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Soundness.Composition.Positions
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
 
 /-!
 # The class and the tie of the positions of a level's queries

@@ -1,4 +1,4 @@
-import PQZcash.Hinoki.Soundness.Bridge
+import PQZcash.Hinoki.Soundness.Bridge.Columns
 import PQZcash.Hinoki.Soundness.Pallas.Reduce
 
 /-!

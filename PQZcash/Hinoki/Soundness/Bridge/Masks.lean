@@ -1,5 +1,3 @@
-import Mathlib.Algebra.BigOperators.Intervals
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Ring
 import PQZcash.Hinoki.Bitz.Congruence
 

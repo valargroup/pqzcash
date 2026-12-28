@@ -1,7 +1,5 @@
-import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Algebra.CharP.Two
 import Mathlib.Algebra.Polynomial.Degree.Lemmas
-import Mathlib.Algebra.Polynomial.Eval.Degree
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 

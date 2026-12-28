@@ -1,6 +1,4 @@
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Plays
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
-import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTest
 
 /-!
 # Which states a lead of the sixth stage leads to, decided by a replay
