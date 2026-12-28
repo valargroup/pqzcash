@@ -13,9 +13,8 @@ after the state, such that the test of the three primes passes. This file makes 
   the primes (`BitzTie.StartsPrimes`) is decided by its last step.
 * The state is one of those that the states which the log samples from went through
   (`prefixStates`), and the functions are the answers of the log.
-* `primesFinder accept attempts` is the finder of `PrimesHit accept attempts`, and
-  `Finder.ofPrimes` that of the class `BitzTie.primesWay`, from a function that computes
-  `accept`.
+* `primesFinder accept attempts` is the finder of `PrimesHit accept attempts`, the event of the
+  class `BitzTie.primesWay`.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -94,17 +93,5 @@ def primesFinder (accept : blake3.Log → Transcript → ℕ → Bool) (attempts
       obtain ⟨hsameRun, hsame⟩ :=
         run_answersOf (primesTest (accept split.before t) attempts 3 [] t) hO hq
       exact ⟨ht, hstart, hlater, hfirst, by rw [hsame]; exact hq, by rw [hsameRun]; exact hrun⟩)
-
-/-- **The finder of the class of the three primes**, from a function `accept'` that computes
-`accept`: the search for the test of the primes. -/
-def Finder.ofPrimes (accept : blake3.Log → Transcript → ℕ → Bool)
-    (accept' : blake3.Log → Transcript → ℕ → Bool)
-    (haccept : ∀ before t p, accept' before t p = accept before t p) :
-    Finder (primesWay accept).Bad :=
-  (primesFinder accept' Bitz.primeAttempts).ofIff fun log => by
-    have h : accept' = accept :=
-      funext fun before => funext fun t => funext fun p => haccept before t p
-    rw [h]
-    exact Iff.rfl
 
 end PQZcash.Hinoki.Composition

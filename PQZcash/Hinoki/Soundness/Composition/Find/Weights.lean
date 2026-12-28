@@ -13,9 +13,8 @@ This file makes it a search.
   scan of its queries (`seedAsked_iff`).
 * The state is one that the log samples from (`sampledStates`), the entry is read with its
   answer (`answerAt?`), and the functions are the answers of the log.
-* `weightsFinder accept count` is the finder of `WeightsHit accept count`, and
-  `Finder.ofWeights` that of the class `RingSwitchTie.weightsWay`, from a function that
-  computes `accept`.
+* `weightsFinder accept count` is the finder of `WeightsHit accept count`, the event of the
+  class `RingSwitchTie.weightsWay`.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -82,17 +81,5 @@ def weightsFinder (accept : blake3.Log → Transcript → Array F128 → Bool) (
       obtain ⟨hsameRun, hsame⟩ := run_answersOf
         (weightsFrom (Transcript.half block) count 0 (Array.mkEmpty count)) hO hq
       exact ⟨hu, block, he, hseed, by rw [hsame]; exact hq, by rw [hsameRun]; exact hacc⟩)
-
-/-- **The finder of the class of the weights of a seed**, from a function `accept'` that
-computes `accept`: the search for the seed. -/
-def Finder.ofWeights (accept : blake3.Log → Transcript → Array F128 → Bool) (count : ℕ)
-    (accept' : blake3.Log → Transcript → Array F128 → Bool)
-    (haccept : ∀ before u weights, accept' before u weights = accept before u weights) :
-    Finder (weightsWay accept count).Bad :=
-  (weightsFinder accept' count).ofIff fun log => by
-    have h : accept' = accept :=
-      funext fun before => funext fun u => funext fun weights => haccept before u weights
-    rw [h]
-    exact Iff.rfl
 
 end PQZcash.Hinoki.Composition

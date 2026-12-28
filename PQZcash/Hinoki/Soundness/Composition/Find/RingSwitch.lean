@@ -17,10 +17,10 @@ computed twins of its argument, and joins them.
 
 * A class of blocks is `Blocks.workWay` or `Blocks.plainWay`, whose property is that of
   `Way.ofAskedWorkBlocks` / `Way.ofAskedBlocks` with the family's `Blocks.accept`. The finder is
-  `find-a`'s search (`askedWorkFinder`, `askedFinder`) on the twin (`tauAcceptOf`, …), moved to
-  the class by `Finder.ofIff` (`workWay_bad_iff`, `plainWay_bad_iff`): the specification stands
-  only in the property. The class of the weights is `weightsWay`, found by `weightsFinder` on
-  `weightsAcceptReplay`.
+  the search for the block (`askedWorkFinder`, `askedFinder`) on the twin (`tauAcceptOf`, …),
+  moved to the class by `Finder.ofIff` (`workWay_bad_iff`, `plainWay_bad_iff`): the
+  specification stands only in the property. The class of the weights is `weightsWay`, found
+  by `weightsFinder` on `weightsAcceptReplay`.
 * `SixthClass` names the classes by data, `sixthNames P` lists them in the order of the stage's
   ways, and `sixthTies_ways` says that their classes are the stage's ways, in order.
   `SixthClass.finder` is the finder of each.

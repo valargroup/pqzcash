@@ -9,9 +9,9 @@ holds the queries of `C before s` against the functions, from the state `s` afte
 and the test passes. The search is that of `Find/Work.lean`, and the test runs the same against
 the answers of the log (`run_answersOf`).
 
-* `workTestFinder C bits count` is the finder of `WorkTestHit C bits count`.
-* `Finder.ofWorkPositions` is the finder of the class `Way.ofWorkPositions`, the positions of a
-  level's queries behind a proof of work, from a function that computes `accept`.
+* `workTestFinder C bits count` is the finder of `WorkTestHit C bits count`. With the test of
+  the positions of a level's queries (`positionsTest`) it finds the event of the class
+  `Way.ofWorkPositions`, in a log where no two digests agree in their first 32 bytes.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -96,19 +96,5 @@ def workTestFinder (C : blake3.Log → Transcript → Blake3Comp Bool) (bits cou
       · change (C split.before (afterWork t nonce)).runTables (answersOf log) = true
         rw [hrun]
         exact hacc)
-
-/-- **The finder of a class of positions behind a proof of work**, from a function `accept'`
-that computes `accept`: the search for the test of the positions, in a log where no two
-digests agree in their first 32 bytes. -/
-def Finder.ofWorkPositions (accept : blake3.Log → Transcript → List ℕ → Bool)
-    (bits modulus count attempts a : ℕ) (accept' : blake3.Log → Transcript → List ℕ → Bool)
-    (haccept : ∀ before s found, accept' before s found = accept before s found) :
-    Finder (Way.ofWorkPositions accept bits modulus count attempts a).Bad :=
-  (workTestFinder (fun before s => positionsTest (accept' before s) modulus count attempts [] s)
-    bits attempts).withoutHalfCollision.ofIff fun log => by
-      have h : accept' = accept :=
-        funext fun before => funext fun s => funext fun found => haccept before s found
-      rw [h]
-      exact Iff.rfl
 
 end PQZcash.Hinoki.Composition

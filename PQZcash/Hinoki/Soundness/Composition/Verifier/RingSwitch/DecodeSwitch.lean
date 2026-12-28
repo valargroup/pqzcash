@@ -2,16 +2,16 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
 
 /-!
-# The data of the other leads of the sixth stage, read back from the state
+# The spells of the other leads of the sixth stage
 
 The spells that are computed (`Decode.lean`) of the leads that pass through the first part of
 the stage, and of the two plain leads:
 
-* behind a proof of work, read from the entries before the nonce: `roundData` (a round of the
-  opening's sumcheck), `deltaData` (the 128 weights of the trace packing), `etaData` (its last
-  scalar), each with its `…_reach`;
-* with no proof of work, read from the last entries of the state: `betaData` (the scalar of the
-  batch) and `seedData` (the seed of the weights of the bound bits), each with its `…_lead`.
+* behind a proof of work, read from the entries before the nonce: a round of the opening's
+  sumcheck (`spells_openingRoundLead`), the 128 weights of the trace packing
+  (`spells_deltaLead`) and its last scalar (`spells_etaLead`);
+* with no proof of work, read from the last entries of the state: the scalar of the batch
+  (`spells_betaLead`) and the seed of the weights of the bound bits (`spells_seedLead`).
 
 The weights of the bound bits are answers of the keyed oracle, not entries: the spells skip
 their entries (`Spells.bind_adds`), and no lead returns them.
@@ -126,42 +126,6 @@ theorem spells_etaLead (setup : Setup) :
     Spells.bind (spells_traceValues 128) fun _ => Spells.bind (spells_challenge 128) fun _ =>
       Spells.bind spells_field fun _ => Spells.pure _
 
-/-- The data of the lead of a round of the opening's sumcheck at a state, read from the entries
-before the nonce. -/
-def roundData (setup : Setup) (j : ℕ) (s : Transcript) :
-    Option (BinaryMessages × F128) × List Bitz.Round × F128 × F128 :=
-  openingRoundSpell setup j (lastEntries (roundEntries setup j) (beforeWork s))
-
-/-- The data of the lead of the block of 128 weights at a state, read from the entries before
-the nonce. -/
-def deltaData (setup : Setup) (s : Transcript) :
-    Option (BinaryMessages × F128) × List Bitz.Round × List F128 :=
-  deltaSpell setup (lastEntries (deltaEntries setup) (beforeWork s))
-
-/-- The data of the lead of the last scalar at a state, read from the entries before the
-nonce. -/
-def etaData (setup : Setup) (s : Transcript) :
-    Option (BinaryMessages × F128) × List Bitz.Round × List F128 × List F128 × F128 :=
-  etaSpell setup (lastEntries (etaEntries setup) (beforeWork s))
-
-/-- **A reach of a round of the opening's sumcheck has the data that `roundData` reads from
-its state.** -/
-theorem roundData_reach {count : ℕ} (setup : Setup) (j : ℕ)
-    (i : Reach count (openingRoundLead setup j)) :
-    roundData setup j (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_openingRoundLead setup j).decode_reach i
-
-/-- **A reach of the block of 128 weights has the data that `deltaData` reads from its
-state.** -/
-theorem deltaData_reach {count : ℕ} (setup : Setup) (i : Reach count (deltaLead setup)) :
-    deltaData setup (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_deltaLead setup).decode_reach i
-
-/-- **A reach of the last scalar has the data that `etaData` reads from its state.** -/
-theorem etaData_reach {count : ℕ} (setup : Setup) (i : Reach count (etaLead setup)) :
-    etaData setup (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_etaLead setup).decode_reach i
-
 /-! ## The plain leads -/
 
 /-- The number of entries of what leads to the scalar of the batch. -/
@@ -196,25 +160,5 @@ theorem spells_betaLead (setup : Setup) (c : Circuit) :
 theorem spells_seedLead (c : Circuit) : Spells (seedEntries c) (seedSpell c) (seedLead c) :=
   Spells.bind (spells_binaryExchange _ _) fun m =>
     Spells.bind (spells_absorb fun _ => bindingTag) fun _ => Spells.pure m
-
-/-- The data of the lead of the scalar of the batch at a state, read from its last entries. -/
-def betaData (c : Circuit) (s : Transcript) : BinaryMessages :=
-  betaSpell c (lastEntries (betaEntries c) s)
-
-/-- The data of the lead of the seed of the weights at a state, read from its last entries. -/
-def seedData (c : Circuit) (s : Transcript) : BinaryMessages :=
-  seedSpell c (lastEntries (seedEntries c) s)
-
-/-- **A run of the lead of the scalar of the batch has the data that `betaData` reads from the
-state it leaves.** -/
-theorem betaData_lead (setup : Setup) (c : Circuit) (i : Lead (betaLead setup c)) :
-    betaData c i.exchange.transcript = i.data :=
-  (spells_betaLead setup c).decode_lead i
-
-/-- **A run of the lead of the seed has the data that `seedData` reads from the state it
-leaves.** -/
-theorem seedData_lead (c : Circuit) (i : Lead (seedLead c)) :
-    seedData c i.exchange.transcript = i.data :=
-  (spells_seedLead c).decode_lead i
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

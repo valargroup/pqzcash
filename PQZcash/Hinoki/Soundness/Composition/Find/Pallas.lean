@@ -210,22 +210,6 @@ def pallasStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
   (Placed.ofNames (PallasClass.finder scales key P) (pallasClasses key P)).ofIff fun log => by
     rw [pallasStageTies_ways, exists_mem_map_bad]
 
-/-- **The parts of the finder of the stage's classes are the stage's classes**: as many as the
-names of `pallasClasses`. -/
-theorem parts_pallasStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
-    (hdomain : key.header.domain.length < 2 ^ 64) :
-    (pallasStageWaysFinder scales A P hdomain).parts = (pallasClasses key P).length :=
-  Placed.parts_ofNames (PallasClass.finder scales key P) (pallasClasses key P)
-
-/-- **The place of a witness of the stage's finder is the place of a class that the log is bad
-in**: the name at that place in `pallasClasses` stands for a class whose event the log has. -/
-theorem place_pallasStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
-    (hdomain : key.header.domain.length < 2 ^ 64) {log : blake3.Log}
-    (w : (pallasStageWaysFinder scales A P hdomain).finder.Witness log) :
-    ∃ c, (pallasClasses key P)[(pallasStageWaysFinder scales A P hdomain).place w]? = some c
-      ∧ (c.way scales key P).Bad log :=
-  Placed.place_ofNames (PallasClass.finder scales key P) (pallasClasses key P) w
-
 /-- **The finder of the events of the third stage's ties**: there are none, so it finds nothing
 and has no part. -/
 def pallasStageExtraFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)

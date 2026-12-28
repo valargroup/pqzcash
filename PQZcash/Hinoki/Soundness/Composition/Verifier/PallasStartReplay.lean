@@ -21,51 +21,6 @@ theorem padBlock_toList (b : Block) : padBlock b.toList = b := by
   intro i hi
   simp [padBlock, List.getD_eq_getElem?_getD]
 
-/-- **The answers to samples of 64 bytes in turn replay**: against the oracles of a history that
-the state after them is a start of, they are the same. -/
-theorem challengeBlocks_canon (O : blake3.Tables) :
-    ∀ (count : ℕ) (t : Transcript), OrdinaryContext t.context →
-      ∀ hist : List Transcript.Entry,
-        (afterChallenges t (challengeBlocks O t count)).history <+: hist →
-        challengeBlocks (canon hist) t count = challengeBlocks O t count
-  | 0, _, _, _, _ => rfl
-  | count + 1, t, hctx, hist, hprefix => by
-    obtain ⟨b, hb⟩ : ∃ b : Block, O .transcript (t.sampleQuery 64) = b := ⟨_, rfl⟩
-    have hunfold : ∀ O' : blake3.Tables, challengeBlocks O' t (count + 1)
-        = O' .transcript (t.sampleQuery 64)
-          :: challengeBlocks O' (afterChallenge t (O' .transcript (t.sampleQuery 64))) count :=
-      fun _ => rfl
-    rw [hunfold O, hb] at hprefix
-    have hfirst : canon hist .transcript (t.sampleQuery 64) = b := by
-      show canonAnswer hist (t.sampleQuery 64) = b
-      rw [canonAnswer_sampleQuery hctx (out := b.toList) (by simp) ?_, padBlock_toList]
-      have h2 := history_afterChallenges t (b :: challengeBlocks O (afterChallenge t b) count)
-      refine List.IsPrefix.trans ?_ (h2 ▸ hprefix)
-      rw [List.map_cons, firstBytes_all]
-      exact ⟨List.map (fun block => Transcript.Entry.sampled (firstBytes 64 (le_refl 64)
-        block).toList) (challengeBlocks O (afterChallenge t b) count), by simp⟩
-    rw [hunfold (canon hist), hunfold O, hb, hfirst,
-      challengeBlocks_canon O count (afterChallenge t b) hctx hist hprefix]
-
-
-/-- **The loop that samples the point replays.** -/
-theorem sampleLoop_canon (O : blake3.Tables) (h64 : 64 ≤ 64) (l : List ℕ) (t : Transcript)
-    (hctx : OrdinaryContext t.context) (hist : List Transcript.Entry)
-    (hprefix : (afterChallenges t (challengeBlocks O t l.length)).history <+: hist) :
-    (forIn l (t, (#[] : Array Fp)) fun (_ : ℕ) (s : Transcript × Array Fp) =>
-        (s.1.sample 64 h64 >>= fun x =>
-          Pure.pure (ForInStep.yield (x.2, s.2.push (Pallas.challengeOf x.1)))
-            : Blake3Comp (ForInStep (Transcript × Array Fp)))).runTables (canon hist)
-      = (forIn l (t, (#[] : Array Fp)) fun (_ : ℕ) (s : Transcript × Array Fp) =>
-        (s.1.sample 64 h64 >>= fun x =>
-          Pure.pure (ForInStep.yield (x.2, s.2.push (Pallas.challengeOf x.1)))
-            : Blake3Comp (ForInStep (Transcript × Array Fp)))).runTables O := by
-  obtain ⟨hstate, hpoint, -⟩ := sampleLoop O h64 l t #[]
-  obtain ⟨hstate', hpoint', -⟩ := sampleLoop (canon hist) h64 l t #[]
-  have hblocks := challengeBlocks_canon O l.length t hctx hist hprefix
-  rw [hblocks] at hstate' hpoint'
-  refine Prod.ext (hstate'.trans hstate.symm) ?_
-  exact Array.toList_inj.mp (hpoint'.trans hpoint.symm)
 
 /-- **A computation depends only on the answers to its queries**: against two oracles that
 agree on the queries that it asks against the first, it gives the same. -/

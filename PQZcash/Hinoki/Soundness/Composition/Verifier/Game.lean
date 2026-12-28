@@ -448,14 +448,6 @@ theorem breaks_of_accepts_committed (R : ReductionsAsking pre scales key A class
     · exact h
   · exact h
 
-/-- **The reductions together.** If the verifier accepts, against fixed oracles, a statement
-that holds of no message, the run of the game that asks more went wrong. -/
-theorem breaks_of_accepts (R : ReductionsAsking pre scales key A classError budget Message)
-    {O : blake3.Tables} (haccepts : Accepts scales key A O)
-    (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
-    Breaks R.classes R.pairs ((intercept pre (game scales key A)).logFrom O []) :=
-  R.breaks_of_accepts_committed haccepts fun h => hfalse ⟨_, h⟩
-
 /-- **Knowledge soundness, from the lemmas of the reductions in a game that asks more.** Under
 the hypotheses of `ReductionsAsking`, in the game that asks `pre` before each query, the
 verifier accepts a statement that does not hold of the committed message, read by `committed`

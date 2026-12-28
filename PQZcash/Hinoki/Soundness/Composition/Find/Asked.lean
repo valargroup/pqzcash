@@ -9,12 +9,11 @@ import PQZcash.Hinoki.Soundness.Composition.Preamble
 what it returns. The searches are those of `Find/Blocks.lean` and `Find/Work.lean`, and the
 computation runs the same against the answers of the log (`run_answersOf`).
 
-* `askedFinder ask accept count` is the finder of `AskedHit ask accept count`, and
-  `Finder.ofAskedBlocks` that of the class `Way.ofAskedBlocks`.
+* `askedFinder ask accept count` is the finder of `AskedHit ask accept count`, the event of the
+  class `Way.ofAskedBlocks`.
 * `askedWorkFinder ask accept bits count` is the finder of `AskedWorkHit ask accept bits count`,
-  and `Finder.ofAskedWorkBlocks` that of the class `Way.ofAskedWorkBlocks`.
-
-The finders of the classes take functions that compute `ask` and `accept`.
+  the event of the class `Way.ofAskedWorkBlocks` in a log where no two digests agree in their
+  first 32 bytes.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -79,22 +78,6 @@ def askedFinder (ask : blake3.Log → Transcript → Blake3Comp ρ)
         exact hq
       · rw [hrunA, hrun]
         exact hacc)
-
-/-- **The finder of a class of blocks whose sets are asked for**, from functions `ask'` and
-`accept'` that compute `ask` and `accept`: the search for the block. -/
-def Finder.ofAskedBlocks (ask : blake3.Log → Transcript → Blake3Comp ρ)
-    (accept : ρ → Transcript → List F128 → Bool) (count m : ℕ)
-    (ask' : blake3.Log → Transcript → Blake3Comp ρ)
-    (accept' : ρ → Transcript → List F128 → Bool)
-    (hask : ∀ before s, ask' before s = ask before s)
-    (haccept : ∀ r s block, accept' r s block = accept r s block) :
-    Finder (Way.ofAskedBlocks ask accept count m).Bad :=
-  (askedFinder ask' accept' count).ofIff fun log => by
-    have h1 : ask' = ask := funext fun before => funext fun s => hask before s
-    have h2 : accept' = accept :=
-      funext fun r => funext fun s => funext fun block => haccept r s block
-    rw [h1, h2]
-    exact Iff.rfl
 
 /-! ## Behind a proof of work -/
 
@@ -187,22 +170,5 @@ def askedWorkFinder (ask : blake3.Log → Transcript → Blake3Comp ρ)
           (afterWork t nonce) (blockOf (answersOf log) (afterWork t nonce) count) = true
         rw [hrunA, hrun]
         exact hacc)
-
-/-- **The finder of a class of blocks behind a proof of work whose sets are asked for**, from
-functions `ask'` and `accept'` that compute `ask` and `accept`: the search for the block, in a
-log where no two digests agree in their first 32 bytes. -/
-def Finder.ofAskedWorkBlocks (ask : blake3.Log → Transcript → Blake3Comp ρ)
-    (accept : ρ → Transcript → List F128 → Bool) (bits count m : ℕ)
-    (ask' : blake3.Log → Transcript → Blake3Comp ρ)
-    (accept' : ρ → Transcript → List F128 → Bool)
-    (hask : ∀ before s, ask' before s = ask before s)
-    (haccept : ∀ r s block, accept' r s block = accept r s block) :
-    Finder (Way.ofAskedWorkBlocks ask accept bits count m).Bad :=
-  (askedWorkFinder ask' accept' bits count).withoutHalfCollision.ofIff fun log => by
-    have h1 : ask' = ask := funext fun before => funext fun s => hask before s
-    have h2 : accept' = accept :=
-      funext fun r => funext fun s => funext fun block => haccept r s block
-    rw [h1, h2]
-    exact Iff.rfl
 
 end PQZcash.Hinoki.Composition

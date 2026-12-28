@@ -17,14 +17,13 @@ gives each class a finder, from the computed twins of its argument (`primeAccept
 * `primesClassFinder` and `blockWayFinder` are the finders of the class of the primes and of a
   class of blocks (`blockWay`). The arguments that are specifications (`primeAccept`, the
   `decide` of `blockWay`) stand only in the property that the finder is for: the finder is
-  `find-a`'s search on the twin, moved to the class by `Finder.ofIff`.
+  the search on the twin (`primesFinder`, `workFinder`), moved to the class by `Finder.ofIff`.
 * `BitzClass` names the classes of the stage by data: the primes, the root point, each round,
   sacrifice challenge and join of each layer, and the last block. `bitzClasses layout` lists
   them in the order of `bitzWays`, and `map_way_bitzClasses` says that their classes are
   `bitzWays`, in order. `BitzClass.finder` is the finder of each.
-* At the stage's reading, `bitzStageTies_ways` and `bitzStageTies_extra` say that the stage's
-  ties have the classes of `bitzClasses` and the one event `ContextGuess`, whose finder is
-  `contextGuessFinder`. `bitzClassFinder` is the finder of each class at `bitzReading`.
+* At the stage's reading, `bitzStageTies_extra` says that the stage's ties have the one event
+  `ContextGuess`, whose finder is `contextGuessFinder`.
 * The stage's two finders, joined (`Placed.ofNames`, `Find/JoinList.lean`): `bitzWaysPlaced`,
   of the classes of `bitzWays` for a reading that is a parameter, and at the stage's ties
   `bitzStageWaysFinder` (at `bitzReading`) and `bitzStageExtraFinder`,
@@ -125,23 +124,10 @@ def BitzClass.finder (compact : Bool) (layout : BitzLayout)
 
 variable {scales : ℕ} {key : Key} {A : Adversary}
 
-/-- **The classes of the stage's ties are the named classes**, at the stage's reading, in
-order. -/
-theorem bitzStageTies_ways (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitzStageTies (scales := scales) (A := A) P hdomain).ways
-      = (bitzClasses P.layout).map
-        (BitzClass.way key.relation.compactWork P.layout (bitzReading scales key P)) :=
-  (map_way_bitzClasses _ _ _).symm
-
 /-- **The one event of the stage's ties is `ContextGuess`**, whose finder is
 `contextGuessFinder`. -/
 theorem bitzStageTies_extra (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
     (bitzStageTies (scales := scales) (A := A) P hdomain).extra = [ContextGuess] := rfl
-
-/-- **The finder of each class of the stage's ties**, at the stage's reading. -/
-def bitzClassFinder (scales : ℕ) (P : KeyParts key) (c : BitzClass) :
-    Finder (c.way key.relation.compactWork P.layout (bitzReading scales key P)).Bad :=
-  c.finder key.relation.compactWork P.layout (bitzReading scales key P)
 
 /-! ## The stage's two finders -/
 

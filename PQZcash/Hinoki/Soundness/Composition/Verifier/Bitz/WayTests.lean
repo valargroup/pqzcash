@@ -18,8 +18,7 @@ beside each, a function that is computed and decides it, for any reading that is
 * the tests of the five sets of a state, `rootTargetsTest`, …, `batchTargetsTest`, which read the
   data of the state from its history (`dataSetTest`);
 * `hitsTest`, which decides `Hits`, and `blockAccept`, the computed twin of the argument of
-  `blockWay`, with `blockAccept_eq`; the twins of the five classes, `rootAccept`, …,
-  `batchAccept`.
+  `blockWay`, with `blockAccept_eq`.
 
 A polynomial of degree at most two is compared with another by its values at three points
 (`0`, `1` and the generator `X`): that is how the set of a round, written with Mathlib
@@ -328,68 +327,5 @@ theorem batchTargetsTest_iff (before : blake3.Log) (s : Transcript) (earlier : L
   refine dataSetTest_iff ?_ ?_ s c
   · exact fun d => and_congr_right fun _ => (d.placedTest_iff compact layout).symm
   · exact fun d c => batchBadTest_iff _ _ _ c
-
-/-! ## The twins of the arguments of the classes -/
-
-/-- The computed twin of the argument of `rootWay`. -/
-def rootAccept : blake3.Log → Transcript → List F128 → Bool :=
-  blockAccept (rootTargetsTest compact layout reading)
-
-/-- The computed twin of the argument of `roundWay layer round`. -/
-def roundAccept (layer round : ℕ) : blake3.Log → Transcript → List F128 → Bool :=
-  blockAccept (roundTargetsTest compact layout reading layer round)
-
-/-- The computed twin of the argument of `tauWay layer`. -/
-def tauAccept (layer : ℕ) : blake3.Log → Transcript → List F128 → Bool :=
-  blockAccept (tauTargetsTest layout reading layer)
-
-/-- The computed twin of the argument of `joinWay layer`. -/
-def joinAccept (layer : ℕ) : blake3.Log → Transcript → List F128 → Bool :=
-  blockAccept (joinTargetsTest compact layout reading layer)
-
-/-- The computed twin of the argument of `batchWay`. -/
-def batchAccept : blake3.Log → Transcript → List F128 → Bool :=
-  blockAccept (batchTargetsTest compact layout reading)
-
-open Classical in
-/-- **`rootAccept` is the argument of `rootWay`** at every argument. -/
-theorem rootAccept_eq (before : blake3.Log) (s : Transcript) (block : List F128) :
-    rootAccept compact layout reading before s block
-      = decide (s.context = .fp64Reduction
-        ∧ Hits (rootTargets compact layout reading before s) block) :=
-  blockAccept_eq (rootTargetsTest_iff compact layout reading) before s block
-
-open Classical in
-/-- **`roundAccept` is the argument of `roundWay`** at every argument. -/
-theorem roundAccept_eq (layer round : ℕ) (before : blake3.Log) (s : Transcript)
-    (block : List F128) :
-    roundAccept compact layout reading layer round before s block
-      = decide (s.context = .fp64Reduction
-        ∧ Hits (roundTargets compact layout reading layer round before s) block) :=
-  blockAccept_eq (roundTargetsTest_iff compact layout reading layer round) before s block
-
-open Classical in
-/-- **`tauAccept` is the argument of `tauWay`** at every argument. -/
-theorem tauAccept_eq (layer : ℕ) (before : blake3.Log) (s : Transcript) (block : List F128) :
-    tauAccept layout reading layer before s block
-      = decide (s.context = .fp64Reduction
-        ∧ Hits (tauTargets layout reading layer before s) block) :=
-  blockAccept_eq (tauTargetsTest_iff layout reading layer) before s block
-
-open Classical in
-/-- **`joinAccept` is the argument of `joinWay`** at every argument. -/
-theorem joinAccept_eq (layer : ℕ) (before : blake3.Log) (s : Transcript) (block : List F128) :
-    joinAccept compact layout reading layer before s block
-      = decide (s.context = .fp64Reduction
-        ∧ Hits (joinTargets compact layout reading layer before s) block) :=
-  blockAccept_eq (joinTargetsTest_iff compact layout reading layer) before s block
-
-open Classical in
-/-- **`batchAccept` is the argument of `batchWay`** at every argument. -/
-theorem batchAccept_eq (before : blake3.Log) (s : Transcript) (block : List F128) :
-    batchAccept compact layout reading before s block
-      = decide (s.context = .fp64Reduction
-        ∧ Hits (batchTargets compact layout reading before s) block) :=
-  blockAccept_eq (batchTargetsTest_iff compact layout reading) before s block
 
 end PQZcash.Hinoki.Composition.BitzTie

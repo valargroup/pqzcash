@@ -1,4 +1,5 @@
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Reads
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Recorded
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
 
 /-!
 # The positions of a level's queries

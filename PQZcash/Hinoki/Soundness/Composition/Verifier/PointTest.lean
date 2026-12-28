@@ -200,14 +200,6 @@ theorem length_le_inputsMessages (publicInputs : List (List Fp)) :
       List.length_map] at ih ⊢
     omega
 
-/-- The header of a state reads only the root, the mixer seed, the binding values and the nonce
-of the proof. -/
-theorem startState_headerOnly (key : Verifier.KeyHeader) (publicInputs : List (List Fp))
-    (proof : Proof) (seed : Vector UInt8 32) :
-    startState key publicInputs
-        (headerOnly proof.root proof.mixerSeed proof.bindingValues proof.nonce) seed
-      = startState key publicInputs proof seed := rfl
-
 /-- The six last entries of a list, by their places from the end. -/
 theorem getD_six {α : Type} (P : List α) (a b c e f g dflt : α) :
     (P ++ [a, b, c, e, f, g]).getD ((P ++ [a, b, c, e, f, g]).length - 6) dflt = a

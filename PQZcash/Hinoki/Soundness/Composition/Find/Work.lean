@@ -12,9 +12,8 @@ such that the work passes and the block is accepted. This file makes it a search
   (`TouchedWork`) are decided.
 * The transcript is one whose digest the log asks for (`digestStates`), the nonce one of a work
   that the log asks for (`workNonces`), and the functions are the answers of the log.
-* `workFinder accept bits count` is the finder of `WorkHit accept bits count`, and
-  `Finder.ofWorkBlocks` that of the class `Way.ofWorkBlocks`, from a function that computes
-  `accept`.
+* `workFinder accept bits count` is the finder of `WorkHit accept bits count`, the event of the
+  class `Way.ofWorkBlocks` in a log where no two digests agree in their first 32 bytes.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -129,18 +128,5 @@ def workFinder (accept : blake3.Log → Transcript → List F128 → Bool) (bits
           (blockOf (answersOf log) (afterWork t nonce) count) = true
         rw [hrun]
         exact hacc)
-
-/-- **The finder of a class of blocks behind a proof of work**, from a function `accept'` that
-computes `accept`: the search for the block, in a log where no two digests agree in their
-first 32 bytes. -/
-def Finder.ofWorkBlocks (accept : blake3.Log → Transcript → List F128 → Bool)
-    (bits count m : ℕ) (accept' : blake3.Log → Transcript → List F128 → Bool)
-    (haccept : ∀ before s block, accept' before s block = accept before s block) :
-    Finder (Way.ofWorkBlocks accept bits count m).Bad :=
-  (workFinder accept' bits count).withoutHalfCollision.ofIff fun log => by
-    have h : accept' = accept :=
-      funext fun before => funext fun s => funext fun block => haccept before s block
-    rw [h]
-    exact Iff.rfl
 
 end PQZcash.Hinoki.Composition

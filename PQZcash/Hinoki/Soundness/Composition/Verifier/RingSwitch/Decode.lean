@@ -18,13 +18,14 @@ of them.
 * `beforeWork s`: the transcript before the nonce of a block behind a proof of work, the
   history without its last entry. `beforeWork (afterWork t nonce) = t`.
 
-For each family behind a proof of work, its data at a state `s` is the spell of the last entries
-of `beforeWork s`, and `…Data_reach` says that a `Reach` of the lead whose block is sampled
-from `s` has that data. For the plain families, the spell of the last entries of `s`, and
-`…Data_lead` says the same of a `Lead`.
+For a family behind a proof of work, the data of a `Reach` of the lead whose block is sampled
+from a state `s` is the spell of the last entries of `beforeWork s` (`Spells.decode_reach`). For
+a plain family, the data of a `Lead` is the spell of the last entries of `s`
+(`Spells.decode_lead`).
 
-This file has the steps and the five families of the binary gates: `gatesData`,
-`productData`, `tauData`, `joinData`, `fourData`. `DecodeSwitch.lean` has the others.
+This file has the steps and the spells of the five families of the binary gates
+(`spells_gatesLead`, `spells_productLead`, `spells_tauLead`, `spells_joinLead`,
+`spells_fourLead`). `DecodeSwitch.lean` has the others.
 -/
 
 namespace PQZcash.Hinoki.Composition.RingSwitchTie
@@ -55,11 +56,6 @@ def Spells (n : ℕ) (spell : List Transcript.Entry → α) (steps : κ → Bitz
     (steps k).result O e = .ok (a, last) →
       ∃ entries : List Transcript.Entry,
         entries.length = n ∧ Added e last entries ∧ a = spell entries
-
-/-- A family that is spelled by a spell is spelled. -/
-theorem Spells.spelled {n : ℕ} {spell : List Transcript.Entry → α} {steps : κ → Bitz.Step α}
-    (h : Spells n spell steps) : Spelled n steps :=
-  ⟨spell, h⟩
 
 /-- A spelled family, with its number of entries written another way. -/
 theorem Spells.of_eq {n n' : ℕ} {spell : List Transcript.Entry → α} {steps : κ → Bitz.Step α}
@@ -386,55 +382,5 @@ theorem spells_joinLead (c : Circuit) : Spells (joinEntries c) (joinSpell c) (jo
 theorem spells_fourLead (c : Circuit) : Spells (fourEntries c) (fourSpell c) (fourLead c) :=
   Spells.bind (spells_absorb _) fun _ => Spells.bind (spells_challenge _) fun _ =>
     Spells.bind spells_field fun _ => Spells.bind (spells_layer _) fun _ => Spells.pure _
-
-/-- The data of the lead of the point that batches the gates at a state: there is none. -/
-def gatesData (_ : Transcript) : Unit := ()
-
-/-- The data of the lead of a round over the products at a state, read from the entries before
-the nonce. -/
-def productData (c : Circuit) (j : ℕ) (s : Transcript) :
-    List F128 × F128 × List Bitz.Round × F128 × F128 :=
-  productSpell c j (lastEntries (productEntries c j) (beforeWork s))
-
-/-- The data of the lead of the sacrifice at a state, read from the entries before the
-nonce. -/
-def tauData (c : Circuit) (s : Transcript) : List F128 × F128 × List Bitz.Round × F128 × F128 :=
-  tauSpell c (lastEntries (tauEntries c) (beforeWork s))
-
-/-- The data of the lead of the join at a state, read from the entries before the nonce. -/
-def joinData (c : Circuit) (s : Transcript) :
-    List F128 × F128 × List Bitz.Round × F128 × F128 :=
-  joinSpell c (lastEntries (joinEntries c) (beforeWork s))
-
-/-- The data of the lead of the block of four at a state, read from the entries before the
-nonce. -/
-def fourData (c : Circuit) (s : Transcript) : List F128 × F128 × Bitz.Layer :=
-  fourSpell c (lastEntries (fourEntries c) (beforeWork s))
-
-/-- **A reach of the tag has the data of the state.** -/
-theorem gatesData_reach {count : ℕ} (i : Reach count gatesLead) :
-    gatesData (afterWork i.exchange.transcript i.nonce) = i.data :=
-  rfl
-
-/-- **A reach of a round over the products has the data that `productData` reads from its
-state.** -/
-theorem productData_reach {count : ℕ} (c : Circuit) (j : ℕ) (i : Reach count (productLead c j)) :
-    productData c j (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_productLead c j).decode_reach i
-
-/-- **A reach of the sacrifice has the data that `tauData` reads from its state.** -/
-theorem tauData_reach {count : ℕ} (c : Circuit) (i : Reach count (tauLead c)) :
-    tauData c (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_tauLead c).decode_reach i
-
-/-- **A reach of the join has the data that `joinData` reads from its state.** -/
-theorem joinData_reach {count : ℕ} (c : Circuit) (i : Reach count (joinLead c)) :
-    joinData c (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_joinLead c).decode_reach i
-
-/-- **A reach of the block of four has the data that `fourData` reads from its state.** -/
-theorem fourData_reach {count : ℕ} (c : Circuit) (i : Reach count (fourLead c)) :
-    fourData c (afterWork i.exchange.transcript i.nonce) = i.data :=
-  (spells_fourLead c).decode_reach i
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

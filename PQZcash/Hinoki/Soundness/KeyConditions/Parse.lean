@@ -170,17 +170,6 @@ theorem binary_of_parse {bytes : ByteArray} {r : Relation} (h : Relation.parse b
   rw [binaryCounted, hbinary] at hcounted
   simpa using hcounted
 
-/-- Every derived wire of the binary circuit of a compiled circuit that `Relation.parse` returns
-names only derived wires before itself. So `RingSwitch.Circuit.derive`, which gives a derived
-wire the value of its form over the derived wires before it, leaves out no wire of such a
-circuit, as halo2's verifier leaves out none. -/
-theorem derivedInOrder_of_parse {bytes : ByteArray} {r : Relation}
-    (h : Relation.parse bytes = .ok r) {binary : BinarySection} (hbinary : r.binary = some binary) :
-    binary.derivedInOrder = true := by
-  have hderived := (of_read (read_of_parse h)).derivedInOrder
-  rw [hbinary] at hderived
-  exact hderived
-
 /-! ## The width of a slot -/
 
 /-- No slot of a compiled circuit that `Relation.parse` returns is wider than 255 bits, the

@@ -15,12 +15,8 @@ zeros.
   sample, a proof of work and a circuit proof of work that were accepted, against any oracles,
   give the same against the oracles of any history that their transcript at the end is a start of.
 * `Frame.Replays step`: every accepted run of the step, against any oracles, is also the run
-  against the oracles of any history that its transcript at the end is a start of. It passes
-  through `pure`, `>>=` (with `Grows` of the second step), loops, `of_never`, `of_state`,
-  `get_bind`, and holds of a step that asks no oracle (`of_free`).
-* `Frame.Replays.exists_iff`: there are oracles against which the step is accepted from a state
-  and leaves a result and a state whose transcript is `t` exactly if the run against
-  `canon t.history` does. So that existence is decided by running the step.
+  against the oracles of any history that its transcript at the end is a start of. It holds of
+  `pure` and of a step that asks no oracle (`of_free`), and gives `Frame.ReplaysFrom`.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -258,85 +254,9 @@ theorem Replays.of_free {step : Step σ α}
 theorem Replays.pure (a : α) : F.Replays (Pure.pure a : Step σ α) :=
   Replays.of_free fun _ _ _ => rfl
 
-/-- A step that never accepts replays. -/
-theorem Replays.of_never {step : Step σ α}
-    (h : ∀ (O : blake3.Tables) (s : σ) (a : α) (last : σ), step.result O s ≠ .ok (a, last)) :
-    F.Replays step :=
-  fun O s a last hrun => absurd hrun (h O s a last)
-
 /-- A refusal replays. -/
 theorem Replays.refuse : F.Replays (Step.refuse : Step σ α) :=
   Replays.of_free fun _ _ _ => rfl
-
-/-- **Two steps in sequence replay**, if each does and the second only extends the history. -/
-theorem Replays.bind {step : Step σ α} {k : α → Step σ β} (hstep : F.Replays step)
-    (hk : ∀ a, F.Replays (k a)) (hgrows : ∀ a, F.Grows (k a)) : F.Replays (step >>= k) := by
-  intro O s b last h hist hprefix
-  obtain ⟨a, mid, hrun, hrest⟩ := Step.of_result_bind h
-  have hmid := (hgrows a O mid b last hrest).2
-  rw [Step.result_bind, hstep O s a mid hrun hist (hmid.trans hprefix)]
-  exact hk a O mid b last hrest hist hprefix
-
-/-- **A loop replays**, if each turn replays and only extends the history. -/
-theorem Replays.forIn (l : List γ) {f : γ → β → Step σ (ForInStep β)}
-    (hf : ∀ c b, F.Replays (f c b)) (hgrows : ∀ c b, F.Grows (f c b)) (init : β) :
-    F.Replays (forIn l init f) := by
-  induction l generalizing init with
-  | nil =>
-    rw [List.forIn_nil]
-    exact Replays.pure init
-  | cons c l ih =>
-    rw [List.forIn_cons]
-    refine Replays.bind (hf c init) (fun r => ?_) fun r => ?_
-    · cases r with
-      | done b => exact Replays.pure b
-      | yield b => exact ih b
-    · cases r with
-      | done b => exact Grows.pure b
-      | yield b => exact Grows.forIn l hgrows b
-
-/-- **A step that reads the state first replays**, if what it then runs does: the step, from a
-state `s`, is the step `prog s` from the state `move s`. -/
-theorem Replays.of_state {step : Step σ α} (prog : σ → Step σ α) (move : σ → σ)
-    (hstep : ∀ (O : blake3.Tables) (s : σ), step.result O s = (prog s).result O (move s))
-    (hprog : ∀ s, F.Replays (prog s)) : F.Replays step := by
-  intro O s a last h hist hprefix
-  rw [hstep] at h ⊢
-  exact hprog s O (move s) a last h hist hprefix
-
-/-- **A step that reads the state and goes on replays**, if what it goes on with does. -/
-theorem Replays.get_bind {k : σ → Step σ α} (hk : ∀ s, F.Replays (k s)) :
-    F.Replays (get >>= k) :=
-  Replays.of_state k id (fun O s => by rw [Step.result_bind, Step.result_get]; rfl) hk
-
-/-- **The use of the replay.** For a step that replays, there are oracles against which it is
-accepted from `s` and returns `a` and a state `last` whose transcript is `t` exactly if its run
-against the oracles of `t`'s history does. So the existence of such a run is decided by running
-the step against `canon t.history`. -/
-theorem Replays.exists_iff {step : Step σ α} (hstep : F.Replays step) (s : σ) (a : α)
-    (last : σ) (t : Transcript) :
-    (∃ O : blake3.Tables, step.result O s = .ok (a, last) ∧ F.transcript last = t)
-      ↔ step.result (canon t.history) s = .ok (a, last) ∧ F.transcript last = t := by
-  constructor
-  · rintro ⟨O, hrun, ht⟩
-    refine ⟨hstep O s a last hrun t.history ?_, ht⟩
-    rw [ht]
-  · rintro ⟨hrun, ht⟩
-    exact ⟨_, hrun, ht⟩
-
-/-- **The use of the replay, for a state with more entries.** There are oracles against which
-the step is accepted from `s` and leaves `a` and `last`, with a transcript that `t`'s history
-extends, exactly if the run against the oracles of `t`'s history does. -/
-theorem Replays.exists_prefix_iff {step : Step σ α} (hstep : F.Replays step) (s : σ) (a : α)
-    (last : σ) (hist : List Transcript.Entry) :
-    (∃ O : blake3.Tables, step.result O s = .ok (a, last)
-        ∧ (F.transcript last).history <+: hist)
-      ↔ step.result (canon hist) s = .ok (a, last) ∧ (F.transcript last).history <+: hist := by
-  constructor
-  · rintro ⟨O, hrun, hprefix⟩
-    exact ⟨hstep O s a last hrun hist hprefix, hprefix⟩
-  · rintro ⟨hrun, hprefix⟩
-    exact ⟨_, hrun, hprefix⟩
 
 end Frame
 
@@ -423,21 +343,6 @@ theorem ReplaysFrom.get_bind {k : σ → Step σ α} (hk : ∀ s, F.ReplaysFrom 
     F.ReplaysFrom (get >>= k) :=
   ReplaysFrom.of_state k id (fun O s => by rw [Step.result_bind, Step.result_get]; rfl)
     (fun _ => rfl) hk
-
-/-- **The use of the replay from an ordinary transcript.** From a state whose transcript has an
-ordinary context, there are oracles against which the step is accepted and leaves `a` and `last`
-with a transcript that `hist` extends exactly if the run against `canon hist` does. -/
-theorem ReplaysFrom.exists_prefix_iff {step : Step σ α} (hstep : F.ReplaysFrom step) {s : σ}
-    (hctx : OrdinaryContext (F.transcript s).context) (a : α) (last : σ)
-    (hist : List Transcript.Entry) :
-    (∃ O : blake3.Tables, step.result O s = .ok (a, last)
-        ∧ (F.transcript last).history <+: hist)
-      ↔ step.result (canon hist) s = .ok (a, last) ∧ (F.transcript last).history <+: hist := by
-  constructor
-  · rintro ⟨O, hrun, hprefix⟩
-    exact ⟨hstep O s a last hctx hrun hist hprefix, hprefix⟩
-  · rintro ⟨hrun, hprefix⟩
-    exact ⟨_, hrun, hprefix⟩
 
 end Frame
 

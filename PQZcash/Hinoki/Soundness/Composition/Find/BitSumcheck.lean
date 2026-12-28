@@ -108,23 +108,6 @@ def bitSumcheckWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
     fun log => by
       rw [bitSumcheckTies_ways, exists_mem_map_bad]
 
-/-- **The parts of the finder of the stage's classes are the stage's classes**: as many as the
-names of `bitSumcheckClasses`. -/
-theorem parts_bitSumcheckWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
-    (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitSumcheckWaysFinder scales A P hdomain).parts = (bitSumcheckClasses P).length :=
-  Placed.parts_ofNames (BitSumcheckClass.finder scales key P) (bitSumcheckClasses P)
-
-/-- **The place of a witness of the stage's finder is the place of a class that the log is bad
-in**: the name at that place in `bitSumcheckClasses` stands for a class whose event the log
-has. -/
-theorem place_bitSumcheckWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
-    (hdomain : key.header.domain.length < 2 ^ 64) {log : blake3.Log}
-    (w : (bitSumcheckWaysFinder scales A P hdomain).finder.Witness log) :
-    ∃ c, (bitSumcheckClasses P)[(bitSumcheckWaysFinder scales A P hdomain).place w]? = some c
-      ∧ (c.way scales key P).Bad log :=
-  Placed.place_ofNames (BitSumcheckClass.finder scales key P) (bitSumcheckClasses P) w
-
 /-- **The finder of the events of the fourth stage's ties**: there are none, so it finds nothing
 and has no part. -/
 def bitSumcheckExtraFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)

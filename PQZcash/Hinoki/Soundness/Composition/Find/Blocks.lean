@@ -13,8 +13,7 @@ block that the functions give is accepted. This file makes it a search.
   (`inBlock_iff`). The state need not be valid.
 * The state is one of those that the states which the log samples from went through
   (`prefixStates`), and the functions are the answers of the log.
-* `blockFinder accept count` is the finder of `BlockHit accept count`, and `Finder.ofBlockHit`
-  the same from a function that computes `accept`.
+* `blockFinder accept count` is the finder of `BlockHit accept count`.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -195,17 +194,5 @@ def blockFinder (accept : blake3.Log → Transcript → List F128 → Bool) (cou
       obtain ⟨hs, hstart, hin, hfirst, hq, hacc⟩ := h
       obtain ⟨hsame, hrun⟩ := block_answersOf hO hq (accept split.before s)
       exact ⟨hs, hstart, hin, hfirst, by rw [hsame]; exact hq, by rw [hrun]; exact hacc⟩)
-
-/-- **The finder of a block in its set, from a function `accept'` that computes `accept`**:
-the search for the block. It is the finder of every class whose property is
-`BlockHit accept count`, whatever its term. -/
-def Finder.ofBlockHit (accept : blake3.Log → Transcript → List F128 → Bool) (count : ℕ)
-    (accept' : blake3.Log → Transcript → List F128 → Bool)
-    (haccept : ∀ before s block, accept' before s block = accept before s block) :
-    Finder (BlockHit accept count) :=
-  (blockFinder accept' count).ofIff fun log => by
-    have h : accept' = accept :=
-      funext fun before => funext fun s => funext fun block => haccept before s block
-    rw [h]
 
 end PQZcash.Hinoki.Composition

@@ -13,12 +13,11 @@ is data in what is computed; the place of what is found is counted by the combin
 * `Placed.one`: a finder of one part. `Placed.empty`: of a property that no log has, in no part.
 * `Placed.or`: of `A log ∨ B log`, the parts of `A` first, then those of `B`.
 * `Placed.ofIff`: of a property that the same logs have.
-* `exists_mem_cons_bad`, `exists_mem_append_bad`, `exists_mem_cons_event`,
-  `exists_mem_append_event`: the lists of classes and of events, as `∨`, for `Placed.ofIff`.
+* `exists_mem_append_bad`, `exists_mem_cons_event`, `exists_mem_append_event`: the lists of
+  classes and of events, as `∨`, for `Placed.ofIff`.
 
-So a finder of `∃ w ∈ w₀ :: ws, w.Bad log` is `(F.or G).ofIff (exists_mem_cons_bad w₀ ws)`, and
-of `∃ w ∈ ws₁ ++ ws₂, w.Bad log` is `(F.or G).ofIff (exists_mem_append_bad ws₁ ws₂)`: the lists
-stand only in the lemmas, which are proofs.
+So a finder of `∃ w ∈ ws₁ ++ ws₂, w.Bad log` is `(F.or G).ofIff (exists_mem_append_bad ws₁ ws₂)`:
+the lists stand only in the lemmas, which are proofs.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -102,19 +101,10 @@ end Placed
 
 /-! ## The lists, as `∨` -/
 
-/-- A class of a list whose head is `w₀` is `w₀` or a class of the tail. -/
-theorem exists_mem_cons_bad (w₀ : Way) (ws : List Way) (log : blake3.Log) :
-    (∃ w ∈ w₀ :: ws, w.Bad log) ↔ w₀.Bad log ∨ ∃ w ∈ ws, w.Bad log := by
-  simp only [List.mem_cons, or_and_right, exists_or, exists_eq_left]
-
 /-- A class of two lists one after the other is a class of the first or of the second. -/
 theorem exists_mem_append_bad (ws₁ ws₂ : List Way) (log : blake3.Log) :
     (∃ w ∈ ws₁ ++ ws₂, w.Bad log) ↔ (∃ w ∈ ws₁, w.Bad log) ∨ ∃ w ∈ ws₂, w.Bad log := by
   simp only [List.mem_append, or_and_right, exists_or]
-
-/-- No class of the empty list. -/
-theorem not_exists_mem_nil_bad (log : blake3.Log) : ¬∃ w ∈ ([] : List Way), w.Bad log := by
-  simp
 
 /-- An event of a list whose head is `B₀` is `B₀` or an event of the tail. -/
 theorem exists_mem_cons_event (B₀ : blake3.Log → Prop) (Bs : List (blake3.Log → Prop))

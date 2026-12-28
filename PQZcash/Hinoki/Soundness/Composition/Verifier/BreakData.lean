@@ -80,22 +80,6 @@ def Finder.ofCollision {Bad : blake3.Log → Prop} (i : Blake3Oracle)
 
 /-! ## The events of `pairEvents` that are two answers that agree -/
 
-/-- The first event of `pairEvents`: the first halves of two answers of the transcript oracle
-agree. -/
-theorem pairEvents_get_zero :
-    pairEvents.get ⟨0, by decide⟩ = fun log => log.HasProjCollision .transcript Transcript.half :=
-  rfl
-
-/-- The third event of `pairEvents`: two answers of the oracle of salted leaves are the same. -/
-theorem pairEvents_get_two :
-    pairEvents.get ⟨2, by decide⟩ = fun log => log.HasCollision .merkleSaltedLeaf :=
-  rfl
-
-/-- The fourth event of `pairEvents`: two answers of the oracle of nodes are the same. -/
-theorem pairEvents_get_three :
-    pairEvents.get ⟨3, by decide⟩ = fun log => log.HasCollision .merkleNode :=
-  rfl
-
 /-- The finder of the first event of `pairEvents`: the two entries of the transcript oracle. -/
 def transcriptHalfFinder : Finder (pairEvents.get ⟨0, by decide⟩) :=
   Finder.ofProjCollision .transcript Transcript.half fun _ => Iff.rfl

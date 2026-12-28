@@ -139,16 +139,6 @@ theorem Plays.bind {n m : ℕ} {first next : Bool → List Transcript.Entry → 
     rw [← hwidth]
     exact hreplay' hctx' hist hprefix O' hO' rest
 
-/-- **A step that plays replays from an ordinary transcript.** -/
-theorem Plays.replaysFrom {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {step : Bitz.Step α} (h : Plays n consume step) :
-    Encoding.bitzFrame.ReplaysFrom step := by
-  intro O e a last hctx hrun hist hprefix
-  obtain ⟨_, -, -, -, hbytes, hreplay⟩ := h O e a last hrun
-  have := hreplay hctx hist hprefix (canon hist) rfl last.bytes
-  rw [← hbytes] at this
-  exact this
-
 /-! ## The steps of an exchange -/
 
 /-- The bytes of a message that was read: those of the first entry. -/
