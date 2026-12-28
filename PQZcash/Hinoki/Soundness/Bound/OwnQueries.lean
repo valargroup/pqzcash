@@ -87,12 +87,35 @@ theorem sum_ownQueries_eq {key : Key} (hcheck : hasCounts key = true)
         hgrid]
       decide +kernel
 
+/-- **Knowledge soundness: verifyWithin_soundness_read_extract_prob_le_of_adversary**, the form of
+`verifyWithin_soundness_read_prob_le_of_adversary` with the message given: the extractor's, read
+from the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the
+hypotheses are those of `verifyWithin_soundness_read_prob_le_of_adversary`. -/
+theorem verifyWithin_soundness_read_extract_prob_le_of_adversary {key : Key} {A : Adversary}
+    {file : Capture.KeyFile}
+    (hread : file.key = .ok key) (hcheck : hasCounts key = true)
+    (hbound : hasBoundBits key = true) (P : KeyParts key)
+    {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
+    (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
+    {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+          ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+      ≤ 1 / 2 ^ (119 - bits) := by
+  refine verifyWithin_soundness_read_extract_prob_le_of_queries hread hcheck P hle hslots htest
+    (queryBound_game hA) hbits ?_
+  rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]
+  exact hqueries
+
 /-- **Soundness of the verifier within any larger limits, for a key that is read and has the
 Recovery key's numbers, in the adversary's queries.** The statement of
 `verifyWithin_soundness_read_prob_le_of_queries`, for an adversary that makes at most `qA i`
 queries to the oracle `i`, with `(∑ i, qA i) + 37238 ≤ 2 ^ bits`: the game's queries are the
 adversary's and at most the verifier's own count (`queryBound_game`), which is 37,238 at a key
-with the Recovery key's numbers and bound bits (`sum_ownQueries_eq`). -/
+with the Recovery key's numbers and bound bits (`sum_ownQueries_eq`). It follows from
+`verifyWithin_soundness_read_extract_prob_le_of_adversary`, whose event contains this one. -/
 theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Adversary}
     {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true)
@@ -105,11 +128,14 @@ theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Advers
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ 1 / 2 ^ (119 - bits) := by
-  refine verifyWithin_soundness_read_prob_le_of_queries hread hcheck P hle hslots htest
-    (queryBound_game hA) hbits ?_
-  rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]
-  exact hqueries
+      ≤ 1 / 2 ^ (119 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
+    refine And.intro h1 (And.intro h2 ?_)
+    rintro ⟨hacc, hrel⟩
+    exact h3 ⟨hacc, _, hrel⟩))
+    (verifyWithin_soundness_read_extract_prob_le_of_adversary hread hcheck hbound P hle hslots
+      htest hA hbits hqueries)
 
 /-- **Knowledge soundness of the model's verifier, for a key that is read and has the Recovery
 key's numbers, in the adversary's queries.** The statement of

@@ -780,6 +780,30 @@ structure StageChecks (c : Relation.Binary.Circuit) (start : ℕ) : Prop where
   /-- The first bit and the number of bits add up to less than `2 ^ 64`. -/
   start : start + c.bits < 2 ^ 64
 
+/-- The address of a slot, where the writer wrote the addresses. -/
+theorem wordAt_addresses (addresses : List ℕ) (h : ∀ a ∈ addresses, a < 2 ^ 32)
+    (before after : ByteArray) (slot : ℕ) (hslot : slot < addresses.length) :
+    wordAt (before ++ (catMap (leBytes 4) addresses ++ after)) (before.size + 4 * slot)
+      % 4294967296 = addresses.getD slot 0 := by
+  induction addresses generalizing before slot with
+  | nil => exact absurd hslot (by simp)
+  | cons a as ih =>
+    rw [catMap_cons]
+    cases slot with
+    | zero =>
+      rw [Nat.mul_zero, Nat.add_zero, ByteArray.append_assoc,
+        wordAt_leBytes4 _ _ (h a (List.mem_cons_self ..))]
+      rfl
+    | succ slot =>
+      rw [show before ++ (leBytes 4 a ++ catMap (leBytes 4) as ++ after)
+          = (before ++ leBytes 4 a) ++ (catMap (leBytes 4) as ++ after) by
+            simp only [ByteArray.append_assoc],
+        show before.size + 4 * (slot + 1) = (before ++ leBytes 4 a).size + 4 * slot by
+          rw [ByteArray.size_append, size_leBytes]; ring,
+        ih (fun x hx => h x (List.mem_cons_of_mem _ hx)) _ slot
+          (by simpa using hslot)]
+      rfl
+
 /-- The placement as the stage reads it, at `addressesAt`. -/
 def stagePlacement (addressesAt : ℕ) (placement : Relation.Binary.Placement) : Placement where
   projectionStart := placement.projectionStart
@@ -809,7 +833,11 @@ theorem tail_facts (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
         else some next) = some bindingsAt
       ∧ wordAt W bindingsAt = c.bindings.length
       ∧ Circuit.readPlacement W c.bits placementAt
-        = some (c.placement.map (stagePlacement (placementAt + 27 + 32)), W.size) := by
+        = some (c.placement.map (stagePlacement (placementAt + 27 + 32)), W.size)
+      ∧ (∃ before after, W = before ++ (catMap (Gate.bytes c.hasDerived) c.gates ++ after)
+          ∧ before.size = gatesAt)
+      ∧ ∀ p ∈ c.placement, ∀ slot < p.addresses.length,
+          wordAt W (placementAt + 27 + 32 + 4 * slot) % 4294967296 = p.addresses.getD slot 0 := by
   intro W gatesAt next bindingsAt placementAt
   obtain ⟨hderivedCount, hinputs, hgates, hadditions⟩ := h.counts
   set IN := catMap (leBytes 4) c.inputs with hIN
@@ -844,7 +872,7 @@ theorem tail_facts (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
     simp [hP5, ByteArray.size_append, hP4size, bindingsAt, hAB]
   have hP6size : P6.size = placementAt := by
     simp [hP6, ByteArray.size_append, hP5size, size_leBytes, hBSsize, placementAt]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hW, wordAt_leBytes _ _ h.bits.2]
   · rw [show W = P1 ++ (leBytes 8 c.inputs.length ++ (IN ++ (leBytes 8 c.gates.length ++ (GS
       ++ (AB ++ (leBytes 8 c.bindings.length ++ (BS ++ (PB ++ .empty)))))))) by
@@ -935,6 +963,31 @@ theorem tail_facts (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
         omega
       rw [hsize]
       rfl
+  · exact ⟨P3, AB ++ (leBytes 8 c.bindings.length ++ (BS ++ (PB ++ .empty))), by
+      rw [hW, hP3, hP2, hP1]; simp only [ByteArray.append_assoc], hP3size⟩
+  · intro placement hp slot hslot
+    have hPBs : PB = placement.bytes := by rw [hPB, hp]; rfl
+    have hT : "separated binary witness v1".toUTF8.size = 27 := by decide
+    set Q := P6 ++ "separated binary witness v1".toUTF8 ++ leBytes 8 placement.arithmeticBits
+      ++ leBytes 8 placement.projectionStart ++ leBytes 8 placement.stop
+      ++ leBytes 8 placement.addresses.length with hQ
+    have hQsize : Q.size = placementAt + 27 + 32 := by
+      simp only [hQ, ByteArray.size_append, hT, size_leBytes, hP6size]
+    rw [show W = Q ++ (catMap (leBytes 4) placement.addresses
+        ++ (leBytes 8 placement.bindings.length ++ catMap Equality.bytes placement.bindings
+          ++ .empty)) by
+        rw [hW, hPBs, hQ, hP6, hP5, hP4, hP3, hP2, hP1]
+        simp only [Placement.bytes, ByteArray.append_assoc], ← hQsize]
+    exact wordAt_addresses _ (fun a ha => ((hs.placement placement hp).2.2.2.1 a ha).1) _ _ _
+      hslot
+
+/-- The witness bit of a slot of a binary circuit whose first bit is `start`: its address in
+the placement, or `start` and the slot for a circuit that is not placed apart. -/
+def _root_.PQZcash.Hinoki.Relation.Binary.Circuit.slotAddress (c : Relation.Binary.Circuit)
+    (start slot : ℕ) : ℕ :=
+  match c.placement with
+  | some placement => placement.addresses.getD slot 0
+  | none => start + slot
 
 /-- **The stage finds the parts of a binary circuit that halo2 wrote**: `Circuit.read?` returns
 a circuit for its section, with the writer's bytes, the circuit's numbers of bits, of derived
@@ -946,7 +999,10 @@ theorem read?_section (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
       ∧ C.derived = c.derived.length ∧ C.derivedAt = (if c.hasDerived then 30 else 22)
       ∧ C.gates = c.gates.length ∧ C.products = (c.gates.filter (·.factors.isSome)).length
       ∧ C.placement.map (·.bindings)
-        = c.placement.map fun p => (p.bindings.map Equality.toStage).toArray := by
+        = c.placement.map (fun p => (p.bindings.map Equality.toStage).toArray)
+      ∧ (∃ before after, c.write = before ++ (catMap (Gate.bytes c.hasDerived) c.gates ++ after)
+          ∧ C.gatesAt = before.size)
+      ∧ ∀ slot < c.bits, C.address slot = c.slotAddress start slot := by
   unfold Circuit.read?
   simp only [Relation.Binary.Circuit.section]
   have hwrite := c.write_eq
@@ -955,9 +1011,9 @@ theorem read?_section (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
     simp only [hd, ite_true] at hwrite
     set head := "bitz-binary-circuit-v2".toUTF8 ++ (leBytes 8 c.derived.length
       ++ catMap (Affine.bytes true) c.derived) with hhead
-    obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := tail_facts c h start hs head
-    simp only [hd] at f1 f2 f3 f4 f5 f6 f7
-    rw [← hwrite] at f1 f2 f3 f4 f5 f6 f7
+    obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9⟩ := tail_facts c h start hs head
+    simp only [hd] at f1 f2 f3 f4 f5 f6 f7 f8 f9
+    rw [← hwrite] at f1 f2 f3 f4 f5 f6 f7 f8 f9
     have htag : hasTag c.write 0 "bitz-binary-circuit-v2" = true := by
       have := hasTag_present .empty (leBytes 8 c.derived.length
         ++ catMap (Affine.bytes true) c.derived ++ c.tailBytes) "bitz-binary-circuit-v2"
@@ -979,16 +1035,27 @@ theorem read?_section (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
       omega
     simp only [htag, Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false, ite_true,
       hcount, hbitsAt, f1, f2, f4, f5, Option.bind_some, f6, f7, f3, hs.start, and_self]
-    refine ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    cases c.placement <;> rfl
+    refine ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_⟩
+    · cases c.placement <;> rfl
+    · obtain ⟨before, after, hb, hs'⟩ := f8
+      exact ⟨before, after, hb, hs'.symm⟩
+    · intro slot hslot
+      cases hp : c.placement with
+      | none => simp [Circuit.address, hp, Relation.Binary.Circuit.slotAddress]
+      | some placement =>
+        have hlen := (hs.placement placement hp).1
+        simp only [Circuit.address, hp, Option.map_some, stagePlacement,
+          Relation.Binary.Circuit.slotAddress]
+        exact f9 placement hp slot (by omega)
   | false =>
     simp only [hd, Bool.false_eq_true, ite_false] at hwrite
     have hnil : c.derived.length = 0 := by
       simp only [Relation.Binary.Circuit.hasDerived, Bool.not_eq_false', List.isEmpty_iff] at hd
       simp [hd]
-    obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := tail_facts c h start hs "bitz-binary-circuit-v1".toUTF8
-    simp only [hd] at f1 f2 f3 f4 f5 f6 f7
-    rw [← hwrite] at f1 f2 f3 f4 f5 f6 f7
+    obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9⟩ :=
+      tail_facts c h start hs "bitz-binary-circuit-v1".toUTF8
+    simp only [hd] at f1 f2 f3 f4 f5 f6 f7 f8 f9
+    rw [← hwrite] at f1 f2 f3 f4 f5 f6 f7 f8 f9
     have hv2 : hasTag c.write 0 "bitz-binary-circuit-v2" = false := by
       have := hasTag_absent .empty ("bitz-binary-circuit-v1".toUTF8 ++ c.tailBytes)
         "bitz-binary-circuit-v2" (extract_ne_of_getElem!_ne (i := 21) (by decide) (by decide)
@@ -1000,11 +1067,21 @@ theorem read?_section (c : Relation.Binary.Circuit) (h : c.Fits) (start : ℕ)
       rw [ByteArray.empty_append, ByteArray.size_empty] at this
       rw [hwrite]; exact this
     have hsize : "bitz-binary-circuit-v1".toUTF8.size = 22 := by decide
-    rw [hsize] at f1 f2 f3 f4 f5 f6 f7
+    rw [hsize] at f1 f2 f3 f4 f5 f6 f7 f8 f9
     simp only [hv2, hv1, Bool.not_false, Bool.not_true, Bool.true_and, Bool.false_eq_true,
       ite_false, hnil, Circuit.afterForms, f1, f2, f4, f5, Option.bind_some, f6, f7, f3,
       hs.start, and_self, ite_true]
-    refine ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    cases c.placement <;> rfl
+    refine ⟨_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_⟩
+    · cases c.placement <;> rfl
+    · obtain ⟨before, after, hb, hs'⟩ := f8
+      exact ⟨before, after, hb, hs'.symm⟩
+    · intro slot hslot
+      cases hp : c.placement with
+      | none => simp [Circuit.address, hp, Relation.Binary.Circuit.slotAddress]
+      | some placement =>
+        have hlen := (hs.placement placement hp).1
+        simp only [Circuit.address, hp, Option.map_some, stagePlacement,
+          Relation.Binary.Circuit.slotAddress]
+        exact f9 placement hp slot (by omega)
 
 end PQZcash.Hinoki.RingSwitch

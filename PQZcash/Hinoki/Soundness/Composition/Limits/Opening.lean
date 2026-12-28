@@ -48,6 +48,14 @@ theorem result_positions_of_le {modulus count : ℕ} {found : List ℕ} (h : cou
   | zero => rw [Beep.positions, ite_eq_left h, Step.result_pure]
   | succ attempts => rw [Beep.positions, ite_eq_left h, Step.result_pure]
 
+/-- With enough positions, nothing is asked. -/
+theorem asked_positions_of_le {modulus count : ℕ} {found : List ℕ} (h : count ≤ found.length)
+    (attempts : ℕ) (O : blake3.Tables) (e : Exchange) :
+    asked (Beep.positions modulus count found attempts) O e = [] := by
+  cases attempts with
+  | zero => rw [Beep.positions, ite_eq_left h]; rfl
+  | succ attempts => rw [Beep.positions, ite_eq_left h]; rfl
+
 /-- A sample of 16 bytes as a step of the exchange: its bytes with the state that it leaves the
 transcript in, and the exchange as it is. -/
 theorem result_sample16 (O : blake3.Tables) (e : Exchange) :
@@ -110,34 +118,39 @@ passes from that state: they leave fewer than `count` distinct positions, and th
 within `few` ask their queries. -/
 theorem positions_eq_or_test (O : blake3.Tables) (modulus count : ℕ) {few many : ℕ}
     (h : few ≤ many) (found : List ℕ) (e : Exchange) :
-    (Beep.positions modulus count found many).result O e
+    ((Beep.positions modulus count found many).result O e
         = (Beep.positions modulus count found few).result O e
+        ∧ asked (Beep.positions modulus count found many) O e
+          = asked (Beep.positions modulus count found few) O e)
       ∨ ((shortTest modulus count few found e.transcript).runTables O = true
         ∧ ∀ x ∈ (shortTest modulus count few found e.transcript).queries O,
           x ∈ asked (Beep.positions modulus count found few) O e) := by
   induction few generalizing many found e with
   | zero =>
     by_cases hle : count ≤ found.length
-    · rw [result_positions_of_le hle, result_positions_of_le hle]
-      exact .inl rfl
+    · rw [result_positions_of_le hle, result_positions_of_le hle, asked_positions_of_le hle,
+        asked_positions_of_le hle]
+      exact .inl ⟨rfl, rfl⟩
     · rw [shortTest_zero_of_lt (Nat.not_le.mp hle)]
       exact .inr ⟨rfl, fun x hx => by cases hx⟩
   | succ few ih =>
     obtain ⟨many, rfl⟩ : ∃ k, many = k + 1 := ⟨many - 1, by omega⟩
     by_cases hle : count ≤ found.length
-    · rw [result_positions_of_le hle, result_positions_of_le hle]
-      exact .inl rfl
+    · rw [result_positions_of_le hle, result_positions_of_le hle, asked_positions_of_le hle,
+        asked_positions_of_le hle]
+      exact .inl ⟨rfl, rfl⟩
     · have hlt := Nat.not_le.mp hle
-      rw [result_positions_succ_of_lt hlt, result_positions_succ_of_lt hlt]
+      rw [result_positions_succ_of_lt hlt, result_positions_succ_of_lt hlt,
+        asked_positions_succ_of_lt hlt, asked_positions_succ_of_lt hlt]
       rcases ih (by omega : few ≤ many)
           (insertPosition (positionOf modulus (O .transcript (e.transcript.sampleQuery 16)))
             found)
           { e with
             transcript := afterSample e.transcript
               (O .transcript (e.transcript.sampleQuery 16)) }
-        with heq | ⟨hpass, hqueries⟩
-      · exact .inl heq
-      · rw [shortTest_succ_of_lt hlt, asked_positions_succ_of_lt hlt]
+        with ⟨heq, hq⟩ | ⟨hpass, hqueries⟩
+      · exact .inl ⟨heq, by rw [hq]⟩
+      · rw [shortTest_succ_of_lt hlt]
         refine .inr ⟨hpass, fun x hx => ?_⟩
         rcases List.mem_cons.mp hx with rfl | hx
         · exact List.mem_cons_self
@@ -154,8 +167,9 @@ theorem positions_agrees (O : blake3.Tables) (modulus count : ℕ) {few many : �
       (Beep.positions modulus count [] few) (Beep.positions modulus count [] many) := by
   intro e he
   by_cases hcount : count ≤ ([] : List ℕ).length
-  · rw [result_positions_of_le hcount, result_positions_of_le hcount]
-    exact .inl rfl
+  · rw [result_positions_of_le hcount, result_positions_of_le hcount,
+      asked_positions_of_le hcount, asked_positions_of_le hcount]
+    exact .inl ⟨rfl, rfl⟩
   rcases positions_eq_or_test O modulus count h [] e with heq | ⟨hpass, hqueries⟩
   · exact .inl heq
   · refine .inr ⟨e.transcript, he, ?_, hqueries, hpass⟩

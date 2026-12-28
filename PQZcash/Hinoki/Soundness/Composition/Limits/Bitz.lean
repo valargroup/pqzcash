@@ -113,6 +113,22 @@ theorem asked_prime_succ_of_old (O : blake3.Tables) (earlier : List ℕ) (attemp
   rw [ite_eq_right h, asked_bind, result_set_exchange]
   rfl
 
+/-- A candidate that is prime and new asks its query and nothing more. -/
+theorem asked_prime_succ_of_new (O : blake3.Tables) (earlier : List ℕ) (attempts : ℕ)
+    (e : Bitz.Exchange)
+    (h : (!earlier.contains (Bitz.candidateOf (firstBytes 8 (by decide)
+          (O .transcript (e.transcript.sampleQuery 8))).toList)
+        && Bitz.isPrime (Bitz.candidateOf (firstBytes 8 (by decide)
+          (O .transcript (e.transcript.sampleQuery 8))).toList)) = true) :
+    asked (Bitz.prime earlier (attempts + 1)) O e
+      = [(⟨.transcript, e.transcript.sampleQuery 8⟩ : blake3.Query)] := by
+  rw [Bitz.prime, asked_bind, asked_get_exchange, Step.result_get, List.nil_append]
+  dsimp only
+  rw [asked_bind, asked_sample8, result_sample8]
+  dsimp only
+  rw [ite_eq_left h, asked_bind, result_set_exchange]
+  rfl
+
 /-! ## A prime -/
 
 /-- **A prime within more candidates.** Against fixed oracles, and from a state whose last two
@@ -121,7 +137,8 @@ one within `few` leaves, unless the test of `few` candidates passes from that st
 them will do, and the prime within `few` asks their queries. -/
 theorem prime_eq_or_test (O : blake3.Tables) {earlier : List ℕ} {few many : ℕ} (h : few ≤ many)
     (e : Bitz.Exchange) (hearlier : ∀ c ∈ earlier, c ∈ lastAbsorbed e.transcript) :
-    (Bitz.prime earlier many).result O e = (Bitz.prime earlier few).result O e
+    ((Bitz.prime earlier many).result O e = (Bitz.prime earlier few).result O e
+        ∧ asked (Bitz.prime earlier many) O e = asked (Bitz.prime earlier few) O e)
       ∨ ((unusableTest notNewPrime 8 (by decide) few e.transcript).runTables O = true
         ∧ ∀ x ∈ (unusableTest notNewPrime 8 (by decide) few e.transcript).queries O,
           x ∈ asked (Bitz.prime earlier few) O e) := by
@@ -134,8 +151,9 @@ theorem prime_eq_or_test (O : blake3.Tables) {earlier : List ℕ} {few many : �
         && Bitz.isPrime (Bitz.candidateOf (firstBytes 8 (by decide)
           (O .transcript (e.transcript.sampleQuery 8))).toList)) = true
     · rw [result_prime_succ_of_new O earlier many e hnew,
-        result_prime_succ_of_new O earlier few e hnew]
-      exact .inl rfl
+        result_prime_succ_of_new O earlier few e hnew,
+        asked_prime_succ_of_new O earlier many e hnew, asked_prime_succ_of_new O earlier few e hnew]
+      exact .inl ⟨rfl, rfl⟩
     · have hbad : notNewPrime e.transcript (firstBytes 8 (by decide)
           (O .transcript (e.transcript.sampleQuery 8))).toList = true := by
         rw [notNewPrime, Bool.or_eq_true]
@@ -144,18 +162,18 @@ theorem prime_eq_or_test (O : blake3.Tables) {earlier : List ℕ} {few many : �
         · exact .inl (List.contains_iff_mem.mpr (hearlier _ (by simpa using hold)))
         · exact .inr (by simpa using hcomposite)
       rw [result_prime_succ_of_old O earlier many e hnew,
-        result_prime_succ_of_old O earlier few e hnew]
+        result_prime_succ_of_old O earlier few e hnew,
+        asked_prime_succ_of_old O earlier many e hnew, asked_prime_succ_of_old O earlier few e hnew]
       rcases ih (by omega : few ≤ many)
           { e with transcript := withSampled e.transcript (firstBytes 8 (by decide)
             (O .transcript (e.transcript.sampleQuery 8))).toList }
           (fun c hc => by rw [lastAbsorbed_withSampled]; exact hearlier c hc)
-        with heq | ⟨hpass, hqueries⟩
-      · exact .inl heq
+        with ⟨heq, hq⟩ | ⟨hpass, hqueries⟩
+      · exact .inl ⟨heq, by rw [hq]⟩
       · refine .inr ⟨?_, ?_⟩
         · rw [runTables_unusableTest_succ, hbad, sample_snd_eq_withSampled]
           exact (Bool.true_and _).trans hpass
-        · rw [queries_unusableTest_succ, hbad, sample_snd_eq_withSampled,
-            asked_prime_succ_of_old O earlier few e hnew]
+        · rw [queries_unusableTest_succ, hbad, sample_snd_eq_withSampled]
           intro x hx
           rcases List.mem_cons.mp hx with rfl | hx
           · exact List.mem_cons_self

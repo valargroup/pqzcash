@@ -5,8 +5,9 @@ import PQZcash.Hinoki.Soundness.Join.Opening.Queries
 
 The model's verifier gives up where the Rust samples on. To compare the model with a verifier
 that has larger limits, this file has a relation between two computations against fixed
-oracles: the second gives what the first gives, unless a property `Hit` holds of the queries
-that the first asks. `Hit` will say that a limit is met among those queries.
+oracles: the second gives what the first gives, and asks the same queries in the same order,
+unless a property `Hit` holds of the queries that the first asks. `Hit` will say that a limit
+is met among those queries.
 
 * `AgreeUnless O Hit A B` is the relation for two computations with the oracles, and
   `StepsAgree O Hit P a b` is the one for two steps of a stage, from every state where `P`
@@ -32,15 +33,16 @@ def KeptByMore (Hit : List blake3.Query → Prop) : Prop :=
   ∀ asked asked' : List blake3.Query, Hit asked → (∀ x ∈ asked, x ∈ asked') → Hit asked'
 
 /-- **Two computations agree unless the first is hit.** Against the oracles `O`, the second
-gives what the first gives, unless `Hit` holds of the queries that the first asks. -/
+gives what the first gives and asks the queries that the first asks, in the same order, unless
+`Hit` holds of the queries that the first asks. -/
 def AgreeUnless (O : blake3.Tables) (Hit : List blake3.Query → Prop) (A B : Blake3Comp α) :
     Prop :=
-  B.runTables O = A.runTables O ∨ Hit (A.queries O)
+  (B.runTables O = A.runTables O ∧ B.queries O = A.queries O) ∨ Hit (A.queries O)
 
 /-- A computation agrees with itself. -/
 theorem AgreeUnless.refl (O : blake3.Tables) (Hit : List blake3.Query → Prop)
     (A : Blake3Comp α) : AgreeUnless O Hit A A :=
-  .inl rfl
+  .inl ⟨rfl, rfl⟩
 
 /-- Computations that agree unless one property holds agree unless a weaker one does. -/
 theorem AgreeUnless.of_hit_imp {O : blake3.Tables} {Hit Hit' : List blake3.Query → Prop}
@@ -56,25 +58,25 @@ theorem AgreeUnless.bind {O : blake3.Tables} {Hit : List blake3.Query → Prop}
     (hf : AgreeUnless O Hit (f (A.runTables O)) (g (A.runTables O))) :
     AgreeUnless O Hit (A >>= f) (B >>= g) := by
   unfold AgreeUnless
-  rw [runTables_bind, runTables_bind, queries_bind]
-  rcases hA with hA | hA
-  · rw [hA]
-    rcases hf with hf | hf
-    · exact .inl hf
+  rw [runTables_bind, runTables_bind, queries_bind, queries_bind]
+  rcases hA with ⟨hA, hAq⟩ | hA
+  · rw [hA, hAq]
+    rcases hf with ⟨hf, hfq⟩ | hf
+    · exact .inl ⟨hf, by rw [hfq]⟩
     · exact .inr (hkept _ _ hf fun x hx => List.mem_append_right _ hx)
   · exact .inr (hkept _ _ hA fun x hx => List.mem_append_left _ hx)
 
 /-- **Two steps agree unless the first is hit**, from every state where `P` holds: against the
-oracles `O`, the second leaves what the first leaves, unless `Hit` holds of the queries that
-the first asks. -/
+oracles `O`, the second leaves what the first leaves and asks the queries that the first asks,
+in the same order, unless `Hit` holds of the queries that the first asks. -/
 def StepsAgree (O : blake3.Tables) (Hit : List blake3.Query → Prop) (P : σ → Prop)
     (a b : Step σ α) : Prop :=
-  ∀ s, P s → b.result O s = a.result O s ∨ Hit (asked a O s)
+  ∀ s, P s → (b.result O s = a.result O s ∧ asked b O s = asked a O s) ∨ Hit (asked a O s)
 
 /-- A step agrees with itself, from every state. -/
 theorem StepsAgree.refl (O : blake3.Tables) (Hit : List blake3.Query → Prop) (P : σ → Prop)
     (a : Step σ α) : StepsAgree O Hit P a a :=
-  fun _ _ => .inl rfl
+  fun _ _ => .inl ⟨rfl, rfl⟩
 
 /-- Steps that agree from the states of `P` agree from those of a property that gives `P`. -/
 theorem StepsAgree.of_imp {O : blake3.Tables} {Hit : List blake3.Query → Prop}
@@ -97,15 +99,15 @@ theorem StepsAgree.bind {O : blake3.Tables} {Hit : List blake3.Query → Prop}
     (hf : ∀ x, StepsAgree O Hit (Q x) (f x) (g x)) :
     StepsAgree O Hit P (a >>= f) (b >>= g) := by
   intro s hs
-  rw [Step.result_bind, Step.result_bind, asked_bind]
-  rcases ha s hs with hab | hhit
-  · rw [hab]
+  rw [Step.result_bind, Step.result_bind, asked_bind, asked_bind]
+  rcases ha s hs with ⟨hab, habq⟩ | hhit
+  · rw [hab, habq]
     cases hstep : a.result O s with
-    | error stopped => exact .inl rfl
+    | error stopped => exact .inl ⟨rfl, rfl⟩
     | ok r =>
       obtain ⟨x, s'⟩ := r
-      rcases hf x s' (hQ s x s' hs hstep) with h | h
-      · exact .inl h
+      rcases hf x s' (hQ s x s' hs hstep) with ⟨h, hq⟩ | h
+      · exact .inl ⟨h, by simp only [hq]⟩
       · exact .inr (hkept _ _ h fun y hy => List.mem_append_right _ hy)
   · exact .inr (hkept _ _ hhit fun y hy => List.mem_append_left _ hy)
 

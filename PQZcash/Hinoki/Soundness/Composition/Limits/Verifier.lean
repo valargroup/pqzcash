@@ -199,7 +199,8 @@ theorem verifyWithin_agrees (hdomain : key.header.domain.length < 2 ^ 64)
 /-- **A run that meets no limit is decided alike within any larger limits.** Take any oracles,
 a key with a short domain, the bytes of a proof whose seed finds every scale, and limits that
 are at least the model's. If no limit is met among the queries that `Key.verify` asks, then the
-verifier within those limits gives the decision of `Key.verify`.
+verifier within those limits gives the decision of `Key.verify`, and asks the same queries in
+the same order.
 
 The limits are all that the model adds to the Rust's verifier, so this covers what the Rust can
 do differently: a run on which they differ meets a limit, or is on a proof whose seed has a
@@ -209,7 +210,9 @@ theorem verifyWithin_eq_verify_of_not_meetsLimit (hdomain : key.header.domain.le
     (bytes : List UInt8) (hfinds : key.FindsScalesOf bytes)
     (hnone : ¬MeetsLimit key O ((key.verify publicInputs bytes).queries O)) :
     (key.verifyWithin limits publicInputs bytes).runTables O
-      = (key.verify publicInputs bytes).runTables O :=
+        = (key.verify publicInputs bytes).runTables O
+      ∧ (key.verifyWithin limits publicInputs bytes).queries O
+        = (key.verify publicInputs bytes).queries O :=
   (verifyWithin_agrees hdomain hle publicInputs bytes hfinds).resolve_right hnone
 
 end PQZcash.Hinoki.Composition.Limits

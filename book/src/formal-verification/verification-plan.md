@@ -197,7 +197,12 @@ of that order, or concurrently, where it makes sense.
   prover's stream and leaves the claim that the fourth takes, if the equations hold of the values of
   the slots and the committed masks have right multiplication triples
   (`Complete.pallasReduction_complete`), and the fourth leaves the claim that the fifth takes
-  (`Complete.bitSumcheck_complete`). The sixth, the ring switch, accepts an honest stream and leaves
+  (`Complete.bitSumcheck_complete`). The fifth, the BitZ reduction, accepts an honest prover's
+  stream and leaves a claim that holds of the message (`Complete.bitzReduction_complete`): the
+  prover sends the folds and the quotients of the integers, which fit by what the key's layout
+  already checks, and the layers of the product tree for the challenges sampled so far, and runs the
+  verifier's own search for the primes. The sixth, the ring switch, accepts an honest stream and
+  leaves
   a packed claim that holds of the message, if the claim of the BitZ reduction and the gates and
   bindings of the binary circuit hold of it (`Complete.RingSwitch.Key.ringSwitch_accepts`). The
   seventh, the opening, accepts an honest stream for a packed claim that holds
@@ -213,7 +218,8 @@ of that order, or concurrently, where it makes sense.
   that the key takes and a message of which the relation of the soundness theorems holds,
   `Key.verify` accepts the bytes of a proof whose streams are an honest prover's, under the
   conditions of the honest runs. It takes the fifth stage, the BitZ reduction, as one hypothesis by
-  name (`Complete.BitzStageAccepts`), since that stage is not proved complete. The honest prover's
+  name (`Complete.BitzStageAccepts`), which the fifth stage's theorem is not joined to yet. The
+  honest prover's
   proof is one value (`Complete.honestProof`): its streams are built in the verifier's order, each
   from the transcript that the stages before it leave, with the stream of the fifth stage as a
   parameter, and each stage is proved to read its own stream and the fields before it only. The
@@ -696,8 +702,12 @@ of that order, or concurrently, where it makes sense.
   most. The statements about some message follow from these. The committed word, the binding points
   and the data words are read from the log by functions; the choice of the committed message among
   the codewords near the word (`Beep.committed`) is by existence, and is not computed. The theorems
-  for the verifier within larger limits do not name the message yet. It
-  takes of the key that it is read, its layouts, the check of the slots and the comparison with the
+  for the verifier within larger limits name it too
+  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_adversary`), read from the log of that
+  verifier's game: with no limit met it asks the model's queries, in the same order
+  (`Limits.logFrom_verifyWithin_of_not_limitMet`). The extractor reads the whole log, and not the
+  adversary's part alone: the two binding points are queries of the verifier. The theorem takes of
+  the key that it is read, its layouts, the check of the slots and the comparison with the
   numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event is for a
   proof whose seed finds every scale (`Key.FindsScalesOf`). That the hypotheses about a key hold
   together of
@@ -769,9 +779,13 @@ of that order, or concurrently, where it makes sense.
     again, in each of its passes (`RingSwitch.Circuit.pass`), and finds the parts of the circuit
     there (`RingSwitch.Circuit.read?`). On the bytes that halo2's writer writes for a structure, the
     stage finds the structure's parts: its bits, its derived wires, its gates and those with a
-    product, and the bindings of its placement (`RingSwitch.read?_section`). That the gates which a
-    pass evaluates are the structure's gates at the values of the bits is not proved, and the stage
-    does not use the structure.
+    product, and the bindings of its placement (`RingSwitch.read?_section`). The gates which a pass
+    evaluates are the structure's gates at the values of the bits (`RingSwitch.readGates_error`), so
+    for a key whose binary section halo2's writer wrote, the binary half of the relation of the
+    soundness theorems is that every gate and every binding of the structure holds at the bits of
+    the message (`Composition.binaryHolds_iff_written`): a gate's output is its form plus the
+    product of its factors, and a binding ties its bits to those of its cell or of its constant. The
+    stage itself still reads the bytes.
   - [ ] The claims of each stage, compared with the Lean verifier. The captures carry them, down to
     the packed claim that BEEP opens, with each table of a sum claim by its multilinear fingerprint
     and the weights of each sum claim by their evaluation at the same point. The key check compares

@@ -211,10 +211,55 @@ theorem verifyWithin_iff_accepts_of_not_limitMet {O : blake3.Tables} {limits : S
     (hnone : ¬LimitMet key ((game key A).logFrom O [])) :
     (key.verifyWithin limits (A.runTables O).1 (A.runTables O).2).runTables O = true
       ↔ Accepts key A O := by
-  rw [verifyWithin_eq_verify_of_not_meetsLimit hdomain hle _ _ hfinds fun hmeets =>
+  rw [(verifyWithin_eq_verify_of_not_meetsLimit hdomain hle _ _ hfinds fun hmeets =>
     hnone (limitMet_of_meetsLimit (game key A) (keptByMore_meetsLimit key O _ _ hmeets
-      fun x hx => mem_queries_game key A O hx))]
+      fun x hx => mem_queries_game key A O hx))).1]
   exact Iff.rfl
+
+/-- **With no limit met in the log of the game, larger limits change no query.** Against any
+oracles, for a key with a short domain: if the adversary outputs the bytes of a proof whose seed
+finds every scale, and the log of the game has no limit met, the game in which the verifier
+within limits that are at least the model's decides has the log of the game. -/
+theorem logFrom_verifyWithin_of_not_limitMet {O : blake3.Tables} {limits : SamplingLimits}
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hle : SamplingLimits.verifier.Within limits)
+    (hfinds : key.FindsScalesOf (A.runTables O).2)
+    (hnone : ¬LimitMet key ((game key A).logFrom O [])) :
+    (soundnessGame A (key.verifyWithin limits)).logFrom O [] = (game key A).logFrom O [] := by
+  rw [logFrom_eq_record, logFrom_eq_record, game, queries_soundnessGame, queries_soundnessGame,
+    (verifyWithin_eq_verify_of_not_meetsLimit hdomain hle _ _ hfinds fun hmeets =>
+      hnone (limitMet_of_meetsLimit (game key A) (keptByMore_meetsLimit key O _ _ hmeets
+        fun x hx => mem_queries_game key A O hx))).2]
+
+/-- **Knowledge soundness: `verifyWithin_soundness_extract_prob_le`**, the form of
+`verifyWithin_soundness_prob_le` with the message given: the extractor's, read from the log of
+the game of the verifier within the limits and the proof's bytes (`Beep.Join.messageOfBytes`).
+The bound and the hypotheses are those of `verifyWithin_soundness_prob_le`. With no limit met,
+the log of that game is the log of the model's game (`logFrom_verifyWithin_of_not_limitMet`). -/
+theorem verifyWithin_soundness_extract_prob_le (P : KeyParts key) {limits : SamplingLimits}
+    (hle : SamplingLimits.verifier.Within limits)
+    (hdomain : key.header.domain.length < 2 ^ 64)
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
+    (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
+    ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+          ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof)}
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)
+        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) := by
+  refine (event_prob_le_of_tables_log (game key A) (soundnessGame A (key.verifyWithin limits))
+    (F := {y | (y.1.accepted = true
+        ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+      ∨ LimitMet key y.2}) fun O hO => ?_).trans
+    (verify_soundness_or_limit_extract_prob_le P hdomain hkey hrange htest hq)
+  obtain ⟨haccepted, hfinds, hnot⟩ := hO
+  rw [runTables_soundnessGame] at haccepted hfinds hnot
+  by_cases hmet : LimitMet key ((game key A).logFrom O [])
+  · exact .inr hmet
+  · refine .inl ?_
+    rw [logFrom_verifyWithin_of_not_limitMet hdomain hle hfinds hmet] at hnot
+    rw [game, runTables_soundnessGame]
+    exact ⟨(verifyWithin_iff_accepts_of_not_limitMet hdomain hle hfinds hmet).mp haccepted, hnot⟩
 
 /-- **Soundness of the verifier within any larger limits.** Take limits that are at least the
 model's, and the game in which the verifier within those limits decides. Under the hypotheses
@@ -228,7 +273,8 @@ mixer's stream do not find. That BLAKE3 has no such seed is not proved, and no c
 for a proof with one: the stream is no oracle here, and the prover chose the seed.
 
 The budget `q` is that of the game with the model's verifier. A verifier within larger limits
-asks more only in a run that meets a limit, and the bound has the chance of such a run. -/
+asks more only in a run that meets a limit, and the bound has the chance of such a run. It
+follows from `verifyWithin_soundness_extract_prob_le`, whose event contains this one. -/
 theorem verifyWithin_soundness_prob_le (P : KeyParts key) {limits : SamplingLimits}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
@@ -239,18 +285,10 @@ theorem verifyWithin_soundness_prob_le (P : KeyParts key) {limits : SamplingLimi
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)
-        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) := by
-  refine (event_prob_le_of_tables (game key A) (soundnessGame A (key.verifyWithin limits))
-    (E := {r | r.accepted = true ∧ key.FindsScalesOf r.proof
-      ∧ ¬∃ message, relationOf key P r.statement message})
-    fun O hO => ?_).trans
-    (verify_soundness_or_limit_prob_le P hdomain hkey hrange htest hq)
-  rw [runTables_soundnessGame] at hO
-  by_cases hmet : LimitMet key ((game key A).logFrom O [])
-  · exact .inr hmet
-  · refine .inl ?_
-    rw [game, runTables_soundnessGame]
-    exact ⟨(verifyWithin_iff_accepts_of_not_limitMet hdomain hle hO.2.1 hmet).mp hO.1,
-      hO.2.2⟩
+        + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
+    exact And.intro h1 (And.intro h2 fun h => h3 ⟨_, h⟩)))
+    (verifyWithin_soundness_extract_prob_le P hle hdomain hkey hrange htest hq)
 
 end PQZcash.Hinoki.Composition.Limits

@@ -161,6 +161,47 @@ theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFil
     (verify_soundness_or_limit_read_extract_prob_le_of_queries hread hcheck P hslots htest hq hbits
       hqueries)
 
+/-- **Knowledge soundness: verifyWithin_soundness_read_extract_prob_le_of_queries**, the form of
+`verifyWithin_soundness_read_prob_le_of_queries` with the message given: the extractor's, read from
+the log of the game and the proof's bytes (`Beep.Join.messageOfBytes`). The bound and the hypotheses
+are those of `verifyWithin_soundness_read_prob_le_of_queries`. -/
+theorem verifyWithin_soundness_read_extract_prob_le_of_queries {file : Capture.KeyFile}
+    (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
+    {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
+    (hslots : key.slotsCounted = true)
+    (htest : Bitz.TakesOnlyPrimes)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
+        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+          ∧ ¬(key.relation.acceptsInstance y.1.statement = true
+            ∧ relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))}
+      ≤ 1 / 2 ^ (119 - bits) := by
+  have hone : q .transcript ≤ ∑ i, q i :=
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
+  have hdomain := Capture.KeyFile.length_domain_of_key hread
+  rw [← bound_one_div_two_pow]
+  refine (event_prob_le_of_tables_log (game key A) (soundnessGame A (key.verifyWithin limits))
+    (F := {y | (y.1.accepted = true
+        ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes key y.2 y.1.proof))
+      ∨ LimitMet key y.2}) fun O hO => ?_).trans
+    ((Limits.verify_soundness_or_limit_extract_prob_le P hdomain
+      ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
+      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
+      (bound_mono (queries_error_bound_with_limits hcheck hbits hqueries (by omega))))
+  obtain ⟨haccepted, hfinds, hnot⟩ := hO
+  rw [runTables_soundnessGame] at haccepted hfinds hnot
+  by_cases hmet : LimitMet key ((game key A).logFrom O [])
+  · exact .inr hmet
+  · -- With no limit met the model's verifier decides the same, with the same log, and it takes
+    -- the public inputs.
+    have haccepts : Accepts key A O :=
+      (Limits.verifyWithin_iff_accepts_of_not_limitMet hdomain hle hfinds hmet).mp haccepted
+    rw [Limits.logFrom_verifyWithin_of_not_limitMet hdomain hle hfinds hmet] at hnot
+    refine .inl ?_
+    rw [game, runTables_soundnessGame]
+    exact ⟨haccepts, fun hmessage => hnot ⟨acceptsInstance_of_verify haccepts, hmessage⟩⟩
+
 /-- **Soundness of the verifier within any larger limits, for a key that is read and has the
 Recovery key's numbers, in queries.** Take limits that are at least the model's, and the game in
 which the verifier within those limits decides. With at most `2 ^ bits` queries in all to the
@@ -174,7 +215,8 @@ chance of such a run.
 The hypotheses are those of `verify_soundness_or_limit_read_prob_le_of_queries`. The event
 leaves out the runs on a proof whose seed has a scale that the model's 4 reads of the mixer's
 stream do not find: that BLAKE3 has no such seed is not proved, and no chance is stated for
-such a proof. -/
+such a proof. It follows from
+`verifyWithin_soundness_read_extract_prob_le_of_queries`, whose event contains this one. -/
 theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
@@ -186,27 +228,13 @@ theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ 1 / 2 ^ (119 - bits) := by
-  have hone : q .transcript ≤ ∑ i, q i :=
-    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)
-  have hdomain := Capture.KeyFile.length_domain_of_key hread
-  rw [← bound_one_div_two_pow]
-  refine (event_prob_le_of_tables (game key A) (soundnessGame A (key.verifyWithin limits))
-    (E := {r | r.accepted = true ∧ key.FindsScalesOf r.proof
-      ∧ ¬(key.relation.acceptsInstance r.statement = true
-        ∧ ∃ message, relationOf key P r.statement message)}) fun O hO => ?_).trans
-    ((Limits.verify_soundness_or_limit_prob_le P hdomain
-      ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
-      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
-      (bound_mono (queries_error_bound_with_limits hcheck hbits hqueries (by omega))))
-  rw [runTables_soundnessGame] at hO
-  by_cases hmet : LimitMet key ((game key A).logFrom O [])
-  · exact .inr hmet
-  · -- With no limit met the model's verifier decides the same, and it takes the public inputs.
-    have haccepts : Accepts key A O :=
-      (Limits.verifyWithin_iff_accepts_of_not_limitMet hdomain hle hO.2.1 hmet).mp hO.1
-    refine .inl ?_
-    rw [game, runTables_soundnessGame]
-    exact ⟨haccepts, fun hmessage => hO.2.2 ⟨acceptsInstance_of_verify haccepts, hmessage⟩⟩
+      ≤ 1 / 2 ^ (119 - bits) :=
+  le_trans (PMF.toOuterMeasure_mono _ (by
+    rintro _ ⟨⟨h1, h2, h3⟩, -⟩
+    refine And.intro h1 (And.intro h2 ?_)
+    rintro ⟨hacc, hrel⟩
+    exact h3 ⟨hacc, _, hrel⟩))
+    (verifyWithin_soundness_read_extract_prob_le_of_queries hread hcheck P hle hslots htest hq
+      hbits hqueries)
 
 end PQZcash.Hinoki.Composition.Recovery

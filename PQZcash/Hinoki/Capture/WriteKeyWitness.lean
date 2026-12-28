@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Capture.WriteKey
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Witness
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Written
 
 /-!
 # A key that the round trip of a key file is about
@@ -26,7 +27,12 @@ writer writes of it (`smallBinary_section`), so the key meets `Relation.WrittenC
 (`smallKey_written`) and the count of its binary section is a theorem
 (`smallKey_exportKey_written`). A binary circuit with a word addition, a binding and a placement,
 which the small key lacks, is given too (`placedBinary`, `placedBinary_section`,
-`placedBinary_fits`): it is that of `Relation.testPlaced`.
+`placedBinary_fits`): it is that of `Relation.testPlaced`. The two meet what the sixth stage
+checks, `placedBinary` with an address for each bit (`smallBinary_stage`,
+`placedBinaryStage_stage`), so the stage's gates and bindings are theirs
+(`placedBinaryStage_holds_iff`), and the binary half of the soundness theorem's relation at the
+small key is that every gate of `smallBinary` holds at the message's bits
+(`smallKey_binaryHolds_iff`).
 Most clauses are computed by the kernel. The size of the bytes of the compiled circuit is not:
 the point selection's 2048 coefficients are 64 KiB of bytes, and the kernel does not finish
 building them, so their size is counted by hand (`size_selectionsBytes_lt`). Nothing is said of
@@ -237,5 +243,61 @@ theorem smallKey_exportKey_written :
     ∃ file, Capture.KeyFile.parse (Capture.exportKey smallKey) = some file
       ∧ file.key = .ok smallKey :=
   Capture.key_of_exportKey_of_written smallKey_exportable smallKey_written smallKey_fits
+
+/-! ## The gates and the bindings of a written circuit, at the instances -/
+
+/-- The small key's binary circuit meets what the sixth stage checks. -/
+theorem smallBinary_stage : RingSwitch.StageChecks smallBinary 12 where
+  outputs := by decide +kernel
+  placement := by intro p hp; cases hp
+  start := by decide +kernel
+
+/-- `placedBinary` with the placement that the sixth stage takes: an address for each of its two
+bits, below an end of 8. `placedBinary` itself, which is `Relation.testPlaced`'s circuit, has one
+address for two bits and an end of 0, which `RingSwitch.Circuit.read?` refuses. -/
+def placedBinaryStage : Binary.Circuit :=
+  { placedBinary with
+    placement := some ⟨8, 0, 8, [0, 1],
+      [⟨0, 0, .cell 0 0⟩, ⟨0, 0, .constant (List.replicate 32 0)⟩]⟩ }
+
+/-- That circuit fits. -/
+theorem placedBinaryStage_fits : placedBinaryStage.Fits := by
+  constructor <;> decide +kernel
+
+/-- That circuit meets what the sixth stage checks. -/
+theorem placedBinaryStage_stage : RingSwitch.StageChecks placedBinaryStage 11 where
+  outputs := by decide +kernel
+  placement := by
+    intro p hp
+    cases hp
+    refine ⟨rfl, by decide, by decide, by decide, ?_⟩
+    intro e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> simp [Binary.Equality.counts]
+  start := by decide +kernel
+
+/-- **The gates and the bindings that the sixth stage reads of `placedBinaryStage` are its own**:
+`Gates.GatesHold` and `Gates.BindingsHold` of what `RingSwitch.Circuit.read?` returns are that
+every gate and every binding of the structure holds. -/
+theorem placedBinaryStage_holds_iff {C : RingSwitch.Circuit}
+    (hC : RingSwitch.Circuit.read? (placedBinaryStage.section 11) = some C)
+    (bit : ℕ → PQZcash.Fields.F128) :
+    (RingSwitch.Gates.GatesHold C bit ↔ placedBinaryStage.GatesHold 11 bit)
+      ∧ (RingSwitch.Gates.BindingsHold C bit ↔ placedBinaryStage.BindingsHold 11 bit) :=
+  ⟨RingSwitch.gatesHold_iff _ placedBinaryStage_fits 11 placedBinaryStage_stage hC bit,
+    RingSwitch.bindingsHold_iff _ placedBinaryStage_fits 11 placedBinaryStage_stage hC bit⟩
+
+/-- **The binary half of the soundness theorem's relation at the small key**: every gate of
+the small key's binary circuit holds at the bits of the message (it has no placement, so no
+binding). -/
+theorem smallKey_binaryHolds_iff (message : List PQZcash.Fields.F128) :
+    RingSwitch.Join.BinaryHolds smallParts.setup.circuit smallParts.layout.endWord message
+      ↔ smallBinary.GatesHold 12
+          (RingSwitch.Packing.bitsOf smallParts.layout.endWord
+            (RingSwitch.Packing.wordOf message))
+        ∧ smallBinary.BindingsHold 12
+          (RingSwitch.Packing.bitsOf smallParts.layout.endWord
+            (RingSwitch.Packing.wordOf message)) :=
+  binaryHolds_iff_written smallParts smallBinary_section smallBinary_fits smallBinary_stage message
 
 end PQZcash.Hinoki.Composition.Witness

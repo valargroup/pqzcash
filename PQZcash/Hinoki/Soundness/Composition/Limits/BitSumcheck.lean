@@ -86,6 +86,23 @@ theorem asked_sampleOr_of_none (O : blake3.Tables) (otherwise : BitSumcheck.Step
   rw [h]
   rfl
 
+/-- A sample that is an element asks its query and nothing more. -/
+theorem asked_sampleOr_of_some (O : blake3.Tables) (otherwise : BitSumcheck.Step Fq2)
+    (t : Transcript) {element : Fq2} {rest : List UInt8}
+    (h : (decode? (firstBytes 16 (by decide) (O .transcript (t.sampleQuery 16))).toList :
+      Option (Fq2 × List UInt8)) = some (element, rest)) :
+    asked (sampleOr otherwise) O t = [(⟨.transcript, t.sampleQuery 16⟩ : blake3.Query)] := by
+  have hsample : asked ((get >>= fun t => t.sample 16) :
+      BitSumcheck.Step (Vector UInt8 16 × Transcript)) O t
+      = [⟨.transcript, t.sampleQuery 16⟩] := rfl
+  unfold sampleOr
+  rw [asked_bind, hsample, result_sample, sample_eq_withSampled]
+  dsimp only
+  rw [asked_bind, result_set_transcript]
+  dsimp only
+  rw [h]
+  rfl
+
 /-! ## A challenge -/
 
 /-- **A challenge within more samples.** Against fixed oracles and from any state, the
@@ -94,7 +111,8 @@ challenge within `many` samples leaves what the one within `few` leaves, unless 
 `few` asks their queries. -/
 theorem challenge_eq_or_test (O : blake3.Tables) {few many : ℕ} (h : few ≤ many)
     (t : Transcript) :
-    (challenge many).result O t = (challenge few).result O t
+    ((challenge many).result O t = (challenge few).result O t
+        ∧ asked (challenge many) O t = asked (challenge few) O t)
       ∨ ((unusableTest notElement 16 (by decide) few t).runTables O = true
         ∧ ∀ x ∈ (unusableTest notElement 16 (by decide) few t).queries O,
           x ∈ asked (challenge few) O t) := by
@@ -102,7 +120,8 @@ theorem challenge_eq_or_test (O : blake3.Tables) {few many : ℕ} (h : few ≤ m
   | zero => exact .inr ⟨rfl, fun x hx => by cases hx⟩
   | succ few ih =>
     obtain ⟨many, rfl⟩ : ∃ k, many = k + 1 := ⟨many - 1, by omega⟩
-    change (sampleOr (challenge many)).result O t = (sampleOr (challenge few)).result O t
+    change ((sampleOr (challenge many)).result O t = (sampleOr (challenge few)).result O t
+        ∧ asked (sampleOr (challenge many)) O t = asked (sampleOr (challenge few)) O t)
       ∨ ((unusableTest notElement 16 (by decide) (few + 1) t).runTables O = true
         ∧ ∀ x ∈ (unusableTest notElement 16 (by decide) (few + 1) t).queries O,
           x ∈ asked (sampleOr (challenge few)) O t)
@@ -110,22 +129,23 @@ theorem challenge_eq_or_test (O : blake3.Tables) {few many : ℕ} (h : few ≤ m
         (O .transcript (t.sampleQuery 16))).toList : Option (Fq2 × List UInt8)) with
     | some r =>
       obtain ⟨element, rest⟩ := r
-      rw [result_sampleOr_of_some O _ t hdecode, result_sampleOr_of_some O _ t hdecode]
-      exact .inl rfl
+      rw [result_sampleOr_of_some O _ t hdecode, result_sampleOr_of_some O _ t hdecode,
+        asked_sampleOr_of_some O _ t hdecode, asked_sampleOr_of_some O _ t hdecode]
+      exact .inl ⟨rfl, rfl⟩
     | none =>
       have hbad : notElement t (firstBytes 16 (by decide)
           (O .transcript (t.sampleQuery 16))).toList = true := by
         rw [notElement, hdecode]
         rfl
-      rw [result_sampleOr_of_none O _ t hdecode, result_sampleOr_of_none O _ t hdecode]
+      rw [result_sampleOr_of_none O _ t hdecode, result_sampleOr_of_none O _ t hdecode,
+        asked_sampleOr_of_none O _ t hdecode, asked_sampleOr_of_none O _ t hdecode]
       rcases ih (by omega : few ≤ many) (withSampled t (firstBytes 16 (by decide)
-          (O .transcript (t.sampleQuery 16))).toList) with heq | ⟨hpass, hqueries⟩
-      · exact .inl heq
+          (O .transcript (t.sampleQuery 16))).toList) with ⟨heq, hq⟩ | ⟨hpass, hqueries⟩
+      · exact .inl ⟨heq, by rw [hq]⟩
       · refine .inr ⟨?_, ?_⟩
         · rw [runTables_unusableTest_succ, hbad, sample_snd_eq_withSampled, hpass]
           rfl
-        · rw [queries_unusableTest_succ, hbad, sample_snd_eq_withSampled,
-            asked_sampleOr_of_none O _ t hdecode]
+        · rw [queries_unusableTest_succ, hbad, sample_snd_eq_withSampled]
           intro x hx
           rcases List.mem_cons.mp hx with rfl | hx
           · exact List.mem_cons_self
