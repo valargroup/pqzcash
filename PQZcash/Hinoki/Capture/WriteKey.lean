@@ -1,5 +1,6 @@
 import PQZcash.Hinoki.Capture.Key
 import PQZcash.Hinoki.Relation.WriteBytes
+import PQZcash.Hinoki.Relation.WriteReader
 
 /-!
 # Writing a key file, and reading it back
@@ -20,8 +21,8 @@ Reading what they write gives it back:
   domain shorter than `2 ^ 64` bytes and two logarithms below 256;
 * `key_of_exportKey`: **the whole key file**. `KeyFile.key` of what `KeyFile.parse` reads of
   `exportKey key` is `key`, for a key that halo2 can export (`Exportable`) and whose compiled
-  circuit has what `Relation.parse` checks (`Relation.Compiled`), if the reader reads the
-  compiled circuit from its bytes.
+  circuit has what `Relation.parse` checks (`Relation.Compiled`) and has numbers that fit in
+  their bytes (`Relation.Fits`).
 
 ## What is proved, and what is not
 
@@ -30,41 +31,18 @@ Rust or by its key generation, at the lines that its docstring gives, and so is 
 `Relation.Compiled` but two, which its docstrings say
 (`PQZcash/Hinoki/Relation/WriteBytes.lean`).
 
-Not proved: that `Relation.Reader.relation` reads a compiled circuit from the bytes that
-`Relation.encode` writes of it, to the last byte. `key_of_exportKey` takes it as the hypothesis
-`hread`, for the key's compiled circuit. That the Rust's writer
-is the function of this file is read by eye; `export_key` also asserts that each input hashes
-to the key's digest, which only says which keys have a file, and is not transcribed.
+Not proved: that a key of halo2 has these conditions, which are read from the Rust. That the
+Rust's writer is the function of this file is read by eye; `export_key` also asserts that each
+input hashes to the key's digest, which only says which keys have a file, and is not
+transcribed.
 -/
 
 namespace PQZcash.Hinoki.Capture
 
-open PQZcash.Hinoki.Relation (putLE putU64)
+open PQZcash.Hinoki.Relation (putLE putU64 getElem!_append_left getElem!_append_right
+  extract_append_middle putLE_eq size_putLE)
 
 /-! ## Bytes -/
-
-/-- A byte of the left part of an append is that byte of the left part. -/
-theorem getElem!_append_left {a b : ByteArray} {i : ℕ} (h : i < a.size) :
-    (a ++ b)[i]! = a[i]! := by
-  rw [getElem!_pos (a ++ b) i (by rw [ByteArray.size_append]; omega), getElem!_pos a i h,
-    ByteArray.getElem_append_left]
-
-/-- A byte past the left part of an append is the byte of the right part that is as far past. -/
-theorem getElem!_append_right (a b : ByteArray) (i : ℕ) : (a ++ b)[a.size + i]! = b[i]! := by
-  by_cases h : i < b.size
-  · rw [getElem!_pos (a ++ b) (a.size + i) (by rw [ByteArray.size_append]; omega),
-      getElem!_pos b i h, ByteArray.getElem_append_right]
-    all_goals simp
-  · rw [getElem!_neg (a ++ b) (a.size + i) (by rw [ByteArray.size_append]; omega),
-      getElem!_neg b i h]
-
-/-- The bytes of the middle part of three are the middle part. -/
-theorem extract_append_middle (a b c : ByteArray) :
-    (a ++ (b ++ c)).extract a.size (a.size + b.size) = b := by
-  have h := ByteArray.extract_append_size_add (a := a) (b := b ++ c) (i := 0) (j := b.size)
-  rw [Nat.add_zero] at h
-  rw [h]
-  exact ByteArray.extract_append_eq_left rfl
 
 /-- The loop of `ByteArray.toList` from the byte `i` puts the bytes from `i` after the reversed
 entries that it has. -/
@@ -93,47 +71,6 @@ theorem toList_toByteArray (bytes : List UInt8) : bytes.toByteArray.toList = byt
     List.toList_data_toByteArray]
 
 /-! ## A number of 8 bytes -/
-
-/-- Appending the bytes of a number appends them to nothing, and then the rest. -/
-theorem putLE_eq (out : ByteArray) (width n : ℕ) :
-    putLE out width n = out ++ putLE .empty width n := by
-  induction width generalizing out n with
-  | zero => simp [putLE, ByteArray.append_empty]
-  | succ width ih =>
-    rw [putLE, putLE, ih (out.push _), ih (ByteArray.empty.push _), ← ByteArray.append_assoc]
-    congr 1
-    rw [← ByteArray.append_toByteArray_singleton, ← ByteArray.append_toByteArray_singleton,
-      ByteArray.empty_append]
-
-/-- `putLE` appends `width` bytes. -/
-theorem size_putLE (out : ByteArray) (width n : ℕ) :
-    (putLE out width n).size = out.size + width := by
-  induction width generalizing out n with
-  | zero => rfl
-  | succ width ih =>
-    rw [putLE, ih, ByteArray.size_push]
-    omega
-
-/-- The byte `i` of a number written in `width` bytes is its digit `i` in base 256. -/
-theorem getElem!_putLE (width n i : ℕ) (h : i < width) :
-    (putLE .empty width n)[i]! = UInt8.ofNat (n / 256 ^ i % 256) := by
-  induction width generalizing n i with
-  | zero => omega
-  | succ width ih =>
-    rw [putLE, putLE_eq]
-    cases i with
-    | zero =>
-      rw [getElem!_append_left (by rw [ByteArray.size_push]; omega)]
-      have := ByteArray.getElem!_push_eq ByteArray.empty (UInt8.ofNat (n % 256))
-      rw [ByteArray.size_empty] at this
-      rw [this, pow_zero, Nat.div_one]
-    | succ i =>
-      have hsize : (ByteArray.empty.push (UInt8.ofNat (n % 256))).size = 1 := by
-        rw [ByteArray.size_push, ByteArray.size_empty]
-      have hbyte := getElem!_append_right (ByteArray.empty.push (UInt8.ofNat (n % 256)))
-        (putLE .empty width (n / 256)) i
-      rw [hsize, Nat.add_comm 1 i] at hbyte
-      rw [hbyte, ih _ _ (by omega), pow_succ', Nat.div_div_eq_div_mul]
 
 /-- Two folds of digits agree if the digits agree on the indices that they fold. -/
 theorem foldr_digits_congr (digit digit' : ℕ → ℕ) (indices : List ℕ)
@@ -166,14 +103,16 @@ wrote it, whatever is before and after. -/
 theorem readU64_putU64 (before after : ByteArray) {n : ℕ} (hn : n < 2 ^ 64) :
     readU64 (before ++ (putU64 .empty n ++ after)) before.size = some n := by
   unfold readU64
-  rw [ite_eq_left (by simp only [ByteArray.size_append, putU64, size_putLE, ByteArray.size_empty]; omega)]
+  rw [ite_eq_left (by
+    simp only [ByteArray.size_append, putU64, size_putLE, ByteArray.size_empty]; omega)]
   have hdigit : ∀ i ∈ List.range 8,
       (before ++ (putU64 .empty n ++ after))[before.size + i]!.toNat = n / 256 ^ i % 256 := by
     intro i hi
     rw [List.mem_range] at hi
     rw [getElem!_append_right,
       getElem!_append_left (by simp only [putU64, size_putLE, ByteArray.size_empty]; omega),
-      putU64, getElem!_putLE _ _ _ hi, UInt8.toNat_ofNat', Nat.mod_mod_of_dvd _ (by decide)]
+      putU64, ← Relation.leBytes, Relation.getElem!_leBytes _ _ _ hi, UInt8.toNat_ofNat',
+      Nat.mod_mod_of_dvd _ (by decide)]
   rw [foldr_digits_congr _ _ _ hdigit, foldr_range_digits,
     Nat.mod_eq_of_lt (lt_of_lt_of_eq hn (by decide))]
 
@@ -390,11 +329,9 @@ def exportKey (key : Key) : ByteArray := (KeyFile.ofKey key).write
 
 /-- **Reading a key's file gives the key back.** `KeyFile.parse` reads the file that
 `exportKey` writes of a key that halo2 can export, and `KeyFile.key` gives the key, if its
-compiled circuit has what `Relation.parse` checks, and the reader reads the compiled circuit
-from its bytes, to the last byte (`hread`, which is not proved). -/
+compiled circuit has what `Relation.parse` checks and its numbers fit in their bytes. -/
 theorem key_of_exportKey {key : Key} (hkey : Exportable key) (hcompiled : key.relation.Compiled)
-    (hread : (Relation.Reader.relation.run key.relation.encode).run 0
-      = .ok (key.relation, key.relation.encode.size)) :
+    (hfits : key.relation.Fits) :
     ∃ file, KeyFile.parse (exportKey key) = some file ∧ file.key = .ok key := by
   refine ⟨KeyFile.ofKey key, KeyFile.parse_write _ ?_ ?_, ?_⟩
   · have h8 : (putU64 .empty key.domain.length).size = 8 := by
@@ -408,7 +345,7 @@ theorem key_of_exportKey {key : Key} (hkey : Exportable key) (hcompiled : key.re
     omega
   · have hinput := KeyInput.parse_keyInputBytes key (by have := hkey.domain_lt; omega)
       hkey.logRows_lt hkey.logBits_lt
-    simp only [KeyFile.key, KeyFile.ofKey, hinput, Relation.parse_encode hcompiled hread]
+    simp only [KeyFile.key, KeyFile.ofKey, hinput, Relation.parse_encode hcompiled hfits]
     show (match (KeyInput.ofKey key).key? key.relation with
       | some key => pure key
       | _ => throw "the circuit digest or the frame does not have its length") = Except.ok key
