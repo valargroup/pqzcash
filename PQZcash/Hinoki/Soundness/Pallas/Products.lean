@@ -1,13 +1,14 @@
 import PQZcash.Hinoki.Soundness.Pallas.Batch
 
 /-!
-# The check of the products in one batch is sound
+# The check of the products in one batch: its sumcheck and its forms
 
 A key with four products or more checks the triples of all its products at once, at the end of
 the exchange (`checkBatchedProducts` in `Hinoki/Pallas.lean`). A mix from the transcript weighs
 the triples, a sumcheck over the products reduces the claim that the mixed third pads are the
 mixed products of the first two to one product of two forms in the pads, and that product has
-a triple and a sacrifice of its own. This file proves the check sound.
+a triple and a sacrifice of its own. This file has the sumcheck and the forms that its
+soundness is stated with.
 
 * `productSumcheck` is the honest side of a sumcheck of the products of the entries of two
   tables, with the tables that the challenges leave (`tableAt`). Its polynomials have degree at
@@ -15,15 +16,13 @@ a triple and a sacrifice of its own. This file proves the check sound.
 * `batchClaim`, `batchLeft` and `batchRight` are the forms of the check, and `eval_batchClaim`,
   `eval_batchLeft` and `eval_batchRight` give their values at the pads as batches of the pads of
   the triples (`triplePad`).
-* `of_checkBatchedProducts` follows the loops of `checkBatchedProducts`: its mix, its rounds
-  (`claimAfterBatchRounds`), and the six forms that it asks to be zero.
-* `triplesAt_or_mem_of_checkBatchedProducts` is the soundness. For pads that the forms of the
-  exchange hold of after the check, *either* the triples of all the products are right, *or* a
-  coordinate of the mix is in its set (`foldSet` of the triples' errors, at most one element),
-  *or* the challenge of a round is in the round's set (`batchRoundSet`), *or* the challenge of the
-  last product's sacrifice is in its set (`sacrificeSet`, one element).
+* `batchRoundClaim` is the claim after a round of the check's sumcheck, `batchSacrificeStart`
+  the first pad of the triple of its last product, and `tripleErrors` the errors of the
+  triples, which a coordinate of the mix weighs.
 
-The challenges are field elements here. Which state of the transcript gives each is not said.
+The soundness of the check, with each challenge as what the exchange sampled, is
+`Composition.triplesAt_or_sampled_of_checkBatchedProducts`
+(`PQZcash/Hinoki/Soundness/Composition/Verifier/PallasBatched.lean`).
 -/
 
 namespace PQZcash.Hinoki.Pallas
@@ -248,53 +247,6 @@ computes. -/
 def batchRoundClaim (claim : Affine) (masked : Affine × Affine) (x : Fp) : Affine :=
   ((claim.scale x).addScaled masked.1 (1 - 2 * x)).addScaled masked.2 (x * (x - 1))
 
-/-- **The claim after the rounds of the batch's sumcheck**, for the masked coefficients of each
-round and a challenge for each. -/
-def claimAfterBatchRounds (claim : Affine) : List (Affine × Affine) → List Fp → Affine
-  | masked :: rounds, x :: point =>
-    claimAfterBatchRounds (batchRoundClaim claim masked x) rounds point
-  | _, _ => claim
-
-/-- One more round takes the claim after the rounds before it to that round's claim at its
-challenge. -/
-theorem claimAfterBatchRounds_append (claim : Affine) (rounds : List (Affine × Affine))
-    (point : List Fp) (h : rounds.length = point.length) (masked : Affine × Affine) (x : Fp) :
-    claimAfterBatchRounds claim (rounds ++ [masked]) (point ++ [x])
-      = batchRoundClaim (claimAfterBatchRounds claim rounds point) masked x := by
-  induction rounds generalizing claim point with
-  | nil =>
-    cases point with
-    | nil => rfl
-    | cons y point => simp at h
-  | cons first rounds ih =>
-    cases point with
-    | nil => simp at h
-    | cons y point =>
-      rw [List.length_cons, List.length_cons, Nat.add_right_cancel_iff] at h
-      exact ih _ _ h
-
-/-- The coefficients of the rounds of the batch's sumcheck at the pads. -/
-def batchSentAt (pads : ℕ → Fp) (rounds : List (Affine × Affine)) : List (Fp × Fp) :=
-  rounds.map fun masked => (masked.1.eval pads, masked.2.eval pads)
-
-/-- **The claim after the rounds of the batch's sumcheck, at the pads**, is the claim after the
-rounds of a sumcheck whose polynomials have the two coefficients that a round sends. -/
-theorem eval_claimAfterBatchRounds (claim : Affine) (rounds : List (Affine × Affine))
-    (point : List Fp) (pads : ℕ → Fp) :
-    (claimAfterBatchRounds claim rounds point).eval pads
-      = Polynomial.claimAfter quadraticRound (claim.eval pads) (batchSentAt pads rounds) point
-    := by
-  induction rounds generalizing claim point with
-  | nil => cases point <;> rfl
-  | cons masked rounds ih =>
-    cases point with
-    | nil => rfl
-    | cons x point =>
-      rw [claimAfterBatchRounds, ih, batchRoundClaim, Affine.eval_addScaled,
-        Affine.eval_addScaled, Affine.eval_scale,
-        ← eval_quadraticRound (claim.eval pads) (masked.1.eval pads, masked.2.eval pads) x]
-      rfl
-
 /-- Reading a masked message leaves the products, the layout and the forms. -/
 theorem reads_of_maskAt {index : ℕ} {e last : Exchange} {a : Affine}
     (h : (maskAt index).result O e = .ok (a, last)) : Reads e last := by
@@ -309,174 +261,11 @@ and the pads of the batch's rounds. -/
 def batchSacrificeStart (layout : PallasLayout) : ℕ :=
   layout.productStart layout.products + 2 * arity layout.products
 
-/-- **What `checkBatchedProducts` does.** It samples a mix with a coordinate for each bit of a
-product's index, runs as many rounds of two masked coefficients and a challenge, and asks six
-forms to be zero: the two of the operands of its last product, the three of that product's
-sacrifice, and the product less the claim after the rounds. -/
-theorem of_checkBatchedProducts {e last : Exchange} {u : Unit}
-    (h : checkBatchedProducts.result O e = .ok (u, last)) :
-    ∃ (mix point : List Fp) (rounds : List (Affine × Affine)) (x y tau d e' : Fp),
-      mix.length = arity e.layout.products ∧ point.length = arity e.layout.products
-        ∧ rounds.length = arity e.layout.products
-        ∧ last.layout = e.layout ∧ last.products = e.products
-        ∧ last.checks = (((e.checks.push
-            (operandCheck x (batchSacrificeStart e.layout) (batchLeft e.layout point))).push
-            (operandCheck y (batchSacrificeStart e.layout + 1)
-              (batchRight e.layout mix point)))
-            ++ (sacrificeChecks tau d e' (batchSacrificeStart e.layout)).toArray).push
-            ((productForm x y (batchSacrificeStart e.layout)).addScaled
-              (claimAfterBatchRounds (batchClaim e.layout mix) rounds point) (-1)) := by
-  unfold checkBatchedProducts at h
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
-    Nat.add_sub_cancel, Nat.div_one] at h
-  rw [Step.result_bind, Step.result_get] at h
-  dsimp only at h
-  obtain ⟨mixed, s1, hmix, h⟩ := Step.of_result_bind h
-  obtain ⟨⟨after, coordinates⟩, s2, hrounds, h⟩ := Step.of_result_bind h
-  obtain ⟨product, s3, hproduct, h⟩ := Step.of_result_bind h
-  obtain ⟨_, s4, hsacrifice, h⟩ := Step.of_result_bind h
-  have hc := of_constrain h
-  obtain ⟨x, y, hformed, hchecks3, hproducts3, hlayout3⟩ := of_maskedProduct hproduct
-  obtain ⟨tau, d, e', -, -, hchecks4, hproducts4, hlayout4⟩ := of_sacrifice hsacrifice
-  have hmixLoop := result_forIn
-    (P := fun passed (b : Array Fp) (s : Exchange) => Reads e s ∧ b.size = passed.length)
-    _ _ ?_ ?_ hmix
-  · obtain ⟨hreads1, hmixSize⟩ := hmixLoop
-    rw [List.length_range'] at hmixSize
-    have hroundsLoop := result_forIn
-      (P := fun passed (b : Affine × Array Fp) (s : Exchange) => Reads s1 s
-        ∧ ∃ rounds : List (Affine × Affine), rounds.length = passed.length
-          ∧ b.2.size = passed.length
-          ∧ b.1 = claimAfterBatchRounds (batchClaim e.layout mixed.toList) rounds b.2.toList)
-      _ _ ?_ ?_ hrounds
-    · obtain ⟨hreads2, rounds, hlength, hsize, hafter⟩ := hroundsLoop
-      rw [List.length_range'] at hlength hsize
-      dsimp only at hafter hsize hc
-      have hreads := hreads1.trans hreads2
-      refine ⟨mixed.toList, coordinates.toList, rounds, x, y, tau, d, e',
-        by rw [Array.length_toList, hmixSize], by rw [Array.length_toList, hsize], hlength,
-        ?_, ?_, ?_⟩
-      · rw [hc.2.2.2, hlayout4, hlayout3, hreads.layout]
-      · rw [hc.2.2.1, hproducts4, hproducts3, hreads.products]
-      · rw [hc.1, hchecks4, hchecks3, hreads.checks, hformed, hafter]
-        rfl
-    · intro passed round b s res s' ⟨hreads, rounds, hlength, hsize, hclaim⟩ hres
-      obtain ⟨constant, t1, hconstant, hres⟩ := Step.of_result_bind hres
-      obtain ⟨quadratic, t2, hquadratic, hres⟩ := Step.of_result_bind hres
-      obtain ⟨coordinate, t3, hcoordinate, hres⟩ := Step.of_result_bind hres
-      rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-      refine ⟨_, hres.1.symm, ?_, rounds ++ [(constant, quadratic)], ?_, ?_, ?_⟩
-      · rw [← hres.2]
-        exact ((hreads.trans (reads_of_maskAt hconstant)).trans
-          (reads_of_maskAt hquadratic)).trans (reads_of_challenge hcoordinate)
-      · rw [List.length_append, List.length_append, hlength]
-        rfl
-      · rw [Array.size_push, hsize, List.length_append]
-        rfl
-      · dsimp only
-        rw [Array.toList_push,
-          claimAfterBatchRounds_append _ _ _ (by rw [hlength, ← hsize]; simp), ← hclaim]
-        rfl
-    · exact ⟨.refl s1, [], rfl, rfl, rfl⟩
-  · intro passed a b s res s' ⟨hreads, hsize⟩ hres
-    obtain ⟨sampled, t1, hsampled, hres⟩ := Step.of_result_bind hres
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-    exact ⟨_, hres.1.symm, by rw [← hres.2]; exact hreads.trans (reads_of_challenge hsampled),
-      by rw [Array.size_push, hsize, List.length_append]; rfl⟩
-  · exact ⟨.refl e, rfl⟩
-
-/-! ## The check of the products in one batch is sound -/
+/-! ## The errors of the triples -/
 
 /-- The error of the triple of each product at the pads: the third pad less the product of the
 first two, and zero past the products. -/
 def tripleErrors (layout : PallasLayout) (pads : ℕ → Fp) : ℕ → Fp :=
   fun j => triplePad layout pads 2 j - triplePad layout pads 0 j * triplePad layout pads 1 j
-
-/-- **The set of a round of the batch's sumcheck**, for the pads, the mix, the masked
-coefficients of the rounds and the challenges of the rounds before. -/
-noncomputable def batchRoundSet (layout : PallasLayout) (pads : ℕ → Fp) (mix : List Fp)
-    (rounds : List (Affine × Affine)) (earlier : List Fp) : Finset Fp :=
-  (productSumcheck mix.length (triplePad layout pads 0)
-    (fun j => (eqTable mix).getD j 0 * triplePad layout pads 1 j)).roundSet quadraticRound
-    ((batchClaim layout mix).eval pads) (batchSentAt pads rounds) earlier
-
-/-- **The check of the products in one batch is sound.** When `checkBatchedProducts` does not
-refuse, fix pads that the forms of the exchange hold of after it. Then *either* the triples of
-all the products are right, *or* a coordinate of the mix is in its set, *or* the challenge of a
-round of the batch's sumcheck is in the round's set, *or* the challenge of the last product's
-sacrifice is in its set. -/
-theorem triplesAt_or_mem_of_checkBatchedProducts {e last : Exchange} {u : Unit}
-    (h : checkBatchedProducts.result O e = .ok (u, last)) :
-    ∃ (mix point : List Fp) (rounds : List (Affine × Affine)) (tau : Fp),
-      mix.length = arity e.layout.products ∧ point.length = arity e.layout.products
-        ∧ rounds.length = arity e.layout.products
-        ∧ last.layout = e.layout ∧ last.products = e.products
-        ∧ (∃ added : Array Affine, last.checks = e.checks ++ added ∧ added.size = 6)
-        ∧ ∀ pads, last.Holds pads →
-          TriplesAt e.layout pads 0 e.layout.products
-            ∨ (∃ (i : ℕ) (hi : i < mix.length), mix[i] ∈ foldSet (mix.length - i - 1)
-              (tableAt (mix.take i) (tripleErrors e.layout pads)))
-            ∨ (∃ (i : ℕ) (hi : i < point.length),
-              point[i] ∈ batchRoundSet e.layout pads mix rounds (point.take i))
-            ∨ tau ∈ sacrificeSet pads (batchSacrificeStart e.layout) := by
-  obtain ⟨mix, point, rounds, x, y, tau, d, e', hmix, hpoint, hrounds, hlayout, hproducts,
-    hchecks⟩ := of_checkBatchedProducts h
-  refine ⟨mix, point, rounds, tau, hmix, hpoint, hrounds, hlayout, hproducts, ?_, ?_⟩
-  · refine ⟨(#[operandCheck x (batchSacrificeStart e.layout) (batchLeft e.layout point),
-      operandCheck y (batchSacrificeStart e.layout + 1) (batchRight e.layout mix point)]
-        ++ (sacrificeChecks tau d e' (batchSacrificeStart e.layout)).toArray).push
-        ((productForm x y (batchSacrificeStart e.layout)).addScaled
-          (claimAfterBatchRounds (batchClaim e.layout mix) rounds point) (-1)), ?_, ?_⟩
-    · rw [hchecks, ← Array.toList_inj]
-      simp
-    · simp [sacrificeChecks]
-  intro pads hholds
-  have hx : (operandCheck x (batchSacrificeStart e.layout) (batchLeft e.layout point)).eval pads
-      = 0 := hholds _ (by rw [hchecks]; simp)
-  have hy : (operandCheck y (batchSacrificeStart e.layout + 1)
-      (batchRight e.layout mix point)).eval pads = 0 := hholds _ (by rw [hchecks]; simp)
-  have hsacrifice : ∀ check ∈ sacrificeChecks tau d e' (batchSacrificeStart e.layout),
-      check.eval pads = 0 := fun check hcheck => hholds _ (by
-    rw [hchecks]
-    exact Array.mem_push_of_mem _ (Array.mem_append_right _ (List.mem_toArray.mpr hcheck)))
-  have hfinal := hholds _ (by rw [hchecks]; exact Array.mem_push_self)
-  rcases tripleAt_or_mem_sacrificeSet hsacrifice with htriple | htau
-  swap
-  · exact .inr (.inr (.inr htau))
-  have hle : e.layout.products ≤ 2 ^ mix.length := by
-    rw [hmix]
-    exact le_two_pow_arity _
-  have hle' : e.layout.products ≤ 2 ^ point.length := by
-    rw [hpoint]
-    exact le_two_pow_arity _
-  rw [Affine.eval_addScaled, eval_productForm hx hy htriple, eval_claimAfterBatchRounds,
-    eval_batchLeft _ _ hle', eval_batchRight _ _ hle hle',
-    ← claim_productSumcheck_all mix.length _ _ (hpoint.trans hmix.symm)] at hfinal
-  have hclaim : Polynomial.claimAfter quadraticRound ((batchClaim e.layout mix).eval pads)
-      (batchSentAt pads rounds) point
-      = (productSumcheck mix.length (triplePad e.layout pads 0)
-        (fun j => (eqTable mix).getD j 0 * triplePad e.layout pads 1 j)).claim point := by
-    linear_combination (-1 : Fp) * hfinal
-  rcases Sumcheck.claim_eq_or_mem_of_sum _ (isSum_productSumcheck _ _ _)
-      quadraticRound_zero_add_one
-      (by rw [batchSentAt, List.length_map, hrounds, hmix]; rfl)
-      (by rw [hpoint, hmix]; rfl) hclaim with hsum | hround
-  swap
-  · exact .inr (.inr (.inl hround))
-  rw [claim_productSumcheck_nil, eval_batchClaim _ _ hle] at hsum
-  have hbatch : ∑ i ∈ Finset.range (2 ^ mix.length),
-      (eqTable mix).getD i 0 * tripleErrors e.layout pads i = 0 := by
-    simp only [tripleErrors, mul_sub, Finset.sum_sub_distrib]
-    rw [hsum, sub_eq_zero]
-    refine Finset.sum_congr rfl fun j _ => ?_
-    ring
-  rcases zeroBelow_or_mem_of_batch hbatch with hzero | hmem
-  swap
-  · exact .inr (.inl hmem)
-  left
-  intro j _ hj
-  have herror := hzero j (lt_of_lt_of_le hj hle)
-  simp only [tripleErrors, triplePad, hj, ↓reduceIte] at herror
-  exact sub_eq_zero.mp herror
 
 end PQZcash.Hinoki.Pallas

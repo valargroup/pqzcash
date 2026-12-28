@@ -17,7 +17,8 @@ stage leaves to hold. The lemmas of the steps are in `Hinoki/Soundness/Pallas.le
 Not proved in this file: the stage itself. The projection (that the projected claim and the
 groups' values are those of the gate polynomial of the relation at the slots, with the set of
 its challenge) is in `Project.lean`. The check of the products in one batch, which every key
-with 4 products or more has, is in `Products.lean`. That the sum over the cube is the batch of
+with 4 products or more has, is `Composition.triplesAt_or_sampled_of_checkBatchedProducts`, with
+its sumcheck and forms in `Products.lean`. That the sum over the cube is the batch of
 the equations' values, with a definition of when the equations of a relation hold of the
 slots, is in `Equations.lean` and `Gate.lean`. `Stage.lean` has the claim of the gate's tables
 after the challenges and the number of the forms. The stage as one lemma is

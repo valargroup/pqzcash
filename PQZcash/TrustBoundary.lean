@@ -1113,7 +1113,6 @@ assert_axioms PQZcash.Hinoki.Pallas.reads_of_read
 assert_axioms PQZcash.Hinoki.Pallas.reads_of_challenge
 assert_axioms PQZcash.Hinoki.Pallas.reads_of_grind
 assert_axioms PQZcash.Hinoki.Pallas.reads_of_message
-assert_axioms PQZcash.Hinoki.Pallas.claimAfterRounds_append
 assert_axioms PQZcash.Hinoki.Pallas.sentPolynomial_zero_add_one
 assert_axioms PQZcash.Hinoki.Pallas.natDegree_sentPolynomial_le
 assert_axioms PQZcash.Hinoki.Pallas.eval_roundClaim
@@ -1128,7 +1127,7 @@ assert_axioms PQZcash.Hinoki.Pallas.Multiplied.of_reads
 assert_axioms PQZcash.Hinoki.Pallas.Multiplied.trans
 assert_axioms PQZcash.Hinoki.Pallas.Multiplied.of_mul
 assert_axioms PQZcash.Hinoki.Pallas.two_le_gateDegree
-assert_axioms PQZcash.Hinoki.Pallas.of_gateRounds
+assert_axioms PQZcash.Hinoki.Pallas.of_terminalProducts
 assert_axioms PQZcash.Hinoki.Pallas.size_checks_of_gateRounds
 assert_axioms PQZcash.Hinoki.Pallas.natDegree_ofCoefficients_le
 assert_axioms PQZcash.Hinoki.Pallas.eq_zero_of_ofCoefficients_eq_zero
@@ -1231,11 +1230,7 @@ assert_axioms PQZcash.Hinoki.Pallas.sum_triplePad
 assert_axioms PQZcash.Hinoki.Pallas.eval_batchClaim
 assert_axioms PQZcash.Hinoki.Pallas.eval_batchLeft
 assert_axioms PQZcash.Hinoki.Pallas.eval_batchRight
-assert_axioms PQZcash.Hinoki.Pallas.claimAfterBatchRounds_append
-assert_axioms PQZcash.Hinoki.Pallas.eval_claimAfterBatchRounds
 assert_axioms PQZcash.Hinoki.Pallas.reads_of_maskAt
-assert_axioms PQZcash.Hinoki.Pallas.of_checkBatchedProducts
-assert_axioms PQZcash.Hinoki.Pallas.triplesAt_or_mem_of_checkBatchedProducts
 
 -- What the relation says of the slots (`PQZcash/Hinoki/Soundness/Pallas/Equations.lean`). The
 -- equations of a relation hold of the slots' values and the public inputs when the value of
@@ -2980,6 +2975,7 @@ assert_axioms PQZcash.Hinoki.Composition.of_batchRoundsBefore
 assert_axioms PQZcash.Hinoki.Composition.batchRoundsBefore_sound
 assert_axioms PQZcash.Hinoki.Composition.of_batchLast
 assert_axioms PQZcash.Hinoki.Composition.card_batchRoundSetAt_le
+assert_axioms PQZcash.Hinoki.Composition.checks_of_checkBatchedProducts
 assert_axioms PQZcash.Hinoki.Composition.triplesAt_or_sampled_of_checkBatchedProducts
 assert_axioms PQZcash.Hinoki.Composition.finishPrefix_sound_of_finish
 assert_axioms PQZcash.Hinoki.Composition.gate_claim_or_round_of_reduce

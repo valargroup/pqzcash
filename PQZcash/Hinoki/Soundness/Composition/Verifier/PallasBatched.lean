@@ -4,10 +4,8 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
 # The check of the products in one batch, as what the exchange sampled
 
 A layout with four products or more checks the triples of all its products in one batch, at
-the end of the third stage's exchange (`Pallas.checkBatchedProducts`). The stage's lemma names
-the mix, the masked coefficients of the rounds and the challenges of the check as witnesses
-(`Pallas.triplesAt_or_mem_of_checkBatchedProducts`). This file proves the check sound beside
-it, with each challenge as what the exchange sampled after a part of the check.
+the end of the third stage's exchange (`Pallas.checkBatchedProducts`). This file proves the
+check sound, with each challenge as what the exchange sampled after a part of the check.
 
 * `SampledAfter` says that the exchange ran a part, and then sampled a challenge from the
   state that the part left, without a proof of work.
@@ -418,12 +416,35 @@ def BatchSacrificeHit (O : blake3.Tables) (layout : PallasLayout) (e last : Exch
   ∃ tau : Fp, SampledBetween O e last (asked Pallas.checkBatchedProducts O e) tau
     ∧ tau ∈ Pallas.sacrificeSet pads (Pallas.batchSacrificeStart layout)
 
+/-- **The forms that the check of the products in one batch adds**: six, after those that the
+exchange had. -/
+theorem checks_of_checkBatchedProducts {e last : Exchange} {u : Unit}
+    (h : Pallas.checkBatchedProducts.result O e = .ok (u, last)) :
+    ∃ added : Array Affine, last.checks = e.checks ++ added ∧ added.size = 6 := by
+  rw [checkBatchedProducts_eq, Step.result_bind, Step.result_get] at h
+  dsimp only at h
+  obtain ⟨mix, s1, hmix, h⟩ := Step.of_result_bind h
+  obtain ⟨state, s2, hrounds, hlast⟩ := Step.of_result_bind h
+  obtain ⟨hreads1, -, -⟩ := of_batchMix hmix
+  obtain ⟨-, hreads2⟩ := of_batchRoundsBefore hrounds
+  obtain ⟨x, y, tau, d, e', -, hchecks⟩ := of_batchLast hlast
+  refine ⟨(#[Pallas.operandCheck x (Pallas.batchSacrificeStart e.layout)
+      (Pallas.batchLeft e.layout state.2.toList),
+    Pallas.operandCheck y (Pallas.batchSacrificeStart e.layout + 1)
+      (Pallas.batchRight e.layout mix.toList state.2.toList)]
+      ++ (Pallas.sacrificeChecks tau d e' (Pallas.batchSacrificeStart e.layout)).toArray).push
+      ((Pallas.productForm x y (Pallas.batchSacrificeStart e.layout)).addScaled state.1 (-1)),
+    ?_, by simp [Pallas.sacrificeChecks]⟩
+  rw [hchecks, hreads2.checks, hreads1.checks, ← Array.toList_inj]
+  simp
+
 open Pallas in
 /-- **The check of the products in one batch is sound, with its challenges as what the
-exchange sampled.** It is `Pallas.triplesAt_or_mem_of_checkBatchedProducts`, but for its
-alternatives: there the mix, the masked coefficients of the rounds and the challenges are
-witnesses. Here a coordinate of the mix, the challenge of a round and the challenge of the
-last sacrifice are what the exchange sampled, each after the part of the check before it. -/
+exchange sampled.** When `checkBatchedProducts` does not refuse, fix pads that the forms of the
+exchange hold of after it. Then *either* the triples of all the products are right, *or* a
+coordinate of the mix, the challenge of a round of the check's sumcheck or the challenge of
+the last product's sacrifice is in its set, each what the exchange sampled after the part of
+the check before it. -/
 theorem triplesAt_or_sampled_of_checkBatchedProducts {e last : Exchange} {u : Unit}
     (h : checkBatchedProducts.result O e = .ok (u, last)) (pads : ℕ → Fp)
     (hholds : last.Holds pads) :
@@ -644,8 +665,7 @@ theorem gate_claim_or_round_of_reduce {O : blake3.Tables} {r : Relation} {batch 
       checked.checks = e2.checks ++ added
         ∧ added.size = if e.layout.batched then 6 else 0 := by
     rcases Bool.eq_false_or_eq_true e.layout.batched with hbatched | hbatched
-    · obtain ⟨-, -, -, -, -, -, -, -, -, ⟨added, hchecked, hsize⟩, -⟩ :=
-        triplesAt_or_mem_of_checkBatchedProducts (hbatchedCase hbatched)
+    · obtain ⟨added, hchecked, hsize⟩ := checks_of_checkBatchedProducts (hbatchedCase hbatched)
       exact ⟨added, by rw [hchecked, hr3.checks], by rw [hsize, hbatched]; rfl⟩
     · exact ⟨#[], by rw [hplain hbatched, hr3.checks, Array.append_empty],
         by rw [hbatched]; rfl⟩

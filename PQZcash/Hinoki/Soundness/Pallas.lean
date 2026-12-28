@@ -12,8 +12,8 @@ when they are zero there (`Exchange.Holds`). This file reads a round of the stag
 as a round of a sumcheck with polynomials, and proves the sacrifices of its products and the
 batch of its forms sound in that sense.
 
-* `roundClaim` and `claimAfterRounds` are the claim after one round and after all of them, as
-  `gateRounds` computes them from the masked coefficients and the challenges. `sentPolynomial`
+* `roundClaim` is the claim after a round, as `gateRounds` computes it from the masked
+  coefficients and the challenge. `sentPolynomial`
   is the polynomial that the coefficients of a round stand for at the pads. The claim after the
   round, at the pads, is its value at the round's challenge (`eval_roundClaim`). Its values at
   0 and at 1 add up to the claim before the round (`sentPolynomial_zero_add_one`), and its
@@ -23,11 +23,15 @@ batch of its forms sound in that sense.
   `sacrificeSet`, the one value that the pads fix. `of_mul` says the same of a product with its
   own sacrifice, and that the product's form has the value of the product when the triple is
   right.
-* `of_gateRounds` follows the loops of `gateRounds`. It reads `r.gateDegree` coefficients in
-  each of `r.gateRounds` rounds, its factors come in one group for each terminal product, and
-  the last form that it asks to be zero is the sum of the terminal products less the claim
-  after the rounds. `Multiplied` is what its multiplications leave: the count of the forms, and
+* `terminalProducts` is the loop of `gateRounds` after its rounds, and `of_terminalProducts`
+  what it does: its factors come in one group for each terminal product, and if the forms hold
+  of the pads and the triples are right, the terminal products add up to the products of the
+  groups' values. `Multiplied` is what its multiplications leave: the count of the forms, and
   with the products' own sacrifices a challenge for each product.
+* `Composition.gateMessages`, `gateRound`, `gateRoundsBefore` and `gateProducts` are the parts
+  of `gateRounds` (`Composition.gateRounds_eq`), with what each does (`of_gateMessages`,
+  `of_gateRound`, `of_gateRoundsBefore`, `of_gateProducts`). `size_checks_of_gateRounds`
+  counts the forms that `gateRounds` adds.
 
 * `of_batchChecks` is the soundness of the batch of the forms, the last challenge of the
   exchange. For a value that the claim should have at the pads, if the claim has it, then
@@ -42,9 +46,10 @@ The challenges are the field elements that the steps return or use. Only `of_sac
 Not proved in this file: the soundness of the rounds, that the triples are right when the
 products are checked in one batch (`checkBatchedProducts`), that the groups' values are those
 of a gate polynomial of the relation, the batch of the equations, and the stage as a whole.
-The triples, the groups' values and the batch are proved in
-`PQZcash/Hinoki/Soundness/Pallas/Products.lean`, `Project.lean` and `Equations.lean`. The rounds and
-the stage as a whole are the composition's (`Composition.gate_claim_or_round_of_reduce`,
+The groups' values and the batch are proved in `PQZcash/Hinoki/Soundness/Pallas/Project.lean`
+and `Equations.lean`. The rounds, the triples of a batch and the stage as a whole are the
+composition's (`Composition.gate_claim_or_round_of_reduce`,
+`Composition.triplesAt_or_sampled_of_checkBatchedProducts`,
 `Composition.equationsHold_or_pallasWrong`).
 -/
 
@@ -238,29 +243,6 @@ def roundClaim (claim : Affine) (masked : Array Affine) (x : Fp) : Affine :=
   ((masked.toList.drop 1).foldl
     (fun s coefficient => (s.1.addScaled coefficient (s.2 - x), s.2 * x))
     ((claim.scale x).addScaled (masked[0]?.getD (Affine.public 0)) (1 - 2 * x), x * x)).1
-
-/-- **The claim after the rounds**, for the masked coefficients of each round and a challenge
-for each. A round without a challenge and a challenge without a round are left out. -/
-def claimAfterRounds (claim : Affine) : List (Array Affine) → List Fp → Affine
-  | masked :: rounds, x :: point => claimAfterRounds (roundClaim claim masked x) rounds point
-  | _, _ => claim
-
-/-- The claim after one more round. -/
-theorem claimAfterRounds_append (claim : Affine) (rounds : List (Array Affine))
-    (point : List Fp) (h : rounds.length = point.length) (masked : Array Affine) (x : Fp) :
-    claimAfterRounds claim (rounds ++ [masked]) (point ++ [x])
-      = roundClaim (claimAfterRounds claim rounds point) masked x := by
-  induction rounds generalizing claim point with
-  | nil =>
-    cases point with
-    | nil => rfl
-    | cons y point => simp at h
-  | cons first rounds ih =>
-    cases point with
-    | nil => simp at h
-    | cons y point =>
-      rw [List.length_cons, List.length_cons, Nat.add_right_cancel_iff] at h
-      exact ih _ _ h
 
 /-- The part of a round's polynomial with the coefficients of the powers from `power` on, each
 less what it adds to the linear coefficient. -/
@@ -665,159 +647,262 @@ theorem two_le_gateDegree (r : Relation) : 2 ≤ r.gateDegree := by
   · exact le_foldl_max _ _
   · exact (le_foldl_max _ _).trans (le_max_left _ _)
 
-/-- **What `gateRounds` computes.** When it does not refuse, there are the masked coefficients
-of the rounds, as many in each round as the degree of the gate sumcheck, and one challenge for
-each round. Its factors come in groups, one for each terminal product, and a group of a degree
-has that many factors, and one if the degree is zero. The last form that it adds to those that
-have to be zero is the sum of the terminal products less the claim after the rounds. If the
-forms before that one hold of the pads and the triples of the products are right, the sum of
-the terminal products is the sum of the products of the groups' values. -/
-theorem of_gateRounds {r : Relation} {claim : Affine} {e last : Exchange} {point : List Fp}
-    {factors : Array Affine}
-    (h : (gateRounds r claim).result O e = .ok ((point, factors), last)) :
-    ∃ (rounds : List (Array Affine)) (terminal : Affine) (groups : List (List Affine))
-      (before : Exchange),
-      rounds.length = r.gateRounds ∧ point.length = r.gateRounds
-        ∧ (∀ masked ∈ rounds, masked.size = r.gateDegree)
+/-- **The terminal products of the gate sumcheck**: the loop of `gateRounds` after its rounds.
+For each degree of `r.gateDegrees` the prover sends the values of a group of forms, masked, and
+their product is taken with triples; the terminal products are added up. -/
+def terminalProducts (r : Relation) : Step (Array Affine × Affine) :=
+  forIn r.gateDegrees ((#[] : Array Affine), Affine.public 0) fun degree found =>
+    message >>= fun product =>
+      (forIn (List.range' 1 (degree - 1)) (found.1.push product, product) fun _ inner =>
+          message >>= fun factor =>
+            mul inner.2 factor >>= fun multiplied =>
+              Pure.pure (ForInStep.yield (inner.1.push factor, multiplied)))
+        >>= fun inner => Pure.pure (ForInStep.yield (inner.1, found.2.addScaled inner.2 1))
+
+/-- **What the terminal products do.** The factors come in groups, one for each terminal
+product, and a group of a degree has that many factors, and one if the degree is zero. If the
+forms hold of the pads and the triples of the products are right, the sum of the terminal
+products is the sum of the products of the groups' values. -/
+theorem of_terminalProducts {r : Relation} {e last : Exchange} {found : Array Affine}
+    {terminal : Affine} (h : (terminalProducts r).result O e = .ok ((found, terminal), last)) :
+    Multiplied e last ∧ ∃ groups : List (List Affine), found.toList = groups.flatten
+      ∧ groups.map List.length = r.gateDegrees.map (fun degree => 1 + (degree - 1))
+      ∧ ∀ pads, last.Holds pads → TriplesAt e.layout pads e.products last.products →
+        terminal.eval pads = (groups.map fun group => (group.map (·.eval pads)).prod).sum := by
+  unfold terminalProducts at h
+  have hproducts := result_forIn
+    (P := fun passed (b : Array Affine × Affine) (s : Exchange) => Multiplied e s
+      ∧ ∃ groups : List (List Affine), b.1.toList = groups.flatten
+        ∧ groups.map List.length = passed.map (fun degree => 1 + (degree - 1))
+        ∧ ∀ pads, s.Holds pads → TriplesAt e.layout pads e.products s.products →
+          b.2.eval pads = (groups.map fun group => (group.map (·.eval pads)).prod).sum)
+    _ _ ?_ ?_ h
+  · obtain ⟨hmult, groups, hflat, hlengths, hvalue⟩ := hproducts
+    exact ⟨hmult, groups, hflat, hlengths, hvalue⟩
+  · intro passed degree b s res s' ⟨hmult, groups, hflat, hlengths, hvalue⟩ hres
+    obtain ⟨first, g0, hfirst, hres⟩ := Step.of_result_bind hres
+    obtain ⟨inner, s3, hinner, hres⟩ := Step.of_result_bind hres
+    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
+    have hreads' := reads_of_message hfirst
+    have hgroup := result_forIn
+      (P := fun passed (c : Array Affine × Affine) (state : Exchange) => Multiplied g0 state
+        ∧ ∃ rest : List Affine, rest.length = passed.length
+          ∧ c.1.toList = b.1.toList ++ first :: rest
+          ∧ ∀ pads, state.Holds pads →
+            TriplesAt g0.layout pads g0.products state.products →
+              c.2.eval pads = ((first :: rest).map (·.eval pads)).prod) _ _ ?_ ?_ hinner
+    · obtain ⟨hmult', rest, hrest, hlist, hproduct⟩ := hgroup
+      rw [List.length_range'] at hrest
+      have hstep : Multiplied s s3 := (Multiplied.of_reads hreads').trans hmult'
+      refine ⟨_, hres.1.symm, ?_, groups ++ [first :: rest], ?_, ?_, ?_⟩
+      · rw [← hres.2]
+        exact hmult.trans hstep
+      · dsimp only
+        rw [hlist, hflat]
+        simp
+      · rw [List.map_append, List.map_append, hlengths, List.map_singleton,
+          List.map_singleton, List.length_cons, hrest, Nat.add_comm]
+      · intro pads hholds htriples
+        dsimp only
+        rw [← hres.2] at hholds htriples
+        rw [Affine.eval_addScaled,
+          hvalue pads (hstep.holds hholds) (htriples.mono le_rfl hstep.products),
+          hproduct pads hholds (by
+            rw [hreads'.layout, hmult.layout, hreads'.products]
+            exact htriples.mono hmult.products le_rfl)]
+        simp
+    · intro passed' a c state res state' ⟨hm, rest, hrest, hlist, hproduct⟩ hres
+      obtain ⟨factor, t1, hfactor, hres⟩ := Step.of_result_bind hres
+      obtain ⟨multiplied, t2, hmul, hres⟩ := Step.of_result_bind hres
+      rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
+      have hr := reads_of_message hfactor
+      obtain ⟨hcount, -, -, hvalue', -⟩ := of_mul hmul
+      have hm1 : Multiplied state t1 := .of_reads hr
+      have hm2 : Multiplied t1 t2 := .of_mul hmul
+      refine ⟨_, hres.1.symm, ?_, rest ++ [factor], ?_, ?_, ?_⟩
+      · rw [← hres.2]
+        exact (hm.trans hm1).trans hm2
+      · rw [List.length_append, List.length_append, hrest]
+        rfl
+      · dsimp only
+        rw [Array.toList_push, hlist]
+        simp
+      · intro pads hholds htriples
+        dsimp only
+        rw [← hres.2] at hholds htriples
+        have hbefore := hproduct pads ((hm1.trans hm2).holds hholds)
+          (htriples.mono le_rfl (hm1.trans hm2).products)
+        have htriple : TripleAt pads (t1.layout.productStart t1.products) := by
+          rw [hr.layout, hm.layout]
+          exact htriples _ (by rw [hr.products]; exact hm.products) (by omega)
+        rw [hvalue' pads hholds htriple, hbefore]
+        simp [mul_assoc]
+    · exact ⟨.refl g0, [], rfl, by simp, fun pads _ _ => by simp⟩
+  · exact ⟨.refl e, [], rfl, rfl, fun pads _ _ => by simp [Affine.eval_public]⟩
+
+end Pallas
+
+/-! ## The parts of the gate sumcheck -/
+
+namespace Composition
+
+open CompPoly CompElliptic.Fields.Pasta
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open Pallas (Exchange Affine)
+
+/-- **The masked coefficients of a round of the gate sumcheck**: as many messages as the
+degree of the sumcheck. -/
+def gateMessages (r : Relation) : Pallas.Step (Array Affine) :=
+  forIn (List.range' 0 r.gateDegree) (#[] : Array Affine) fun _ found =>
+    Pallas.message >>= fun sent => Pure.pure (ForInStep.yield (found.push sent))
+
+/-- **A round of the gate sumcheck**, as a turn of the loop of `Pallas.gateRounds`, from the
+claim before it and the challenges of the rounds before: it reads the round's masked
+coefficients, samples the challenge behind its proof of work, and leaves the claim after the
+round and the challenges with its own. -/
+def gateRound (r : Relation) (state : Affine × Array Fp) :
+    Pallas.Step (ForInStep (Affine × Array Fp)) :=
+  gateMessages r >>= fun masked =>
+    Pallas.grind >>= fun coordinate =>
+      (forIn (List.drop 1 masked.toList)
+          ((state.1.scale coordinate).addScaled (masked[0]?.getD (Affine.public 0))
+            (1 - 2 * coordinate), coordinate * coordinate)
+          fun coefficient s =>
+            (Pure.pure (ForInStep.yield
+              (s.1.addScaled coefficient (s.2 - coordinate), s.2 * coordinate))
+              : Pallas.Step (ForInStep (Affine × Fp))))
+        >>= fun folded => Pure.pure (ForInStep.yield (folded.1, state.2.push coordinate))
+
+/-- **The first `i` rounds of the gate sumcheck**, from the claim `claim`. The result is the
+claim after them and their challenges. -/
+def gateRoundsBefore (r : Relation) (claim : Affine) (i : ℕ) :
+    Pallas.Step (Affine × Array Fp) :=
+  forIn (List.range' 0 i) (claim, (#[] : Array Fp)) fun _ state => gateRound r state
+
+/-- **The terminal products of the gate sumcheck**, after its rounds: the prover sends the
+values of the forms at the point, masked, the products of each group's forms are taken with
+triples, and their sum has to be the claim after the rounds. -/
+def gateProducts (r : Relation) (state : Affine × Array Fp) :
+    Pallas.Step (List Fp × Array Affine) :=
+  Pallas.terminalProducts r >>= fun found =>
+    Pallas.constrain (found.2.addScaled state.1 (-1)) >>= fun _ =>
+      Pure.pure (state.2.toList, found.1)
+
+/-- **The gate sumcheck is its rounds and then its terminal products.** -/
+theorem gateRounds_eq (r : Relation) (claim : Affine) :
+    Pallas.gateRounds r claim = gateRoundsBefore r claim r.gateRounds >>= gateProducts r := by
+  unfold Pallas.gateRounds gateRoundsBefore gateProducts Pallas.terminalProducts gateRound
+    gateMessages
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
+    Nat.add_sub_cancel, Nat.div_one]
+
+section Rounds
+
+variable {O : blake3.Tables} {r : Relation}
+
+/-- The masked coefficients of a round are as many as the degree, and reading them leaves the
+products, the layout and the forms. -/
+theorem of_gateMessages {e last : Exchange} {masked : Array Affine}
+    (h : (gateMessages r).result O e = .ok (masked, last)) :
+    Pallas.Reads e last ∧ masked.size = r.gateDegree := by
+  unfold gateMessages at h
+  have hcount := Pallas.result_forIn
+    (P := fun passed (masked : Array Affine) (state : Exchange) => Pallas.Reads e state
+      ∧ masked.size = passed.length) _ _ ?_ ?_ h
+  · rw [List.length_range'] at hcount
+    exact hcount
+  · intro passed a found state res last ⟨hr, hfound⟩ hres
+    obtain ⟨sent, state', hmessage, hres⟩ := Step.of_result_bind hres
+    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
+    exact ⟨_, hres.1.symm, by rw [← hres.2]; exact hr.trans (Pallas.reads_of_message hmessage),
+      by rw [Array.size_push, hfound, List.length_append]; rfl⟩
+  · exact ⟨.refl e, rfl⟩
+
+/-- **What a round of the gate sumcheck does**: it reads its masked coefficients, samples its
+challenge behind a proof of work, and leaves the claim after the round
+(`Pallas.roundClaim`) and the challenges with its own. -/
+theorem of_gateRound {e last : Exchange} {state : Affine × Array Fp}
+    {res : ForInStep (Affine × Array Fp)}
+    (h : (gateRound r state).result O e = .ok (res, last)) :
+    ∃ (masked : Array Affine) (mid : Exchange) (x : Fp),
+      (gateMessages r).result O e = .ok (masked, mid)
+        ∧ Pallas.grind.result O mid = .ok (x, last)
+        ∧ res = .yield (Pallas.roundClaim state.1 masked x, state.2.push x) := by
+  unfold gateRound at h
+  obtain ⟨masked, s1, hmessages, h⟩ := Step.of_result_bind h
+  obtain ⟨x, s2, hgrind, h⟩ := Step.of_result_bind h
+  obtain ⟨folded, s3, hfold, h⟩ := Step.of_result_bind h
+  rw [Pallas.result_forIn_pure, Except.ok.injEq, Prod.mk.injEq] at hfold
+  rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
+  refine ⟨masked, s1, x, hmessages, ?_, ?_⟩
+  · rw [← h.2, ← hfold.2]
+    exact hgrind
+  · rw [← h.1, ← hfold.1]
+    rfl
+
+/-- The first `n` rounds of the gate sumcheck sample `n` challenges, and leave the products,
+the layout and the forms. -/
+theorem of_gateRoundsBefore {claim : Affine} {n : ℕ} {e last : Exchange}
+    {found : Affine × Array Fp}
+    (h : (gateRoundsBefore r claim n).result O e = .ok (found, last)) :
+    found.2.size = n ∧ Pallas.Reads e last := by
+  unfold gateRoundsBefore at h
+  have hloop := Pallas.result_forIn
+    (P := fun passed (b : Affine × Array Fp) (s : Exchange) => b.2.size = passed.length
+      ∧ Pallas.Reads e s) _ _ ?_ ?_ h
+  · rw [List.length_range'] at hloop
+    exact hloop
+  · intro passed a b s res s' ⟨hsize, hreads⟩ hres
+    obtain ⟨masked, mid, x, hmessages, hgrind, rfl⟩ := of_gateRound hres
+    exact ⟨_, rfl, by rw [Array.size_push, hsize, List.length_append]; rfl,
+      (hreads.trans (of_gateMessages hmessages).1).trans (Pallas.reads_of_grind hgrind)⟩
+  · exact ⟨rfl, .refl e⟩
+
+end Rounds
+
+/-- **What the terminal products of the gate sumcheck do**, for the claim after the rounds
+(`Pallas.of_terminalProducts`). The point is the challenges of the rounds. The
+factors come in groups, one for each terminal product. The last form that is added to those
+that have to be zero is the sum of the terminal products less the claim after the rounds. If
+the forms before that one hold of the pads and the triples of the products are right, the sum
+of the terminal products is the sum of the products of the groups' values. -/
+theorem of_gateProducts {O : blake3.Tables} {r : Relation} {state : Affine × Array Fp}
+    {e last : Exchange} {point : List Fp} {factors : Array Affine}
+    (h : (gateProducts r state).result O e = .ok ((point, factors), last)) :
+    ∃ (terminal : Affine) (groups : List (List Affine)) (before : Exchange),
+      point = state.2.toList
         ∧ factors.toList = groups.flatten
         ∧ groups.map List.length = r.gateDegrees.map (fun degree => 1 + (degree - 1))
-        ∧ Multiplied e before
-        ∧ last.checks
-          = before.checks.push (terminal.addScaled (claimAfterRounds claim rounds point) (-1))
+        ∧ Pallas.Multiplied e before
+        ∧ last.checks = before.checks.push (terminal.addScaled state.1 (-1))
         ∧ last.products = before.products ∧ last.layout = before.layout
-        ∧ ∀ pads, before.Holds pads → TriplesAt e.layout pads e.products before.products →
-          terminal.eval pads
-            = (groups.map fun group => (group.map (·.eval pads)).prod).sum := by
-  unfold gateRounds at h
-  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.sub_zero,
-    Nat.add_sub_cancel, Nat.div_one] at h
-  obtain ⟨⟨after, coordinates⟩, middle, hrounds, h⟩ := Step.of_result_bind h
+        ∧ ∀ pads, before.Holds pads →
+          Pallas.TriplesAt e.layout pads e.products before.products →
+            terminal.eval pads
+              = (groups.map fun group => (group.map (·.eval pads)).prod).sum := by
+  unfold gateProducts at h
   obtain ⟨⟨found, terminal⟩, before, hterminal, h⟩ := Step.of_result_bind h
   obtain ⟨u, state', hconstrain, h⟩ := Step.of_result_bind h
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq, Prod.mk.injEq] at h
   obtain ⟨⟨hpoint, hfactors⟩, hlast⟩ := h
-  have hc := of_constrain hconstrain
+  have hc := Pallas.of_constrain hconstrain
   rw [hlast] at hc
   dsimp only at hc hpoint hfactors
-  have hloop := result_forIn
-    (P := fun passed (b : Affine × Array Fp) (s : Exchange) => Reads e s
-      ∧ ∃ rounds : List (Array Affine), rounds.length = passed.length
-        ∧ b.2.size = passed.length ∧ (∀ masked ∈ rounds, masked.size = r.gateDegree)
-        ∧ b.1 = claimAfterRounds claim rounds b.2.toList) _ _ ?_ ?_ hrounds
-  · obtain ⟨hreads, rounds, hlength, hsize, hmasked, hafter⟩ := hloop
-    rw [List.length_range'] at hlength hsize
-    dsimp only at hafter hsize
-    have hproducts := result_forIn
-      (P := fun passed (b : Array Affine × Affine) (s : Exchange) => Multiplied middle s
-        ∧ ∃ groups : List (List Affine), b.1.toList = groups.flatten
-          ∧ groups.map List.length = passed.map (fun degree => 1 + (degree - 1))
-          ∧ ∀ pads, s.Holds pads → TriplesAt middle.layout pads middle.products s.products →
-            b.2.eval pads = (groups.map fun group => (group.map (·.eval pads)).prod).sum)
-      _ _ ?_ ?_ hterminal
-    · obtain ⟨hmult, groups, hflat, hlengths, hvalue⟩ := hproducts
-      dsimp only at hflat hvalue
-      refine ⟨rounds, terminal, groups, before, hlength, ?_, hmasked, ?_, hlengths,
-        (Multiplied.of_reads hreads).trans hmult, ?_, hc.2.2.1, hc.2.2.2, ?_⟩
-      · rw [← hpoint, Array.length_toList, hsize]
-      · rw [← hfactors, hflat]
-      · rw [hc.1, hafter, hpoint]
-      · intro pads hholds htriples
-        refine hvalue pads hholds ?_
-        rw [hreads.layout, hreads.products]
-        exact htriples
-    · intro passed degree b s res s' ⟨hmult, groups, hflat, hlengths, hvalue⟩ hres
-      obtain ⟨first, g0, hfirst, hres⟩ := Step.of_result_bind hres
-      obtain ⟨inner, s3, hinner, hres⟩ := Step.of_result_bind hres
-      rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-      have hreads' := reads_of_message hfirst
-      have hgroup := result_forIn
-        (P := fun passed (c : Array Affine × Affine) (state : Exchange) => Multiplied g0 state
-          ∧ ∃ rest : List Affine, rest.length = passed.length
-            ∧ c.1.toList = b.1.toList ++ first :: rest
-            ∧ ∀ pads, state.Holds pads →
-              TriplesAt g0.layout pads g0.products state.products →
-                c.2.eval pads = ((first :: rest).map (·.eval pads)).prod) _ _ ?_ ?_ hinner
-      · obtain ⟨hmult', rest, hrest, hlist, hproduct⟩ := hgroup
-        rw [List.length_range'] at hrest
-        have hstep : Multiplied s s3 := (Multiplied.of_reads hreads').trans hmult'
-        refine ⟨_, hres.1.symm, ?_, groups ++ [first :: rest], ?_, ?_, ?_⟩
-        · rw [← hres.2]
-          exact hmult.trans hstep
-        · dsimp only
-          rw [hlist, hflat]
-          simp
-        · rw [List.map_append, List.map_append, hlengths, List.map_singleton,
-            List.map_singleton, List.length_cons, hrest, Nat.add_comm]
-        · intro pads hholds htriples
-          dsimp only
-          rw [← hres.2] at hholds htriples
-          rw [Affine.eval_addScaled,
-            hvalue pads (hstep.holds hholds) (htriples.mono le_rfl hstep.products),
-            hproduct pads hholds (by
-              rw [hreads'.layout, hmult.layout, hreads'.products]
-              exact htriples.mono hmult.products le_rfl)]
-          simp
-      · intro passed' a c state res state' ⟨hm, rest, hrest, hlist, hproduct⟩ hres
-        obtain ⟨factor, t1, hfactor, hres⟩ := Step.of_result_bind hres
-        obtain ⟨multiplied, t2, hmul, hres⟩ := Step.of_result_bind hres
-        rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-        have hr := reads_of_message hfactor
-        obtain ⟨hcount, -, -, hvalue', -⟩ := of_mul hmul
-        have hm1 : Multiplied state t1 := .of_reads hr
-        have hm2 : Multiplied t1 t2 := .of_mul hmul
-        refine ⟨_, hres.1.symm, ?_, rest ++ [factor], ?_, ?_, ?_⟩
-        · rw [← hres.2]
-          exact (hm.trans hm1).trans hm2
-        · rw [List.length_append, List.length_append, hrest]
-          rfl
-        · dsimp only
-          rw [Array.toList_push, hlist]
-          simp
-        · intro pads hholds htriples
-          dsimp only
-          rw [← hres.2] at hholds htriples
-          have hbefore := hproduct pads ((hm1.trans hm2).holds hholds)
-            (htriples.mono le_rfl (hm1.trans hm2).products)
-          have htriple : TripleAt pads (t1.layout.productStart t1.products) := by
-            rw [hr.layout, hm.layout]
-            exact htriples _ (by rw [hr.products]; exact hm.products) (by omega)
-          rw [hvalue' pads hholds htriple, hbefore]
-          simp [mul_assoc]
-      · exact ⟨.refl g0, [], rfl, by simp, fun pads _ _ => by simp⟩
-    · exact ⟨.refl middle, [], rfl, rfl, fun pads _ _ => by simp [Affine.eval_public]⟩
-  · intro passed a b s res s' ⟨hreads, rounds, hlength, hsize, hmasked, hclaim⟩ hres
-    obtain ⟨masked, s1, hmessages, hres⟩ := Step.of_result_bind hres
-    obtain ⟨x, s2, hgrind, hres⟩ := Step.of_result_bind hres
-    obtain ⟨folded, s3, hfold, hres⟩ := Step.of_result_bind hres
-    rw [result_forIn_pure, Except.ok.injEq, Prod.mk.injEq] at hfold
-    rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-    have hcount := result_forIn
-      (P := fun passed (masked : Array Affine) (state : Exchange) => Reads s state
-        ∧ masked.size = passed.length) _ _ ?_ ?_ hmessages
-    · rw [List.length_range'] at hcount
-      refine ⟨_, hres.1.symm, ?_, rounds ++ [masked], ?_, ?_, ?_, ?_⟩
-      · rw [← hres.2, ← hfold.2]
-        exact (hreads.trans hcount.1).trans (reads_of_grind hgrind)
-      · rw [List.length_append, List.length_append, hlength]
-        rfl
-      · rw [Array.size_push, hsize, List.length_append]
-        rfl
-      · intro other hother
-        rcases List.mem_append.mp hother with hother | hother
-        · exact hmasked other hother
-        · rw [List.mem_singleton.mp hother]
-          exact hcount.2
-      · dsimp only
-        rw [Array.toList_push, claimAfterRounds_append _ _ _ (by rw [hlength, ← hsize]; simp),
-          ← hclaim, ← hfold.1]
-        rfl
-    · intro passed a found state res last ⟨hr, hfound⟩ hres
-      obtain ⟨sent, state', hmessage, hres⟩ := Step.of_result_bind hres
-      rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hres
-      exact ⟨_, hres.1.symm, by rw [← hres.2]; exact hr.trans (reads_of_message hmessage),
-        by rw [Array.size_push, hfound, List.length_append]; rfl⟩
-    · exact ⟨.refl s, rfl⟩
-  · exact ⟨.refl e, [], rfl, rfl, by simp, rfl⟩
+  obtain ⟨hmult, groups, hflat, hlengths, hvalue⟩ := Pallas.of_terminalProducts hterminal
+  exact ⟨terminal, groups, before, hpoint.symm, by rw [← hfactors, hflat], hlengths, hmult,
+    hc.1, hc.2.2.1, hc.2.2.2, hvalue⟩
+
+end Composition
+
+namespace Pallas
+
+open CompPoly CompElliptic.Fields.Pasta
+open PQZcash.Polynomial
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+
+local notation "Fp" => PallasBaseField
+
+variable {O : blake3.Tables}
 
 /-- **The forms that `gateRounds` adds**: 2 for each product, and 5 with the products' own
 sacrifices, and one more for the sum of the terminal products. -/
@@ -827,10 +912,14 @@ theorem size_checks_of_gateRounds {r : Relation} {claim : Affine} {e last : Exch
     last.layout = e.layout ∧ e.products ≤ last.products
       ∧ last.checks.size = e.checks.size
         + (if e.layout.batched then 2 else 5) * (last.products - e.products) + 1 := by
-  obtain ⟨rounds, terminal, groups, before, -, -, -, -, -, hmult, hchecks, hproducts, hlayout, -⟩
-    := of_gateRounds h
-  obtain ⟨added, hadded, hsize⟩ := hmult.checks
-  refine ⟨hlayout.trans hmult.layout, hproducts ▸ hmult.products, ?_⟩
+  rw [Composition.gateRounds_eq] at h
+  obtain ⟨found, middle, hbefore, hproducts⟩ := Step.of_result_bind h
+  obtain ⟨-, hreads⟩ := Composition.of_gateRoundsBefore hbefore
+  obtain ⟨terminal, groups, before, -, -, -, hmult, hchecks, hproducts, hlayout, -⟩ :=
+    Composition.of_gateProducts hproducts
+  obtain ⟨added, hadded, hsize⟩ := (Multiplied.of_reads hreads |>.trans hmult).checks
+  refine ⟨hlayout.trans (Multiplied.of_reads hreads |>.trans hmult).layout,
+    hproducts ▸ (Multiplied.of_reads hreads |>.trans hmult).products, ?_⟩
   rw [hchecks, Array.size_push, hadded, Array.size_append, hsize, hproducts]
 
 /-! ## The batch of the forms -/

@@ -18,9 +18,10 @@ and a sacrifice of its own.
 * `Outcome.checkBatchedProducts`: with the triples right, the prover's check either stops at a
   sacrifice challenge that is zero, or accepts and leaves the forms of the exchange honest.
 
-The soundness of the check is `Pallas.triplesAt_or_mem_of_checkBatchedProducts`
-(`Soundness/Pallas/Products.lean`), whose forms (`Pallas.batchClaim`, `Pallas.batchLeft`,
-`Pallas.batchRight`) this file uses.
+The soundness of the check is `Composition.triplesAt_or_sampled_of_checkBatchedProducts`
+(`Soundness/Composition/Verifier/PallasBatched.lean`). This file uses its forms
+(`Pallas.batchClaim`, `Pallas.batchLeft`, `Pallas.batchRight`, in
+`Soundness/Pallas/Products.lean`).
 -/
 
 namespace PQZcash.Hinoki.Complete
