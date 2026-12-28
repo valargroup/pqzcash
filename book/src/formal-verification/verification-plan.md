@@ -747,7 +747,25 @@ of that order, or concurrently, where it makes sense.
   a key, and that the event is not empty, is checked in the build on two small keys
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled
   circuit, and one whose equation is `1 = 0`, for which the theorem bounds the chance that the
-  verifier accepts at all.
+  verifier accepts at all. The top is also stated as a reduction and a chance apart. Against any
+  functions, with no chance and no bound on the queries, if the verifier within larger limits
+  accepts, the key takes the public inputs and the relation holds of them with the extractor's
+  message, or the log of the model's game that asks for the binding points first holds a break
+  (`Recovery.verifyWithin_soundness_read_reduction_capstone`). A break is an answer in the set that
+  one of the classes fixes for its query from the log before it (`Log.Hits`), one of the events of
+  two answers, or the samples of a limit that is met. The chance that that log holds a break is at
+  most `1 / 2^(121 - bits)` (`Recovery.verifyWithin_soundness_read_breaks_prob_le_of_adversary`),
+  and the top theorem follows from the two by comparing the games against the same functions
+  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_reduction`). A break has a type as data,
+  which class or event with its proof (`Composition.Break`), and a reduction can return one with its
+  witness through a finder for each class and event (`Composition.findBreak`). The scans are
+  computed: the newest bad answer for a test of a class's set, and two answers of an oracle that
+  agree. The three events of two answers that are collisions are returned as data, with their two
+  entries. The other events, guesses of a nonce, a digest, a seed or a context, and the hits of the
+  classes, are stated as properties of the log and are not returned: the set of each class is a
+  `Set` reached through the transcript state and the data of its step by existence, and the sets of
+  the opening are those that the round-by-round hypothesis gives by choice, so no class has a test
+  of its set that is computed yet.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.
