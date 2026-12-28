@@ -18,7 +18,7 @@ oracles `O`. It has a part for each loop whose samples come from an oracle:
 
 * a challenge of the bit sumcheck: 3 samples in a row, from a valid state that starts a run,
   of which none is an element of the field;
-* a prime of the BitZ reduction: 2,048 candidates in a row, from such a state, of which none
+* a prime of the BitZ reduction: 4,500 candidates in a row, from such a state, of which none
   is a prime that the last two absorbed messages do not hold;
 * the positions of a level of the opening, for the first and for the second level of the
   key's policy: 2,048 samples from a valid state that starts a block, which leave fewer
@@ -46,7 +46,7 @@ open CompElliptic.Fields.Pasta (Fp)
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 /-- **A limit is met among some queries**, against the oracles `O`: among `asked` there are 3
-samples in a row of which none is a challenge of the bit sumcheck, or 2,048 candidates in a row
+samples in a row of which none is a challenge of the bit sumcheck, or 4,500 candidates in a row
 of which none will do for a prime, or 2,048 samples that leave a level of the key's opening
 fewer positions than it has queries. Each run starts from a valid state. -/
 def MeetsLimit (key : Key) (O : blake3.Tables) (asked : List blake3.Query) : Prop :=

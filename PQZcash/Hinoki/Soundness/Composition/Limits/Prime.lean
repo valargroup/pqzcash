@@ -14,20 +14,21 @@ candidates in a row that will not do (`Bitz.prime`). The Rust samples until one 
   A prime that is taken is absorbed, and the reduction samples three, so the primes before a
   candidate are among them.
 * `notNewPrime` says of 8 sampled bytes that their candidate is one of `lastAbsorbed`, or is
-  not taken by the test. `uniform_notNewPrime_le`: if the test takes one candidate in 23
-  (`Bitz.TakesManyCandidates`), a uniform answer gives such bytes with probability at most
-  `primeMiss`, which is `22 / 23` and two candidates of the `2 ^ 62` more.
+  not taken by the test. `uniform_notNewPrime_le`: the test takes one candidate in 49
+  (`Bitz.takesManyCandidates`), so a uniform answer gives such bytes with probability at most
+  `primeMiss`, which is `48 / 49` and two candidates of the `2 ^ 62` more.
 * `PrimeLimit n log`: the log has `n` candidates in a row, from a valid state that starts a
   run, none of which will do (`UnusableRun`).
 * `primeLimit_prob_le`: a computation ends with such a log with probability at most
-  `primeError n = primeMiss ^ n` for each of its queries. For the verifier's 2,048 candidates
+  `primeError n = primeMiss ^ n` for each of its queries. For the verifier's 4,500 candidates
   that is less than `1 / 2 ^ 131` (`primeError_le`).
 
 ## What is proved, and what is not
 
-Proved: the bound, for every computation with a budget, from `Bitz.TakesManyCandidates`, which
-is a hypothesis: `PQZcash/Hinoki/Bitz/Candidates.lean` says what it rests on. That a run of the
-verifier which larger limits decide otherwise leaves such a log is proved in
+Proved: the bound, for every computation with a budget, with no hypothesis. That the test
+takes one candidate in 49 is `Bitz.takesManyCandidates`, from a count of the primes between
+`2 ^ 63` and `2 ^ 64` (`PQZcash/Hinoki/Bitz/PrimeCount.lean`). That a run of the verifier which
+larger limits decide otherwise leaves such a log is proved in
 `PQZcash/Hinoki/Soundness/Composition/Limits/Soundness.lean`.
 -/
 
@@ -111,17 +112,18 @@ theorem card_candidates :
       omega
   rw [himage, Finset.card_image_of_injective _ fun a b h => by simpa using h, Finset.card_range]
 
-/-- **The candidates that will not do are few**, if the test takes one candidate in 23: all
-`2 ^ 62` but one in 23, and two more for the integers that the transcript absorbed last. -/
-theorem card_notNew_le (h : Bitz.TakesManyCandidates) (last : List ℕ) (hlast : last.length ≤ 2) :
+/-- **The candidates that will not do are few**: all `2 ^ 62` but one in 49, which the test
+takes (`Bitz.takesManyCandidates`), and two more for the integers that the transcript absorbed
+last. -/
+theorem card_notNew_le (last : List ℕ) (hlast : last.length ≤ 2) :
     ((Finset.Ico (2 ^ 63) (2 ^ 64)).filter fun c =>
         c % 2 = 1 ∧ (last.contains c || !Bitz.isPrime c) = true).card
-      ≤ 2 ^ 62 - (2 ^ 62 / 23 - 2) := by
+      ≤ 2 ^ 62 - (2 ^ 62 / 49 - 2) := by
   -- The candidates that the test takes and that are not among the last.
-  have hgood : 2 ^ 62 / 23 - 2
+  have hgood : 2 ^ 62 / 49 - 2
       ≤ (((Finset.Ico (2 ^ 63) (2 ^ 64)).filter fun c => c % 2 = 1 ∧ Bitz.isPrime c = true)
         \ last.toFinset).card :=
-    (tsub_le_tsub h ((List.toFinset_card_le last).trans hlast)).trans
+    (tsub_le_tsub Bitz.takesManyCandidates ((List.toFinset_card_le last).trans hlast)).trans
       (Finset.le_card_sdiff _ _)
   have hdisjoint : Disjoint
       ((Finset.Ico (2 ^ 63) (2 ^ 64)).filter fun c =>
@@ -151,14 +153,13 @@ theorem card_notNew_le (h : Bitz.TakesManyCandidates) (last : List ℕ) (hlast :
   rw [hunion, card_candidates] at hcard
   omega
 
-/-- The chance of one candidate that will not do, if the test takes one candidate in 23: all
-but one in 23 of the `2 ^ 62` candidates, and two more. -/
-def primeMiss : ℚ≥0 := ((2 ^ 62 - (2 ^ 62 / 23 - 2) : ℕ) : ℚ≥0) / ((2 ^ 62 : ℕ) : ℚ≥0)
+/-- The chance of one candidate that will not do: all but one in 49 of the `2 ^ 62` candidates,
+and two more. -/
+def primeMiss : ℚ≥0 := ((2 ^ 62 - (2 ^ 62 / 49 - 2) : ℕ) : ℚ≥0) / ((2 ^ 62 : ℕ) : ℚ≥0)
 
-/-- **The chance of a candidate that will not do.** If the test takes one candidate in 23, a
-uniform answer gives 8 bytes whose candidate will not do with probability at most
-`primeMiss`, at every state. -/
-theorem uniform_notNewPrime_le (h : Bitz.TakesManyCandidates) (t : Transcript) :
+/-- **The chance of a candidate that will not do.** A uniform answer gives 8 bytes whose
+candidate will not do with probability at most `primeMiss`, at every state. -/
+theorem uniform_notNewPrime_le (t : Transcript) :
     (uniform Block).toOuterMeasure
         {block | notNewPrime t (firstBytes 8 (by decide) block).toList = true}
       ≤ bound primeMiss := by
@@ -168,7 +169,7 @@ theorem uniform_notNewPrime_le (h : Bitz.TakesManyCandidates) (t : Transcript) :
     Finset.finite_toSet _
   have hcard := (ncard_fin_le hfinite).trans_eq (Set.ncard_coe_finset _)
   have hle := uniform_candidate_le
-    (hcard.trans (card_notNew_le h (lastAbsorbed t) (length_lastAbsorbed_le t)))
+    (hcard.trans (card_notNew_le (lastAbsorbed t) (length_lastAbsorbed_le t)))
   rw [primeMiss, bound_div_natCast _ (by norm_num : (2 ^ 62 : ℕ) ≠ 0)]
   refine (MeasureTheory.measure_mono fun block hblock => ?_).trans hle
   have hform := candidateOf_form (firstBytes 8 (by decide) block).toList
@@ -181,13 +182,13 @@ theorem uniform_notNewPrime_le (h : Bitz.TakesManyCandidates) (t : Transcript) :
 `n` uniform answers in a row give no candidate that will do, `primeMiss ^ n` at most. -/
 def primeError (n : ℕ) : ℚ≥0 := primeMiss ^ n
 
-/-- **The term at the verifier's limit**: 2,048 candidates in a row will not do with a chance
+/-- **The term at the verifier's limit**: 4,500 candidates in a row will not do with a chance
 below `1 / 2 ^ 131`. -/
 theorem primeError_le : primeError Bitz.primeAttempts ≤ 1 / 2 ^ 131 := by
-  have hpow : (2 ^ 62 - (2 ^ 62 / 23 - 2)) ^ 2048 * 2 ^ 131 ≤ (2 ^ 62) ^ 2048 := by
+  have hpow : (2 ^ 62 - (2 ^ 62 / 49 - 2)) ^ 4500 * 2 ^ 131 ≤ (2 ^ 62) ^ 4500 := by
     decide +kernel
-  have hcast : (((2 ^ 62 - (2 ^ 62 / 23 - 2) : ℕ) : ℚ≥0)) ^ 2048 * 2 ^ 131
-      ≤ ((2 ^ 62 : ℕ) : ℚ≥0) ^ 2048 := by exact_mod_cast hpow
+  have hcast : (((2 ^ 62 - (2 ^ 62 / 49 - 2) : ℕ) : ℚ≥0)) ^ 4500 * 2 ^ 131
+      ≤ ((2 ^ 62 : ℕ) : ℚ≥0) ^ 4500 := by exact_mod_cast hpow
   rw [primeError, primeMiss, Bitz.primeAttempts, div_pow, div_le_div_iff₀ (by positivity)
     (by positivity), one_mul]
   exact hcast
@@ -197,14 +198,14 @@ state that starts a run, none of which will do. -/
 def PrimeLimit (n : ℕ) : blake3.Log → Prop :=
   UnusableRun notNewPrime 8 (by decide) n
 
-/-- **The chance that a prime meets its limit.** If the test takes one candidate in 23, a
-computation with `q i` queries to each oracle `i` ends with `n` candidates in a row that will
-not do in its log with probability at most the number of its queries times `primeError n`. -/
-theorem primeLimit_prob_le {α : Type} (h : Bitz.TakesManyCandidates) (n : ℕ) {A : Blake3Comp α}
+/-- **The chance that a prime meets its limit.** A computation with `q i` queries to each
+oracle `i` ends with `n` candidates in a row that will not do in its log with probability at
+most the number of its queries times `primeError n`. -/
+theorem primeLimit_prob_le {α : Type} (n : ℕ) {A : Blake3Comp α}
     {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
     (A.runRandom []).toOuterMeasure {y | PrimeLimit n y.2}
       ≤ bound ((∑ i, q i : ℕ) * primeError n) := by
-  refine (unusableRun_prob_le (by decide) (uniform_notNewPrime_le h) n hq).trans_eq ?_
+  refine (unusableRun_prob_le (by decide) uniform_notNewPrime_le n hq).trans_eq ?_
   rw [bound_mul, bound_natCast, primeError, bound_pow]
 
 end PQZcash.Hinoki.Composition.Limits

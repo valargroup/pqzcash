@@ -43,10 +43,9 @@ sum is less than `793 / 2 ^ 128`, of the `1024 / 2 ^ 128` that the level 118 all
 Of the key: that it is read (`hread`), that it derives its layouts (`P`), that the bit sumcheck
 counts every bit of every slot (`hslots`), and that it passes the comparison with the numbers
 (`hcheck`). The last two are runs of a program on the key, which
-`PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports for the Recovery key. Three hypotheses are not
-proved: that the test of primality takes only primes (`htest`), that it takes one candidate in
-23 (`hcandidates`), and that the mixer finds every scale of the key's mask (`hscales`). The rest
-is the bound on the queries (`hq`, `hqueries`).
+`PQZcash/Hinoki/Fixtures/KeyCheck.lean` reports for the Recovery key. Two hypotheses are not
+proved: that the test of primality takes only primes (`htest`), and that the mixer finds every
+scale of the key's mask (`hscales`). The rest is the bound on the queries (`hq`, `hqueries`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -124,12 +123,12 @@ holds of no message, *or* the log of the game has a limit met, with probability 
 `1 / 2 ^ (118 - bits)`.
 
 Of the key it takes that it is read, the check of the slots (`hslots`) and the comparison with
-the numbers (`hcheck`). That the test of primality takes only primes (`htest`) and one
-candidate in 23 (`hcandidates`) is not proved. -/
+the numbers (`hcheck`). That the test of primality takes only primes (`htest`) is not
+proved. -/
 theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 118) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
@@ -142,7 +141,7 @@ theorem verify_soundness_or_limit_read_prob_le_of_queries {file : Capture.KeyFil
   refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
     ((Limits.verify_soundness_or_limit_prob_le P (Capture.KeyFile.length_domain_of_key hread)
       ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
-      (Capture.KeyFile.inRange_of_key hread) htest hcandidates hq).trans
+      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
       (bound_mono (queries_error_bound_with_limits hcheck hbits (by omega))))
   -- An accepted outcome is on public inputs that the key takes.
   rcases hO with ⟨haccepted, hnot⟩ | hmet
@@ -166,7 +165,7 @@ theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
     (hread : file.key = .ok key) (hcheck : hasCounts key = true) (P : KeyParts key)
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     (hscales : key.FindsScales) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 118) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
@@ -182,7 +181,7 @@ theorem verifyWithin_soundness_read_prob_le_of_queries {file : Capture.KeyFile}
       ∧ ∃ message, relationOf key P r.statement message)}) fun O hO => ?_).trans
     ((Limits.verify_soundness_or_limit_prob_le P hdomain
       ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
-      (Capture.KeyFile.inRange_of_key hread) htest hcandidates hq).trans
+      (Capture.KeyFile.inRange_of_key hread) htest hq).trans
       (bound_mono (queries_error_bound_with_limits hcheck hbits (by omega))))
   rw [runTables_soundnessGame] at hO
   by_cases hmet : LimitMet key ((game key A).logFrom O [])

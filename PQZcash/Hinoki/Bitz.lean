@@ -64,7 +64,7 @@ computation here is finite, so `Bitz.prime` takes a bound on the candidates, and
 refused if none of them will do. The verifier's bound is `primeAttempts`. The bound only refuses:
 with a larger one the exchange accepts whatever it accepted, and leaves the same
 (`exchange_mono`, `runExchange_mono`). A run meets the bound with a chance of at most
-`1 / 2 ^ 131` for each query, if the test takes one candidate in 23
+`1 / 2 ^ 131` for each query, since the test takes one candidate in 49
 (`Composition.Limits.primeLimit_prob_le` in
 `PQZcash/Hinoki/Soundness/Composition/Limits/Prime.lean`).
 
@@ -232,11 +232,12 @@ def prime (earlier : List ℕ) : ℕ → Step ℕ
             Pure.pure candidate
         else set { e with transcript := sampled } >>= fun _ => prime earlier attempts
 
-/-- The number of candidates that the verifier allows a prime. About one candidate in 22 is
-prime, so `2048` of them hold none with a chance near `2 ^ -137`, if the samples are uniform.
-`Composition.Limits.primeLimit_prob_le` bounds the chance by `1 / 2 ^ 131` for each query, if
-the test takes one candidate in 23 (`TakesManyCandidates`), which is not proved. -/
-def primeAttempts : ℕ := 2048
+/-- The number of candidates that the verifier allows a prime. The Rust has no limit. At least
+one candidate in 49 is prime (`card_primes_ge` in `PQZcash/Hinoki/Bitz/PrimeCount.lean`), so
+`4500` of them hold no prime with a chance below `2 ^ -133`, if the samples are uniform, and
+4,404 is the least number for a chance below `2 ^ -131`. `Composition.Limits.primeError_le`
+has the bound `1 / 2 ^ 131` for each query. -/
+def primeAttempts : ℕ := 4500
 
 /-- `count` primes, one after another, each new and each within `attempts` candidates. -/
 def primes (attempts : ℕ) : ℕ → List ℕ → Step (List ℕ)

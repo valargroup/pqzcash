@@ -46,7 +46,7 @@ structure SamplingLimits where
 
 namespace SamplingLimits
 
-/-- **The model's limits**: 3 samples for a challenge, 2,048 candidates for a prime, 2,048
+/-- **The model's limits**: 3 samples for a challenge, 4,500 candidates for a prime, 2,048
 samples for the positions of a level, and 4 reads for a scale. -/
 def verifier : SamplingLimits :=
   { challenge := BitSumcheck.sampleAttempts, prime := Bitz.primeAttempts, opening := Beep.bounds }

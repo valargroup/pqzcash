@@ -126,7 +126,7 @@ of that order, or concurrently, where it makes sense.
   verifier through it: on the Recovery key its two transcripts have the bytes of every recorded
   run that got to it, its claim is the recorded one, and it refuses the run that the Rust
   refused there. It computes with a faster product of the 128-bit binary field, which is proved
-  to be the field's product. It samples at most 2,048 candidates for a prime, where the Rust
+  to be the field's product. It samples at most 4,500 candidates for a prime, where the Rust
   samples until one is prime, and that bound only refuses. An accepted stage read masked folds
   and quotients in their ranges, three primes, no two of them the same, each of which passes the
   Rust's test of primality, and congruences that fit its product tree. The test is proved to
@@ -473,7 +473,7 @@ of that order, or concurrently, where it makes sense.
   with the terms of the list of terms (`bitzWays`, `bitzWays_le`). The state that a challenge of the
   product tree is sampled from fixes what the exchange read and sampled before it
   (`TreeData.eq_of_history`), so its set is one set, of at most two elements. The three primes are
-  an event of several answers: each is the first of at most 2048 candidates that is prime and new,
+  an event of several answers: each is the first of at most 4,500 candidates that is prime and new,
   four strings of 8 bytes give a candidate, and the chance that all three are among four primes is
   at most the error of the term of the primes for each query (`primesWay_le`). The reading is
   proved, so the fifth stage is tied end to end (`bitzStageTies`,
@@ -597,11 +597,18 @@ of that order, or concurrently, where it makes sense.
   message or its run meets a limit with probability at most `1 / 2^(119 - bits)`
   (`Recovery.verify_soundness_or_limit_prob_le_of_check`), and the verifier within any larger limits
   accepts such a statement with at most that probability, in its own game
-  (`Recovery.verifyWithin_soundness_prob_le_of_check`). Two hypotheses are added, by name, and
-  neither is proved. `Bitz.TakesManyCandidates` says that the test of primality takes one candidate
-  in 23, which is a count of the primes between `2^63` and `2^64`. `Key.FindsScales` says that the
-  mixer finds every scale of the mask within 4 reads, for every seed: the mixer's stream is not one
-  of the model's oracles, so this is an assumption about BLAKE3 and it has no chance. The limits are
+  (`Recovery.verifyWithin_soundness_prob_le_of_check`). One hypothesis is added, by name, and it is
+  not proved. `Key.FindsScales` says that the mixer finds every scale of the mask within 4 reads,
+  for every seed: the mixer's stream is not one of the model's oracles, so this is an assumption
+  about BLAKE3 and it has no chance. That a prime is found within its limit takes no hypothesis. At
+  least one candidate in 49 is prime (`Bitz.card_primes_ge`): the central binomial coefficient of
+  `2^63` is more than `4^(2^63) / 2^63`, the primes up to two thirds of `2^63` give at most
+  `(2^64)^(2^32) * 4^(2^64 / 3)` of it, and each prime between `2^63` and `2^64` at most `2^64`,
+  which is the count in Erdős's proof of Bertrand's postulate. The test of primality takes every
+  prime (`Bitz.isPrime_of_prime`), so it takes one candidate in 49 (`Bitz.takesManyCandidates`),
+  and 4,500 candidates in a row will not do with a chance below `1 / 2^131` for each query
+  (`Limits.primeError_le`). The true share is more than one in 23, and that count is not
+  reproduced. The limits are
   finite. The Rust samples without a limit, and is not one of these verifiers: what is proved is the
   same bound for every limit.
   The three are stated together, with the rule of the public inputs
@@ -614,8 +621,8 @@ of that order, or concurrently, where it makes sense.
   accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
   the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). It
   takes of the key that it is read, its layouts, the check of the slots and the comparison with the
-  numbers, and the three hypotheses that are not proved: `Bitz.TakesOnlyPrimes`,
-  `Bitz.TakesManyCandidates` and `Key.FindsScales`. That the hypotheses about a key hold together of
+  numbers, and the two hypotheses that are not proved: `Bitz.TakesOnlyPrimes` and
+  `Key.FindsScales`. That the hypotheses about a key hold together of
   a key, and that the event is not empty, is checked in the build on two small keys
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled
   circuit, and one whose equation is `1 = 0`, for which the theorem bounds the chance that the

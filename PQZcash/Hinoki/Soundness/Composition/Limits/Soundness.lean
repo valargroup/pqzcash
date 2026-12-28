@@ -13,13 +13,13 @@ of such a run, by a union bound. No term of the formula changes.
 ## The event and its term
 
 `LimitMet key log` says that the log holds the samples of a limit that is met: 3 samples in a
-row of which none is a challenge of the bit sumcheck (`ChallengeLimit`), 2,048 candidates in a
+row of which none is a challenge of the bit sumcheck (`ChallengeLimit`), 4,500 candidates in a
 row of which none will do for a prime (`PrimeLimit`), or 2,048 samples that leave a level of
 the key's opening too few positions (`PositionsLimit`). A run of the verifier that meets a limit
 leaves such a log (`limitMet_of_meetsLimit`).
 
 `limitError key` is the chance of the event for each query: `challengeError 3`, which is
-`1 / 2 ^ 171`, and `primeError 2048`, and `positionsError` of the two levels of the key's
+`1 / 2 ^ 171`, and `primeError 4500`, and `positionsError` of the two levels of the key's
 policy (`limitMet_prob_le`).
 
 ## The theorems
@@ -37,14 +37,15 @@ policy (`limitMet_prob_le`).
 
 ## What is still assumed
 
-The hypotheses of `verify_soundness_tied_prob_le`, and two more, by name:
+The hypotheses of `verify_soundness_tied_prob_le`, and one more, by name:
 
-* `Bitz.TakesManyCandidates`: the test of primality takes one candidate in 23 at least. It is
-  a count of primes, and it is not proved.
 * `Key.FindsScales`: the verifier's mixer finds every scale of the key's mask within 4 reads,
   for every seed. The mixer's stream is not an oracle, so this is an assumption about BLAKE3
   and no chance is stated for it. Only the two theorems about a verifier within larger limits
   take it.
+
+The term of a prime takes no hypothesis: the test of primality takes one candidate in 49 at
+least (`Bitz.takesManyCandidates`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Limits
@@ -59,7 +60,7 @@ variable {key : Key} {A : Adversary}
 /-! ## The event in a log -/
 
 /-- **A limit is met, in a log**: the log has 3 samples in a row of which none is a challenge of
-the bit sumcheck, or 2,048 candidates in a row of which none will do for a prime, or 2,048
+the bit sumcheck, or 4,500 candidates in a row of which none will do for a prime, or 2,048
 samples that leave the first or the second level of the key's opening fewer positions than it
 has queries. -/
 def LimitMet (key : Key) (log : blake3.Log) : Prop :=
@@ -89,21 +90,21 @@ def levelsError (policy : Beep.Policy) : ℚ≥0 :=
       Beep.bounds.samples
 
 /-- **The term of the limits, for a key**: the chance, for each query, that the log has a limit
-met. It is the term of 3 samples for a challenge, of 2,048 candidates for a prime, and of 2,048
+met. It is the term of 3 samples for a challenge, of 4,500 candidates for a prime, and of 2,048
 samples for the positions of each level of the key's policy. -/
 def limitError (key : Key) : ℚ≥0 :=
   challengeError BitSumcheck.sampleAttempts + primeError Bitz.primeAttempts
     + (key.policy?.map levelsError).getD 0
 
-/-- **The chance that a limit is met.** If the test of primality takes one candidate in 23, a
-computation with `q i` queries to each oracle `i` ends with a limit met in its log with
-probability at most the number of its queries times `limitError key`. -/
-theorem limitMet_prob_le {α : Type} (key : Key) (hcandidates : Bitz.TakesManyCandidates)
+/-- **The chance that a limit is met.** A computation with `q i` queries to each oracle `i`
+ends with a limit met in its log with probability at most the number of its queries times
+`limitError key`. -/
+theorem limitMet_prob_le {α : Type} (key : Key)
     {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
     (G.runRandom []).toOuterMeasure {y | LimitMet key y.2}
       ≤ bound ((∑ i, q i : ℕ) * limitError key) := by
   have hchallenge := challengeLimit_prob_le BitSumcheck.sampleAttempts hq
-  have hprime := primeLimit_prob_le hcandidates Bitz.primeAttempts hq
+  have hprime := primeLimit_prob_le Bitz.primeAttempts hq
   cases hpolicy : key.policy? with
   | none =>
     have hsub : {y : α × blake3.Log | LimitMet key y.2}
@@ -147,14 +148,14 @@ theorem limitMet_prob_le {α : Type} (key : Key) (hcandidates : Bitz.TakesManyCa
 /-! ## The game -/
 
 /-- **Soundness of Hinoki's verifier, with the chance that a run meets a limit.** In the game of
-`verify_soundness_tied_prob_le` and under its hypotheses, if the test of primality takes one
-candidate in 23: the adversary gets the verifier to accept public inputs for which the statement
-holds of no message, *or* the log of the game has a limit met, with probability at most the
-bound of that theorem plus the budget times `limitError key`. -/
+`verify_soundness_tied_prob_le` and under its hypotheses, the adversary gets the verifier to
+accept public inputs for which the statement holds of no message, *or* the log of the game has
+a limit met, with probability at most the bound of that theorem plus the budget times
+`limitError key`. -/
 theorem verify_soundness_or_limit_prob_le (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
         {y | (y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message)
@@ -162,7 +163,7 @@ theorem verify_soundness_or_limit_prob_le (P : KeyParts key)
       ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key) (pairs + 3)
         + ((∑ i, q i) + 2 * q .transcript : ℕ) * limitError key) := by
   have hsound := verify_soundness_tied_prob_le P hdomain hkey hrange htest hq
-  have hlimit := (limitMet_prob_le key hcandidates hq).trans
+  have hlimit := (limitMet_prob_le key hq).trans
     (bound_mono (mul_le_mul_of_nonneg_right
       (Nat.cast_le.mpr (Nat.le_add_right _ (2 * q .transcript))) zero_le))
   rw [bound_add]
@@ -188,10 +189,9 @@ theorem verifyWithin_iff_accepts_of_not_limitMet {O : blake3.Tables} {limits : S
 
 /-- **Soundness of the verifier within any larger limits.** Take limits that are at least the
 model's, and the game in which the verifier within those limits decides. Under the hypotheses
-of `verify_soundness_tied_prob_le`, if the test of primality takes one candidate in 23 and the
-mixer finds every scale of the key's mask: the adversary gets that verifier to accept public
-inputs for which the statement holds of no message with probability at most the bound of
-`verify_soundness_or_limit_prob_le`.
+of `verify_soundness_tied_prob_le`, if the mixer finds every scale of the key's mask: the
+adversary gets that verifier to accept public inputs for which the statement holds of no
+message with probability at most the bound of `verify_soundness_or_limit_prob_le`.
 
 The budget `q` is that of the game with the model's verifier. A verifier within larger limits
 asks more only in a run that meets a limit, and the bound has the chance of such a run. -/
@@ -199,7 +199,7 @@ theorem verifyWithin_soundness_prob_le (P : KeyParts key) {limits : SamplingLimi
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     (hscales : key.FindsScales) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
@@ -208,7 +208,7 @@ theorem verifyWithin_soundness_prob_le (P : KeyParts key) {limits : SamplingLimi
   refine (event_prob_le_of_tables (game key A) (soundnessGame A (key.verifyWithin limits))
     (E := {r | r.accepted = true ∧ ¬∃ message, relationOf key P r.statement message})
     fun O hO => ?_).trans
-    (verify_soundness_or_limit_prob_le P hdomain hkey hrange htest hcandidates hq)
+    (verify_soundness_or_limit_prob_le P hdomain hkey hrange htest hq)
   rw [runTables_soundnessGame] at hO
   by_cases hmet : LimitMet key ((game key A).logFrom O [])
   · exact .inr hmet

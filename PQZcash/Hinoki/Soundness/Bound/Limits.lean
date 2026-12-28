@@ -17,7 +17,7 @@ For each unit of the budget, the formula of the top theorem charges at most `263
 (`epsilon_le_of_pairs`), of the `512 / 2 ^ 128` that the level allows. The limits add:
 
 * a challenge of the bit sumcheck, 3 samples: `1 / 2 ^ 171` (`challengeError_eq`);
-* a prime, 2,048 candidates: at most `1 / 2 ^ 131` (`Limits.primeError_le`);
+* a prime, 4,500 candidates: at most `1 / 2 ^ 131` (`Limits.primeError_le`);
 * the positions of the first level, 37 among `2 ^ 17`, in 2,048 samples: at most
   `1 / 2 ^ 20084`, and of the second, 28 among `2 ^ 16`: at most `1 / 2 ^ 20183`
   (`levelsError_le`).
@@ -33,10 +33,9 @@ parts.
 * `verifyWithin_soundness_prob_le_of_check`: the same level for the game in which the verifier
   within any limits that are at least the model's decides.
 
-The hypotheses are those of `verify_soundness_prob_le_of_check`, and the two that
-`Composition/Limits/Soundness.lean` names: the test of primality takes one candidate in 23
-(`Bitz.TakesManyCandidates`), and, for the second theorem, the mixer finds every scale
-(`Key.FindsScales`). Neither is proved.
+The hypotheses are those of `verify_soundness_prob_le_of_check`, and, for the second theorem,
+the one that `Composition/Limits/Soundness.lean` names: the mixer finds every scale
+(`Key.FindsScales`), which is not proved.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -157,13 +156,12 @@ adversary gets the verifier to accept public inputs for which the statement hold
 *or* the log of the game has a limit met, with probability at most `1 / 2 ^ (119 - bits)`. The
 budget counts a query to the transcript three times.
 
-The hypotheses are those of `verify_soundness_prob_le_of_check`, and that the test of primality
-takes one candidate in 23 (`hcandidates`), which is not proved. -/
+The hypotheses are those of `verify_soundness_prob_le_of_check`. -/
 theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 119) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
@@ -171,7 +169,7 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
           ∨ LimitMet key y.2}
       ≤ 1 / 2 ^ (119 - bits) := by
   rw [← bound_one_div_two_pow]
-  exact (Limits.verify_soundness_or_limit_prob_le P hdomain hkey hrange htest hcandidates
+  exact (Limits.verify_soundness_or_limit_prob_le P hdomain hkey hrange htest
     hq).trans (bound_mono (level_error_bound_with_limits hcheck hbits hbudget))
 
 /-- **Soundness of the verifier within any larger limits, for a key with the Recovery key's
@@ -189,14 +187,14 @@ theorem verifyWithin_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.TakesOnlyPrimes) (hcandidates : Bitz.TakesManyCandidates)
+    (htest : Bitz.TakesOnlyPrimes)
     (hscales : key.FindsScales) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 119) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ 1 / 2 ^ (119 - bits) := by
   rw [← bound_one_div_two_pow]
-  exact (Limits.verifyWithin_soundness_prob_le P hle hdomain hkey hrange htest hcandidates
+  exact (Limits.verifyWithin_soundness_prob_le P hle hdomain hkey hrange htest
     hscales hq).trans (bound_mono (level_error_bound_with_limits hcheck hbits hbudget))
 
 end PQZcash.Hinoki.Composition.Recovery
