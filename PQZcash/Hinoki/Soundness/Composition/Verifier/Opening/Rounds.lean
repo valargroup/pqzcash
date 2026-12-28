@@ -44,8 +44,8 @@ is the form that `Composition.Frame.Same.of_prefixes` gives, for steps that are 
 ## What is proved, and what is not
 
 Proved: the stations, and the blocks of the rounds above, for every accepted run. Not proved
-here: `Reads`. It is proved for every round in
-`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Later.lean`. The points of a fold are
+here: `Reads`. It is proved of `parse` for every round in
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Parse.lean`. The points of a fold are
 not here: they are sampled right after the batch before them, with no message in between, so
 their block does not start at a state that ends with a message.
 `PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/FoldPoints.lean` takes them with that

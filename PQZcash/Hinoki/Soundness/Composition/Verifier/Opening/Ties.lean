@@ -21,9 +21,10 @@ round's block is sampled from (`…/Opening/Rounds.lean`).
 
 ## The hypotheses
 
-The ties take `Reads p round parse`: the transcript at the round's station fixes what the
-exchange read before the round. It is not proved here:
-`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Later.lean` proves it for every round.
+The ties take `Reads p round parse`: `parse` reads what the exchange read before the round
+from the history at the round's station. It is not proved here:
+`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Parse.lean` proves it of `parse` for every
+round (`reads_parse`).
 They also take `SecondRootAt p offset`: the messages that the opening's transcript holds when it
 comes to the root of the second level have `offset - 9` bytes. That number is fixed by the
 policy. It is computed, and the hypothesis proved for it, in

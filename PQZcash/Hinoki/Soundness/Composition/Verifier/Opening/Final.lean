@@ -1,5 +1,5 @@
 import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Later
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.SecondRoot
@@ -20,8 +20,8 @@ opening's `StageTies` from named hypotheses. This file gives the same structure 
 * there is a point that binds the second level (`pin_pos_of_policy?`);
 * the binding points come first in the log of the game that asks for them
   (`pointsFirst_logOf`);
-* the transcript at a round's station fixes what the exchange read before, for every round
-  (`reads_parseOf`);
+* what the exchange read before a round is read back from the history at the round's station,
+  for every round (`reads_parse`);
 * the opening's second root is at `secondRootOffset` (`secondRootAt`).
 
 It takes `UntiedTies`, for the positions of the queries of the two levels: a class with the
@@ -56,16 +56,16 @@ variable {scales : ℕ}
 
 /-- **The ties of the opening, for a key's parts and an adversary**, from the tie of the
 positions of a level's queries alone. The round-by-round soundness of the key's policy, the
-two conditions on its numbers, that the binding points come first in the game's log, that the
-transcript at a round fixes what was read before, and the place of the second root are
-proved. -/
+two conditions on its numbers, that the binding points come first in the game's log, that
+what was read before a round is read back from the history at the round (`parse`), and the
+place of the second root are proved. -/
 noncomputable def openingTiesOf {key : Key} {A : Adversary} (P : KeyParts key)
     (untied : UntiedTies scales key A P.policy
       (secondRootOffset P.policy)) :
     StageTies scales key A P.counts.opening (openingWrongOf scales key A) :=
   openingTies P (Beep.Analysis.ranges_of_policy? P.policy_eq)
     (fun round _ => work_le_of_policy? P.policy_eq round) (pin_pos_of_policy? P.policy_eq)
-    (reads_parseOf P.policy) (secondRootAt P.policy)
+    (reads_parse P.policy) (secondRootAt P.policy)
     (fun O claim => pointsFirst_logOf A P.policy_eq O claim) untied
 
 /-- **The ties of the opening, for a key's parts and an adversary, with no hypothesis**: every

@@ -756,27 +756,33 @@ of that order, or concurrently, where it makes sense.
   two answers, or the samples of a limit that is met. The chance that that log holds a break is at
   most `1 / 2^(121 - bits)` (`Recovery.verifyWithin_soundness_read_breaks_prob_le_of_adversary`),
   and the top theorem follows from the two by comparing the games against the same functions
-  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_reduction`). A break has a type as data,
-  which class or event with its proof (`Composition.Break`), and a reduction can return one with its
-  witness through a finder for each class and event (`Composition.findBreak`). The scans are
-  computed: the newest bad answer for a test of a class's set, and two answers of an oracle that
-  agree. Every event of two answers has a finder that is computed: the three collisions with their
-  two entries, and the guesses of a nonce, a digest, a seed or a context (`workGuessFinder` and
-  those beside it, `PQZcash/Hinoki/Soundness/Composition/Find/`). Whether a limit is met is decided
-  (`limitMetTest_iff`). Each way of building a class has a finder from a test of the class's set
-  that is computed: the state of a query is read back from its bytes, and the log is searched for
-  the block behind a proof of work (`Finder.ofStates`, `Finder.ofWorkBlocks`, `Finder.ofBlockHit`).
-  What is not finished is the tests of the sets. A set says that some run of the steps before the
+  (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_reduction`). The break is also returned
+  as data. A function that is computed scans a log and returns the witness of the first class or
+  event that the log breaks, with its place among them: the entry whose answer is bad, or the two
+  entries (`Composition.breakOf`, `Composition.isSome_breakOf_iff`,
+  `PQZcash/Hinoki/Soundness/Composition/Find/Break.lean`). If the verifier accepts, the statement
+  holds of the extractor's message, or that function returns a break on the game's log, or the test
+  of a limit that is met is true (`Recovery.verifyWithin_soundness_read_break_capstone`,
+  `limitMetTest_iff`). The function takes the finders of the third to the sixth stage as arguments
+  (`Composition.StageFinders`), and those are not all built: the theorem holds for any, and the
+  function is the reduction's only when they are filled in. Built in are the finders of the
+  opening's classes and of the eight events of two answers (`Opening.waysFinder`,
+  `Composition.pairsFinder`). A finder searches the log with a test of the class's set
+  (`PQZcash/Hinoki/Soundness/Composition/Find/`). A set says that some run of the steps before the
   challenge leaves the state, and that the answer is in the set of that run's data. The second part
-  has a test for the classes of the fifth and the sixth stage, for the sets of the opening, which
-  are now the explicit sets of the analysis and not chosen (`Beep.Join.setsOf`), and for three
-  classes of the third stage. The first part is decided by a replay: a run that is accepted against
-  any functions is accepted, with the same result, against the functions of the history that it
-  leaves, which answer each sample with the bytes that the history records (`Frame.ReplaysFrom`,
-  `Replays.exists_iff`, `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The replay is proved
-  for the ways in which the stages are built from their steps, and not yet for the stages. So the
-  function that returns the break of a run, which class and which entry, is not assembled, and the
-  hits of the classes are still stated as a property of the log.
+  has a test that is computed for every class; the sets of the opening are the explicit sets of the
+  analysis and not chosen (`Beep.Join.setsOf`). The first part is decided by a replay: a run that is
+  accepted against any functions is accepted, with the same result, against the functions of the
+  history that it leaves, which answer each sample with the bytes that the history records
+  (`Frame.ReplaysFrom`, `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The opening needs none,
+  since its classes are stated about the messages read back from the history
+  (`Opening.reads_parse`). The replay decides the runs of the third stage
+  (`Composition.pallasAt?_eq_some_iff`) and six of the ten kinds of run of the sixth. The fifth
+  stage's finders are built (`BitzTie.bitzStageWaysFinder`), on a reading of the log that is not
+  computed yet. Not done: the runs of the fourth stage, the four kinds of run of the sixth that ask
+  an oracle for weights that a history does not hold, and the joining of the third, the fourth and
+  the sixth stage's finders. Several tests are searches through every message or every element of
+  the field, as the extractor's is.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

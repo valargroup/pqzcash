@@ -1,5 +1,5 @@
 import PQZcash.Hinoki.Soundness.Beep.Analysis
-import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Later
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Parse
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Points
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Policy
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Positions
@@ -35,7 +35,7 @@ first 32 bytes, are among the eight events of `pairEvents`. So the tie adds no e
 
 Proved: `untiedTies`, for every key's parts and every adversary. It uses what
 `openingTiesOf` uses: that the key's policy is within the ranges
-(`Beep.Analysis.ranges_of_policy?`), `reads_parseOf`, `secondRootAt` and
+(`Beep.Analysis.ranges_of_policy?`), `reads_parse`, `secondRootAt` and
 `pointsFirst_logOf`. Of the policy's numbers it uses `work_le_of_policy?` and
 `positions_dvd_of_policy?`. Nothing is left as a hypothesis.
 -/
@@ -182,14 +182,14 @@ noncomputable def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
     UntiedTies scales key A P.policy
       (secondRootOffset P.policy) where
   way tier := queriesWay (Reading.ofLog P.policy) tier
-    (fun history => parseOf P.policy (.queries tier) history.dropLast) Beep.bounds.samples
+    (fun history => parse P.policy (.queries tier) history.dropLast) Beep.bounds.samples
   term_eq _ := rfl
   le tier _ hq := queriesWay_le (Beep.Analysis.ranges_of_policy? P.policy_eq) _ tier _ _
     (work_le_of_policy? P.policy_eq (.queries tier))
     (positions_dvd_of_policy? P.policy_eq tier) hq
   bad O s hrun huntied :=
     untied_bad P.policy_eq
-      (fun tier => reads_parseOf P.policy (.queries tier)) (secondRootAt P.policy)
+      (fun tier => reads_parse P.policy (.queries tier)) (secondRootAt P.policy)
       (pointsFirst scales key A) O hrun.opened
       (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O (by
         rw [hrun.queries_verify]
