@@ -100,8 +100,8 @@ while the binary circuit is read, and no theorem states it apart.
 Two compiled circuits that `parse` returns have different bytes
 (`Relation.eq_of_encode_eq_of_parse`). Two that it does not return can have the same: `encode`
 writes a number in 8 bytes, whatever its size, and does not write the counts of the binary
-circuit. It is not proved that `parse` takes every encoding of a circuit without the shapes
-that it refuses.
+circuit. `parse` takes the encoding of every circuit that has what it checks and whose numbers
+fit in their bytes (`Relation.parse_encode`, in `PQZcash/Hinoki/Relation/WriteBytes.lean`).
 
 `PQZcash/Hinoki/Fixtures/KeyCheck.lean` reads the Recovery key with `parse`, which has to take
 every byte, and compares `Relation.digest` with the circuit digest that the key and the fixtures

@@ -58,6 +58,13 @@ It reads the whole file, and it exits with 1 if a check fails. The checks are:
   bound (`PQZcash/Hinoki/Soundness/Bound/Recovery.lean`). This is a computation, and no
   theorem for a key that is read. What is a theorem for one is that the degree of its gate
   sumcheck is the one that halo2's formula gives (`Capture.KeyFile.gateDegree_of_key`).
+* The binary circuit has the bound bits that the count of the verifier's own queries is
+  evaluated at (`Composition.Recovery.hasBoundBits`, in the same file;
+  `PQZcash/Hinoki/Soundness/Bound/OwnQueries.lean`).
+* Each query of a point selection has its own two equations (`Relation.ownEquations`, in
+  `PQZcash/Hinoki/Soundness/KeyConditions/Checks.lean`), which the statement of what a lookup
+  reads takes (`Lookup.reads_table`, in `PQZcash/Hinoki/Soundness/Lookup/Reads.lean`) and no
+  reader checks.
 * The compiled circuit fits every fixture, and the key derives the numbers of words that the
   fixture's key records.
 * The proof of every fixture decodes for the key, as halo2's `from_bytes` decoded it.
@@ -552,6 +559,12 @@ def main (args : List String) : IO UInt32 := do
       {Composition.Recovery.gateFactors}, a binary circuit of \
       {Composition.Recovery.binaryGates} gates of which {Composition.Recovery.binaryProducts} \
       have a product, placed apart, the grid, and the policy of the opening") || failed
+  failed := (← report (Composition.Recovery.hasBoundBits key)
+    s!"the binary circuit has the {Composition.Recovery.boundBits} bound bits that the count of \
+      the verifier's own queries is evaluated at") || failed
+  failed := (← report relation.ownEquations
+    "each query of a point selection has its own two equations, which the reading of a \
+      lookup takes") || failed
   let mut known : Option Bitz.Known := none
   -- What the sixth stage takes from the key, the bytes of the opening stream that it reads, and
   -- what the runs so far asked of the binary circuit, with the answers.

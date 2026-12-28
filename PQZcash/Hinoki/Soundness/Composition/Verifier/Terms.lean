@@ -11,6 +11,13 @@ This file gives both for Hinoki's verifier: `terms key`, a function of the key, 
 lists every class of challenges of every stage whose set has a bound below this file, with the
 numbers of the key that the class is counted by.
 
+`verifierError key queries budget pairs` is the bound of the verifier's theorem. The game of the
+composition asks for the two binding points before each query to the transcript oracle, so its
+budget has three queries for each such query of the game. The classes of the fifth stage count
+only the game's own `queries`, and the other classes and the pair events count the `budget`
+(`Counts.error`). It is at most `epsilon budget (terms key) pairs`
+(`verifierError_le_epsilon`).
+
 ## The classes
 
 `Counts` is what the terms take from a key, `Counts.ofKey?` reads it, and `Counts.classes`
@@ -28,7 +35,7 @@ blocks of challenges, with one term. For a grid of `2 ^ r` rows and `2 ^ c` colu
 | 3 | the sacrifice of the batch | 1 if batched | `pallas 1` |
 | 3 | the batch of the forms | 1 | `pallas forms` |
 | 4 | the mix of a column | 25 | `bytes16 1` |
-| 4 | a round | `r + c` | `bytes16 2` |
+| 4 | a round | `r + c` | `bytes16 (3 * 2) 10` |
 | 5 | the three primes | 1 | `primes` |
 | 5 | the root point | 1 | `block (c + 2) (2 (c + 2))` |
 | 5 | a round, a sacrifice or a join of a layer | `scalars` | `block 1 2` |
@@ -71,11 +78,14 @@ are `Beep.rounds`, with `Beep.Round.setSize`, `Beep.Round.space` and `Beep.Round
 * The three primes are taken together (`Term.primes`): the stage's equation fails only if all
   three are among the at most four primes of the set.
 * A round of the opening has the two numbers of its error, and its work.
+* A round of the fourth stage comes behind a proof of work of the circuit transcript
+  (`Transcript.checkCircuitWork`), of 10 bits, and its term has that work. Its challenge is the
+  first of at most `BitSumcheck.sampleAttempts` samples that is an element, and the term
+  counts the set once for each sample
+  (`PQZcash/Hinoki/Soundness/Composition/CircuitWork.lean`).
 
-The challenges of the third and of the fourth stage that come behind a proof of work
-(`Transcript.checkCircuitWork`) have their terms with no work: the product of a proof of work
-with the challenge behind it is proved for `Transcript.checkWork` only
-(`PQZcash/Hinoki/Soundness/Composition/Work.lean`).
+The challenges of the third stage that come behind a proof of work of the circuit transcript
+(`Pallas.grind`) have their terms with no work.
 
 ## The pair events
 
@@ -249,8 +259,9 @@ def bitSumcheck (c : Counts) : List Class :=
     -- (`Bitz.Bridge.ncard_mixSet_le`).
     ⟨25, Term.bytes16 1⟩,
     -- A round, one for each bit of an address in the grid: `BitSumcheck.roundSet`, of two
-    -- elements at most (`BitSumcheck.card_roundSet_le`).
-    ⟨c.grid.logBits, Term.bytes16 2⟩ ]
+    -- elements at most (`BitSumcheck.card_roundSet_le`), for each of the samples that the
+    -- challenge may take, behind the round's proof of work of 10 bits.
+    ⟨c.grid.logBits, Term.bytes16 (BitSumcheck.sampleAttempts * 2) 10⟩ ]
 
 /-- The number of challenges of the layers of the product tree that are sampled one by one:
 the rounds of each layer, its sacrifice and its join. -/
@@ -335,6 +346,41 @@ def classes (c : Counts) : List Class :=
 /-- The terms of the classes. -/
 def terms (c : Counts) : List Term := Class.terms c.classes
 
+/-- **The classes whose chance counts the queries of the binding points**: all but those of the
+fifth stage, in the order of the transcript. -/
+def thrice (c : Counts) : List Class :=
+  c.pallas ++ c.bitSumcheck ++ (c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch
+    ++ c.opening
+
+/-- **The verifier's error for the counts of a key**, for `queries` queries of the game and a
+`budget` that has two more for each of its queries to the transcript oracle, the queries of
+the binding points. The classes of the fifth stage count the queries of the game: a challenge
+of that stage is sampled in the context of the fp64 reduction, and no answer to a query of the
+binding points is one. The other classes and the events of two answers count the budget, in the
+formula for ε. -/
+def error (c : Counts) (queries budget pairs : ℕ) : ℚ≥0 :=
+  queries * ((Class.terms c.bitz).map Term.error).sum
+    + epsilon budget (Class.terms c.thrice) pairs
+
+/-- The error with the events of two answers is the error without them and `pairError budget`
+for each. -/
+theorem error_zero_add (c : Counts) (queries budget pairs : ℕ) :
+    c.error queries budget 0 + pairs * pairError budget = c.error queries budget pairs := by
+  simp only [error, epsilon, Nat.cast_zero, zero_mul, add_zero, add_assoc]
+
+/-- **Counting every class with the budget is no less.** The error is at most the formula for
+ε at the budget and all the terms, when the queries are at most the budget. -/
+theorem error_le_epsilon (c : Counts) {queries budget : ℕ} (h : queries ≤ budget) (pairs : ℕ) :
+    c.error queries budget pairs ≤ epsilon budget c.terms pairs := by
+  have hsum : (c.terms.map Term.error).sum
+      = ((Class.terms c.bitz).map Term.error).sum
+        + ((Class.terms c.thrice).map Term.error).sum := by
+    simp only [terms, classes, thrice, Class.terms_append, List.map_append, List.sum_append]
+    ring
+  have hle : (queries : ℚ≥0) ≤ budget := Nat.cast_le.mpr h
+  simp only [error, epsilon, hsum, mul_add, ← add_assoc]
+  gcongr
+
 end Counts
 
 /-! ## The counts of the third stage are those of its lemma -/
@@ -364,12 +410,45 @@ theorem Counts.forms_eq_formCount {key : Key} {c : Counts} (h : Counts.ofKey? ke
 and none for a key without counts, for which the verifier accepts nothing. -/
 def terms (key : Key) : List Term := ((Counts.ofKey? key).map Counts.terms).getD []
 
+/-- **The verifier's error for a key**: `Counts.error` of its counts, and the formula for ε
+with no term for a key without counts, for which the verifier accepts nothing. -/
+def verifierError (key : Key) (queries budget pairs : ℕ) : ℚ≥0 :=
+  ((Counts.ofKey? key).map fun c => c.error queries budget pairs).getD (epsilon budget [] pairs)
+
+/-- The verifier's error for a key with counts is the error for the counts. -/
+theorem verifierError_eq {key : Key} {c : Counts} (h : Counts.ofKey? key = some c)
+    (queries budget pairs : ℕ) :
+    verifierError key queries budget pairs = c.error queries budget pairs := by
+  rw [verifierError, h]
+  rfl
+
+/-- The verifier's error with the events of two answers is the error without them and
+`pairError budget` for each. -/
+theorem verifierError_zero_add (key : Key) (queries budget pairs : ℕ) :
+    verifierError key queries budget 0 + pairs * pairError budget
+      = verifierError key queries budget pairs := by
+  unfold verifierError
+  cases Counts.ofKey? key with
+  | none => simp [epsilon]
+  | some c => exact c.error_zero_add queries budget pairs
+
+/-- **Counting every class with the budget is no less.** The verifier's error is at most the
+formula for ε at the budget and the terms of the key, when the queries are at most the
+budget. -/
+theorem verifierError_le_epsilon (key : Key) {queries budget : ℕ} (h : queries ≤ budget)
+    (pairs : ℕ) : verifierError key queries budget pairs ≤ epsilon budget (terms key) pairs := by
+  unfold verifierError terms
+  cases Counts.ofKey? key with
+  | none => exact le_rfl
+  | some c => exact c.error_le_epsilon h pairs
+
 /-- **The number of pair events of the verifier's error.** Each is an event of two queries, of
 chance `pairError budget` at most:
 
 1. two answers of the transcript oracle agree in their first 32 bytes, as two contexts or the
    digests of two proofs of work do (`halfCollision_prob_le`);
-2. a proof of work is hashed before the digest that it is for (`workGuess_prob_le`);
+2. a proof of work is hashed before the digest or the seed that it is for
+   (`workGuess_prob_le`);
 3. two leaves of a Merkle tree have the same hash;
 4. two nodes of a Merkle tree have the same hash;
 5. a Merkle hash is the root that a transcript absorbed in an earlier query;

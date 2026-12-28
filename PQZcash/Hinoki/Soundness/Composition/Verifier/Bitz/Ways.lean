@@ -12,21 +12,22 @@ and the last block. This file gives each its class, with the term that
 
 * `blockWay sets count n` is the class of the blocks of `count` challenges behind their proof
   of work that have a coordinate in the set that `sets` gives it, for the log before the block
-  is touched, the state that the block is sampled from, and the coordinates before. With sets
-  of at most `n` elements its term is `Term.block count (n * count)`, and `blockWay_le` bounds
-  its chance by the number of queries times the term. `blockWay_bad` is the tie: a block of a
-  run that was sampled behind its proof of work, with a coordinate in its set, makes the log
-  bad, *or* a work in the log was asked before its digest, *or* two digests agree in their
-  first 32 bytes.
+  is touched, the state that the block is sampled from, and the coordinates before. A state in
+  the context of the witness binding has no block in the class. With sets of at most `n`
+  elements its term is `Term.block count (n * count)`, and `blockWay_le` bounds its chance by
+  the number of counted queries times the term (`Counted`: the queries of the binding points
+  are not counted). `blockWay_bad` is the tie: a block of a run that was sampled behind its
+  proof of work, with a coordinate in its set, makes the log bad, *or* a work in the log was
+  asked before its digest, *or* two digests agree in their first 32 bytes.
 * `rootTargets`, `roundTargets`, `tauTargets`, `joinTargets` and `batchTargets` are the sets of
   the five kinds of challenge, for a reading of the log and the state. The set of a state is
   written by the data that give the state (`TreeData`), so it is one set.
 * `rootWay`, `roundWay`, `tauWay`, `joinWay` and `batchWay` are the classes, `treeWays` lists
   them in the order of the transcript, and `treeWays_le` bounds the chance of each.
 
-Proved: the bounds, for any reading, any computation with a query budget, and a grid that key
-generation takes. Not proved here: that a run of the verifier is bad in a class when a
-challenge is in its set, which is in the file of the ties.
+Proved: the bounds, for any reading, any computation with a count of its counted queries, and
+a grid that key generation takes. Not proved here: that a run of the verifier is bad in a class
+when a challenge is in its set, which is in the file of the ties.
 -/
 
 namespace PQZcash.Hinoki.Composition.BitzTie
@@ -42,37 +43,48 @@ open Classical in
 /-- **The class of the blocks of `count` challenges with a coordinate in its set**, behind
 their proof of work. `sets before s earlier` is the set of the coordinate after the coordinates
 `earlier`, for the log before the block is touched and the state that the block is sampled
-from. With sets of at most `n` elements, the term is `Term.block count (n * count)`. -/
+from. A state in the context of the witness binding has no block in the class: the challenges
+of the class are sampled in another context. With sets of at most `n` elements, the term is
+`Term.block count (n * count)`. -/
 noncomputable def blockWay (sets : blake3.Log → Transcript → List F128 → Set F128)
     (count n : ℕ) : Way :=
-  Way.ofWorkBlocks (fun before s block => decide (Hits (sets before s) block))
+  Way.ofWorkBlocks
+    (fun before s block => decide (s.context ≠ .witnessBinding ∧ Hits (sets before s) block))
     (arity (3 * count)) count (n * count)
 
 /-- **The chance of a class of blocks.** With sets of at most `n` elements, a computation with
-`q i` queries to each oracle `i` ends with a block of the class in its set with probability at
-most the number of its queries times `Term.block count (n * count)`. -/
+at most `m` counted queries ends with a block of the class in its set with probability at most
+`m` times `Term.block count (n * count)`. A query of a binding point is not counted: it
+touches no block that the class has. -/
 theorem blockWay_le {α : Type} {sets : blake3.Log → Transcript → List F128 → Set F128}
     {count n : ℕ} (hcount : 3 * count ≤ 2 ^ 64)
     (hsets : ∀ before s earlier, (sets before s earlier).ncard ≤ n) {G : Blake3Comp α}
-    {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
+    {m : ℕ} (hm : G.ChargeBound Counted m) :
     (G.runRandom []).toOuterMeasure {y | (blockWay sets count n).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (blockWay sets count n).term.error) := by
-  refine Way.ofWorkBlocks_le ?_ (fun before s => ?_) hq
+      ≤ bound (m * (blockWay sets count n).term.error) := by
+  refine Way.ofWorkBlocks_charge_le ?_ (fun before s => ?_)
+    (fun before t nonce x htouch hfree block => ?_) hm
   · rw [arity, Nat.size_le]
     omega
   · simp only [decide_eq_true_eq]
     rw [Nat.mul_comm n count]
-    exact ncard_hits_mul_le count (sets before s) (hsets before s)
+    exact (Nat.mul_le_mul_right _ (Set.ncard_le_ncard fun p hp => hp.2)).trans
+      (ncard_hits_mul_le count (sets before s) (hsets before s))
+  · have hcontext : t.context = .witnessBinding := context_of_touchesWork htouch hfree
+    rw [decide_eq_false_iff_not]
+    exact fun h => h.1 hcontext
 
 open Classical in
 /-- **A block of a run with a coordinate in its set makes the log bad.** Suppose that a run
 sampled a block behind its proof of work from the valid transcript `t`, which is not one of the
-proofs of work, and that the block has a coordinate in its set for the log before any query
-that touches the block. Then the log is bad in the class, *or* a work in it was asked before
-its digest came out, *or* two digests in it agree in their first 32 bytes. -/
+proofs of work nor in the context of the witness binding, and that the block has a coordinate
+in its set for the log before any query that touches the block. Then the log is bad in the
+class, *or* a work in it was asked before its digest came out, *or* two digests in it agree in
+their first 32 bytes. -/
 theorem blockWay_bad {α : Type} (G : Blake3Comp α) (O : blake3.Tables)
     {sets : blake3.Log → Transcript → List F128 → Set F128} {count n : ℕ} {t : Transcript}
-    {nonce : UInt64} (ht : t.Valid) (hcontext : t.context ≠ .openingWork) (hcount : 0 < count)
+    {nonce : UInt64} (ht : t.Valid) (hcontext : t.context ≠ .openingWork)
+    (hapart : t.context ≠ .witnessBinding) (hcount : 0 < count)
     (hsampled : Sampled O (G.queries O) t nonce count)
     (hhit : ∀ after e before, G.logFrom O [] = after ++ e :: before →
       TouchesWork (arity (3 * count)) count before (t, nonce) e.1 →
@@ -81,9 +93,11 @@ theorem blockWay_bad {α : Type} (G : Blake3Comp α) (O : blake3.Tables)
       ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
   by_cases hcollision : (G.logFrom O []).HasProjCollision .transcript Transcript.half
   · exact Or.inr (Or.inr hcollision)
-  rcases workHit_logFrom (accept := fun before s block => decide (Hits (sets before s) block))
+  rcases workHit_logFrom (accept := fun before s block =>
+      decide (s.context ≠ .witnessBinding ∧ Hits (sets before s) block))
     G O ht hcontext hcount hsampled.digest hsampled.work hsampled.passes hsampled.block
-    (fun after e before hlog htouch => decide_eq_true (hhit after e before hlog htouch)) with
+    (fun after e before hlog htouch =>
+      decide_eq_true ⟨hapart, hhit after e before hlog htouch⟩) with
     hhit | hguess
   · exact Or.inl ⟨hhit, hcollision⟩
   · exact Or.inr (Or.inl hguess)
@@ -232,13 +246,12 @@ noncomputable def treeWays : List Way :=
     ++ [batchWay compact layout reading]
 
 /-- **The chance of each class of the product tree.** For a grid that key generation takes, a
-computation with `q i` queries to each oracle `i` ends with the log bad in a class with
-probability at most the number of its queries times the term of the class. -/
+computation with at most `m` counted queries ends with the log bad in a class with probability
+at most `m` times the term of the class. -/
 theorem treeWays_le {α : Type} (hvalid : layout.grid.valid = true) {G : Blake3Comp α}
-    {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
+    {m : ℕ} (hm : G.ChargeBound Counted m) :
     ∀ w ∈ treeWays compact layout reading,
-      (G.runRandom []).toOuterMeasure {y | w.Bad y.2}
-        ≤ bound ((∑ i, q i : ℕ) * w.term.error) := by
+      (G.runRandom []).toOuterMeasure {y | w.Bad y.2} ≤ bound (m * w.term.error) := by
   have hgrid : 7 ≤ layout.grid.logRows ∧ layout.grid.logRows + layout.grid.logColumns ≤ 25 := by
     unfold Grid.valid at hvalid
     rw [Bool.and_eq_true] at hvalid
@@ -246,12 +259,12 @@ theorem treeWays_le {α : Type} (hvalid : layout.grid.valid = true) {G : Blake3C
   intro w hw
   rw [treeWays, List.mem_append, List.mem_cons, List.mem_flatMap, List.mem_singleton] at hw
   rcases hw with (rfl | ⟨⟨count, layer⟩, -, hw⟩) | rfl
-  · exact blockWay_le (by omega) (ncard_rootTargets_le compact layout reading) hq
+  · exact blockWay_le (by omega) (ncard_rootTargets_le compact layout reading) hm
   · simp only [List.mem_append, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hw
     rcases hw with ⟨round, -, rfl⟩ | rfl | rfl
-    · exact blockWay_le (by norm_num) (ncard_roundTargets_le compact layout reading _ _) hq
-    · exact blockWay_le (by norm_num) (ncard_tauTargets_le layout reading _) hq
-    · exact blockWay_le (by norm_num) (ncard_joinTargets_le compact layout reading _) hq
-  · exact blockWay_le (by omega) (ncard_batchTargets_le compact layout reading) hq
+    · exact blockWay_le (by norm_num) (ncard_roundTargets_le compact layout reading _ _) hm
+    · exact blockWay_le (by norm_num) (ncard_tauTargets_le layout reading _) hm
+    · exact blockWay_le (by norm_num) (ncard_joinTargets_le compact layout reading _) hm
+  · exact blockWay_le (by omega) (ncard_batchTargets_le compact layout reading) hm
 
 end PQZcash.Hinoki.Composition.BitzTie

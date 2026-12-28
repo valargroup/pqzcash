@@ -1,3 +1,4 @@
+import PQZcash.Hinoki.Soundness.Composition.CircuitWork
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BitRecorded
 import PQZcash.Hinoki.Soundness.Join.Opening.Queries
 
@@ -14,11 +15,16 @@ cuts an accepted exchange at each challenge.
   rounds, which are as many as the bits of an address.
 * `challenge_state`: an accepted challenge is read from the answer to the sample from a state
   that is the one before it with the samples that were no element, and that sample's query is
-  one of the challenge's.
+  one of the challenge's. The test of a challenge (`fq2Test`) says of that state and that
+  element what it is asked, and asks queries of the challenge.
+* `checkWork_state`: an accepted proof of work asked the sample of its seed and the hash of the
+  seed with the nonce, which passes, and left the state after the nonce (`afterCircuitWork`).
 * `mix_state` and `round_state`: mix `j` and the challenge of round `i` of an accepted
   exchange, each with the run before it (`mixPrefix`, `roundPrefix`), the state of its sample,
-  the challenge as the element that the answer gives, the query among the exchange's, and the
-  history of the state as a start of the history that the exchange leaves.
+  and the history of the state as a start of the history that the exchange leaves. A mix has
+  the challenge as the element that the answer gives, and the query among the exchange's. A
+  round has its proof of work: the state before it, its two queries among the exchange's, and
+  the test of its challenge from the state after it.
 * `same_mixPrefix` and `same_roundPrefix`: two runs of the part before a challenge, on two
   proofs, whose histories are comparable, sampled the same before it and read the same of the
   proof: the columns, and for a round the rounds up to its own.
@@ -168,14 +174,20 @@ theorem of_exchange {O : blake3.Tables} {attempts columnBits logBits : ℕ}
 /-- **The state that a challenge is sampled from, with its query.** If a challenge gives `c`
 from the state `t`, there is a state `s`, which is `t` followed by the samples that were no
 element, such that the answer to the sample at `s` gives `c`, the challenge leaves `s` with
-that sample at its end, and the sample's query is one of the challenge's. -/
+that sample at its end, and the sample's query is one of the challenge's. The test of a
+challenge from `t` says what it is asked of `s` and `c`, and its queries are queries of the
+challenge. -/
 theorem challenge_state {O : blake3.Tables} {attempts : ℕ} {t last : Transcript} {c : Fq2}
     (h : (challenge attempts).result O t = .ok (c, last)) :
     ∃ (s : Transcript) (failed : List (List UInt8)),
       s = ⟨t.context, t.history ++ failed.map .sampled⟩
         ∧ fq2OfBlock? (O .transcript (s.sampleQuery 16)) = some c
         ∧ last = ((s.sample 16).runTables O).2
-        ∧ (⟨.transcript, s.sampleQuery 16⟩ : blake3.Query) ∈ asked (challenge attempts) O t := by
+        ∧ (⟨.transcript, s.sampleQuery 16⟩ : blake3.Query) ∈ asked (challenge attempts) O t
+        ∧ (∀ accept : Transcript → Fq2 → Bool,
+          (fq2Test accept attempts t).runTables O = accept s c)
+        ∧ ∀ accept : Transcript → Fq2 → Bool, ∀ x ∈ (fq2Test accept attempts t).queries O,
+          x ∈ asked (challenge attempts) O t := by
   induction attempts generalizing t with
   | zero =>
     rw [challenge, Step.result_refuse] at h
@@ -205,21 +217,99 @@ theorem challenge_state {O : blake3.Tables} {attempts : ℕ} {t last : Transcrip
     split at hmatch
     · rename_i element rest hdecode
       rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at hmatch
-      refine ⟨t, [], by simp, ?_, by rw [← hmatch.2, hstate], hfirst⟩
-      unfold fq2OfBlock?
-      rw [← hbytes, hdecode, ← hmatch.1]
-      rfl
+      have helement : fq2OfBlock? (O .transcript (t.sampleQuery 16)) = some c := by
+        unfold fq2OfBlock?
+        rw [← hbytes, hdecode, ← hmatch.1]
+        rfl
+      refine ⟨t, [], by simp, helement, by rw [← hmatch.2, hstate], hfirst, fun accept => ?_,
+        fun accept x hx => ?_⟩
+      · simp only [fq2Test, runTables, helement]
+      · simp only [fq2Test, queries, helement, List.mem_cons, List.not_mem_nil, or_false] at hx
+        rw [hx]
+        exact hfirst
     · rename_i hnone
-      obtain ⟨s, failed, hs, hc, hlast, hasked⟩ := ih hmatch
-      refine ⟨s, bytes.toList :: failed, ?_, hc, hlast, ?_⟩
-      · have hcontext : state.context = t.context := by rw [hstate]; rfl
-        rw [hs, hcontext, hstate, Transcript.history_sample, hbytes]
-        simp [sample_fst]
-      · rw [challenge, sampleOr]
+      have helement : fq2OfBlock? (O .transcript (t.sampleQuery 16)) = none := by
+        unfold fq2OfBlock?
+        rw [← hbytes, hnone]
+        rfl
+      have hafter : state = afterSample t (O .transcript (t.sampleQuery 16)) := hstate
+      have hlater : ∀ x ∈ asked (challenge attempts) O state,
+          x ∈ asked (challenge (attempts + 1)) O t := by
+        intro x hx
+        rw [challenge, sampleOr]
         refine mem_asked_bind_right hstep ?_
         refine mem_asked_bind_right hset ?_
         simp only [hnone]
-        exact hasked
+        exact hx
+      obtain ⟨s, failed, hs, hc, hlast, hasked, htest, hqueries⟩ := ih hmatch
+      refine ⟨s, bytes.toList :: failed, ?_, hc, hlast, hlater _ hasked, fun accept => ?_,
+        fun accept x hx => ?_⟩
+      · have hcontext : state.context = t.context := by rw [hstate]; rfl
+        rw [hs, hcontext, hstate, Transcript.history_sample, hbytes]
+        simp [sample_fst]
+      · simp only [fq2Test, runTables, helement]
+        rw [← hafter]
+        exact htest accept
+      · simp only [fq2Test, queries, helement, List.mem_cons] at hx
+        rcases hx with rfl | hx
+        · exact hfirst
+        · rw [← hafter] at hx
+          exact hlater x (hqueries accept x hx)
+
+/-! ## The proof of work of a round -/
+
+/-- A computation with the oracles, as a step on a transcript, asks its own queries. -/
+theorem asked_lift_transcript {α : Type} (comp : Blake3Comp α) (O : blake3.Tables)
+    (t : Transcript) : asked (liftM comp : BitSumcheck.Step α) O t = comp.queries O := by
+  induction comp with
+  | pure a => rfl
+  | query i input k ih => exact congrArg (List.cons _) (ih (O i input))
+
+/-- **What an accepted proof of work asked and left.** It left the state after the seed and
+the nonce, the hash of the seed with the nonce has 10 leading zero bits, and the sample of the
+seed and that hash are queries of the step. -/
+theorem checkWork_state {O : blake3.Tables} {nonce : UInt64} {t last : Transcript} {u : Unit}
+    (h : (checkWork nonce).result O t = .ok (u, last)) :
+    last = afterCircuitWork t (circuitSeed O t) nonce
+      ∧ 10 ≤ Transcript.leadingZeros 4
+        (O .transcript (Transcript.circuitWorkQuery (circuitSeed O t) nonce))
+      ∧ (⟨.transcript, t.sampleQuery 32⟩ : blake3.Query) ∈ asked (checkWork nonce) O t
+      ∧ (⟨.transcript, Transcript.circuitWorkQuery (circuitSeed O t) nonce⟩ : blake3.Query)
+        ∈ asked (checkWork nonce) O t := by
+  have hasked : ∀ x ∈ (t.checkCircuitWork nonce).queries O, x ∈ asked (checkWork nonce) O t := by
+    intro x hx
+    unfold checkWork
+    refine mem_asked_bind_right (Step.result_get O t) (mem_asked_bind_left ?_)
+    rw [asked_lift_transcript]
+    exact hx
+  unfold checkWork at h
+  rw [Step.result_bind, Step.result_get] at h
+  dsimp only at h
+  obtain ⟨checked, state, hlift, hrest⟩ := Step.of_result_bind h
+  have hlift' : (Except.ok ((t.checkCircuitWork nonce).runTables O, t)
+      : Except Transcript (Option Transcript × Transcript)) = .ok (checked, state) := by
+    rw [← hlift]
+    exact (Pallas.result_lift (O := O) _ t).symm
+  rw [Except.ok.injEq, Prod.mk.injEq] at hlift'
+  obtain ⟨hchecked, rfl⟩ := hlift'
+  cases checked with
+  | some transcript =>
+    have hset : (Except.ok ((), transcript) : Except Transcript (Unit × Transcript))
+        = .ok (u, last) := hrest
+    rw [Except.ok.injEq, Prod.mk.injEq] at hset
+    obtain ⟨ht, -, hpass⟩ := Transcript.of_checkCircuitWork hchecked
+    refine ⟨?_, hpass, hasked _ ?_, hasked _ ?_⟩
+    · rw [← hset.2, ht]
+      change (⟨t.context, (t.history ++ [_]) ++ [_]⟩ : Transcript) = _
+      rw [List.append_assoc]
+      rfl
+    · rw [Transcript.queries_checkCircuitWork]
+      exact List.mem_cons_self
+    · rw [Transcript.queries_checkCircuitWork]
+      exact List.mem_cons_of_mem _ List.mem_cons_self
+  | none =>
+    obtain ⟨sampled, state', -, hthrow⟩ := Step.of_result_bind hrest
+    exact absurd hthrow (by simp [Pallas.result_throw])
 
 /-! ## The exchange, cut at a challenge -/
 
@@ -292,8 +382,8 @@ theorem challenge_at {O : blake3.Tables} {attempts : ℕ} :
 
 /-- **The challenge of round `i`**: the run of the rounds before it, the round's own
 coefficients and proof of work, and the challenge's run from the state that they leave. Its
-queries are queries of the rounds, and the history that it leaves is a start of the history
-that the rounds leave. -/
+queries and those of the proof of work are queries of the rounds, and the history that it
+leaves is a start of the history that the rounds leave. -/
 theorem round_at {O : blake3.Tables} {attempts : ℕ} :
     ∀ (i : ℕ) {proof : List BitRound} {t last : Transcript} {point : List Fq2},
       i < proof.length → (rounds attempts proof).result O t = .ok (point, last) →
@@ -303,7 +393,9 @@ theorem round_at {O : blake3.Tables} {attempts : ℕ} :
             checkWork round.nonce).result O mid = .ok ((), work)
         ∧ (challenge attempts).result O work = .ok (point.getD i 0, after)
         ∧ after.history <+: last.history
-        ∧ ∀ x ∈ asked (challenge attempts) O work, x ∈ asked (rounds attempts proof) O t
+        ∧ (∀ x ∈ asked (challenge attempts) O work, x ∈ asked (rounds attempts proof) O t)
+        ∧ ∀ x ∈ asked (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
+            checkWork round.nonce) O mid, x ∈ asked (rounds attempts proof) O t
   | i, [], _, _, _, hi, _ => absurd hi (Nat.not_lt_zero i)
   | 0, round :: rest, t, last, point, _, h => by
     change (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
@@ -317,7 +409,7 @@ theorem round_at {O : blake3.Tables} {attempts : ℕ} :
     rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     refine ⟨round, t, s2, s3, rfl, rfl, ?_, hfirst,
-      (grows_rounds attempts rest O s3 later s4 hrest).2, fun x hx => ?_⟩
+      (grows_rounds attempts rest O s3 later s4 hrest).2, fun x hx => ?_, fun x hx => ?_⟩
     · rw [Step.result_bind, habsorb]
       exact hwork
     · change x ∈ asked (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
@@ -325,6 +417,14 @@ theorem round_at {O : blake3.Tables} {attempts : ℕ} :
           rounds attempts rest >>= fun later =>
             (Pure.pure (first :: later) : BitSumcheck.Step (List Fq2))) O t
       exact mem_asked_bind_right habsorb (mem_asked_bind_right hwork (mem_asked_bind_left hx))
+    · change x ∈ asked (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
+        checkWork round.nonce >>= fun _ => challenge attempts >>= fun first =>
+          rounds attempts rest >>= fun later =>
+            (Pure.pure (first :: later) : BitSumcheck.Step (List Fq2))) O t
+      rw [asked_bind, habsorb] at hx
+      rcases List.mem_append.mp hx with hx | hx
+      · exact mem_asked_bind_left hx
+      · exact mem_asked_bind_right habsorb (mem_asked_bind_left hx)
   | i + 1, round :: rest, t, last, point, hi, h => by
     change (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
       checkWork round.nonce >>= fun _ => challenge attempts >>= fun first =>
@@ -336,9 +436,10 @@ theorem round_at {O : blake3.Tables} {attempts : ℕ} :
     obtain ⟨later, s4, hrest, h⟩ := Step.of_result_bind h
     rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨own, mid, work, after, hown, hbefore, hprepared, hchallenge, hgrows, hasked⟩ :=
-      round_at i (Nat.lt_of_succ_lt_succ hi) hrest
-    refine ⟨own, mid, work, after, hown, ?_, hprepared, hchallenge, hgrows, fun x hx => ?_⟩
+    obtain ⟨own, mid, work, after, hown, hbefore, hprepared, hchallenge, hgrows, hasked,
+      hworked⟩ := round_at i (Nat.lt_of_succ_lt_succ hi) hrest
+    refine ⟨own, mid, work, after, hown, ?_, hprepared, hchallenge, hgrows, fun x hx => ?_,
+      fun x hx => ?_⟩
     · change (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
         checkWork round.nonce >>= fun _ => challenge attempts >>= fun first =>
           rounds attempts (rest.take i) >>= fun later =>
@@ -357,6 +458,12 @@ theorem round_at {O : blake3.Tables} {attempts : ℕ} :
             (Pure.pure (first :: later) : BitSumcheck.Step (List Fq2))) O t
       exact mem_asked_bind_right habsorb (mem_asked_bind_right hwork
         (mem_asked_bind_right hfirst (mem_asked_bind_left (hasked x hx))))
+    · change x ∈ asked (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
+        checkWork round.nonce >>= fun _ => challenge attempts >>= fun first =>
+          rounds attempts rest >>= fun later =>
+            (Pure.pure (first :: later) : BitSumcheck.Step (List Fq2))) O t
+      exact mem_asked_bind_right habsorb (mem_asked_bind_right hwork
+        (mem_asked_bind_right hfirst (mem_asked_bind_left (hworked x hx))))
 
 /-- The part of the exchange before mix `j`: the columns are absorbed, and `j` mixes are
 sampled. -/
@@ -400,7 +507,7 @@ theorem mix_state {O : blake3.Tables} {attempts columnBits logBits : ℕ}
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   obtain ⟨mid, after, hbefore, hown, hgrows, hasked⟩ := challenge_at j hj hmixes
-  obtain ⟨s, failed, hs, hc, hafter, hquery⟩ := challenge_state hown
+  obtain ⟨s, failed, hs, hc, hafter, hquery, -, -⟩ := challenge_state hown
   refine ⟨mid, s, failed, ?_, hs, hc, ?_, ?_⟩
   · rw [mixPrefix, Step.result_bind, habsorb]
     exact hbefore
@@ -411,19 +518,32 @@ theorem mix_state {O : blake3.Tables} {attempts columnBits logBits : ℕ}
   · exact mem_asked_bind_right habsorb (mem_asked_bind_left (hasked _ hquery))
 
 /-- **The challenge of round `i` of an accepted exchange**: the run before it, the state of
-its sample, the challenge as the element that the answer gives, the state's history as a
-start of the history that the exchange leaves, and the sample's query among the exchange's. -/
+its sample, and the state's history as a start of the history that the exchange leaves. With
+them, the round's proof of work: the state `base` that the seed is sampled from, which has the
+context of the exchange and a history between its start and the state after the work, the
+round with its nonce, the work's two queries among the exchange's, the hash that passes, and
+the test of the challenge from the state after the work, which says what it is asked of the
+state of the sample and the challenge, and asks queries of the exchange. -/
 theorem round_state {O : blake3.Tables} {attempts columnBits logBits : ℕ}
     {proof : BitSumcheckProof} {t last : Transcript} {c : Challenges}
     (h : (exchange attempts columnBits logBits proof).result O t = .ok (c, last)) {i : ℕ}
     (hi : i < proof.rounds.length) :
-    ∃ (work s : Transcript) (failed : List (List UInt8)),
+    ∃ (round : BitRound) (base work s : Transcript) (failed : List (List UInt8)),
       (roundPrefix attempts proof i).result O t = .ok ((c.mixes, c.point.take i), work)
         ∧ s = ⟨work.context, work.history ++ failed.map .sampled⟩
-        ∧ fq2OfBlock? (O .transcript (s.sampleQuery 16)) = some (c.point.getD i 0)
         ∧ s.history <+: last.history
-        ∧ (⟨.transcript, s.sampleQuery 16⟩ : blake3.Query)
-          ∈ asked (exchange attempts columnBits logBits proof) O t := by
+        ∧ base.context = t.context ∧ t.history <+: base.history
+        ∧ work = afterCircuitWork base (circuitSeed O base) round.nonce
+        ∧ 10 ≤ Transcript.leadingZeros 4
+          (O .transcript (Transcript.circuitWorkQuery (circuitSeed O base) round.nonce))
+        ∧ (⟨.transcript, base.sampleQuery 32⟩ : blake3.Query)
+          ∈ asked (exchange attempts columnBits logBits proof) O t
+        ∧ (⟨.transcript, Transcript.circuitWorkQuery (circuitSeed O base) round.nonce⟩ :
+          blake3.Query) ∈ asked (exchange attempts columnBits logBits proof) O t
+        ∧ (∀ accept : Transcript → Fq2 → Bool,
+          (fq2Test accept attempts work).runTables O = accept s (c.point.getD i 0))
+        ∧ ∀ accept : Transcript → Fq2 → Bool, ∀ x ∈ (fq2Test accept attempts work).queries O,
+          x ∈ asked (exchange attempts columnBits logBits proof) O t := by
   have heq := exchange_eq_of_accepted h
   rw [heq] at h ⊢
   obtain ⟨u, t0, habsorb, h⟩ := Step.of_result_bind h
@@ -431,10 +551,30 @@ theorem round_state {O : blake3.Tables} {attempts columnBits logBits : ℕ}
   obtain ⟨point, ended, hrounds, h⟩ := Step.of_result_bind h
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  obtain ⟨round, mid, work, after, hround, hbefore, hprepared, hown, hgrows, hasked⟩ :=
-    round_at i hi hrounds
-  obtain ⟨s, failed, hs, hc, hafter, hquery⟩ := challenge_state hown
-  refine ⟨work, s, failed, ?_, hs, hc, ?_, ?_⟩
+  obtain ⟨round, mid, work, after, hround, hbefore, hprepared, hown, hgrows, hasked,
+    hworked⟩ := round_at i hi hrounds
+  obtain ⟨s, failed, hs, -, hafter, -, htest, hqueries⟩ := challenge_state hown
+  -- The round's coefficients are absorbed, and the proof of work runs from the state after.
+  obtain ⟨v, base, hcoefficients, hcheck⟩ := Step.of_result_bind hprepared
+  obtain ⟨hwork, hpass, hseedAsked, hworkAsked⟩ := checkWork_state hcheck
+  have hrest : ∀ x ∈ asked (rounds attempts proof.rounds) O m25,
+      x ∈ asked (absorbAll (proof.columns.toList.map encode) >>= fun _ =>
+        challenges attempts 25 >>= fun mixes =>
+          rounds attempts proof.rounds >>= fun point =>
+            (Pure.pure { mixes := mixes, point := point } : BitSumcheck.Step Challenges)) O t :=
+    fun x hx => mem_asked_bind_right habsorb (mem_asked_bind_right hmixes (mem_asked_bind_left hx))
+  have hprepare : ∀ x ∈ asked (checkWork round.nonce) O base,
+      x ∈ asked (absorbAll [encode round.constant, encode round.quadratic] >>= fun _ =>
+        checkWork round.nonce) O mid := fun x hx => mem_asked_bind_right hcoefficients hx
+  have hstart := (grows_absorbAll _) O t u t0 habsorb
+  have hmixed := (recorded_challenges attempts 25).grows O t0 mixes m25 hmixes
+  have hearlier := grows_rounds attempts _ O m25 _ mid hbefore
+  have hbase := (grows_absorbAll _) O mid v base hcoefficients
+  refine ⟨round, base, work, s, failed, ?_, hs, ?_,
+    hbase.1.trans (hearlier.1.trans (hmixed.1.trans hstart.1)),
+    hstart.2.trans (hmixed.2.trans (hearlier.2.trans hbase.2)), hwork, hpass,
+    hrest _ (hworked _ (hprepare _ hseedAsked)), hrest _ (hworked _ (hprepare _ hworkAsked)),
+    htest, fun accept x hx => hrest _ (hasked _ (hqueries accept x hx))⟩
   · rw [roundPrefix, Step.result_bind, habsorb]
     dsimp only
     rw [Step.result_bind, hmixes]
@@ -447,8 +587,6 @@ theorem round_state {O : blake3.Tables} {attempts columnBits logBits : ℕ}
       rw [hafter, Transcript.history_sample]
       exact List.prefix_append _ _
     exact hsample.trans hgrows
-  · exact mem_asked_bind_right habsorb (mem_asked_bind_right hmixes
-      (mem_asked_bind_left (hasked _ hquery)))
 
 /-! ## What the part before a challenge records -/
 

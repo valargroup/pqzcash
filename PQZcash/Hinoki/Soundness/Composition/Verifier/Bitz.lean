@@ -17,8 +17,8 @@ primes: in place of the primes in their set, the log of the run is bad in their 
   which are computed from the claims that the third and the fourth stage left.
 * `bitzWays compact layout reading` lists the classes of the stage in the order of
   `Counts.bitz`: the three primes (`primesClass`), and then the classes of the product tree
-  (`treeWays`). `bitzWays_le` bounds the chance of each by the number of queries times its
-  term.
+  (`treeWays`). `bitzWays_le` bounds the chance of each by the number of counted queries times
+  its term (`Counted`).
 * `primes_bad_of_bitzReduction` is the tie of the primes for a key. For an accepted reduction
   whose queries are queries of a computation `G`, and a reading that gives `readingOf` wherever
   the primes are first touched (`ReadsPrimesAt`): if each of the three primes is in the set of
@@ -117,7 +117,9 @@ theorem primes_bad_of_bitzReduction {O : blake3.Tables} {key : Key} {layout : Bi
         (Bitz.pallasBridge layout (Bitz.Inputs.of layout.grid pallas terminal proof.bits))
         layout.quotientStart reduction.exchange.messages.bridgeQuotient) := by
     rw [primeTargets, hread, hquotient]
-  refine primeAccept_eq_true ?_ ?_
+  refine primeAccept_eq_true ?_ ?_ ?_
+  · rw [hcontext]
+    exact (by decide : Context.fp64Reduction ≠ Context.witnessBinding)
   · rw [htargets]
     exact hprimes p hp
   · rw [htargets]
@@ -134,17 +136,17 @@ noncomputable def bitzWays (compact : Bool) (layout : BitzLayout)
   primesClass layout reading :: treeWays compact layout reading
 
 /-- **The chance of each class of the fifth stage.** For a grid that key generation takes, a
-computation with `q i` queries to each oracle `i` ends with the log bad in a class with
-probability at most the number of its queries times the term of the class. -/
+computation with at most `n` counted queries ends with the log bad in a class with probability
+at most `n` times the term of the class. The queries of the binding points are not counted
+(`Counted`). -/
 theorem bitzWays_le {α : Type} (compact : Bool) {layout : BitzLayout}
     (reading : blake3.Log → Transcript → Reading) (hvalid : layout.grid.valid = true)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
+    {G : Blake3Comp α} {n : ℕ} (hn : G.ChargeBound Counted n) :
     ∀ w ∈ bitzWays compact layout reading,
-      (G.runRandom []).toOuterMeasure {y | w.Bad y.2}
-        ≤ bound ((∑ i, q i : ℕ) * w.term.error) := by
+      (G.runRandom []).toOuterMeasure {y | w.Bad y.2} ≤ bound (n * w.term.error) := by
   intro w hw
   rcases List.mem_cons.mp hw with rfl | hw
-  · exact primesClass_le layout reading hq
-  · exact treeWays_le compact layout reading hvalid hq w hw
+  · exact primesClass_le layout reading hn
+  · exact treeWays_le compact layout reading hvalid hn w hw
 
 end PQZcash.Hinoki.Composition.BitzTie

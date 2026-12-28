@@ -31,27 +31,28 @@ are checked in one batch.
 
 ## The sum
 
-With `F = 2 ^ 128`, the errors of the 474 terms sum to between `261 / F` and `262 / F`
-(`Recovery.sum_error_between`). So the sum is at most `1 / 2 ^ 119`, and more than
-`1 / 2 ^ 120` (`Recovery.sum_error_le`, `Recovery.lt_sum_error`). Stage by stage:
+With `F = 2 ^ 128`, the errors of the 474 terms sum to between `217 / F` and `218 / F`
+(`Recovery.sum_error_between`). So the sum is at most `1 / 2 ^ 120`, and more than
+`1 / 2 ^ 121` (`Recovery.sum_error_le`, `Recovery.lt_sum_error`). Stage by stage:
 
 | Stage | Challenges | Sum of the errors | Statement |
 |---|---|---|---|
 | 3, the masked Pallas reduction | 41 | at most `1 / 2 ^ 246` | `Recovery.sum_pallas` |
-| 4, the fp64 bit sumcheck | 47 | `69 / F` | `Recovery.sum_bitSumcheck` |
+| 4, the fp64 bit sumcheck | 47 | `6433 / 2 ^ 136`, about `25.1 / F` | `Recovery.sum_bitSumcheck` |
 | 5, the BitZ reduction | 309 | between `154 / F` and `155 / F` | `Recovery.sum_bitz` |
 | 6, the binary circuit | 26 | `841 / 2 ^ 134`, about `13.1 / F` | `Recovery.sum_binary` |
 | 6, the ring switch | 24 | `23 / 2 ^ 129`, which is `11.5 / F` | `Recovery.sum_ringSwitch` |
 | 7, the opening | 27 | between `13 / F` and `14 / F` | `Recovery.sum_opening` |
 
 So the level rests on the fifth stage, whose 306 challenges of the layers of the product tree
-have `1 / 2 ^ 129` each, and on the fourth, whose 47 terms count no proof of work. The third
+have `1 / 2 ^ 129` each. In the fourth, the 25 mixes have `1 / F` each, and the 22 rounds,
+behind their proofs of work of 10 bits, `6 / (2 ^ 10 * F)` each. The third
 stage's challenges are of the Pallas base field, where sets of `n` elements have a term of
 `n / 2 ^ 254` at most (`Term.error_pallas_le`): they add nothing that the level sees.
 
-The largest term is `1 / 2 ^ 127`, of a round of the fp64 bit sumcheck
+The largest term is `1 / 2 ^ 128`, of a mix of the fp64 bit sumcheck
 (`Recovery.error_le_of_mem`, `Recovery.largest_mem`). The formula sums the 474 terms. The sum
-is about 131 times that term, which takes the level from 127 to 119.
+is about 218 times that term, which takes the level from 128 to 120.
 
 ## Where the counts come from
 
@@ -226,24 +227,24 @@ theorem proper_classes : Class.Proper counts.classes := by decide +kernel
 
 /-! ## The sum of the terms -/
 
-/-- **The sum of the terms at the Recovery key's counts** is between `261 / 2 ^ 128` and
-`262 / 2 ^ 128`. -/
+/-- **The sum of the terms at the Recovery key's counts** is between `217 / 2 ^ 128` and
+`218 / 2 ^ 128`. -/
 theorem sum_error_between :
-    261 / 2 ^ 128 < (counts.terms.map Term.error).sum
-      ∧ (counts.terms.map Term.error).sum < 262 / 2 ^ 128 := by
-  have h : 261 * (Class.quotient counts.classes).2 < (Class.quotient counts.classes).1 * 2 ^ 128
-      ∧ (Class.quotient counts.classes).1 * 2 ^ 128 < 262 * (Class.quotient counts.classes).2 := by
+    217 / 2 ^ 128 < (counts.terms.map Term.error).sum
+      ∧ (counts.terms.map Term.error).sum < 218 / 2 ^ 128 := by
+  have h : 217 * (Class.quotient counts.classes).2 < (Class.quotient counts.classes).1 * 2 ^ 128
+      ∧ (Class.quotient counts.classes).1 * 2 ^ 128 < 218 * (Class.quotient counts.classes).2 := by
     decide +kernel
-  exact ⟨Class.lt_sumError (classes := counts.classes) (a := 261) (k := 128) proper_classes h.1,
-    Class.sumError_lt (classes := counts.classes) (a := 262) (k := 128) proper_classes h.2⟩
+  exact ⟨Class.lt_sumError (classes := counts.classes) (a := 217) (k := 128) proper_classes h.1,
+    Class.sumError_lt (classes := counts.classes) (a := 218) (k := 128) proper_classes h.2⟩
 
-/-- **The level of the sum**: the errors of the terms sum to `1 / 2 ^ 119` at most. -/
-theorem sum_error_le : (counts.terms.map Term.error).sum ≤ 1 / 2 ^ 119 :=
-  sum_error_between.2.le.trans (div_two_pow_add_le (j := 9) 119 (by norm_num))
+/-- **The level of the sum**: the errors of the terms sum to `1 / 2 ^ 120` at most. -/
+theorem sum_error_le : (counts.terms.map Term.error).sum ≤ 1 / 2 ^ 120 :=
+  sum_error_between.2.le.trans (div_two_pow_add_le (j := 8) 120 (by norm_num))
 
-/-- **The level is the formula's**: the errors of the terms sum to more than `1 / 2 ^ 120`. -/
-theorem lt_sum_error : 1 / 2 ^ 120 < (counts.terms.map Term.error).sum :=
-  lt_of_le_of_lt (le_div_two_pow_add (j := 8) 120 (by norm_num)) sum_error_between.1
+/-- **The level is the formula's**: the errors of the terms sum to more than `1 / 2 ^ 121`. -/
+theorem lt_sum_error : 1 / 2 ^ 121 < (counts.terms.map Term.error).sum :=
+  lt_of_le_of_lt (le_div_two_pow_add (j := 7) 121 (by norm_num)) sum_error_between.1
 
 /-! ## The sum, stage by stage -/
 
@@ -260,14 +261,15 @@ theorem sum_pallas :
   rw [Nat.cast_one] at hlow hhigh
   exact ⟨hlow, hhigh⟩
 
-/-- **The fourth stage**, the fp64 bit sumcheck: its 47 terms sum to `69 / 2 ^ 128`. The 25
-mixes have `1 / 2 ^ 128` each, and the 22 rounds `2 / 2 ^ 128`. -/
-theorem sum_bitSumcheck : Class.sumError counts.bitSumcheck = 69 / 2 ^ 128 := by
+/-- **The fourth stage**, the fp64 bit sumcheck: its 47 terms sum to `6433 / 2 ^ 136`, which
+is between `25 / 2 ^ 128` and `26 / 2 ^ 128`. The 25 mixes have `1 / 2 ^ 128` each, and the 22
+rounds, behind their proofs of work of 10 bits, `6 / 2 ^ 138` each. -/
+theorem sum_bitSumcheck : Class.sumError counts.bitSumcheck = 6433 / 2 ^ 136 := by
   have h : Class.Proper counts.bitSumcheck
-      ∧ (Class.quotient counts.bitSumcheck).1 * 2 ^ 128
-        = 69 * (Class.quotient counts.bitSumcheck).2 := by
+      ∧ (Class.quotient counts.bitSumcheck).1 * 2 ^ 136
+        = 6433 * (Class.quotient counts.bitSumcheck).2 := by
     decide +kernel
-  exact Class.sumError_eq (classes := counts.bitSumcheck) (a := 69) (k := 128) h.1 h.2
+  exact Class.sumError_eq (classes := counts.bitSumcheck) (a := 6433) (k := 136) h.1 h.2
 
 /-- **The fifth stage**, the BitZ reduction: its 309 terms sum to between `154 / 2 ^ 128` and
 `155 / 2 ^ 128`. The 306 challenges of the layers have `1 / 2 ^ 129` each. -/
@@ -309,24 +311,36 @@ theorem sum_opening :
   exact ⟨Class.lt_sumError (classes := counts.opening) (a := 13) (k := 128) h.1 h.2.1,
     Class.sumError_lt (classes := counts.opening) (a := 14) (k := 128) h.1 h.2.2⟩
 
+/-- **The classes that count the queries of the binding points**, all but those of the fifth
+stage: their 165 terms sum to between `63 / 2 ^ 128` and `64 / 2 ^ 128`. -/
+theorem sum_thrice :
+    63 / 2 ^ 128 < Class.sumError counts.thrice
+      ∧ Class.sumError counts.thrice < 64 / 2 ^ 128 := by
+  have h : Class.Proper counts.thrice
+      ∧ 63 * (Class.quotient counts.thrice).2 < (Class.quotient counts.thrice).1 * 2 ^ 128
+      ∧ (Class.quotient counts.thrice).1 * 2 ^ 128 < 64 * (Class.quotient counts.thrice).2 := by
+    decide +kernel
+  exact ⟨Class.lt_sumError (classes := counts.thrice) (a := 63) (k := 128) h.1 h.2.1,
+    Class.sumError_lt (classes := counts.thrice) (a := 64) (k := 128) h.1 h.2.2⟩
+
 /-! ## The largest term -/
 
-/-- **The largest term**: every term has an error of `1 / 2 ^ 127` at most. -/
-theorem error_le_of_mem {t : Term} (h : t ∈ counts.terms) : t.error ≤ 1 / 2 ^ 127 := by
+/-- **The largest term**: every term has an error of `1 / 2 ^ 128` at most. -/
+theorem error_le_of_mem {t : Term} (h : t ∈ counts.terms) : t.error ≤ 1 / 2 ^ 128 := by
   have hall : ∀ c ∈ counts.classes,
-      c.term.space ≠ 0 ∧ c.term.set * 2 ^ 127 ≤ 1 * c.term.denominator := by
+      c.term.space ≠ 0 ∧ c.term.set * 2 ^ 128 ≤ 1 * c.term.denominator := by
     decide +kernel
   obtain ⟨c, hc, -, rfl⟩ := Class.mem_terms.mp h
-  have hle := Term.error_le (t := c.term) (a := 1) (k := 127) (hall c hc).1 (hall c hc).2
+  have hle := Term.error_le (t := c.term) (a := 1) (k := 128) (hall c hc).1 (hall c hc).2
   rwa [Nat.cast_one] at hle
 
-/-- A round of the fp64 bit sumcheck has the largest term: `2 / 2 ^ 128`. -/
+/-- A mix of the fp64 bit sumcheck has the largest term: `1 / 2 ^ 128`. -/
 theorem largest_mem :
-    Term.bytes16 2 ∈ counts.terms ∧ (Term.bytes16 2).error = 1 / 2 ^ 127 := by
-  refine ⟨Class.mem_terms.mpr ⟨⟨counts.grid.logBits, Term.bytes16 2⟩, ?_, by decide, rfl⟩, ?_⟩
+    Term.bytes16 1 ∈ counts.terms ∧ (Term.bytes16 1).error = 1 / 2 ^ 128 := by
+  refine ⟨Class.mem_terms.mpr ⟨⟨25, Term.bytes16 1⟩, ?_, by decide, rfl⟩, ?_⟩
   · show _ ∈ counts.pallas ++ counts.bitSumcheck ++ counts.bitz ++ _ ++ _ ++ _
     simp [Counts.bitSumcheck]
-  · have h := Term.error_eq (t := Term.bytes16 2) (a := 1) (k := 127)
+  · have h := Term.error_eq (t := Term.bytes16 1) (a := 1) (k := 128)
       (Nat.pos_iff_ne_zero.mp (Nat.two_pow_pos 128)) (by decide +kernel)
     rwa [Nat.cast_one] at h
 

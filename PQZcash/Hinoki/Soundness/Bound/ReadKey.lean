@@ -5,7 +5,7 @@ import PQZcash.Hinoki.Soundness.KeyConditions.Read
 # The verifier's soundness error at the Recovery key's numbers, for a key that is read
 
 `verify_soundness_prob_le_of_check` (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`) bounds the
-verifier's soundness error by `1 / 2 ^ (119 - bits)`, for a key with the Recovery key's numbers
+verifier's soundness error by `1 / 2 ^ (120 - bits)`, for a key with the Recovery key's numbers
 and a budget of at most `2 ^ bits`. It takes three computations on the key beside the comparison
 with the numbers: the length of its domain, the check of its conditions, and the range of its
 indices. This file states it for a key that `Capture.KeyFile.key` read from the bytes of a key
@@ -31,9 +31,9 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
 /-- **Soundness of Hinoki's verifier for a key that is read and has the Recovery key's
 numbers.** As `verify_soundness_prob_le_of_check`, for a key that `Capture.KeyFile.key`
-returned: with a budget of at most `2 ^ bits`, for `bits` up to 119, the adversary gets the
+returned: with a budget of at most `2 ^ bits`, for `bits` up to 120, the adversary gets the
 verifier to accept public inputs for which the statement holds of no message with probability
-at most `1 / 2 ^ (119 - bits)`.
+at most `1 / 2 ^ (120 - bits)`.
 
 Of the key it takes that it is read, the check of the slots (`hslots`) and the comparison with
 the numbers (`hcheck`). -/
@@ -41,10 +41,10 @@ theorem verify_soundness_read_prob_le_of_check {key : Key} {A : Adversary}
     {file : Capture.KeyFile} (hread : file.key = .ok key) (hcheck : hasCounts key = true)
     (P : KeyParts key) (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
-    {bits : ℕ} (hbits : bits ≤ 119) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 120) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ 1 / 2 ^ (119 - bits) :=
+      ≤ 1 / 2 ^ (120 - bits) :=
   verify_soundness_prob_le_of_check hcheck P (Capture.KeyFile.length_domain_of_key hread)
     ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
     (Capture.KeyFile.inRange_of_key hread) htest hq hbits hbudget

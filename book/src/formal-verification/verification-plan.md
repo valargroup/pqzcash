@@ -312,7 +312,8 @@ of that order, or concurrently, where it makes sense.
     These lemmas take three properties of a compiled circuit, which halo2's compiler meets. That the
     first equation of each query is even is checked by `Relation.parse` (`Relation.evenEquations`).
     That each query has its own two equations is a check of a key beside it
-    (`Relation.ownEquations`, `Lookup.ownEquations_iff`), which the top theorems do not take. That
+    (`Relation.ownEquations`, `Lookup.ownEquations_iff`), which the key check reports and the top
+    theorems do not take. That
     the subsets of a query are linked by its bits (`Lookup.Lowered`) stays a hypothesis: it is about
     the values of the slots, and the relation does not record which slots are the bits of an index.
     The third stage's lemmas use the second statement
@@ -595,32 +596,40 @@ of that order, or concurrently, where it makes sense.
   and the field sizes) and proved to meet a stated security level.
   The formula is evaluated (`PQZcash/Hinoki/Soundness/Bound.lean`). The composition's formula is
   `budget * (sum of the terms) + pairs * C(budget, 2) / 2^256`, and the budget counts a query to the
-  transcript three times. At the numbers of the Recovery key (`Recovery.counts`) there are 474
-  terms, in 51 classes, and the kernel checks that they sum to between `261 / 2^128` and
-  `262 / 2^128`. So the error for one unit of the budget is `1 / 2^119` at most, and more than
-  `1 / 2^120` (`Recovery.sum_error_le`, `Recovery.lt_sum_error`). With at most `2^q` queries the
-  formula is at most `1 / 2^(118 - q)`, the pair events included: `1 / 2^54` with `2^64` queries
-  (`Recovery.queries_error_bound_of_pairs`).
+  transcript three times: the game asks for the two binding points of a commitment before each query
+  to the transcript oracle. At the numbers of the Recovery key (`Recovery.counts`) there are 474
+  terms, in 51 classes, and the kernel checks that they sum to between `217 / 2^128` and
+  `218 / 2^128` (`Recovery.sum_error_between`). So the error for one unit of the budget is
+  `1 / 2^120` at most, and more than `1 / 2^121` (`Recovery.sum_error_le`, `Recovery.lt_sum_error`).
+  The classes of the fifth stage count the game's own queries and not the budget
+  (`BitzTie.bitzStageTies_own`), because their challenges are sampled in another context than the
+  binding points. So a query costs `359 / 2^128` at most (`Recovery.error_le_of_pairs`): 155 for the
+  fifth stage, three times 64 for the others, and 12 for the pair events. With at most `2^q` queries
+  the error is at most `1 / 2^(119 - q)`: `1 / 2^55` with `2^64` queries
+  (`Recovery.queries_error_bound_of_pairs`). This count does not give one bit more
+  (`Recovery.lt_error`).
   The numbers are the key's. `PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean` has them as plain
   values, the key check compares them with the Recovery key (`Recovery.hasCounts`), and a key that
   passes has the counts of the bound (`Recovery.ofKey?_eq_of_hasCounts`). That is a run of a program
   on a key that is not committed, and not a theorem.
-  In units of `1 / 2^128`, the fifth stage has 154 of the sum, the fourth 69, the binary circuit
+  In units of `1 / 2^128`, the fifth stage has 154 of the sum, the fourth 25.1, the binary circuit
   13.1, the ring switch 11.5 and the opening 13.8, and the third stage nothing that counts. The
-  largest term is `1 / 2^127`, of a round of the fp64 bit sumcheck, and the sum is 131 times that at
-  most: summing the terms costs 7 bits. The list bounds of the two levels, 4,780 and 430, are in the
+  largest term is `1 / 2^128`, of a mix of the fp64 bit sumcheck, and the sum is between 217 and 218
+  times that (`Recovery.sum_error_between_largest`): summing the terms costs 8 bits. The list bounds
+  of the two levels, 4,780 and 430, are in the
   sets of the opening's batches and folds, and in the bits of work in front of them, which cover the
   sets: each such round has `1 / 2^128` at most (`Recovery.error_batches`,
   `Recovery.error_challenges`). Without its proofs of work the opening's rounds would sum to between
   `1 / 2^109` and `1 / 2^108` (`Recovery.totalError_between`).
   For the verifier the level is a probability (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): for
   a key that passes the comparison, the verifier accepts a statement that holds of no message with
-  probability at most `1 / 2^(119 - bits)` with a budget of at most `2^bits`
-  (`Recovery.verify_soundness_prob_le_of_check`), and `1 / 2^(118 - bits)` with at most `2^bits`
+  probability at most `1 / 2^(120 - bits)` with a budget of at most `2^bits`
+  (`Recovery.verify_soundness_prob_le_of_check`), and `1 / 2^(119 - bits)` with at most `2^bits`
   queries (`Recovery.verify_soundness_prob_le_of_queries`), under the hypotheses that the
-  composition's theorem names, above, none of them about a challenge. The terms of the third and of
-  the fourth stage count no proof of work: with the 10 bits in front of each round of the fp64 bit
-  sumcheck a unit's level would be 120.
+  composition's theorem names, above, none of them about a challenge. The 22 rounds of the fp64 bit
+  sumcheck are behind the proof of work of the circuit transcript, and their terms have its 10 bits
+  (`Way.ofCircuitWorkFq2_le`). The proof of work of the third stage is not credited: that stage's
+  terms sum to `1 / 2^246` at most (`Recovery.sum_pallas`), so it would change no number here.
   The verifier of these theorems refuses a proof whose run meets one of its four limits on a sample,
   where the Rust samples on. The chance of such a run is bounded, and added
   (`PQZcash/Hinoki/Soundness/Composition/Limits/Soundness.lean`,
@@ -629,9 +638,9 @@ of that order, or concurrently, where it makes sense.
   limit on a challenge of the fp64 bit sumcheck with probability at most `1 / 2^171` for each unit
   of the budget, the limit on a prime with at most `1 / 2^131`, and the limit on the positions of a
   level with at most `1 / 2^20084`: `1 / 2^130` together (`Recovery.limitError_le_of_check`), where
-  the formula has `263 / 2^128` of the `512 / 2^128` that the level allows. So for a key that passes
+  the formula has `220 / 2^128` of the `256 / 2^128` that the level allows. So for a key that passes
   the comparison and a budget of at most `2^bits`, the verifier accepts a statement that holds of no
-  message or its run meets a limit with probability at most `1 / 2^(119 - bits)`
+  message or its run meets a limit with probability at most `1 / 2^(120 - bits)`
   (`Recovery.verify_soundness_or_limit_prob_le_of_check`), and the verifier within any larger limits
   accepts such a statement with at most that probability, in its own game, on a proof whose seed
   finds every scale of the mask (`Recovery.verifyWithin_soundness_prob_le_of_check`). No hypothesis
@@ -655,12 +664,12 @@ of that order, or concurrently, where it makes sense.
   (`PQZcash/Hinoki/Soundness/Bound/Queries.lean`): for a key that is read from its bytes and passes
   the comparison, with at most `2^bits` queries in all, the verifier within any larger limits
   accepts public inputs that the key does not take, or for which the relation holds of no message,
-  with probability at most `1 / 2^(118 - bits)`
+  with probability at most `1 / 2^(119 - bits)`
   (`Recovery.verifyWithin_soundness_read_prob_le_of_queries`). Those queries are the game's: the
   adversary's and the verifier's own. The verifier's are counted from the key, stage by stage, with
   every sampling loop at its limit (`Key.ownQueries`), and the count bounds the verifier for every
   input (`Key.queryBound_verify`). At a key with the Recovery key's numbers and its 16,732 bound
-  bits (`Recovery.hasBoundBits`, one more comparison for the key check, which does not run it yet)
+  bits (`Recovery.hasBoundBits`, one more comparison that the key check reports)
   the count is 37,238 (`Recovery.sum_ownQueries_eq`). So the same bound holds for an adversary whose
   own queries, with 37,238 added, are at most `2^bits`
   (`Recovery.verifyWithin_soundness_read_prob_le_of_adversary`). The relation of the composition's

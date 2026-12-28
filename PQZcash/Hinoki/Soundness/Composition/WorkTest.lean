@@ -311,8 +311,8 @@ theorem workTestHit_logFrom {α : Type} {C : blake3.Log → Transcript → Blake
       refine absurd ⟨f₁, t.digestQuery, O .transcript t.digestQuery, f₂
         ++ (⟨⟨.transcript, Transcript.workQuery (O .transcript t.digestQuery) bits nonce⟩,
           O .transcript (Transcript.workQuery (O .transcript t.digestQuery) bits nonce)⟩ :
-            Σ x : blake3.Query, blake3.range x.1) :: l₂, ?_, bits, nonce,
-        List.mem_keys_of_mem (List.mem_append_right _ List.mem_cons_self)⟩ hguess
+            Σ x : blake3.Query, blake3.range x.1) :: l₂, ?_, Or.inl ⟨bits, nonce,
+        List.mem_keys_of_mem (List.mem_append_right _ List.mem_cons_self)⟩⟩ hguess
       rw [hsplit, hfront, List.append_assoc, List.cons_append]
     · rcases List.mem_cons.mp hback with heq | hback
       · have hquery : t.digestQuery

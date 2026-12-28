@@ -53,6 +53,8 @@ structure Traced (G : Blake3Comp α) (O : blake3.Tables) (compact : Bool) (layou
   valid : t₀.Valid
   /-- It is not the transcript of the proofs of work. -/
   context : t₀.context ≠ .openingWork
+  /-- It is not in the context of the witness binding. -/
+  apart : t₀.context ≠ .witnessBinding
   /-- Its history holds the messages before the product tree. -/
   first : firstOf compact layout t₀.history = { m with point := [], layers := [], batch := [] }
   /-- The root point is what the bytes of its samples spell. -/
@@ -100,7 +102,7 @@ theorem bad_of_split {sets : blake3.Log → Transcript → List F128 → Set F12
   rw [hsplit] at hitems
   obtain ⟨k, -, hsampled, hbytes⟩ := hitems.sampled_of_append
   have hvalid := valid_after h.valid ((itemsRan_append t₀ a _).mp hitems).1
-  refine blockWay_bad G O hvalid h.context (List.length_pos_iff.mpr hanswers) hsampled
+  refine blockWay_bad G O hvalid h.context h.apart (List.length_pos_iff.mpr hanswers) hsampled
     fun later e before hlog htouch => ?_
   rw [blockOf_eq_map, ← hbytes]
   exact hhit k before (h.reading a k answers.length hsampled later e before hlog htouch)
@@ -329,13 +331,15 @@ theorem tree_bad (hshape : Shape layout.grid m)
 end Traced
 
 /-- **An accepted exchange is traced.** Suppose that `Bitz.exchange` runs, with its queries
-among those of `G`, from a valid transcript that holds the header and is not the transcript of
-the proofs of work, for a grid that key generation takes. Suppose that the reading gives `r`
+among those of `G`, from a valid transcript that holds the header and is neither the transcript
+of the proofs of work nor in the context of the witness binding, for a grid that key generation
+takes. Suppose that the reading gives `r`
 wherever a block that the run sampled from a later state of that transcript is first touched.
 Then the exchange is traced, from the transcript at the start of its product tree. -/
 theorem traced_of_exchange {attempts : ℕ} {fits : List ℕ → Bool} {e last : Bitz.Exchange}
     (hvalid : layout.grid.valid = true) (hstart : e.transcript.Valid)
     (hcontext : e.transcript.context ≠ .openingWork)
+    (hapart : e.transcript.context ≠ .witnessBinding)
     (hheader : e.transcript.history.length = headerLength compact)
     (hruns : Runs (Bitz.exchange attempts layout fits) O (G.queries O) e m last)
     (hreading : ∀ (t : Transcript) (k : UInt64) (count : ℕ),
@@ -358,7 +362,7 @@ theorem traced_of_exchange {attempts : ℕ} {fits : List ℕ → Bool} {e last :
     unfold divCeil BitzLayout.foldBits
     omega
   refine ⟨⟨e.transcript.context, e.transcript.history ++ more⟩, pointNonce, point, raws,
-    batchNonce, batch, ?_, hcontext,
+    batchNonce, batch, ?_, hcontext, hapart,
     firstOf_append hheader hmore hread.folds_length hread.primes_length, hpoint, hpointLength,
     hlayers, hcounts, hbatch, hbatchLength, hitems, ?_⟩
   · intro entry hentry

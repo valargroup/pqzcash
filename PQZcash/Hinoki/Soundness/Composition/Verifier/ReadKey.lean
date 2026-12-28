@@ -37,7 +37,8 @@ variable {key : Key} {A : Adversary}
 /-- **Soundness of Hinoki's verifier, for a key that is read from its bytes.** As
 `verify_soundness_tied_prob_le`, for a key that `Capture.KeyFile.key` returned: the adversary
 gets the verifier to accept public inputs for which the statement holds of no message with
-probability at most the formula at the key's terms, with eleven events of two queries.
+probability at most the verifier's error for the key (`verifierError`), with eleven events of
+two queries.
 
 Reading gives the length of the domain, the range of the indices, and the forms and the even
 equations of the conditions. Of the key, `hslots` is left: the check of the slots, which is
@@ -47,7 +48,7 @@ theorem verify_soundness_read_prob_le {file : Capture.KeyFile} (hread : file.key
     {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key) (pairs + 3)) :=
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) :=
   verify_soundness_tied_prob_le P (Capture.KeyFile.length_domain_of_key hread)
     ((Capture.KeyFile.soundnessConditions_eq_of_key hread).trans hslots)
     (Capture.KeyFile.inRange_of_key hread) htest hq

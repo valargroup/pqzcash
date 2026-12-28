@@ -55,8 +55,8 @@ theorem acceptsInstance_of_game {O : blake3.Tables}
 /-- **Soundness of Hinoki's verifier, with the rule of the public inputs.** As
 `verify_soundness_tied_prob_le`, for the whole statement that a proof is for: the adversary gets
 the verifier to accept public inputs that the key does not take, or for which the relation holds
-of no message, with probability at most the formula at the key's terms, with eleven events of
-two queries.
+of no message, with probability at most the verifier's error for the key (`verifierError`),
+with eleven events of two queries.
 
 The hypotheses are those of `verify_soundness_tied_prob_le`. -/
 theorem verify_soundness_instance_prob_le (P : KeyParts key)
@@ -66,7 +66,7 @@ theorem verify_soundness_instance_prob_le (P : KeyParts key)
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬(key.relation.acceptsInstance y.1.statement = true
           ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key) (pairs + 3)) := by
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   refine (event_prob_le_of_runs (game key A) fun O hO => ?_).trans
     (verify_soundness_tied_prob_le P hdomain hkey hrange htest hq)
   exact ⟨hO.1, fun hmessage => hO.2 ⟨acceptsInstance_of_game hO.1, hmessage⟩⟩

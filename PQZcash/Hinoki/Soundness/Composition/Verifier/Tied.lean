@@ -67,8 +67,10 @@ theorem length_extra_sixthTies (P : KeyParts key)
 /-- **Soundness of Hinoki's verifier, with the ties of the five stages.** As
 `verify_soundness_prob_le`, with the ties that are built in the place of its five hypotheses
 about them. The adversary gets the verifier to accept public inputs for which the statement
-holds of no message with probability at most the formula at the key's terms, with eleven events
-of two queries.
+holds of no message with probability at most the verifier's error for the key
+(`verifierError`), with eleven events of two queries: the classes of the fifth stage count the
+`∑ i, q i` queries of the game, and the other classes and the events of two queries count the
+budget `∑ i, q i + 2 * q .transcript`.
 
 No hypothesis is about a challenge. Those that are left are what is not proved: computations on
 the key, the test of primality and the bound on the queries. The module docstring names them. -/
@@ -78,9 +80,10 @@ theorem verify_soundness_tied_prob_le (P : KeyParts key)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ bound (epsilon ((∑ i, q i) + 2 * q .transcript) (terms key) (pairs + 3)) := by
+      ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   have h := verify_soundness_tied_pallas_prob_le P hdomain (BitzTie.bitzStageTies P hdomain)
-    (RingSwitchTie.sixthTies P hdomain) (Opening.openingStageTies P) hkey hrange htest hq
+    (RingSwitchTie.sixthTies P hdomain) (Opening.openingStageTies P)
+    (BitzTie.bitzStageTies_own P hdomain) hkey hrange htest hq
   rw [length_extra_bitzStageTies, length_extra_sixthTies,
     Opening.length_extra_openingStageTies] at h
   exact h

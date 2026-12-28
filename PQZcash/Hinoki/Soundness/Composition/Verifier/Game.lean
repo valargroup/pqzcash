@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Soundness.Composition
+import PQZcash.Hinoki.Soundness.Composition.Counted
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
 import PQZcash.Hinoki.Soundness.Join.Opening.Log
 import PQZcash.Oracle.Intercept
@@ -24,18 +25,21 @@ This file bounds the chance in a game that asks for the points first.
   (`MultiOracleComp.intercept`). Against fixed oracles it has the result of the game
   (`MultiOracleComp.runTables_intercept`) and the game's queries (`mem_queries_pointsFirst`). It
   asks at most three times as many queries to the transcript oracle, and as many to the others
-  (`queryBound_pointsFirst`).
+  (`queryBound_pointsFirst`). The queries of the binding points are in the context of the
+  witness binding, so its counted queries (`Counted`) are at most the queries of the game
+  itself (`chargeBound_pointsFirst`).
 * `bindingPoints_before`, `bindingPoints_before_digest` and `bindingPoints_before_entry`: in
   its log, the two queries of the binding points come before the entry of a sample from a
   state that holds their root and seed, and before the entry of the query for that state's
   digest.
-* `ReductionsAsking pre key A budget Message` is what the composition takes from the lemmas of
-  the reductions, with the log and the chances of the game that asks `pre` before each query,
-  for any `pre`: the committed message as a function of the log, the lemmas of the four
-  reductions and of the opening, and the classes and the events of two answers with their
-  chances. Its lemmas are about the verifier's run in the game.
-  `ReductionsAsking.soundness_prob_le` is the bound, for the game itself: the chance that the
-  adversary gets a false statement accepted is at most `epsilon`.
+* `ReductionsAsking pre key A classError budget Message` is what the composition takes from the
+  lemmas of the reductions, with the log and the chances of the game that asks `pre` before
+  each query, for any `pre`: the committed message as a function of the log, the lemmas of the
+  four reductions and of the opening, the classes with the chance `classError` that the log is
+  bad in one, and the events of two answers with their chances. Its lemmas are about the
+  verifier's run in the game. `ReductionsAsking.soundness_prob_le` is the bound, for the game
+  itself: the chance that the adversary gets a false statement accepted is at most `classError`
+  and `pairError budget` for each event of two answers.
 
 ## What is proved, and what is not
 
@@ -221,6 +225,40 @@ theorem sum_pointsFirst_budget (q : Blake3Oracle → ℕ) :
     Finset.sum_ite_eq' Finset.univ]
   simp
 
+/-- Sampling points from a state in the context of the witness binding asks no counted
+query. -/
+theorem chargeBound_samplePoints (count : ℕ) {t : Transcript}
+    (ht : t.context = .witnessBinding) : (Beep.samplePoints count t).ChargeBound Counted 0 := by
+  induction count generalizing t with
+  | zero => exact ChargeBound.pure _ _
+  | succ count ih =>
+    refine ChargeBound.free (P := Counted) (i := Blake3Oracle.transcript)
+      (t := t.sampleQuery 16) (not_counted_sampleQuery ht 16) fun block => ?_
+    exact ChargeBound.bind (ih (by exact ht)) fun rest => ChargeBound.pure _ 0
+
+/-- What is asked before a query has no counted query: the binding points are sampled in the
+context of the witness binding. -/
+theorem chargeBound_bindingPre (key : Key) (x : blake3.Query) :
+    (bindingPre key x).ChargeBound Counted 0 := by
+  obtain ⟨i, input⟩ := x
+  cases i
+  case transcript =>
+    change (match key.policy?, commitmentOfQuery? input with
+      | some policy, some c =>
+        Beep.bindingPoints policy (Beep.Join.seededClaim c.1 c.2.1) >>= fun _ => Pure.pure ()
+      | _, _ => (Pure.pure () : Blake3Comp Unit)).ChargeBound Counted 0
+    split
+    · exact ChargeBound.bind (chargeBound_samplePoints 2 rfl) fun _ => ChargeBound.pure () 0
+    · exact ChargeBound.pure _ _
+  all_goals exact ChargeBound.pure _ _
+
+/-- **The counted queries of the game that asks for the binding points first** are at most the
+queries of the game itself: the binding points are asked in the context of the witness binding,
+and such a query is not counted. -/
+theorem chargeBound_pointsFirst {key : Key} {A : Adversary} {q : Blake3Oracle → ℕ}
+    (hq : (game key A).QueryBound q) : (pointsFirst key A).ChargeBound Counted (∑ i, q i) :=
+  ChargeBound.intercept (chargeBound_bindingPre key) hq
+
 /-- **The binding points come first.** Take a sample of the game from a valid state that holds
 a commitment. In the log of the game that asks for the binding points first, against fixed
 oracles, the two queries of the binding points of that root and seed have their entries before
@@ -318,7 +356,7 @@ chances of the game in which each query comes after the queries of `pre`. The me
 lemmas are about the verifier's run against fixed oracles, which the queries of `pre` do not
 change. -/
 structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (key : Key) (A : Adversary)
-    (budget : ℕ) (Message : Type) where
+    (classError : ℚ≥0) (budget : ℕ) (Message : Type) where
   /-- **The committed message** of a run, read from the log of the game that asks more and from
   the public inputs and the bytes of the proof. -/
   committed : blake3.Log → List (List Fp) × List UInt8 → Message
@@ -336,10 +374,11 @@ structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (key : Key) 
   classes : List Way
   /-- The events of two answers. -/
   pairs : List (blake3.Log → Prop)
-  /-- The chance of a class, in the game that asks more, is at most `budget` times its term. -/
-  classes_le : ∀ w ∈ classes,
-    ((intercept pre (game key A)).runRandom []).toOuterMeasure {y | w.Bad y.2}
-      ≤ bound (budget * w.term.error)
+  /-- The chance that the log is bad in a class, in the game that asks more, is at most
+  `classError`. -/
+  classes_le :
+    ((intercept pre (game key A)).runRandom []).toOuterMeasure {y | ∃ w ∈ classes, w.Bad y.2}
+      ≤ bound classError
   /-- The chance of an event of two answers, in the game that asks more, is at most
   `C(budget, 2) / 2 ^ 256`. -/
   pairs_le : ∀ B ∈ pairs,
@@ -375,13 +414,14 @@ structure ReductionsAsking (pre : blake3.Query → Blake3Comp Unit) (key : Key) 
 
 namespace ReductionsAsking
 
-variable {pre : blake3.Query → Blake3Comp Unit} {key : Key} {A : Adversary} {budget : ℕ}
-  {Message : Type}
+variable {pre : blake3.Query → Blake3Comp Unit} {key : Key} {A : Adversary}
+  {classError : ℚ≥0} {budget : ℕ} {Message : Type}
 
 /-- **The reductions together.** If the verifier accepts, against fixed oracles, a statement
 that holds of no message, the run of the game that asks more went wrong. -/
-theorem breaks_of_accepts (R : ReductionsAsking pre key A budget Message) {O : blake3.Tables}
-    (haccepts : Accepts key A O) (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
+theorem breaks_of_accepts (R : ReductionsAsking pre key A classError budget Message)
+    {O : blake3.Tables} (haccepts : Accepts key A O)
+    (hfalse : ¬∃ message, R.relation (A.runTables O).1 message) :
     Breaks R.classes R.pairs ((intercept pre (game key A)).logFrom O []) := by
   rcases R.opening O haccepts with hpacked | h
   · rcases R.ringSwitch O haccepts hpacked with hbitz | h
@@ -397,38 +437,36 @@ theorem breaks_of_accepts (R : ReductionsAsking pre key A budget Message) {O : b
 
 /-- **Soundness, from the lemmas of the reductions in a game that asks more.** Under the
 hypotheses of `ReductionsAsking`, the adversary gets the verifier of the key to accept public
-inputs for which the statement holds of no message with probability at most `epsilon`. The
-chance is that of the game itself: asking more does not change the distribution of what the
-adversary outputs and of what the verifier decides. -/
-theorem soundness_prob_le (R : ReductionsAsking pre key A budget Message) :
+inputs for which the statement holds of no message with probability at most `classError` and
+`pairError budget` for each event of two answers. The chance is that of the game itself: asking
+more does not change the distribution of what the adversary outputs and of what the verifier
+decides. -/
+theorem soundness_prob_le (R : ReductionsAsking pre key A classError budget Message) :
     ((game key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}
-      ≤ bound (epsilon budget (R.classes.map Way.term) R.pairs.length) := by
+      ≤ bound (classError + R.pairs.length * pairError budget) := by
   have hsame := intercept_prob_eq pre (game key A)
     {r : Outcome (List (List Fp)) (List UInt8) |
       r.accepted = true ∧ ¬∃ message, R.relation r.statement message}
-  have hclasses := toOuterMeasure_exists_mem_le ((intercept pre (game key A)).runRandom [])
-    R.classes (fun w => {y | w.Bad y.2}) (fun w => bound (budget * w.term.error)) R.classes_le
   have hpairs := toOuterMeasure_exists_mem_le ((intercept pre (game key A)).runRandom [])
     R.pairs (fun B => {y | B y.2}) (fun _ => bound (pairError budget)) R.pairs_le
   have h := event_prob_le_of_breaks (A := intercept pre (game key A))
     (Finset.univ : Finset Bool)
     (Bad := fun k log => if k then ∃ w ∈ R.classes, w.Bad log else ∃ B ∈ R.pairs, B log)
-    (δ := fun k => if k then (R.classes.map fun w => bound (budget * w.term.error)).sum
+    (δ := fun k => if k then bound classError
       else (R.pairs.map fun _ => bound (pairError budget)).sum)
     (fun k _ => by
       cases k
       · exact hpairs
-      · exact hclasses)
+      · exact R.classes_le)
     (E := {y | y.1.accepted = true ∧ ¬∃ message, R.relation y.1.statement message}) fun O hO => by
       rw [runTables_intercept, game, runTables_soundnessGame] at hO
       rcases R.breaks_of_accepts hO.1 hO.2 with h | h
       · exact ⟨true, Finset.mem_univ _, h⟩
       · exact ⟨false, Finset.mem_univ _, h⟩
   refine (le_of_eq hsame.symm).trans (h.trans_eq ?_)
-  rw [bound_epsilon, List.map_map, Fintype.sum_bool]
+  rw [bound_add, bound_mul, bound_natCast, Fintype.sum_bool]
   simp only [↓reduceIte, Bool.false_eq_true, List.map_const', List.sum_replicate, nsmul_eq_mul]
-  rfl
 
 end ReductionsAsking
 

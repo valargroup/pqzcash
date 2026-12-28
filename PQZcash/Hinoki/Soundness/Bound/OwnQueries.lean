@@ -8,11 +8,11 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
 verifier's queries from the key. This file evaluates its sum at the Recovery key's numbers, and
 states the last top theorem in the adversary's queries alone.
 
-* `Recovery.boundBits` and `Recovery.hasBoundBits`: the number of bound bits of the Recovery
+* `Recovery.boundBits` and `Recovery.hasBoundBits`
+  (`PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean`): the number of bound bits of the Recovery
   key's binary circuit, 16,732, and a function that compares it with a key. The count needs it,
   as the ring switch reads a binding weight for each bound bit, and `hasCounts` does not compare
-  it. The number is the one that the honest Recovery fixture records: its stream of binding
-  weights has 267,712 bytes, 16 for each weight (`Capture.bindingsMatch`).
+  it.
 * `Recovery.ownQueries` and `Recovery.sum_ownQueries_eq`: a key that passes both comparisons has
   the verifier's own count 37,238 in all: 19,364 queries to the transcript oracle, 16,732 to the
   oracle of the binding weights, 65 for salted leaves and 1,077 for Merkle nodes.
@@ -24,28 +24,14 @@ states the last top theorem in the adversary's queries alone.
 
 The corollary takes what the theorem it applies takes, with the bound on the game's queries
 replaced by the adversary's, and one more comparison of the key, `hasBoundBits`. Like
-`hasCounts` it is a program to run on the key, and no theorem for a key that is read. Nothing
-here runs it on the Recovery key.
+`hasCounts` it is a program to run on the key, and no theorem for a key that is read. The key
+check reports it for the Recovery key (`PQZcash/Hinoki/Fixtures/KeyCheck.lean`).
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
 
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.OwnQueries
-
-/-- **The number of bound bits of the Recovery key's binary circuit**: the honest Recovery
-fixture's stream of binding weights has 267,712 bytes, 16 for each bound bit. -/
-def boundBits : ℕ := 16732
-
-/-- **Whether a key's binary circuit has the Recovery key's bound bits**: the sixth stage takes a
-binary circuit from the key, and it has `boundBits` bound bits. -/
-def hasBoundBits (key : Key) : Bool :=
-  match key.ringSwitchSetup? with
-  | some setup =>
-    match setup.circuit with
-    | some c => c.boundBits == boundBits
-    | none => false
-  | none => false
 
 /-- **The verifier's own queries at the Recovery key's numbers**, in all. -/
 def ownQueries : ℕ := 37238
@@ -114,12 +100,12 @@ theorem verifyWithin_soundness_read_prob_le_of_adversary {key : Key} {A : Advers
     {limits : SamplingLimits} (hle : SamplingLimits.verifier.Within limits)
     (hslots : key.slotsCounted = true) (htest : Bitz.TakesOnlyPrimes)
     {qA : Blake3Oracle → ℕ} (hA : A.QueryBound qA)
-    {bits : ℕ} (hbits : bits ≤ 118) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 119) (hqueries : (∑ i, qA i) + ownQueries ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
           ∧ ¬(key.relation.acceptsInstance y.1.statement = true
             ∧ ∃ message, relationOf key P y.1.statement message)}
-      ≤ 1 / 2 ^ (118 - bits) := by
+      ≤ 1 / 2 ^ (119 - bits) := by
   refine verifyWithin_soundness_read_prob_le_of_queries hread hcheck P hle hslots htest
     (queryBound_game hA) hbits ?_
   rw [Finset.sum_add_distrib, sum_ownQueries_eq hcheck hbound]

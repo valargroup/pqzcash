@@ -20,8 +20,13 @@ policy. This file has those numbers of the Recovery key, as plain values, and
 | `Recovery.binaryProducts` | the gates of the binary circuit that have a product |
 | `Recovery.policy` | the policy of the opening |
 
-This file has the numbers and the function and no proof, so that a program which runs the
-function imports none: `PQZcash/Hinoki/Fixtures/KeyCheck.lean` runs it on the Recovery key.
+The verifier's own queries are counted with one more number
+(`PQZcash/Hinoki/Soundness/Bound/OwnQueries.lean`): `Recovery.boundBits`, the bound bits of the
+binary circuit, with its own comparison, `Recovery.hasBoundBits`. The bound's terms do not take
+it, so `hasCounts` does not compare it.
+
+This file has the numbers and the two functions and no proof, so that a program which runs
+them imports none: `PQZcash/Hinoki/Fixtures/KeyCheck.lean` runs them on the Recovery key.
 `PQZcash/Hinoki/Soundness/Bound/Recovery.lean` proves that a key which passes has the counts
 that the bound is evaluated at (`Recovery.ofKey?_eq_of_hasCounts`).
 
@@ -92,8 +97,24 @@ def hasCounts (key : Key) : Bool :=
             | none => false
       | none => false
 
--- The test key (`Key.testRecoveryKey`) does not pass: the bytes of its binary circuit are empty,
--- so the sixth stage takes nothing from it, and its compiled circuit has no equations.
+/-- **The number of bound bits of the Recovery key's binary circuit**: the honest Recovery
+fixture's stream of binding weights has 267,712 bytes, 16 for each bound bit
+(`Capture.bindingsMatch`). -/
+def boundBits : ℕ := 16732
+
+/-- **Whether a key's binary circuit has the Recovery key's bound bits**: the sixth stage takes a
+binary circuit from the key, and it has `boundBits` bound bits. -/
+def hasBoundBits (key : Key) : Bool :=
+  match key.ringSwitchSetup? with
+  | some setup =>
+    match setup.circuit with
+    | some c => c.boundBits == boundBits
+    | none => false
+  | none => false
+
+-- The test key (`Key.testRecoveryKey`) passes neither comparison: the bytes of its binary circuit
+-- are empty, so the sixth stage takes nothing from it, and its compiled circuit has no equations.
 #guard !hasCounts Key.testRecoveryKey
+#guard !hasBoundBits Key.testRecoveryKey
 
 end PQZcash.Hinoki.Composition.Recovery

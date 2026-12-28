@@ -417,21 +417,24 @@ theorem mem_primesStarts {log : blake3.Log} {x : blake3.Query} {t : Transcript} 
   · exact List.mem_singleton.mpr (by rw [← hchoose])
   · next h => exact absurd hex h
 
-/-- **The chance of the three primes in their set.** Suppose that, for each log and state,
-`accept` holds of at most four integers of 64 bits. Then a computation ends with three primes
-that are all accepted with probability at most `primesBound attempts 3 4` for each of its
-queries. -/
+/-- **The chance of the three primes in their set, for the queries that count.** Suppose that,
+for each log and state, `accept` holds of at most four integers of 64 bits. Take a property `P`
+of queries such that `accept` holds of no integer for a state that a query without `P` is
+after. Then a computation ends with three primes that are all accepted with probability at most
+`primesBound attempts 3 4` for each of its queries with `P`. -/
 theorem primesHit_prob_le {α : Type} {accept : blake3.Log → Transcript → ℕ → Bool}
     {attempts : ℕ}
     (haccept : ∀ before t, {p : Fin (2 ^ 64) | accept before t p.val = true}.ncard ≤ 4)
-    {A : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : A.QueryBound q) :
+    {P : blake3.Query → Prop}
+    (hfree : ∀ before t x, Later t x → ¬P x → ∀ p, accept before t p = false)
+    {A : Blake3Comp α} {n : ℕ} (hn : A.ChargeBound P n) :
     (A.runRandom []).toOuterMeasure {y | PrimesHit accept attempts y.2}
-      ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * primesBound attempts 3 4 := by
+      ≤ (n : ℝ≥0∞) * primesBound attempts 3 4 := by
   refine (MeasureTheory.measure_mono ?_).trans
-    ((tests_prob_le
+    (tests_charge_prob_le
       (fun p : blake3.Log × Transcript => primesTest (accept p.1 p.2) attempts 3 [] p.2)
-      primesStarts (δ := fun _ => primesBound attempts 3 4) (Excl := fun _ => False)
-      (fun _ _ h => h) ?_ hq).trans_eq ?_)
+      primesStarts (δ := primesBound attempts 3 4) (Excl := fun _ => False)
+      (fun _ _ h => h) ?_ ?_ hn)
   · rintro y ⟨t, O, after, e, before, ht, hstart, hlog, hx, hbefore, hagrees, hqueries, hacc⟩
     refine ⟨not_false, (before, t), ?_, ?_⟩
     · rw [hlog]
@@ -439,7 +442,7 @@ theorem primesHit_prob_le {α : Type} {accept : blake3.Log → Transcript → �
     · change chance (primesTest (accept before t) attempts 3 [] t) y.2 = 1
       rw [chance_of_agrees _ O hagrees hqueries, hacc]
       rfl
-  · intro log x _ _ _
+  · intro log x _ _ _ _
     unfold primesStarts
     split
     · next h =>
@@ -453,7 +456,29 @@ theorem primesHit_prob_le {α : Type} {accept : blake3.Log → Transcript → �
       refine chance_primesTest_le _ attempts 3 [] 4 _ ht ?_
       simpa using haccept log (Classical.choose h)
     · exact zero_le
-  · rw [Nat.cast_sum, Finset.sum_mul]
+  · intro log x _ _ _ hP
+    unfold primesStarts
+    split
+    · next h =>
+      obtain ⟨ht, -, hlater, huntouched⟩ := Classical.choose_spec h
+      have hchance := chance_of_untouched
+        (primesTest (accept log (Classical.choose h)) attempts 3 [] (Classical.choose h)) [] log
+        fun e he hreach =>
+          huntouched e he (later_of_reaches_primesTest _ _ _ _ _ _ hreach)
+      rw [List.nil_append] at hchance
+      rw [List.map_singleton, List.sum_singleton, hchance]
+      -- No integer is accepted, so the test passes with probability 0.
+      have hnone : {p : Fin (2 ^ 64) | accept log (Classical.choose h) p.val = true
+          ∧ p.val ∉ ([] : List ℕ)}.ncard ≤ 0 := by
+        have hempty : {p : Fin (2 ^ 64) | accept log (Classical.choose h) p.val = true
+            ∧ p.val ∉ ([] : List ℕ)} = ∅ :=
+          Set.eq_empty_of_forall_notMem fun p hp =>
+            Bool.false_ne_true ((hfree log _ x hlater hP p.val).symm.trans hp.1)
+        rw [hempty, Set.ncard_empty]
+      refine le_antisymm ((chance_primesTest_le _ attempts 3 [] 0 _ ht hnone).trans_eq ?_)
+        zero_le
+      simp [primesBound]
+    · rfl
 
 /-! ## The class of the primes -/
 
@@ -477,15 +502,17 @@ def primesWay (accept : blake3.Log → Transcript → ℕ → Bool) : Way :=
   ⟨PrimesHit accept Bitz.primeAttempts, Term.primes⟩
 
 /-- **The chance of the class of the three primes.** If at most four integers of 64 bits are
-accepted, for each log and state, a computation with `q i` queries to each oracle `i` ends with
-three primes that are all accepted with probability at most the number of its queries times
-`Term.primes`. -/
+accepted, for each log and state, and none for a state that a query without the property `P`
+is after, a computation with at most `n` queries with `P` ends with three primes that are all
+accepted with probability at most `n` times `Term.primes`. -/
 theorem primesWay_le {α : Type} {accept : blake3.Log → Transcript → ℕ → Bool}
     (haccept : ∀ before t, {p : Fin (2 ^ 64) | accept before t p.val = true}.ncard ≤ 4)
-    {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
+    {P : blake3.Query → Prop}
+    (hfree : ∀ before t x, Later t x → ¬P x → ∀ p, accept before t p = false)
+    {G : Blake3Comp α} {n : ℕ} (hn : G.ChargeBound P n) :
     (G.runRandom []).toOuterMeasure {y | (primesWay accept).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (primesWay accept).term.error) := by
-  refine (primesHit_prob_le haccept hq).trans_eq ?_
+      ≤ bound (n * (primesWay accept).term.error) := by
+  refine (primesHit_prob_le haccept hfree hn).trans_eq ?_
   rw [primesBound_eq, bound_mul, bound_natCast]
   rfl
 

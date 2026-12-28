@@ -17,8 +17,9 @@ that second case to the log of a run: the log is bad in the class of the primes.
   that state, then the log of `G` has the three primes in their set (`PrimesHit`).
 * `primeAccept layout reading` is the set of the class: the primes of the residual of the
   bridge, for the reading of the log and the quotient of the bridge that the state holds, if
-  at most four integers of 64 bits are among them. `ncard_primeAccept_le`: at most four are
-  accepted. `primesClass layout reading` is the class, and `primesClass_le` its chance.
+  at most four integers of 64 bits are among them, and none for a state in the context of the
+  witness binding. `ncard_primeAccept_le`: at most four are accepted. `primesClass layout
+  reading` is the class, and `primesClass_le` its chance, for each counted query (`Counted`).
 * `primes_of_exchange`: an accepted exchange ran `Bitz.primes` from a valid state that ends
   with the quotient of the bridge.
 
@@ -195,23 +196,37 @@ def primeTargets (layout : BitzLayout) (reading : blake3.Log → Transcript → 
 open Classical in
 /-- **The integers that the class of the primes accepts**, for the log before the primes are
 touched and the state that they are sampled from: the primes of the residual, if at most four
-integers of 64 bits are among them. For the residual of a run there are at most four
+integers of 64 bits are among them, and none for a state in the context of the witness binding,
+where no prime of the stage is sampled. For the residual of a run there are at most four
 (`Bitz.Bridge.ncard_primeSet_residual_le`). -/
 noncomputable def primeAccept (layout : BitzLayout)
     (reading : blake3.Log → Transcript → Reading) (before : blake3.Log) (s : Transcript)
     (p : ℕ) : Bool :=
-  decide (p ∈ primeTargets layout reading before s
+  decide (s.context ≠ .witnessBinding ∧ p ∈ primeTargets layout reading before s
     ∧ {q : Fin (2 ^ 64) | q.val ∈ primeTargets layout reading before s}.ncard ≤ 4)
 
 open Classical in
 /-- A prime of the residual is accepted, if at most four integers of 64 bits are among the
-primes of the residual. -/
+primes of the residual, for a state that is not in the context of the witness binding. -/
 theorem primeAccept_eq_true {layout : BitzLayout}
     {reading : blake3.Log → Transcript → Reading} {before : blake3.Log} {s : Transcript}
-    {p : ℕ} (hp : p ∈ primeTargets layout reading before s)
+    {p : ℕ} (hs : s.context ≠ .witnessBinding)
+    (hp : p ∈ primeTargets layout reading before s)
     (hsmall : {q : Fin (2 ^ 64) | q.val ∈ primeTargets layout reading before s}.ncard ≤ 4) :
     primeAccept layout reading before s p = true :=
-  decide_eq_true ⟨hp, hsmall⟩
+  decide_eq_true ⟨hs, hp, hsmall⟩
+
+open Classical in
+/-- No integer is accepted for a state that a query without count is after: the state is in
+the context of the witness binding. -/
+theorem primeAccept_eq_false {layout : BitzLayout}
+    {reading : blake3.Log → Transcript → Reading} {before : blake3.Log} {s : Transcript}
+    {x : blake3.Query} (hx : Later s x) (hfree : ¬Counted x) (p : ℕ) :
+    primeAccept layout reading before s p = false := by
+  obtain ⟨more, -, rfl⟩ := hx
+  have hcontext : s.context = .witnessBinding :=
+    context_of_not_counted (s := ⟨s.context, s.history ++ more⟩) hfree
+  exact decide_eq_false fun h => h.1 hcontext
 
 open Classical in
 /-- At most four integers of 64 bits are accepted. -/
@@ -220,9 +235,9 @@ theorem ncard_primeAccept_le (layout : BitzLayout)
     {p : Fin (2 ^ 64) | primeAccept layout reading before s p.val = true}.ncard ≤ 4 := by
   by_cases hsmall : {q : Fin (2 ^ 64) | q.val ∈ primeTargets layout reading before s}.ncard ≤ 4
   · refine (Set.ncard_le_ncard fun p hp => ?_).trans hsmall
-    exact (of_decide_eq_true hp).1
+    exact (of_decide_eq_true hp).2.1
   · have hempty : {p : Fin (2 ^ 64) | primeAccept layout reading before s p.val = true} = ∅ :=
-      Set.eq_empty_of_forall_notMem fun p hp => hsmall (of_decide_eq_true hp).2
+      Set.eq_empty_of_forall_notMem fun p hp => hsmall (of_decide_eq_true hp).2.2
     rw [hempty, Set.ncard_empty]
     exact Nat.zero_le 4
 
@@ -231,15 +246,16 @@ noncomputable def primesClass (layout : BitzLayout)
     (reading : blake3.Log → Transcript → Reading) : Way :=
   primesWay (primeAccept layout reading)
 
-/-- **The chance of the class of the three primes.** A computation with `q i` queries to each
-oracle `i` ends with the log bad in the class with probability at most the number of its
-queries times `Term.primes`. -/
+/-- **The chance of the class of the three primes.** A computation with at most `n` counted
+queries ends with the log bad in the class with probability at most `n` times `Term.primes`.
+A query of a binding point is not counted: no prime of the class is sampled after it. -/
 theorem primesClass_le {α : Type} (layout : BitzLayout)
-    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
-    (hq : G.QueryBound q) :
+    (reading : blake3.Log → Transcript → Reading) {G : Blake3Comp α} {n : ℕ}
+    (hn : G.ChargeBound Counted n) :
     (G.runRandom []).toOuterMeasure {y | (primesClass layout reading).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (primesClass layout reading).term.error) :=
-  primesWay_le (ncard_primeAccept_le layout reading) hq
+      ≤ bound (n * (primesClass layout reading).term.error) :=
+  primesWay_le (ncard_primeAccept_le layout reading)
+    (fun _ _ _ hx hfree p => primeAccept_eq_false hx hfree p) hn
 
 /-- The integers of 64 bits in a finite set are no more than the set has. -/
 theorem ncard_fin_le {T : Set ℕ} (hT : T.Finite) :
