@@ -18,8 +18,8 @@ This file compares the opening within the bounds `few` with the opening within l
   positions of a level are sampled after a proof of work, from a valid state whose last step
   is the nonce.
 * `runExchange_agrees`, `beepOpeningWithin_agrees`: the opening of a claim, and the stage for a
-  key. They take that the mixer finds every scale within the smaller bound
-  (`Beep.FindsScales`), which is a hypothesis about BLAKE3 and is not proved.
+  key. They take that the mixer of the claim's seed finds every scale within the smaller bound,
+  which is a statement about BLAKE3 at that seed and is not proved.
 
 `ShortAmong first second samples O asked` is what the two may differ by: among the queries
 `asked`, the positions of the first or of the second level were sampled `samples` times, from
@@ -266,20 +266,22 @@ theorem openingExchange_agrees (O : blake3.Tables) (mul : F128 → F128 → F128
       StepsAgree.refl _ _ _ _
 
 /-- **The opening of a claim agrees with the opening within larger bounds**, for the verifier's
-mixer, if the mixer finds every scale of the layout within the smaller bound: against fixed
-oracles the two leave the same, unless the queries of the first have samples that leave a level
-too few positions. -/
+mixer, if the mixer of the claim's seed finds every scale of the layout within the smaller
+bound: against fixed oracles the two leave the same, unless the queries of the first have
+samples that leave a level too few positions. -/
 theorem runExchange_agrees (O : blake3.Tables) (mul : F128 → F128 → F128)
     {few many : Beep.Bounds} (hsamples : 0 < few.samples) (hle : few.samples ≤ many.samples)
-    (hscales : few.scales ≤ many.scales) (p : Policy)
-    (hfinds : Beep.FindsScales p.maskLayout few.scales) (first second : Security)
-    (claim : PackedClaim) (bytes : List UInt8) :
+    (hscales : few.scales ≤ many.scales) (p : Policy) (first second : Security)
+    (claim : PackedClaim)
+    (hfinds : Beep.Mask.visit p.maskLayout (Beep.blake3Mixer claim.mixerSeed) few.scales
+      ≠ .error .bound)
+    (bytes : List UInt8) :
     AgreeUnless O (ShortAmong first second few.samples O)
       (Beep.runExchange mul Beep.blake3Mixer few p first second claim bytes)
       (Beep.runExchange mul Beep.blake3Mixer many p first second claim bytes) := by
   have hkept := keptByMore_shortAmong first second few.samples O
   unfold Beep.runExchange
-  rw [Beep.extend_blake3Mixer_eq mul hfinds hscales]
+  rw [Beep.Mask.extend_eq_of_visit_ne_bound mul hscales hfinds]
   cases Beep.Mask.extend mul p.maskLayout (Beep.blake3Mixer claim.mixerSeed) few.scales
       claim.weights with
   | error failure =>
@@ -293,14 +295,16 @@ theorem runExchange_agrees (O : blake3.Tables) (mul : F128 → F128 → F128)
       ((openingExchange_agrees O mul hsamples hle p first second claim _ _).run
         (Opening.valid_header p claim extended.toList)) (AgreeUnless.refl _ _ _)
 
-/-- **The opening for a key agrees with the opening within larger bounds**, if the mixer finds
-every scale of the key's layout within the smaller bound: against fixed oracles the two leave
-the same, unless the queries of the first have samples that leave a level too few
-positions. -/
+/-- **The opening for a key agrees with the opening within larger bounds**, if the mixer of the
+claim's seed finds every scale of the key's layout within the smaller bound: against fixed
+oracles the two leave the same, unless the queries of the first have samples that leave a level
+too few positions. -/
 theorem beepOpeningWithin_agrees (O : blake3.Tables) (key : Key) {policy : Policy}
     (hpolicy : key.policy? = some policy) {few many : Beep.Bounds} (hsamples : 0 < few.samples)
     (hle : few.samples ≤ many.samples) (hscales : few.scales ≤ many.scales)
-    (hfinds : Beep.FindsScales policy.maskLayout few.scales) (claim : PackedClaim)
+    (claim : PackedClaim)
+    (hfinds : Beep.Mask.visit policy.maskLayout (Beep.blake3Mixer claim.mixerSeed) few.scales
+      ≠ .error .bound)
     (stream : List UInt8) :
     AgreeUnless O (ShortAmong policy.firstSecurity policy.secondSecurity few.samples O)
       (key.beepOpeningWithin few claim stream) (key.beepOpeningWithin many claim stream) := by
@@ -308,7 +312,7 @@ theorem beepOpeningWithin_agrees (O : blake3.Tables) (key : Key) {policy : Polic
   rw [hpolicy]
   dsimp only
   exact AgreeUnless.bind (keptByMore_shortAmong _ _ _ O)
-    (runExchange_agrees O _ hsamples hle hscales policy hfinds _ _ claim stream)
+    (runExchange_agrees O _ hsamples hle hscales policy _ _ claim hfinds stream)
     (AgreeUnless.refl _ _ _)
 
 end PQZcash.Hinoki.Composition.Limits

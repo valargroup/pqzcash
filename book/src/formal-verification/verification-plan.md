@@ -177,8 +177,9 @@ of that order, or concurrently, where it makes sense.
   of a level's queries until it has enough distinct ones, and reads the stream of the mask's mixer
   until a scale is not zero: here both have a bound, and the bounds only refuse. The concrete bound,
   below, has the chance that a run meets a bound on a sample of a challenge, of a prime or of a
-  level's positions, and takes as a hypothesis that the mixer finds every scale. The mixer's stream
-  is BLAKE3's, which the oracles of the model do not have, so the stage takes it as a function.
+  level's positions, and is stated for the proofs whose seed finds every scale within the bound.
+  The mixer's stream is BLAKE3's, which the oracles of the model do not have, so the stage takes it
+  as a function.
   What an accepted stage read is proved: the folds of its two levels with a first challenge that
   is not zero, as many rows as each level has queries with their Merkle checks accepted, a final
   message that opens the claim, and rows of the second level that fold to the final message's
@@ -596,11 +597,14 @@ of that order, or concurrently, where it makes sense.
   the comparison and a budget of at most `2^bits`, the verifier accepts a statement that holds of no
   message or its run meets a limit with probability at most `1 / 2^(119 - bits)`
   (`Recovery.verify_soundness_or_limit_prob_le_of_check`), and the verifier within any larger limits
-  accepts such a statement with at most that probability, in its own game
-  (`Recovery.verifyWithin_soundness_prob_le_of_check`). One hypothesis is added, by name, and it is
-  not proved. `Key.FindsScales` says that the mixer finds every scale of the mask within 4 reads,
-  for every seed: the mixer's stream is not one of the model's oracles, so this is an assumption
-  about BLAKE3 and it has no chance. That a prime is found within its limit takes no hypothesis. At
+  accepts such a statement with at most that probability, in its own game, on a proof whose seed
+  finds every scale of the mask (`Recovery.verifyWithin_soundness_prob_le_of_check`). No hypothesis
+  is added. The limit on the reads of a scale is in the event: the theorems for the verifier within
+  larger limits are about the runs on a proof whose seed finds every scale within 4 reads
+  (`Key.FindsScalesOf`), and say nothing of a proof with another seed, which the model's verifier
+  refuses. The prover chooses the seed and no transcript samples it, and the mixer's stream is not
+  one of the model's oracles, so such a proof has no chance here, and that BLAKE3 has no such seed
+  is not proved. That a prime is found within its limit takes no hypothesis. At
   least one candidate in 49 is prime (`Bitz.card_primes_ge`): the central binomial coefficient of
   `2^63` is more than `4^(2^63) / 2^63`, the primes up to two thirds of `2^63` give at most
   `(2^64)^(2^32) * 4^(2^64 / 3)` of it, and each prime between `2^63` and `2^64` at most `2^64`,
@@ -621,8 +625,9 @@ of that order, or concurrently, where it makes sense.
   accepted run is on public inputs that the key takes (`Composition.acceptsInstance_of_verify`), so
   the theorem has the same bound for both (`Composition.verify_soundness_instance_prob_le`). It
   takes of the key that it is read, its layouts, the check of the slots and the comparison with the
-  numbers, and the two hypotheses that are not proved: `Bitz.TakesOnlyPrimes` and
-  `Key.FindsScales`. That the hypotheses about a key hold together of
+  numbers, and one hypothesis that is not proved, `Bitz.TakesOnlyPrimes`, and its event is for a
+  proof whose seed finds every scale (`Key.FindsScalesOf`). That the hypotheses about a key hold
+  together of
   a key, and that the event is not empty, is checked in the build on two small keys
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/Witness.lean`): one with every part of a compiled
   circuit, and one whose equation is `1 = 0`, for which the theorem bounds the chance that the

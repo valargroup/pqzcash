@@ -41,9 +41,9 @@ A scale is 16 bytes of the stream, and the Rust reads on until they are not all 
 computation here is finite, so a scale takes a bound on its attempts, and the weights do not
 extend if a scale meets it (`Mask.Failure.bound`). The bound only refuses: with a larger one the
 weights extend to the same (`Mask.extend_mono`). That the verifier's stream meets the bound
-for no seed is an assumption about BLAKE3, by name (`FindsScales` in
-`PQZcash/Hinoki/Beep/Scales.lean`). It is not proved, and no chance is stated for it: the
-stream is no oracle here.
+for no seed is not proved, and no chance is stated for it: the stream is no oracle here. What
+compares the verifier within two bounds is about the proofs whose seed does not meet the
+smaller one (`Key.FindsScalesOf` in `PQZcash/Hinoki/Beep/Limits.lean`).
 
 The Rust takes the number of words less the number of data words before it checks that there
 are that many, and would stop on a layout with more data words than words. Here the weights of

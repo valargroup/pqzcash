@@ -20,9 +20,10 @@ with a verifier that gives up later.
   `Key.verify` runs them, on the bytes of a proof, where each stage that samples takes its
   limit from `limits`.
 * `Key.verify_eq_verifyWithin`: `Key.verify` is the verifier within the model's limits.
-* `Key.FindsScales` names what the limit on a scale rests on for a key: the hypothesis about
-  BLAKE3 of `PQZcash/Hinoki/Beep/Scales.lean`, for the layout of the key's mask and the model's
-  limit.
+* `Key.FindsScalesOf key bytes` names what the limit on a scale rests on, for the bytes of a
+  proof: the stream of the verifier's mixer has no scale of the key's mask past the model's
+  limit, for the seed of the proof that the bytes decode to
+  (`PQZcash/Hinoki/Beep/Scales.lean`).
 
 ## What is proved
 
@@ -132,11 +133,18 @@ theorem Key.verify_eq_verifyWithin (key : Key)
     key.verify publicInputs bytes
       = key.verifyWithin SamplingLimits.verifier publicInputs bytes := rfl
 
-/-- **That the verifier's mixer finds every scale of the key's mask** within the model's limit
-on the reads of a scale: `Beep.FindsScales`, for the layout of the key's policy. It is an
-assumption about BLAKE3, and it is not proved. -/
-def Key.FindsScales (key : Key) : Prop :=
-  ∀ policy, key.policy? = some policy →
-    Beep.FindsScales policy.maskLayout Beep.bounds.scales
+/-- **That the seed of a proof finds every scale of the key's mask**, within the model's limit
+on the reads of a scale: for the proof that the bytes decode to, the stream that the verifier's
+mixer derives from the proof's seed never meets the bound on the reads of a scale. The proof
+carries the seed, and the prover chose it. Bytes that are no proof have the property, and so
+has every proof for a key with no policy.
+
+It is a statement about BLAKE3 at one seed. A seed without it has 64 bytes of zero in a row in
+its stream, where the four reads of a scale fall. That BLAKE3 has no such seed is not proved,
+and nothing here bounds the chance of a proof with one: the stream is not one of the oracles. -/
+def Key.FindsScalesOf (key : Key) (bytes : List UInt8) : Prop :=
+  ∀ policy proof, key.policy? = some policy → key.decodeProof? bytes = some proof →
+    Beep.Mask.visit policy.maskLayout (Beep.blake3Mixer proof.mixerSeed) Beep.bounds.scales
+      ≠ .error .bound
 
 end PQZcash.Hinoki

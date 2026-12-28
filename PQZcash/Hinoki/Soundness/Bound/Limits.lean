@@ -31,11 +31,12 @@ parts.
   false statement, *or* the log of the game has a limit met, with probability at most
   `1 / 2 ^ (119 - bits)`.
 * `verifyWithin_soundness_prob_le_of_check`: the same level for the game in which the verifier
-  within any limits that are at least the model's decides.
+  within any limits that are at least the model's decides, on the proofs whose seed finds every
+  scale of the key's mask (`Key.FindsScalesOf`).
 
-The hypotheses are those of `verify_soundness_prob_le_of_check`, and, for the second theorem,
-the one that `Composition/Limits/Soundness.lean` names: the mixer finds every scale
-(`Key.FindsScales`), which is not proved.
+The hypotheses are those of `verify_soundness_prob_le_of_check`, and no other. The second
+theorem says nothing of a proof whose seed has a scale that the model's 4 reads do not find, and
+no chance is stated for one.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -175,26 +176,29 @@ theorem verify_soundness_or_limit_prob_le_of_check {key : Key} {A : Adversary}
 /-- **Soundness of the verifier within any larger limits, for a key with the Recovery key's
 numbers.** Take limits that are at least the model's, and the game in which the verifier within
 those limits decides. With a budget of at most `2 ^ bits`, for `bits` up to 119, the adversary
-gets that verifier to accept public inputs for which the statement holds of no message with
-probability at most `1 / 2 ^ (119 - bits)`. The budget is that of the game with the model's
-verifier, and counts a query to the transcript three times.
+gets that verifier to accept public inputs for which the statement holds of no message, on a
+proof whose seed finds every scale of the key's mask (`Key.FindsScalesOf`), with probability at
+most `1 / 2 ^ (119 - bits)`. The budget is that of the game with the model's verifier, and
+counts a query to the transcript three times.
 
-The hypotheses are those of `verify_soundness_or_limit_prob_le_of_check`, and that the mixer
-finds every scale of the key's mask (`hscales`), which is an assumption about BLAKE3 and is not
-proved. -/
+The hypotheses are those of `verify_soundness_or_limit_prob_le_of_check`. The event leaves out
+the runs on a proof whose seed has a scale that the model's 4 reads of the mixer's stream do
+not find: that BLAKE3 has no such seed is not proved, and no chance is stated for such a
+proof. -/
 theorem verifyWithin_soundness_prob_le_of_check {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key) {limits : SamplingLimits}
     (hle : SamplingLimits.verifier.Within limits)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes)
-    (hscales : key.FindsScales) {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
+    {q : Blake3Oracle → ℕ} (hq : (game key A).QueryBound q)
     {bits : ℕ} (hbits : bits ≤ 119) (hbudget : (∑ i, q i) + 2 * q .transcript ≤ 2 ^ bits) :
     ((soundnessGame A (key.verifyWithin limits)).runRandom []).toOuterMeasure
-        {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
+        {y | y.1.accepted = true ∧ key.FindsScalesOf y.1.proof
+          ∧ ¬∃ message, relationOf key P y.1.statement message}
       ≤ 1 / 2 ^ (119 - bits) := by
   rw [← bound_one_div_two_pow]
   exact (Limits.verifyWithin_soundness_prob_le P hle hdomain hkey hrange htest
-    hscales hq).trans (bound_mono (level_error_bound_with_limits hcheck hbits hbudget))
+    hq).trans (bound_mono (level_error_bound_with_limits hcheck hbits hbudget))
 
 end PQZcash.Hinoki.Composition.Recovery

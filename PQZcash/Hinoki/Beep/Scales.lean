@@ -12,16 +12,21 @@ rest: a larger bound changes nothing at all, unless the smaller one was met
 (`Mask.extend_eq_of_visit_ne_bound`). So a verifier with a larger bound, or with none, differs
 from the model only on a seed whose stream has a scale that the model does not find.
 
-## The hypothesis
+## The seed of a proof
 
-`FindsScales layout attempts` names that there is no such seed: the stream of the verifier's
-mixer (`blake3Mixer`) gives every scale of the layout within `attempts` reads, for every seed.
-It is an assumption about BLAKE3, and it is not proved. The mixer's stream is not one of the
-oracles of `PQZcash/Hinoki/Blake3.lean`, so no chance is stated for it here. A scale meets the
-bound of 4 reads only if 64 bytes in a row of the stream are zero. A model of the stream as a
-random oracle would give that the chance `2 ^ -512` for each scale, and a bound on the chance of
-a seed with such a scale in the game. With the hypothesis, the weights extend alike within any
-larger bound (`extend_blake3Mixer_eq`).
+What compares two bounds is about one seed, that of the proof, which the prover chose and the
+proof carries: `prepare_message` takes it at random (`pcs/beep/mod.rs`), and no transcript
+samples it. `Key.FindsScalesOf` (`PQZcash/Hinoki/Beep/Limits.lean`) says of the bytes of a proof
+that the stream of the verifier's mixer (`blake3Mixer`) has no scale of the key's layout past
+the model's bound, for the proof's seed. The theorems about a verifier within larger limits are
+about the runs on such proofs.
+
+That BLAKE3 has no seed with such a scale is not proved, and no chance is stated for a proof
+with one. The mixer's stream is not one of the oracles of `PQZcash/Hinoki/Blake3.lean`. A scale
+meets the bound of 4 reads only if 64 bytes in a row of the stream are zero, and a model of the
+stream as a random oracle would give that the chance `2 ^ -512` for each scale. The proofs of
+soundness read the committed message with the mixes of the proof's seed at each challenge of
+the stages before the opening, where a prover need not have asked for the stream of its seed.
 -/
 
 namespace PQZcash.Hinoki.Beep
@@ -116,22 +121,5 @@ theorem extend_eq_of_visit_ne_bound (mul : F128 → F128 → F128) {layout : Lay
   rw [visit_eq_of_ne_bound h hfew]
 
 end Mask
-
-/-- **That the verifier's mixer finds every scale of a layout**, within `attempts` reads of 16
-bytes and for every seed: the mixes of the layout never meet the bound on the reads of a scale.
-It is an assumption about BLAKE3, whose key derivation gives the mixer its stream, and it is
-not proved here: the stream is not one of the oracles, so nothing here bounds the chance of a
-seed that breaks it. What rests on it takes it as a hypothesis. -/
-def FindsScales (layout : Mask.Layout) (attempts : ℕ) : Prop :=
-  ∀ seed : Digest, Mask.visit layout (blake3Mixer seed) attempts ≠ .error .bound
-
-/-- **With the hypothesis, a larger bound on the reads of a scale changes nothing.** If the
-verifier's mixer finds every scale of the layout within fewer attempts, the weights of a claim
-extend alike within more, for every seed. -/
-theorem extend_blake3Mixer_eq (mul : F128 → F128 → F128) {layout : Mask.Layout} {few many : ℕ}
-    (hfinds : FindsScales layout few) (h : few ≤ many) (seed : Digest) (weights : Array F128) :
-    Mask.extend mul layout (blake3Mixer seed) many weights
-      = Mask.extend mul layout (blake3Mixer seed) few weights :=
-  Mask.extend_eq_of_visit_ne_bound mul h (hfinds seed) weights
 
 end PQZcash.Hinoki.Beep
