@@ -32,11 +32,15 @@ import PQZcash.Hinoki.Capture.Replay
 import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
 import PQZcash.Hinoki.Capture.WriteKey
+import PQZcash.Hinoki.Complete.Opening
+import PQZcash.Hinoki.Complete.OpeningMask
 import PQZcash.Hinoki.Complete.OpeningMerkle
+import PQZcash.Hinoki.Complete.OpeningStage
 import PQZcash.Hinoki.Complete.Pallas
 import PQZcash.Hinoki.Complete.RingSwitchBinary
 import PQZcash.Hinoki.Complete.RingSwitchPacking
 import PQZcash.Hinoki.Complete.RingSwitchRounds
+import PQZcash.Hinoki.Complete.RingSwitchStage
 import PQZcash.Hinoki.Complete.Start
 import PQZcash.Hinoki.Encoding
 import PQZcash.Hinoki.Encoding.Bitz
@@ -4540,6 +4544,16 @@ assert_axioms PQZcash.Hinoki.Complete.RingSwitch.claimHolds_of_eq
 assert_axioms PQZcash.Hinoki.Complete.RingSwitch.claimHolds_honestBinary
 assert_axioms PQZcash.Hinoki.Complete.RingSwitch.claimHolds_batch
 
+-- The stage, joined: if the claim of the BitZ reduction holds of the message and the gates and
+-- the bindings of the key's binary circuit hold of its bits (`RingSwitch.Join.BinaryHolds`), then
+-- for an honest prover's messages and every challenge but a sacrifice challenge of zero, the
+-- batched claim has its masks and the packed claim holds (`Packing.PackedHolds`): the mirror of
+-- `RingSwitch.Join.claims_of_ran`, for what the stage reads and samples.
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.stageBinary +choice
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.honestBatched +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.size_maskWeights_binarySumcheck
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.packed_of_holds
+
 /-! ## The completeness of the opening's Merkle check (`PQZcash/Hinoki/Complete/Opening*.lean`) -/
 
 -- An honest prover's Merkle tree of salted rows, the rows that it opens at the queried
@@ -4632,3 +4646,39 @@ assert_axioms PQZcash.Hinoki.Encoding.rest_eq_of_runExchange
 -- a stream absorbed the same, are the same bytes.
 assert_axioms PQZcash.Hinoki.Encoding.of_verify
 assert_axioms PQZcash.Hinoki.Encoding.eq_of_verify
+-- The first level of the opening: with the claim's root the root of the honest commitment to
+-- the rows of the code of the message, and the honest opening at the sampled positions, the
+-- Merkle check of the first level and the final test both pass on an honest prover's messages,
+-- under what `Beep.Folded.opens_honest` takes.
+assert_computable PQZcash.Hinoki.Complete.Opening.firstRow
+assert_computable PQZcash.Hinoki.Complete.Opening.firstRoot +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.opening_honest
+assert_axioms PQZcash.Hinoki.Complete.Opening.firstLevel_honest
+-- The second level of the opening: the fold weights have a lane to leave out, the rows that the
+-- verifier rebuilds from the final message (as `Beep.finalRows` does) from an honest prover's
+-- rows without that lane are the honest rows, and with the exchange's second root the root of
+-- the honest commitment, their Merkle check accepts.
+assert_axioms PQZcash.Hinoki.Complete.Opening.lane_eq_of_dot_eq
+assert_axioms PQZcash.Hinoki.Complete.Opening.reconstruct_eraseIdx
+assert_computable PQZcash.Hinoki.Complete.Opening.secondRow
+assert_computable PQZcash.Hinoki.Complete.Opening.secondRoot +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.secondLevel_honest
+-- The compact mask: an honest prover commits to the data words hidden under its pads, for the
+-- verifier's mixes. The verifier takes the mask off and finds the data again, so the ring
+-- switch's claim of the data (`Packing.PackedHolds`) gives the opening's claim of the committed
+-- message (`Beep.HoldsOf`), whatever the pads, if the claim's weights extend.
+assert_axioms PQZcash.Hinoki.Complete.Opening.allBelow_swapIfInBounds
+assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_laneMixes
+assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_lanesMixes
+assert_axioms PQZcash.Hinoki.Complete.Opening.of_visit
+assert_computable PQZcash.Hinoki.Complete.Opening.maskedOf
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_maskedOf
+assert_axioms PQZcash.Hinoki.Complete.Opening.unmask_maskedOf
+assert_computable PQZcash.Hinoki.Complete.Opening.honestMessage
+assert_axioms PQZcash.Hinoki.Complete.Opening.dataOf_honestMessage
+assert_axioms PQZcash.Hinoki.Complete.Opening.holdsOf_honestMessage
+-- The opening, joined: if the ring switch's claim holds of the data words (`Packing.PackedHolds`)
+-- and the claim's weights extend, then for an honest prover's messages, any functions of the
+-- hashes and any challenges, the four checks of the opening pass: the Merkle check of each level,
+-- the final test, and the rebuilding of the rows of the second level.
+assert_axioms PQZcash.Hinoki.Complete.Opening.checks_of_packedHolds
