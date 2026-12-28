@@ -350,9 +350,11 @@ noncomputable def bitzStageTies (P : KeyParts key)
       exact contextGuess_le hq)
     (bitzReads P hdomain)
 
-/-- The ways of the fifth stage's ties charge only the queries of the stage. -/
-theorem bitzStageTies_stage (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitzStageTies (scales := scales) (A := A) P hdomain).OfStage .fp64Reduction :=
-  bitzTies_stage P (bitzReading scales key P) [ContextGuess] _ (bitzReads P hdomain)
+/-- The ways of the fifth stage's ties charge a query of the stage `Counts.bitzError` together,
+and any other query nothing. -/
+theorem bitzStageTies_charged (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (bitzStageTies (scales := scales) (A := A) P hdomain).ChargedBy .fp64Reduction
+      P.counts.bitzError :=
+  bitzTies_charged P (bitzReading scales key P) [ContextGuess] _ (bitzReads P hdomain)
 
 end PQZcash.Hinoki.Composition.BitzTie

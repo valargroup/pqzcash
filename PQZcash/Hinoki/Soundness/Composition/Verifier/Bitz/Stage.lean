@@ -19,16 +19,16 @@ reading.
 * `bitzTies`: under `BitzReads`, the ties of the fifth stage, with every class of the stage
   tied: the three primes, the root point, each round, sacrifice challenge and join of a layer,
   and the last block.
-* `bitzTies_stage`: each class charges only the queries of the stage
-  (`StageTies.OfStage`), so its chance counts the game's own queries, and not the queries of
-  the binding points.
+* `bitzTies_charged`: the classes together charge a query of the stage `Counts.bitzError`,
+  and any other query nothing (`StageTies.ChargedBy`). So their chance counts the game's own
+  queries, and not the queries of the binding points, and a query for the largest of the
+  terms of the rounds, the joins and the last block, and not for their sum.
 
 ## What is proved, and what is not
 
-Proved: the terms, the charge of each class, which is for the queries of the stage only, and
-that a challenge of the stage in its set makes the log bad in a class or is an event of two
-queries, under `BitzReads`. Not
-proved here: `BitzReads`, for a reading of the log.
+Proved: the terms, the charge of the classes together, which is for the queries of the stage
+only, and that a challenge of the stage in its set makes the log bad in a class or is an event
+of two queries, under `BitzReads`. Not proved here: `BitzReads`, for a reading of the log.
 `bitzReads` proves it for the reading `bitzReading`, with one more event of two queries
 (`PQZcash/Hinoki/Soundness/Composition/Verifier/Bitz/Reads.lean`).
 -/
@@ -168,16 +168,19 @@ noncomputable def bitzTies (P : KeyParts key) (reading : blake3.Log → Transcri
         hrun.reduction (pointsFirst scales key A) hqueries
         ((hreads.primes O s hrun).resolve_right hevent) hprimes⟩
 
-/-- **The ways of the fifth stage charge only the queries of the stage.** A challenge of the
-stage is sampled in the context of the fp64 reduction, so each way charges a query of that
-stage its term, and any other query nothing. -/
-theorem bitzTies_stage (P : KeyParts key) (reading : blake3.Log → Transcript → Reading)
+/-- **The ways of the fifth stage charge a query of the stage `Counts.bitzError` together.** A
+challenge of the stage is sampled in the context of the fp64 reduction, so a query outside the
+stage is charged nothing. The rounds, the joins and the last block of the product tree are
+sampled at different places of the transcript, so a query of the stage is charged the largest
+of their terms, with the terms of the primes, of the root point and of the sacrifice
+challenges. -/
+theorem bitzTies_charged (P : KeyParts key) (reading : blake3.Log → Transcript → Reading)
     (extra : List (blake3.Log → Prop))
     (hextra : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
       ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | B y.2}
         ≤ bound (pairError (∑ i, q i)))
     (hreads : BitzReads scales key A P reading extra) :
-    (bitzTies P reading extra hextra hreads).OfStage .fp64Reduction :=
-  bitzWays_stage _ reading (Bitz.Bridge.keyLayout_of_bitz? P.layout_eq).valid
+    (bitzTies P reading extra hextra hreads).ChargedBy .fp64Reduction P.counts.bitzError :=
+  bitzWays_charged _ reading (Bitz.Bridge.keyLayout_of_bitz? P.layout_eq).valid (grid_counts P)
 
 end PQZcash.Hinoki.Composition.BitzTie

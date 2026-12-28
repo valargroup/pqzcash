@@ -69,11 +69,14 @@ of the opening counts the budget, and so does an event of two queries.
 A class of the fourth, the fifth or the sixth stage counts `∑ i, q i`, the queries of the game
 itself, and a query counts for one of the three stages. The classes of each of these stages
 charge only the queries of the stage (`StageTies.OfStage`): its challenges are sampled in the
-context of the stage's transcript, and its sets are empty for a state in another context. So
-the three stages together charge a query the largest of their three sums at most
-(`Counts.stageError`). The binding points are sampled in the context of the witness binding,
-so a query of the binding points is charged nothing. `verifierError` is the bound with the two
-counts.
+context of the stage's transcript, and its sets are empty for a state in another context. The
+classes of the fifth stage together charge a query of the stage `Counts.bitzError`
+(`StageTies.ChargedBy`), which is less than the sum of their terms: the rounds, the joins and
+the last block of the product tree are sampled at different places of the transcript, and a
+query is charged for one of them. So the three stages together charge a query the largest of
+the three at most (`Counts.stageError`). The binding points are sampled in the context of the
+witness binding, so a query of the binding points is charged nothing. `verifierError` is the
+bound with the two counts.
 -/
 
 namespace PQZcash.Hinoki.Composition
@@ -377,6 +380,14 @@ def StageTies.OfStage {classes : List Class} {Wrong : blake3.Tables → Stages �
     (T : StageTies scales key A classes Wrong) (k : Context) : Prop :=
   ∀ w ∈ T.ways, w.OfStage k
 
+/-- **The ways of a stage together charge a query of the stage `δ`**, and any other query
+nothing, for the stage whose transcript has the context `k`. The sum of the terms is such a
+`δ` for ways that charge only the queries of the stage (`Way.charged_of_ofStage`), and a
+smaller one serves when the ways have sets for different queries of the stage. -/
+def StageTies.ChargedBy {classes : List Class} {Wrong : blake3.Tables → Stages → Prop}
+    (T : StageTies scales key A classes Wrong) (k : Context) (δ : ℚ≥0) : Prop :=
+  Charged (fun log => ∃ w ∈ T.ways, w.Bad log) (stageCharge k (bound δ))
+
 /-- The bounds of a list of ways for one count add up to the count times the sum of their
 terms. -/
 theorem sum_bound_ways (n : ℕ) (ways : List Way) :
@@ -436,18 +447,21 @@ structure Tied (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key) whe
 
 /-- **The ties of the verifier, from the ties of its five stages.** The ways are the stages'
 ways in the order of the stages, and so are the added events. The ways of the fourth, the fifth
-and the sixth stage charge only the queries of their own stage (`hbits`, `hbitz`, `hsixth`), so
-together they charge a query of the game the largest of the three sums at most, and a query of
-a binding point nothing. Those of the third stage and of the opening count the budget. So the
-chance that the log is bad in a way is at most the verifier's error for the key. A run that
-went wrong in a stage's ways went wrong in the verifier's. -/
+and the sixth stage charge only the queries of their own stage (`hbits`, `hbitz`, `hsixth`):
+those of the fourth and of the sixth the sum of their terms, and those of the fifth
+`Counts.bitzError` together. So together they charge a query of the game the largest of the
+three at most (`Counts.stageError`), and a query of a binding point nothing. Those of the
+third stage and of the opening count the budget. So the chance that the log is bad in a way is
+at most the verifier's error for the key. A run that went wrong in a stage's ways went wrong
+in the verifier's. -/
 def Tied.ofStages (P : KeyParts key)
     (pallas : StageTies scales key A P.counts.pallas (pallasWrongOf scales key A P))
     (bitSumcheck : StageTies scales key A P.counts.bitSumcheck (bitSumcheckWrongOf scales key A P))
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbits : bitSumcheck.OfStage .circuitProof) (hbitz : bitz.OfStage .fp64Reduction)
+    (hbits : bitSumcheck.OfStage .circuitProof)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch) : Tied scales key A P where
   ways := pallas.ways ++ bitSumcheck.ways ++ bitz.ways ++ ringSwitch.ways ++ opening.ways
   le := fun {q} hq => by
@@ -459,10 +473,10 @@ def Tied.ofStages (P : KeyParts key)
             ∨ (∃ w ∈ bitz.ways, w.Bad y.2) ∨ ∃ w ∈ ringSwitch.ways, w.Bad y.2}
         ≤ ((∑ i, q i : ℕ) : ℝ≥0∞)
           * max (max (bound ((bitSumcheck.ways.map Way.term).map Term.error).sum)
-              (bound ((bitz.ways.map Way.term).map Term.error).sum))
+              (bound P.counts.bitzError))
             (bound ((ringSwitch.ways.map Way.term).map Term.error).sum) :=
       ((Way.charged_of_ofStage hbits).or
-        ((Way.charged_of_ofStage hbitz).or (Way.charged_of_ofStage hsixth))).prob_le
+        (hbitz.or (Way.charged_of_ofStage hsixth))).prob_le
         (P := Counted)
         (fun log x _ _ _ =>
           stageCharge_add_add_le (by decide) (by decide) (by decide) _ _ _ log x)
@@ -504,7 +518,7 @@ def Tied.ofStages (P : KeyParts key)
         Class.terms_append]
     refine (MeasureTheory.measure_mono hsub).trans ((MeasureTheory.measure_union_le _ _).trans
       ((add_le_add hown hrest).trans_eq ?_))
-    rw [sum_bound_ways, hterms, bitSumcheck.terms_eq, bitz.terms_eq, ringSwitch.terms_eq,
+    rw [sum_bound_ways, hterms, bitSumcheck.terms_eq, ringSwitch.terms_eq,
       ← bound_max, ← bound_max, ← bound_natCast (∑ i, q i), ← bound_mul, ← bound_add,
       verifierError_eq P.ofKey?_eq, Counts.error, epsilon]
     simp [Counts.stageError, sixthClasses]
@@ -540,7 +554,8 @@ theorem Tied.length_extra_ofStages (P : KeyParts key)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbits : bitSumcheck.OfStage .circuitProof) (hbitz : bitz.OfStage .fp64Reduction)
+    (hbits : bitSumcheck.OfStage .circuitProof)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch) :
     (Tied.ofStages P pallas bitSumcheck bitz ringSwitch opening hbits hbitz hsixth).extra.length
       = pallas.extra.length + bitSumcheck.extra.length + bitz.extra.length
@@ -683,7 +698,8 @@ theorem verify_soundness_extract_prob_le (P : KeyParts key)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbits : bitSumcheck.OfStage .circuitProof) (hbitz : bitz.OfStage .fp64Reduction)
+    (hbits : bitSumcheck.OfStage .circuitProof)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
@@ -716,7 +732,8 @@ theorem verify_soundness_prob_le (P : KeyParts key)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbits : bitSumcheck.OfStage .circuitProof) (hbitz : bitz.OfStage .fp64Reduction)
+    (hbits : bitSumcheck.OfStage .circuitProof)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
     (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :

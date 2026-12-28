@@ -57,6 +57,9 @@ structure Traced (G : Blake3Comp α) (O : blake3.Tables) (compact : Bool) (layou
   apart : t₀.context = .fp64Reduction
   /-- Its history holds the messages before the product tree. -/
   first : firstOf compact layout t₀.history = { m with point := [], layers := [], batch := [] }
+  /-- After the header, its history has absorbed the messages before the product tree: the
+  folds, the quotient of the bridge, the three primes and the five quotients. -/
+  start : (absorbedOf (t₀.history.drop (headerLength compact))).length = layout.folds + 9
   /-- The root point is what the bytes of its samples spell. -/
   point_eq : m.point = point.map Bitz.fieldOfBytes
   /-- The root point has a coordinate for each coordinate of a lane. -/
@@ -210,7 +213,7 @@ theorem round_bad {before : List Bitz.Layer} {layer : Bitz.Layer} {after : List 
     (n := 2) hsplit (by simp) fun k before hreading => ?_
   refine Or.inl ⟨⟨t₀.history, pointNonce, point, lb, rrb,
     [.absorbed rr.endpoint, .absorbed rr.high], encodeU64 k.toNat⟩,
-    ⟨⟨h.point_length, hshape, rfl, rfl⟩, ?_⟩, ?_⟩
+    ⟨⟨⟨h.point_length, hshape, rfl, rfl⟩, h.start⟩, ?_⟩, ?_⟩
   · simp [TreeData.history, afterWork, after, Transcript.absorb, List.flatMap_append,
       flatMap_entries_layers, flatMap_entries_rounds, Item.entries]
   · rw [hreading]
@@ -268,7 +271,7 @@ theorem join_bad {before : List Bitz.Layer} {layer : Bitz.Layer} {after : List B
   refine Or.inl ⟨⟨t₀.history, pointNonce, point, lb, raw.rounds,
     [.absorbed raw.left, .absorbed raw.right, .absorbed raw.tauNonce, .sampled raw.tau,
       .absorbed raw.first, .absorbed raw.second], encodeU64 k.toNat⟩,
-    ⟨⟨h.point_length, hshape, ?_, rfl⟩, ?_⟩, ?_⟩
+    ⟨⟨⟨h.point_length, hshape, ?_, rfl⟩, h.start⟩, ?_⟩, ?_⟩
   · rw [List.getD_eq_getElem?_getD, hcount]
     rfl
   · simp [TreeData.history, afterWork, after, Transcript.absorb, List.flatMap_append,
@@ -300,7 +303,7 @@ theorem batch_bad {k₀ : ℕ} (hk₀ : k₀ < m.batch.length)
     hbatch fun k before hreading => by
       rw [← h.batch_eq]
       refine hits_of_getD _ m.batch k₀ hk₀ ⟨⟨t₀.history, pointNonce, point, raws, [], [],
-        encodeU64 k.toNat⟩, ⟨⟨h.point_length, h.counts, rfl, rfl⟩, ?_⟩, ?_⟩
+        encodeU64 k.toNat⟩, ⟨⟨⟨h.point_length, h.counts, rfl, rfl⟩, h.start⟩, ?_⟩, ?_⟩
       · simp [TreeData.history, afterWork, after, Transcript.absorb, flatMap_entries_layers,
           Item.entries]
       · rw [hreading]
@@ -363,12 +366,17 @@ theorem traced_of_exchange {attempts : ℕ} {fits : List ℕ → Bool} {e last :
     omega
   refine ⟨⟨e.transcript.context, e.transcript.history ++ more⟩, pointNonce, point, raws,
     batchNonce, batch, ?_, hcontext, hapart,
-    firstOf_append hheader hmore hread.folds_length hread.primes_length, hpoint, hpointLength,
-    hlayers, hcounts, hbatch, hbatchLength, hitems, ?_⟩
+    firstOf_append hheader hmore hread.folds_length hread.primes_length, ?_, hpoint,
+    hpointLength, hlayers, hcounts, hbatch, hbatchLength, hitems, ?_⟩
   · intro entry hentry
     rcases List.mem_append.mp hentry with hentry | hentry
     · exact hstart entry hentry
     · exact lt_of_le_of_lt (hshort entry hentry) hwidth
+  · have hlength := congrArg List.length hmore
+    rw [List.length_map] at hlength
+    change (absorbedOf ((e.transcript.history ++ more).drop (headerLength compact))).length = _
+    rw [← hheader, List.drop_left, hlength]
+    simp [hread.folds_length, hread.primes_length, hread.quotients_length]
   · intro a k count hsampled later x before hlog htouch
     exact hreading (after ⟨e.transcript.context, e.transcript.history ++ more⟩ a) k count rfl
       ⟨more ++ a.flatMap Item.entries, by simp [after]⟩ hsampled later x before hlog htouch

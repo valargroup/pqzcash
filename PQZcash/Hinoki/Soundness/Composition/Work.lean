@@ -35,9 +35,9 @@ the same messages has to find another nonce that passes, and each try is a query
   `C(q, 2) / 2 ^ 256`.
 * `workHit_logFrom`: a run that asks the digest, a work that passes and the block, with the
   block in its set, has `WorkHit` in its log, *or* `WorkGuess`.
-* `Way.ofWorkBlocks_le`: the class of the formula, with the term `m / (2 ^ 128 * 2 ^ bits)`,
-  and `Way.ofWorkBlocks_stage`: a class whose sets are empty outside one stage charges only
-  the queries of that stage.
+* `Way.ofWorkBlocks_le`: the class of the formula, with the term `m / (2 ^ 128 * 2 ^ bits)`.
+  Its charge for the queries of one stage at one place of the stage's transcript is
+  `Way.ofWorkBlocks_place` (`PQZcash/Hinoki/Soundness/Composition/Place.lean`).
   `choose_div_le_pairError` puts the two bounds `C(q, 2) / 2 ^ 256` under the formula's term for
   two answers that agree.
 
@@ -109,15 +109,15 @@ theorem half_toList (b : Block) : (Transcript.half b).toList = b.toList.take 32 
     simp [Transcript.half]
 
 /-- The query of a proof of work fixes the first 32 bytes of the digest, and the nonce. -/
-theorem workQuery_inj {digest digest' : Block} {bits : ℕ} {nonce nonce' : UInt64}
-    (h : Transcript.workQuery digest bits nonce = Transcript.workQuery digest' bits nonce') :
+theorem workQuery_inj {digest digest' : Block} {bits bits' : ℕ} {nonce nonce' : UInt64}
+    (h : Transcript.workQuery digest bits nonce = Transcript.workQuery digest' bits' nonce') :
     Transcript.half digest = Transcript.half digest' ∧ nonce = nonce' := by
   have hbytes : digest.toList.take 32 ++ (toListLE 4 bits ++ encodeU64 nonce.toNat)
-      = digest'.toList.take 32 ++ (toListLE 4 bits ++ encodeU64 nonce'.toNat) := by
+      = digest'.toList.take 32 ++ (toListLE 4 bits' ++ encodeU64 nonce'.toNat) := by
     have := congrArg Prod.snd h
     simpa [Transcript.workQuery, List.append_assoc] using this
   obtain ⟨hhalf, hrest⟩ := List.append_inj hbytes (by simp)
-  have hnonce := List.append_cancel_left hrest
+  have hnonce := (List.append_inj hrest (by simp)).2
   have hnat := toListLE_inj_of_lt (w := 8) (lt_of_lt_of_eq nonce.toNat_lt (by norm_num))
     (lt_of_lt_of_eq nonce'.toNat_lt (by norm_num)) hnonce
   refine ⟨Vector.toList_inj.mp ?_, UInt64.toNat_inj.mp hnat⟩
@@ -360,11 +360,12 @@ theorem stageOf_of_touchesWork {bits count : ℕ} {before : blake3.Log} {t : Tra
 
 /-- **A query touches the block of one proof of work.** Two transcripts with nonces whose blocks
 one query touches are the same, with the same nonce, or two digests in the log agree in their
-first 32 bytes. -/
-theorem eq_of_touchesWork {bits count : ℕ} {log : blake3.Log} {p p' : Transcript × UInt64}
+first 32 bytes. The blocks may have different numbers of elements and of bits of work. -/
+theorem eq_of_touchesWork {bits count bits' count' : ℕ} {log : blake3.Log}
+    {p p' : Transcript × UInt64}
     {x : blake3.Query} (hp : p.1.Valid) (hcontext : p.1.context ≠ .openingWork)
     (hp' : p'.1.Valid) (hcontext' : p'.1.context ≠ .openingWork)
-    (h : TouchesWork bits count log p x) (h' : TouchesWork bits count log p' x)
+    (h : TouchesWork bits count log p x) (h' : TouchesWork bits' count' log p' x)
     (hagree : ¬log.HasProjCollision .transcript Transcript.half) : p = p' := by
   obtain ⟨t, nonce⟩ := p
   obtain ⟨t', nonce'⟩ := p'
@@ -377,7 +378,7 @@ theorem eq_of_touchesWork {bits count : ℕ} {log : blake3.Log} {p p' : Transcri
     exact absurd h (not_inBlock_workQuery (s := afterWork t nonce) hcontext _ _ _)
   · exact absurd h' (not_inBlock_workQuery (s := afterWork t' nonce') hcontext' _ _ _)
   · have hquery : Transcript.workQuery digest bits nonce
-        = Transcript.workQuery digest' bits nonce' := eq_of_heq (Sigma.mk.inj hx').2
+        = Transcript.workQuery digest' bits' nonce' := eq_of_heq (Sigma.mk.inj hx').2
     obtain ⟨hhalf, rfl⟩ := workQuery_inj hquery
     by_cases ht : t = t'
     · rw [ht]
@@ -438,16 +439,16 @@ def WorkHit (accept : blake3.Log → Transcript → List F128 → Bool) (bits co
 /-- **The product for a proof of work, as a charge for each query.** Suppose that the sets of
 blocks of `count` elements have density at most `m / 2 ^ 128`, and that the work has at most 64
 bits. Take a charge that is at least `2 ^ -bits * m / 2 ^ 128` for a query that touches a
-block whose set is not empty, after a log in which no two digests agree in their first 32
-bytes. Then the event that a block behind a passed proof of work is in its set, and no two
-digests agree in their first 32 bytes, has that charge. -/
+block of a valid transcript whose set is not empty, after a log in which no two digests agree
+in their first 32 bytes. Then the event that a block behind a passed proof of work is in its
+set, and no two digests agree in their first 32 bytes, has that charge. -/
 theorem workHit_charged {accept : blake3.Log → Transcript → List F128 → Bool}
     {bits count m : ℕ} (hbits : bits ≤ 64)
     (hdensity : ∀ before s,
       {p : Fin count → F128 | accept before s (List.ofFn p) = true}.ncard * 2 ^ 128
         ≤ m * (2 ^ 128) ^ count)
     {c : blake3.Log → blake3.Query → ℝ≥0∞}
-    (hc : ∀ before t nonce x, t.context ≠ .openingWork →
+    (hc : ∀ before t nonce x, t.Valid → t.context ≠ .openingWork →
       TouchesWork bits count before (t, nonce) x →
       ¬before.HasProjCollision .transcript Transcript.half →
       (∃ block, accept before (afterWork t nonce) block = true) →
@@ -476,7 +477,7 @@ theorem workHit_charged {accept : blake3.Log → Transcript → List F128 → Bo
       by_cases hset : ∃ block, accept log
           (afterWork (Classical.choose h).1 (Classical.choose h).2) block = true
       · exact (chance_workTest_le hp hcontext hbits (hdensity _ _) huntouched').trans
-          (hc log _ _ x hcontext htouch hagree hset)
+          (hc log _ _ x hp hcontext htouch hagree hset)
       · -- The set of the block is empty, so the test passes with density 0.
         have hempty : {p : Fin count → F128 | accept log
             (afterWork (Classical.choose h).1 (Classical.choose h).2) (List.ofFn p) = true}
@@ -524,7 +525,7 @@ theorem workHit_prob_le {α : Type} {accept : blake3.Log → Transcript → List
       ≤ ((∑ i, q i : ℕ) : ℝ≥0∞) * ((2 ^ bits : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ))) :=
   (workHit_charged hbits hdensity
     (c := fun _ _ => (2 ^ bits : ℝ≥0∞)⁻¹ * ((m : ℝ≥0∞) / (2 ^ 128 : ℕ)))
-    fun _ _ _ _ _ _ _ _ => le_rfl).queries_prob_le (fun _ _ => le_rfl) hq
+    fun _ _ _ _ _ _ _ _ _ => le_rfl).queries_prob_le (fun _ _ => le_rfl) hq
 
 /-- Two digests agree in their first 32 bytes with probability at most `C(q, 2) / 2 ^ 256`,
 for `q` queries to the transcript oracle. -/
@@ -777,28 +778,6 @@ theorem bound_bytes16_error (m bits : ℕ) :
   rw [Nat.cast_mul, Nat.cast_pow 2 bits, Nat.cast_ofNat, div_eq_mul_inv, div_eq_mul_inv,
     ENNReal.mul_inv (Or.inl hne) (Or.inl htop)]
   ring
-
-/-- **A class of blocks behind a proof of work charges the queries of one stage.** Suppose
-that the set of a block is empty unless the transcript of its proof of work has the context
-`k`, which is not the context of the proofs of work of the circuit transcript. Then the class
-charges a query of the stage with that context its term, `m / (2 ^ 128 * 2 ^ bits)`, and any
-other query nothing. -/
-theorem Way.ofWorkBlocks_stage {accept : blake3.Log → Transcript → List F128 → Bool}
-    {bits count m : ℕ} (hbits : bits ≤ 64)
-    (hdensity : ∀ before s,
-      {p : Fin count → F128 | accept before s (List.ofFn p) = true}.ncard * 2 ^ 128
-        ≤ m * (2 ^ 128) ^ count)
-    {k : Context} (hcircuit : k ≠ .circuitWork)
-    (hstage : ∀ before t nonce block, accept before (afterWork t nonce) block = true →
-      t.context = k) :
-    Charged (Way.ofWorkBlocks accept bits count m).Bad
-      (stageCharge k (bound (Term.bytes16 m bits).error)) := by
-  refine workHit_charged hbits hdensity
-    fun before t nonce x hcontext htouch hagree ⟨block, hblock⟩ => ?_
-  have hk : t.context = k := hstage before t nonce block hblock
-  have hstageOf : stageOf before x = some k :=
-    (stageOf_of_touchesWork htouch hcontext (hk ▸ hcircuit) hagree).trans (congrArg some hk)
-  rw [stageCharge_of_stageOf hstageOf, bound_bytes16_error]
 
 /-- **The chance of a class of blocks behind a proof of work.** A computation with `q i` queries
 to each oracle `i` ends with a passed work and the block behind it in its set with probability

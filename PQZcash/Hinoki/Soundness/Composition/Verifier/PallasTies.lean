@@ -69,7 +69,8 @@ theorem verify_soundness_tied_pallas_extract_prob_le (P : KeyParts key)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
+    (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure
@@ -91,7 +92,8 @@ theorem verify_soundness_tied_pallas_prob_le (P : KeyParts key)
     (bitz : StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P))
     (ringSwitch : StageTies scales key A (sixthClasses P.counts) (ringSwitchWrongOf scales key A P))
     (opening : StageTies scales key A P.counts.opening (openingWrongOf scales key A))
-    (hbitz : bitz.OfStage .fp64Reduction) (hsixth : ringSwitch.OfStage .ringSwitch)
+    (hbitz : bitz.ChargedBy .fp64Reduction P.counts.bitzError)
+    (hsixth : ringSwitch.OfStage .ringSwitch)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q) :
     ((game scales key A).runRandom []).toOuterMeasure

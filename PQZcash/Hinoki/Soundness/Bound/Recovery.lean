@@ -50,6 +50,13 @@ behind their proofs of work of 10 bits, `6 / (2 ^ 10 * F)` each. The third
 stage's challenges are of the Pallas base field, where sets of `n` elements have a term of
 `n / 2 ^ 254` at most (`Term.error_pallas_le`): they add nothing that the level sees.
 
+That is the sum, which the formula charges each unit of the budget. A query of the game is
+charged less: it counts for one of the fourth, the fifth and the sixth stage, and in the fifth
+for one round, one join or the last block of the product tree, which are sampled at different
+places of the transcript. So the fifth stage charges a query less than `10 / F`
+(`Recovery.bitzError_le`), and the largest of the three stages' charges is the fourth stage's
+sum (`Recovery.stageError_eq`).
+
 The largest term is `1 / 2 ^ 128`, of a mix of the fp64 bit sumcheck
 (`Recovery.error_le_of_mem`, `Recovery.largest_mem`). The formula sums the 474 terms. The sum
 is about 218 times that term, which takes the level from 128 to 120.
@@ -324,23 +331,63 @@ theorem sum_thrice :
   exact ⟨Class.lt_sumError (classes := counts.thrice) (a := 13) (k := 128) h.1 h.2.1,
     Class.sumError_lt (classes := counts.thrice) (a := 14) (k := 128) h.1 h.2.2⟩
 
-/-- **The largest of the three stages' sums is the fifth stage's**: `Counts.stageError` is
-between `154 / 2 ^ 128` and `155 / 2 ^ 128`. The fourth stage has `6433 / 2 ^ 136` and the
-sixth `841 / 2 ^ 134 + 23 / 2 ^ 129`, each less than `26 / 2 ^ 128`. -/
-theorem stageError_between :
-    154 / 2 ^ 128 < counts.stageError ∧ counts.stageError < 155 / 2 ^ 128 := by
-  have hfourth : Class.sumError counts.bitSumcheck < 155 / 2 ^ 128 := by
-    rw [sum_bitSumcheck, div_lt_div_iff₀ (by positivity) (by positivity)]
+/-- **What the fifth stage charges a query**: `Counts.bitzError` is at most `2441 / 2 ^ 136`,
+which is less than `10 / 2 ^ 128`. The primes have less than `1 / 2 ^ 136`, the root point and
+each of the 17 sacrifice challenges `1 / 2 ^ 129`, and the last block `136 / 2 ^ 136`, which is
+more than the `1 / 2 ^ 129` of a round or a join. The 309 terms of the stage sum to more than
+`154 / 2 ^ 128` (`sum_bitz`). -/
+theorem bitzError_le : counts.bitzError ≤ 2441 / 2 ^ 136 := by
+  have hprimes : Term.primes.error ≤ 1 / 2 ^ 136 := by
+    have h := Term.error_le (t := Term.primes) (a := 1) (k := 136) (by decide +kernel)
+      (by decide +kernel)
+    rwa [Nat.cast_one] at h
+  have hroot : (Term.block (counts.grid.logColumns + 2)
+      (2 * (counts.grid.logColumns + 2))).error ≤ 128 / 2 ^ 136 := by
+    have h := Term.error_le (t := Term.block (counts.grid.logColumns + 2)
+      (2 * (counts.grid.logColumns + 2))) (a := 128) (k := 136) (by decide +kernel)
+      (by decide +kernel)
+    exact_mod_cast h
+  have hround : (Term.block 1 2).error ≤ 128 / 2 ^ 136 := by
+    have h := Term.error_le (t := Term.block 1 2) (a := 128) (k := 136) (by decide +kernel)
+      (by decide +kernel)
+    exact_mod_cast h
+  have hlast : (Term.block (4 * (counts.grid.logRows + 1))
+      (2 * (4 * (counts.grid.logRows + 1)))).error ≤ 136 / 2 ^ 136 := by
+    have h := Term.error_le (t := Term.block (4 * (counts.grid.logRows + 1))
+      (2 * (4 * (counts.grid.logRows + 1)))) (a := 136) (k := 136) (by decide +kernel)
+      (by decide +kernel)
+    exact_mod_cast h
+  have hlayers : ((Bitz.layerRounds counts.grid).length : ℚ≥0) = 17 := by
+    have h : (Bitz.layerRounds counts.grid).length = 17 := by decide +kernel
+    rw [h]
+    norm_num
+  have hlarger : (128 : ℚ≥0) / 2 ^ 136 ≤ 136 / 2 ^ 136 := by
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    norm_num
+  unfold Counts.bitzError
+  rw [hlayers]
+  refine (add_le_add (add_le_add (add_le_add hprimes hroot)
+    (mul_le_mul_of_nonneg_left hround zero_le)) (max_le (hround.trans hlarger) hlast)).trans_eq ?_
+  ring
+
+/-- **The largest of what the three stages charge a query is the fourth stage's sum**:
+`Counts.stageError` is `6433 / 2 ^ 136`, a little more than `25 / 2 ^ 128`. The fifth stage
+charges a query `2441 / 2 ^ 136` at most (`bitzError_le`), and the sixth the sum of its terms,
+`841 / 2 ^ 134 + 23 / 2 ^ 129`, which is `6308 / 2 ^ 136`. -/
+theorem stageError_eq : counts.stageError = 6433 / 2 ^ 136 := by
+  have hfifth : counts.bitzError ≤ Class.sumError counts.bitSumcheck := by
+    refine bitzError_le.trans ?_
+    rw [sum_bitSumcheck, div_le_div_iff₀ (by positivity) (by positivity)]
     norm_num
   have hsixth : Class.sumError (counts.binaryClasses ++ counts.ringSwitch)
-      < 155 / 2 ^ 128 := by
-    rw [Class.sumError_append, sum_binary, sum_ringSwitch,
+      ≤ Class.sumError counts.bitSumcheck := by
+    rw [Class.sumError_append, sum_binary, sum_ringSwitch, sum_bitSumcheck,
       div_add_div _ _ (by positivity) (by positivity),
-      div_lt_div_iff₀ (by positivity) (by positivity)]
+      div_le_div_iff₀ (by positivity) (by positivity)]
     norm_num
   unfold Counts.stageError
-  exact ⟨lt_max_of_lt_left (lt_max_of_lt_right sum_bitz.1),
-    max_lt (max_lt hfourth sum_bitz.2) hsixth⟩
+  exact (max_eq_left (hsixth.trans (le_max_left _ _))).trans
+    ((max_eq_left hfifth).trans sum_bitSumcheck)
 
 /-! ## The largest term -/
 

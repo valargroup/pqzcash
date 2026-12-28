@@ -20,11 +20,11 @@ counted three times. Under the hypotheses of `verify_soundness_tied_prob_le`, th
 accepts public inputs for which the statement holds of no message with probability at most
 `1 / 2 ^ (120 - bits)` (`verify_soundness_prob_le_of_check`).
 
-So 120 is the level for a unit of the budget. It is also the level for a query. With at most
+So 120 is the level for a unit of the budget. The level for a query is 121. With at most
 `2 ^ bits` queries in all the budget is at most three times that, only the classes of the third
-stage and of the opening count it, and a query counts for one of the other three stages: the
-probability is at most `1 / 2 ^ (120 - bits)`, for `bits` up to 120
-(`verify_soundness_prob_le_of_queries`).
+stage and of the opening count it, and a query counts for one of the other three stages, and
+in the fifth for one round, one join or the last block of the product tree: the probability is
+at most `1 / 2 ^ (121 - bits)`, for `bits` up to 121 (`verify_soundness_prob_le_of_queries`).
 
 ## What it rests on
 
@@ -99,11 +99,11 @@ theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
-    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true
           ∧ ¬relationOf key P y.1.statement (Beep.Join.messageOfBytes scales key y.2 y.1.proof)}
-      ≤ 1 / 2 ^ (120 - bits) := by
+      ≤ 1 / 2 ^ (121 - bits) := by
   rw [← bound_one_div_two_pow]
   refine (verify_soundness_tied_extract_prob_le P hdomain hkey hrange htest hq).trans
     (bound_mono ?_)
@@ -114,24 +114,25 @@ theorem verify_soundness_extract_prob_le_of_queries {key : Key} {A : Adversary}
 
 /-- **Soundness of Hinoki's verifier for a key with the Recovery key's numbers, in queries.**
 With at most `2 ^ bits` queries in all to the five oracles, the adversary's and the verifier's,
-for `bits` up to 120, the adversary gets the verifier to accept public inputs for which the
-statement holds of no message with probability at most `1 / 2 ^ (120 - bits)`.
+for `bits` up to 121, the adversary gets the verifier to accept public inputs for which the
+statement holds of no message with probability at most `1 / 2 ^ (121 - bits)`.
 
 The budget of `verify_soundness_prob_le_of_check` counts a query to the transcript three times,
 so it is at most three times the number of the queries. The classes of the fourth, the fifth
-and the sixth stage count the queries and not the budget, and a query counts for one of the
-three stages, so that costs no bit (`queries_error_bound_of_pairs`). The hypotheses are those
-of that theorem. It follows from `verify_soundness_extract_prob_le_of_queries`, whose event
+and the sixth stage count the queries and not the budget, a query counts for one of the three
+stages, and in the fifth stage for one round, one join or the last block of the product tree:
+the level for a query is 121 (`queries_error_bound_of_pairs`). The hypotheses are those of
+that theorem. It follows from `verify_soundness_extract_prob_le_of_queries`, whose event
 contains this one. -/
 theorem verify_soundness_prob_le_of_queries {key : Key} {A : Adversary}
     (hcheck : hasCounts key = true) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
     (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
     (htest : Bitz.TakesOnlyPrimes) {q : Blake3Oracle → ℕ} (hq : (game scales key A).QueryBound q)
-    {bits : ℕ} (hbits : bits ≤ 120) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
+    {bits : ℕ} (hbits : bits ≤ 121) (hqueries : ∑ i, q i ≤ 2 ^ bits) :
     ((game scales key A).runRandom []).toOuterMeasure
         {y | y.1.accepted = true ∧ ¬∃ message, relationOf key P y.1.statement message}
-      ≤ 1 / 2 ^ (120 - bits) :=
+      ≤ 1 / 2 ^ (121 - bits) :=
   le_trans (PMF.toOuterMeasure_mono _ (by
     rintro _ ⟨⟨h1, h2⟩, -⟩
     exact And.intro h1 fun h => h2 ⟨_, h⟩))

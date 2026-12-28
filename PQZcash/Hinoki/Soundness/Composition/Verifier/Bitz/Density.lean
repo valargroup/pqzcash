@@ -36,6 +36,16 @@ theorem hits_of_getD : ∀ (S : List F128 → Set F128) (block : List F128) (i :
     Or.inr (hits_of_getD (fun earlier => S (a :: earlier)) block i
       (Nat.lt_of_succ_lt_succ hi) h)
 
+/-- A block with a coordinate in its set has a set that is not empty. -/
+theorem exists_mem_of_hits : ∀ {S : List F128 → Set F128} {block : List F128},
+    Hits S block → ∃ earlier c, c ∈ S earlier
+  | _, [], h => h.elim
+  | _, a :: _, h => by
+    rcases h with h | h
+    · exact ⟨[], a, h⟩
+    · obtain ⟨earlier, c, hc⟩ := exists_mem_of_hits h
+      exact ⟨a :: earlier, c, hc⟩
+
 open Classical in
 /-- **The density of the blocks with a coordinate in its set.** If every set has at most `n`
 elements, at most `k * n * (2 ^ 128) ^ k / 2 ^ 128` blocks of `k` coordinates have a coordinate

@@ -19,7 +19,9 @@ primes: in place of the primes in their set, the log of the run is bad in their 
   `Counts.bitz`: the three primes (`primesClass`), and then the classes of the product tree
   (`treeWays`). `bitzWays_stage`: each charges a query of the fifth stage its term, and any
   other query nothing (`Way.OfStage`). `bitzWays_le` is the chance of each, for a computation
-  with a budget.
+  with a budget. `bitzWays_charged`: together they charge a query of the stage
+  `Counts.bitzError`, which has the largest of the terms of the rounds, the joins and the last
+  block and not their sum, since those are sampled at different places of the transcript.
 * `primes_bad_of_bitzReduction` is the tie of the primes for a key. For an accepted reduction
   whose queries are queries of a computation `G`, and a reading that gives `readingOf` wherever
   the primes are first touched (`ReadsPrimesAt`): if each of the three primes is in the set of
@@ -147,6 +149,27 @@ theorem bitzWays_stage (compact : Bool) {layout : BitzLayout}
   rcases List.mem_cons.mp hw with rfl | hw
   · exact primesClass_stage layout reading
   · exact treeWays_stage compact layout reading hvalid w hw
+
+/-- **The classes of the fifth stage charge a query of the stage `Counts.bitzError` together.**
+For a grid that key generation takes and counts with that grid: the primes, the root point and
+the sacrifice challenge of each layer charge a query of the stage their terms, and the rounds,
+the joins and the last block, which are sampled at different places of the transcript, the
+largest of theirs. Any other query is charged nothing. -/
+theorem bitzWays_charged (compact : Bool) {layout : BitzLayout}
+    (reading : blake3.Log → Transcript → Reading) (hvalid : layout.grid.valid = true)
+    {c : Counts} (hgrid : c.grid = layout.grid) :
+    Charged (fun log => ∃ w ∈ bitzWays compact layout reading, w.Bad log)
+      (stageCharge .fp64Reduction (bound c.bitzError)) := by
+  refine ((primesClass_stage layout reading).or
+    (treeWays_charged compact layout reading hvalid)).mono ?_ fun log x _ _ => le_of_eq ?_
+  · rintro log ⟨w, hw, hbad⟩
+    rcases List.mem_cons.mp hw with rfl | hw
+    · exact Or.inl hbad
+    · exact Or.inr ⟨w, hw, hbad⟩
+  · show stageCharge _ _ log x + stageCharge _ _ log x = _
+    rw [stageCharge_add, ← bound_add, Counts.bitzError, hgrid]
+    simp only [add_assoc]
+    rfl
 
 /-- **The chance of each class of the fifth stage.** For a grid that key generation takes, a
 computation with `q i` queries to each oracle `i` ends with the log bad in a class with

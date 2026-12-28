@@ -126,6 +126,14 @@ theorem stageCharge_of_ne {k other : Context} {log : blake3.Log} {x : blake3.Que
     (h : stageOf log x = some other) (hne : other ≠ k) (δ : ℝ≥0∞) : stageCharge k δ log x = 0 :=
   ite_eq_right fun hk => hne (Option.some.inj (h.symm.trans hk))
 
+/-- The charges of one stage add up. -/
+theorem stageCharge_add (k : Context) (δ δ' : ℝ≥0∞) (log : blake3.Log) (x : blake3.Query) :
+    stageCharge k δ log x + stageCharge k δ' log x = stageCharge k (δ + δ') log x := by
+  unfold stageCharge
+  split
+  · rfl
+  · exact add_zero 0
+
 /-- **A query is of one stage.** The charges of three different stages add up, for any query,
 to the largest of the three at most. -/
 theorem stageCharge_add_add_le {k₁ k₂ k₃ : Context} (h₁₂ : k₁ ≠ k₂) (h₁₃ : k₁ ≠ k₃)

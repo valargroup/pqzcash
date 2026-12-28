@@ -424,17 +424,21 @@ theorem layers_eq_of_entries : ∀ {layers layers' : List RawLayer},
       (by rw [RawLayer.length_entries, RawLayer.length_entries, hcounts.1])
     rw [layer_eq_of_entries hcounts.1 hhead, layers_eq_of_entries hcounts.2 htail]
 
+/-- Layers add four entries for each round and eight for each layer. -/
+theorem length_flatMap_layers_eq (layers : List RawLayer) :
+    (layers.flatMap RawLayer.entries).length
+      = 4 * (layers.map (·.rounds.length)).sum + 8 * (layers.map (·.rounds.length)).length := by
+  induction layers with
+  | nil => rfl
+  | cons l layers ih =>
+    rw [List.flatMap_cons, List.length_append, RawLayer.length_entries, ih, List.map_cons,
+      List.sum_cons, List.length_cons]
+    omega
+
 /-- Layers with the same numbers of rounds add as many entries. -/
-theorem length_flatMap_layers : ∀ {layers layers' : List RawLayer},
-    layers.map (·.rounds.length) = layers'.map (·.rounds.length) →
-    (layers.flatMap RawLayer.entries).length = (layers'.flatMap RawLayer.entries).length
-  | [], [], _ => rfl
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | l :: layers, l' :: layers', hcounts => by
-    rw [List.map_cons, List.map_cons, List.cons.injEq] at hcounts
-    rw [List.flatMap_cons, List.flatMap_cons, List.length_append, List.length_append,
-      RawLayer.length_entries, RawLayer.length_entries, hcounts.1,
-      length_flatMap_layers hcounts.2]
+theorem length_flatMap_layers {layers layers' : List RawLayer}
+    (h : layers.map (·.rounds.length) = layers'.map (·.rounds.length)) :
+    (layers.flatMap RawLayer.entries).length = (layers'.flatMap RawLayer.entries).length := by
+  rw [length_flatMap_layers_eq, length_flatMap_layers_eq, h]
 
 end PQZcash.Hinoki.Composition.BitzTie

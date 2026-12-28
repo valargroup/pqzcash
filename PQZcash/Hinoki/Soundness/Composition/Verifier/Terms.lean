@@ -15,9 +15,12 @@ numbers of the key that the class is counted by.
 composition asks for the two binding points before each query to the transcript oracle, so its
 budget has three queries for each such query of the game. The classes of the fourth, the fifth
 and the sixth stage count only the game's own `queries`, and a query counts for one of the
-three stages, the largest of their sums at most (`Counts.stageError`). The classes of the third
-stage and of the opening, and the pair events, count the `budget` (`Counts.error`). It is at
-most `epsilon budget (terms key) pairs` (`verifierError_le_epsilon`).
+three stages, the largest of what they charge it (`Counts.stageError`): the sum of the terms
+of the fourth or of the sixth stage, or for the fifth `Counts.bitzError`, in which the
+rounds, the joins and the last block of the product tree have the largest of their terms and
+not the sum, since they are sampled at different places of the transcript. The classes of the
+third stage and of the opening, and the pair events, count the `budget` (`Counts.error`). It
+is at most `epsilon budget (terms key) pairs` (`verifierError_le_epsilon`).
 
 ## The classes
 
@@ -286,6 +289,18 @@ def bitz (c : Counts) : List Class :=
     -- The last block: four challenges for each layer.
     ⟨1, Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))⟩ ]
 
+/-- **What the classes of the fifth stage charge a query of the stage together.** The terms of
+the primes, of the root point and of the sacrifice challenge of each layer are summed. A round
+and a join of a layer and the last block are sampled from states at different places of the
+transcript, so a query is charged for one of them: the larger of the term of a round or a join
+and the term of the last block. -/
+def bitzError (c : Counts) : ℚ≥0 :=
+  Term.primes.error
+    + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+    + (Bitz.layerRounds c.grid).length * (Term.block 1 2).error
+    + max (Term.block 1 2).error
+      (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error
+
 end Counts
 
 /-- **The classes of the binary circuit**, in the sixth stage: the sumcheck over the products
@@ -352,19 +367,19 @@ those of the third stage and of the opening, in the order of the transcript. -/
 def thrice (c : Counts) : List Class :=
   c.pallas ++ c.opening
 
-/-- **The largest of the sums of the terms of the fourth, the fifth and the sixth stage.** A
-query of the game samples in the transcript of one stage, so it is charged the classes of one
-of the three at most. -/
+/-- **The largest of what the fourth, the fifth and the sixth stage charge a query.** A query
+of the game samples in the transcript of one stage, so it is charged the classes of one of the
+three at most. The fourth and the sixth stage charge the sum of their terms, and the fifth
+`bitzError`, which is less than the sum of its terms. -/
 def stageError (c : Counts) : ℚ≥0 :=
-  max (max ((Class.terms c.bitSumcheck).map Term.error).sum
-      ((Class.terms c.bitz).map Term.error).sum)
+  max (max ((Class.terms c.bitSumcheck).map Term.error).sum c.bitzError)
     ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
       Term.error).sum
 
 /-- **The verifier's error for the counts of a key**, for `queries` queries of the game and a
 `budget` that has two more for each of its queries to the transcript oracle, the queries of
 the binding points. The classes of the fourth, the fifth and the sixth stage count the queries
-of the game, and a query counts for one of the three stages, the largest of their sums at most
+of the game, and a query counts for one of the three stages, the largest of what they charge
 (`stageError`): a challenge of a stage is sampled in the context of the stage's transcript, and
 no answer to a query of the binding points is one. The classes of the third stage and of the
 opening, and the events of two answers, count the budget, in the formula for ε. -/
@@ -377,9 +392,51 @@ theorem error_zero_add (c : Counts) (queries budget pairs : ℕ) :
     c.error queries budget 0 + pairs * pairError budget = c.error queries budget pairs := by
   simp only [error, epsilon, Nat.cast_zero, zero_mul, add_zero, add_assoc]
 
+/-- **What the fifth stage charges a query is at most the sum of its terms**: the larger of
+two terms is at most both, and each layer has a round and a join beside its sacrifice
+challenge. -/
+theorem bitzError_le (c : Counts) : c.bitzError ≤ ((Class.terms c.bitz).map Term.error).sum := by
+  have hlayers : (Bitz.layerRounds c.grid).length + 1 ≤ c.scalars := by
+    simp only [scalars, Bitz.layerRounds, List.length_cons, List.length_map, List.length_range]
+    omega
+  have hscalars : ((Bitz.layerRounds c.grid).length : ℚ≥0) + 1 ≤ c.scalars := by
+    exact_mod_cast hlayers
+  have hsum : ((Class.terms c.bitz).map Term.error).sum
+      = Term.primes.error
+        + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+        + c.scalars * (Term.block 1 2).error
+        + (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error := by
+    simp only [Class.terms, bitz, List.flatMap_cons, List.flatMap_nil, List.replicate_one,
+      List.append_nil, List.map_cons, List.map_nil, List.cons_append, List.nil_append,
+      List.map_append, List.map_replicate, List.sum_cons, List.sum_append, List.sum_replicate,
+      List.sum_nil, nsmul_eq_mul, add_zero]
+    ring
+  rw [hsum, bitzError]
+  calc Term.primes.error
+        + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+        + (Bitz.layerRounds c.grid).length * (Term.block 1 2).error
+        + max (Term.block 1 2).error
+          (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error
+      ≤ Term.primes.error
+        + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+        + (Bitz.layerRounds c.grid).length * (Term.block 1 2).error
+        + ((Term.block 1 2).error
+          + (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error) :=
+        add_le_add le_rfl (max_le le_self_add le_add_self)
+    _ = Term.primes.error
+        + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+        + (((Bitz.layerRounds c.grid).length : ℚ≥0) + 1) * (Term.block 1 2).error
+        + (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error := by
+        ring
+    _ ≤ Term.primes.error
+        + (Term.block (c.grid.logColumns + 2) (2 * (c.grid.logColumns + 2))).error
+        + c.scalars * (Term.block 1 2).error
+        + (Term.block (4 * (c.grid.logRows + 1)) (2 * (4 * (c.grid.logRows + 1)))).error :=
+        add_le_add (add_le_add le_rfl (mul_le_mul_of_nonneg_right hscalars zero_le)) le_rfl
+
 /-- **Counting every class with the budget is no less.** The error is at most the formula for
 ε at the budget and all the terms, when the queries are at most the budget: the largest of
-three sums is at most the three together. -/
+what three stages charge is at most the three sums together. -/
 theorem error_le_epsilon (c : Counts) {queries budget : ℕ} (h : queries ≤ budget) (pairs : ℕ) :
     c.error queries budget pairs ≤ epsilon budget c.terms pairs := by
   have hsum : (c.terms.map Term.error).sum
@@ -395,7 +452,8 @@ theorem error_le_epsilon (c : Counts) {queries budget : ℕ} (h : queries ≤ bu
         + ((Class.terms c.bitz).map Term.error).sum
         + ((Class.terms ((c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch)).map
           Term.error).sum :=
-    max_le (max_le (le_self_add.trans le_self_add) (le_add_self.trans le_self_add)) le_add_self
+    max_le (max_le (le_self_add.trans le_self_add)
+      (c.bitzError_le.trans (le_add_self.trans le_self_add))) le_add_self
   have hle : (queries : ℚ≥0) ≤ budget := Nat.cast_le.mpr h
   calc c.error queries budget pairs
       ≤ budget * (((Class.terms c.bitSumcheck).map Term.error).sum

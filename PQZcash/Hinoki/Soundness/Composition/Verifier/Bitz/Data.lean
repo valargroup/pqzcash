@@ -20,6 +20,12 @@ state holds, and that the state fixes it.
 * `TreeData.eq_of_history`: two data of the same shape with the same history are the same. So
   a state determines what was read and sampled before it, and a set that is written by the
   data is one set for a state (`ncard_dataSet_le`).
+* `treePlace compact layout s` is the place of a state in the product tree: the number of
+  entries of its history from the nonce of the root point on, which is the message after the
+  `layout.folds + 9` messages that follow the header. Data that start the tree there
+  (`TreeData.Placed`) give a state at the place that their shape fixes (`treePlace_of_shaped`),
+  so a set that is written by placed data of one shape is empty for a state at another place
+  (`treePlace_of_mem_dataSet`).
 * `Reading` is what a set of the stage takes of the committed message and of the stages before
   the fifth: the bits, the words of the masks of the product tree, and the inputs of the
   reduction. `leavesOf` is the table of leaves for a reading.
@@ -155,6 +161,74 @@ theorem TreeData.eq_of_history {d d' : TreeData} {points : ℕ} {counts : List �
   rw [hpre, hpt.1, hpoints, layers_eq_of_entries (hlayers.trans hlayers'.symm) hls,
     rounds_eq_of_entries (hrounds.trans hrounds'.symm) hrs, htl, hnonces]
 
+/-! ## The place of a state in the product tree -/
+
+/-- The entries of a history from the message after the first `n` absorbed messages on. The
+steps before that message are left out, with the samples among them. -/
+def afterAbsorbed (n : ℕ) : List Transcript.Entry → List Transcript.Entry
+  | [] => []
+  | .sampled _ :: rest => afterAbsorbed n rest
+  | .absorbed message :: rest =>
+    match n with
+    | 0 => .absorbed message :: rest
+    | n + 1 => afterAbsorbed n rest
+
+/-- After steps that absorbed `n` messages, and then a message, the entries from that message
+on are left. -/
+theorem afterAbsorbed_append {n : ℕ} {pre : List Transcript.Entry}
+    (h : (absorbedOf pre).length = n) (message : List UInt8) (rest : List Transcript.Entry) :
+    afterAbsorbed n (pre ++ .absorbed message :: rest) = .absorbed message :: rest := by
+  induction pre generalizing n with
+  | nil =>
+    obtain rfl : 0 = n := h
+    rfl
+  | cons e pre ih =>
+    cases e with
+    | absorbed first =>
+      obtain rfl : (absorbedOf pre).length + 1 = n := h
+      exact ih rfl
+    | sampled bytes => exact ih h
+
+/-- **The place of a state in the product tree**: the number of entries of its history from
+the nonce of the root point on. Before that nonce the transcript took in the header, and then
+absorbed `layout.folds + 9` messages: the folds, the quotient of the bridge, the three primes
+and the five quotients. The candidates of the primes are sampled among them, so the place
+counts from a number of messages and not from a number of entries. -/
+def treePlace (compact : Bool) (layout : BitzLayout) (s : Transcript) : ℕ :=
+  (afterAbsorbed (layout.folds + 9) (s.history.drop (headerLength compact))).length
+
+/-- **The data start the product tree where the layout has it**: after the header, the history
+at the start of the tree has absorbed `layout.folds + 9` messages. -/
+def TreeData.Placed (d : TreeData) (compact : Bool) (layout : BitzLayout) : Prop :=
+  (absorbedOf (d.pre.drop (headerLength compact))).length = layout.folds + 9
+
+/-- **The shape of the data of a state is its place.** A state whose data start the tree where
+the layout has it is at the place that the shape gives: the coordinates of the root point, four
+entries for each round and eight more for each layer before, four for each round of its own
+layer, the steps after them, and the two nonces. -/
+theorem treePlace_of_shaped {compact : Bool} {layout : BitzLayout} {d : TreeData} {points : ℕ}
+    {counts : List ℕ} {rounds tail : ℕ} (hd : d.Shaped points counts rounds tail)
+    (hplaced : d.Placed compact layout) {s : Transcript} (hs : d.history = s.history) :
+    treePlace compact layout s
+      = points + 4 * counts.sum + 8 * counts.length + 4 * rounds + tail + 2 := by
+  have hle : headerLength compact ≤ d.pre.length := by
+    by_contra hlt
+    have hnil : d.pre.drop (headerLength compact) = [] :=
+      List.drop_eq_nil_of_le (Nat.le_of_lt (Nat.lt_of_not_le hlt))
+    have hzero : (absorbedOf (d.pre.drop (headerLength compact))).length = 0 := by
+      rw [hnil]
+      rfl
+    have hfolds : 0 = layout.folds + 9 := hzero.symm.trans hplaced
+    omega
+  have hsplit : d.history = d.pre ++ .absorbed d.pointNonce
+      :: (d.point.map .sampled ++ d.layers.flatMap RawLayer.entries
+        ++ d.rounds.flatMap RawRound.entries ++ d.tail ++ [.absorbed d.nonce]) := by
+    simp [TreeData.history]
+  rw [treePlace, ← hs, hsplit, List.drop_append_of_le_length hle, afterAbsorbed_append hplaced]
+  simp only [List.length_cons, List.length_append, List.length_map, length_flatMap_rounds,
+    length_flatMap_layers_eq, hd.point, hd.layers, hd.rounds, hd.tail, List.length_nil]
+  omega
+
 /-- **The set of a state, by its data**: the elements of the set `S d` of some data `d` with the
 property `shape` whose history is the history of the state. -/
 def dataSet (shape : TreeData → Prop) (S : TreeData → Set F128) (s : Transcript) : Set F128 :=
@@ -170,6 +244,19 @@ theorem ncard_dataSet_le {shape : TreeData → Prop} {S : TreeData → Set F128}
     ?_ fun d _ => hS d
   rintro d d' ⟨hd, hhistory⟩ ⟨hd', hhistory'⟩
   rw [TreeData.eq_of_history (hshape d hd) (hshape d' hd') (hhistory.trans hhistory'.symm)]
+
+/-- **A state with an element in its set is at the place of the shape.** If the property fixes
+the shape of the data and has them start the tree where the layout has it, the set of a state
+at another place is empty. -/
+theorem treePlace_of_mem_dataSet {compact : Bool} {layout : BitzLayout}
+    {shape : TreeData → Prop} {S : TreeData → Set F128} {points : ℕ} {counts : List ℕ}
+    {rounds tail : ℕ}
+    (hshape : ∀ d, shape d → d.Shaped points counts rounds tail ∧ d.Placed compact layout)
+    {s : Transcript} {c : F128} (hc : c ∈ dataSet shape S s) :
+    treePlace compact layout s
+      = points + 4 * counts.sum + 8 * counts.length + 4 * rounds + tail + 2 := by
+  obtain ⟨d, ⟨hd, hhistory⟩, -⟩ := hc
+  exact treePlace_of_shaped (hshape d hd).1 (hshape d hd).2 hhistory
 
 /-! ## The reading -/
 

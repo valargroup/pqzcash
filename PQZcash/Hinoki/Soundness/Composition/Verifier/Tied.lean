@@ -80,7 +80,7 @@ theorem verify_soundness_tied_extract_prob_le (P : KeyParts key)
       ≤ bound (verifierError key (∑ i, q i) ((∑ i, q i) + 2 * q .transcript) (pairs + 3)) := by
   have h := verify_soundness_tied_pallas_extract_prob_le P hdomain (BitzTie.bitzStageTies P hdomain)
     (RingSwitchTie.sixthTies P hdomain) (Opening.openingStageTies P)
-    (BitzTie.bitzStageTies_stage P hdomain) (RingSwitchTie.sixthTies_stage P hdomain) hkey hrange
+    (BitzTie.bitzStageTies_charged P hdomain) (RingSwitchTie.sixthTies_stage P hdomain) hkey hrange
     htest hq
   rw [length_extra_bitzStageTies, length_extra_sixthTies,
     Opening.length_extra_openingStageTies] at h

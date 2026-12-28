@@ -636,17 +636,25 @@ of that order, or concurrently, where it makes sense.
   A query to the transcript oracle can start a test of one stage only, since the transcripts of the
   stages have different contexts, and the classes of the fourth, the fifth and the sixth stage
   charge the queries of their own stage only (`bitSumcheckTies_stage`,
-  `BitzTie.bitzStageTies_stage`, `RingSwitchTie.sixthTies_stage`). So these three stages count the
-  game's own queries and not the budget, and a query is charged the largest of their three sums
-  (`Counts.stageError`), which is the fifth stage's, less than `155 / 2^128`
-  (`Recovery.stageError_between`). The third stage and the opening still count the budget, with less
-  than `14 / 2^128` for a unit. So a query costs `221 / 2^128` at most
-  (`Recovery.error_le_of_pairs`): 155 for the largest of the three stages, three times 14 for the
-  third stage and the opening, and 24 for the pair events. With at most `2^q` queries the error is
-  at most `1 / 2^(120 - q)`: `1 / 2^56` with `2^64` queries
+  `BitzTie.bitzStageTies_charged`, `RingSwitchTie.sixthTies_stage`). So these three stages count the
+  game's own queries and not the budget, and a query is charged the largest of what the three charge
+  it (`Counts.stageError`). The fifth stage charges a query less than the sum of its classes. The
+  challenges of the rounds and of the joins of the product tree, and its last block, are sampled at
+  different places of the transcript, the set of such a class is empty unless the state is at the
+  class's place (`BitzTie.treePlace_of_mem_dataSet`), and a query has one place: so it is charged
+  the largest of those terms and not their sum (`charged_of_places`, `BitzTie.treeWays_charged`).
+  The primes, the root point and the 17 sacrifice challenges are still summed. So the fifth stage
+  charges a query less than `10 / 2^128` (`Counts.bitzError`, `Recovery.bitzError_le`), where its
+  classes sum to more than `154 / 2^128`, and the largest of the three stages is the fourth, whose
+  sum is `6433 / 2^136`, a little more than `25 / 2^128` (`Recovery.stageError_eq`). The third stage
+  and the opening still count the budget, with less than `14 / 2^128` for a unit. So a query costs
+  `116 / 2^128` at most (`Recovery.error_le_of_pairs`): 26 for the largest of the three stages,
+  three times 14 for the third stage and the opening, and 48 for the pair events. With at most `2^q`
+  queries the error is at most `1 / 2^(121 - q)`: `1 / 2^57` with `2^64` queries
   (`Recovery.queries_error_bound_of_pairs`). This count does not give one bit more
-  (`Recovery.lt_error`): the classes of the fifth stage are summed for a query of that stage, and
-  they are more than 154 of the 128 units that 121 bits allow.
+  (`Recovery.lt_error`): a query to the transcript costs the fourth stage's sum and three times the
+  more than `13 / 2^128` of the third stage and the opening, which is more than the 64 units that
+  122 bits allow.
   The numbers are the key's. `PQZcash/Hinoki/Soundness/Bound/KeyNumbers.lean` has them as plain
   values, the key check compares them with the Recovery key (`Recovery.hasCounts`), and a key that
   passes has the counts of the bound (`Recovery.ofKey?_eq_of_hasCounts`). That is a run of a program
@@ -663,7 +671,7 @@ of that order, or concurrently, where it makes sense.
   For the verifier the level is a probability (`PQZcash/Hinoki/Soundness/Bound/Verifier.lean`): for
   a key that passes the comparison, the verifier accepts a statement that holds of no message with
   probability at most `1 / 2^(120 - bits)` with a budget of at most `2^bits`
-  (`Recovery.verify_soundness_prob_le_of_check`), and `1 / 2^(120 - bits)` with at most `2^bits`
+  (`Recovery.verify_soundness_prob_le_of_check`), and `1 / 2^(121 - bits)` with at most `2^bits`
   queries (`Recovery.verify_soundness_prob_le_of_queries`), under the hypotheses that the
   composition's theorem names, above, none of them about a challenge. The 22 rounds of the fp64 bit
   sumcheck are behind the proof of work of the circuit transcript, and their terms have its 10 bits
@@ -704,7 +712,7 @@ of that order, or concurrently, where it makes sense.
   (`PQZcash/Hinoki/Soundness/Bound/Queries.lean`): for a key that is read from its bytes and passes
   the comparison, with at most `2^bits` queries in all, the verifier within any larger limits
   accepts public inputs that the key does not take, or for which the relation holds of no message,
-  with probability at most `1 / 2^(120 - bits)`
+  with probability at most `1 / 2^(121 - bits)`
   (`Recovery.verifyWithin_soundness_read_prob_le_of_queries`). Those queries are the game's: the
   adversary's and the verifier's own. The verifier's are counted from the key, stage by stage, with
   every sampling loop at its limit (`Key.ownQueries`), and the count bounds the verifier for every
