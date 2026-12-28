@@ -68,13 +68,17 @@ import PQZcash.Hinoki.Merkle
 import PQZcash.Hinoki.Pallas
 import PQZcash.Hinoki.Proof
 import PQZcash.Hinoki.Relation.Bytes
+import PQZcash.Hinoki.Relation.WriteBinary
+import PQZcash.Hinoki.Relation.WriteBinaryRead
 import PQZcash.Hinoki.Relation.WriteBytes
+import PQZcash.Hinoki.Relation.WriteGroups
 import PQZcash.Hinoki.Relation.WriteReader
 import PQZcash.Hinoki.Relation.WriteShift
 import PQZcash.Hinoki.RingSwitch
 import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
 import PQZcash.Hinoki.RingSwitch.Trace
+import PQZcash.Hinoki.RingSwitch.WriteCircuit
 import PQZcash.Hinoki.Soundness.Beep
 import PQZcash.Hinoki.Soundness.Beep.Analysis
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
@@ -5185,6 +5189,48 @@ assert_axioms PQZcash.Hinoki.Composition.Recovery.bitz?_of_ringSwitchSetup?
 assert_axioms PQZcash.Hinoki.Composition.Recovery.logBits_of_bitz?
 assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_ownQueries_eq
 assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_read_prob_le_of_adversary
+
+-- The binary circuit as halo2 holds it, and its writer
+-- (`PQZcash/Hinoki/Relation/WriteBinary.lean`), and the round trip of the loader's reader on
+-- what it writes
+-- (`PQZcash/Hinoki/Relation/WriteBinaryRead.lean`): a section that halo2 wrote is counted in its
+-- own bytes, so `binaryCounted` is a theorem for it.
+assert_computable PQZcash.Hinoki.Relation.Binary.Circuit.write
+assert_computable PQZcash.Hinoki.Relation.Binary.Circuit.section
+assert_axioms PQZcash.Hinoki.Relation.Binary.readsAt_affine
+assert_axioms PQZcash.Hinoki.Relation.Binary.readsAt_forIn_fold
+assert_axioms PQZcash.Hinoki.Relation.Binary.readsAt_gate
+assert_axioms PQZcash.Hinoki.Relation.Binary.endAt_afterDerived
+assert_axioms PQZcash.Hinoki.Relation.Binary.reads_write
+assert_axioms PQZcash.Hinoki.Relation.Binary.ofBytes_write
+assert_axioms PQZcash.Hinoki.Relation.WrittenCompiled.compiled
+assert_axioms PQZcash.Hinoki.Relation.parse_encode_of_written
+assert_axioms PQZcash.Hinoki.Capture.key_of_exportKey_of_written
+-- The small key's binary circuit, and one with a word addition, a binding and a placement, as
+-- halo2 holds them (`PQZcash/Hinoki/Capture/WriteKeyWitness.lean`): their sections are the
+-- writer's bytes, and the small key meets `Relation.WrittenCompiled`.
+assert_computable PQZcash.Hinoki.Composition.Witness.smallBinary
+assert_computable PQZcash.Hinoki.Composition.Witness.placedBinary
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallBinary_section
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallBinary_fits
+assert_axioms PQZcash.Hinoki.Composition.Witness.placedBinary_section
+assert_axioms PQZcash.Hinoki.Composition.Witness.placedBinary_fits
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_written
+assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_exportKey_written
+-- The groups of the gate sumcheck as halo2 makes them (`Layout::new`), and that
+-- `Relation.gateGroups` is that (`PQZcash/Hinoki/Relation/WriteGroups.lean`).
+assert_computable PQZcash.Hinoki.Relation.halo2GateGroups
+assert_axioms List.splitBy_map
+assert_axioms PQZcash.Hinoki.Relation.gateGroups_eq_halo2
+-- The sixth stage's reading of a binary circuit that halo2 wrote
+-- (`PQZcash/Hinoki/RingSwitch/WriteCircuit.lean`): `read?` finds the parts that were written.
+assert_computable PQZcash.Hinoki.Relation.Binary.Equality.toStage
+assert_computable PQZcash.Hinoki.RingSwitch.stagePlacement
+assert_axioms PQZcash.Hinoki.RingSwitch.toUInt64LE!_toNat
+assert_axioms PQZcash.Hinoki.RingSwitch.wordAt_eq
+assert_axioms PQZcash.Hinoki.RingSwitch.skipGates_bytes
+assert_axioms PQZcash.Hinoki.RingSwitch.readPlacement_bytes
+assert_axioms PQZcash.Hinoki.RingSwitch.read?_section
 
 /-! ## A proof of work of the circuit transcript in front of a challenge -/
 

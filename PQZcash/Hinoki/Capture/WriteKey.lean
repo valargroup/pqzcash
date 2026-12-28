@@ -1,4 +1,5 @@
 import PQZcash.Hinoki.Capture.Key
+import PQZcash.Hinoki.Relation.WriteBinaryRead
 import PQZcash.Hinoki.Relation.WriteBytes
 import PQZcash.Hinoki.Relation.WriteReader
 
@@ -351,5 +352,12 @@ theorem key_of_exportKey {key : Key} (hkey : Exportable key) (hcompiled : key.re
       | _ => throw "the circuit digest or the frame does not have its length") = Except.ok key
     rw [KeyInput.key?_ofKey]
     rfl
+
+/-- **Reading a key's file gives the key back, for a key whose binary circuit halo2 wrote**: the
+count of its binary section is then a theorem (`Relation.WrittenCompiled.compiled`). -/
+theorem key_of_exportKey_of_written {key : Key} (hkey : Exportable key)
+    (hwritten : key.relation.WrittenCompiled) (hfits : key.relation.Fits) :
+    ∃ file, KeyFile.parse (exportKey key) = some file ∧ file.key = .ok key :=
+  key_of_exportKey hkey hwritten.compiled hfits
 
 end PQZcash.Hinoki.Capture

@@ -21,6 +21,12 @@ binding and no placement.
 
 Proved: the three conditions of the small key (`smallKey_exportable`, `smallKey_compiled`,
 `smallKey_fits`), and the two theorems at it (`smallKey_parse_encode`, `smallKey_exportKey`).
+Its binary circuit is given as halo2 holds it (`smallBinary`), and its section is what halo2's
+writer writes of it (`smallBinary_section`), so the key meets `Relation.WrittenCompiled`
+(`smallKey_written`) and the count of its binary section is a theorem
+(`smallKey_exportKey_written`). A binary circuit with a word addition, a binding and a placement,
+which the small key lacks, is given too (`placedBinary`, `placedBinary_section`,
+`placedBinary_fits`): it is that of `Relation.testPlaced`.
 Most clauses are computed by the kernel. The size of the bytes of the compiled circuit is not:
 the point selection's 2048 coefficients are 64 KiB of bytes, and the kernel does not finish
 building them, so their size is counted by hand (`size_selectionsBytes_lt`). Nothing is said of
@@ -103,9 +109,6 @@ theorem smallKey_productsHaveTwoForms : smallKey.relation.productsHaveTwoForms =
 /-- The query of the small key's point selection has an even first equation. -/
 theorem smallKey_evenEquations : smallKey.relation.evenEquations = true := by decide +kernel
 
-/-- The small key's binary section is what its bytes give alone. -/
-theorem smallKey_binaryCounted : smallKey.relation.binaryCounted = true := by decide +kernel
-
 /-- Every slot of the small key's compiled circuit is at most 255 bits wide. -/
 theorem smallKey_slotsWithinField : smallKey.relation.slotsWithinField = true := by
   decide +kernel
@@ -114,11 +117,77 @@ theorem smallKey_slotsWithinField : smallKey.relation.slotsWithinField = true :=
 theorem smallKey_derivedInOrder : smallKey.relation.binary.all (·.derivedInOrder) = true := by
   decide +kernel
 
-/-- **The small key's compiled circuit has what `Relation.parse` checks**, each by evaluation in
-the kernel. -/
-theorem smallKey_compiled : smallKey.relation.Compiled :=
-  ⟨smallKey_inRange, smallKey_productsHaveTwoForms, smallKey_evenEquations,
-    smallKey_binaryCounted, smallKey_slotsWithinField, smallKey_derivedInOrder⟩
+/-- A wire of a small test circuit as a wire of a binary circuit. -/
+def binaryWire : RingSwitch.Circuit.TestWire → Binary.Wire
+  | .bit index => .witness index
+  | .derived index => .derived index
+
+/-- A form of a small test circuit as an affine form. -/
+def binaryForm (form : RingSwitch.Circuit.TestForm) : Binary.Affine :=
+  ⟨form.constant, form.wires.map binaryWire⟩
+
+/-- The small key's binary circuit as halo2 holds it: three inputs, two derived wires, and five
+gates, of which the second, third and fifth have a product; no word addition, binding or
+placement. The test writer gives each gate 0 derived wires before it. -/
+def smallBinary : Binary.Circuit :=
+  let t := RingSwitch.Circuit.testCircuit 3 2 5
+  { derived := t.derived.map binaryForm
+    bits := t.bits
+    inputs := t.inputs
+    gates := t.gates.map fun gate =>
+      ⟨gate.output, 0, binaryForm gate.linear,
+        gate.factors.map fun f => ⟨binaryForm f.left, binaryForm f.right⟩⟩
+    additions := []
+    bindings := []
+    placement := none }
+
+/-- The small key's binary section is what halo2's writer writes of that circuit, with first
+bit 12. -/
+theorem smallBinary_section : smallKey.relation.binary = some (smallBinary.section 12) := by
+  decide +kernel
+
+/-- The small key's binary circuit fits. -/
+theorem smallBinary_fits : smallBinary.Fits := by
+  constructor <;> decide +kernel
+
+/-- A binary circuit of two bits that is placed apart, with a word addition of a constant and a
+bit, a binding, and a placement with an address and two bindings, to a slot and to constant
+bytes: the binary circuit of `Relation.testPlaced`. -/
+def placedBinary : Binary.Circuit where
+  derived := []
+  bits := 2
+  inputs := []
+  gates := []
+  additions := [⟨0, 0, 0, 0, [.constant true, .witness 0 false]⟩]
+  bindings := [⟨0, 0, 0, 0⟩]
+  placement := some ⟨8, 0, 0, [0], [⟨0, 0, .cell 0 0⟩, ⟨0, 0, .constant (List.replicate 32 0)⟩]⟩
+
+/-- The binary section of `Relation.testPlaced` is what halo2's writer writes of that circuit,
+with first bit 11. -/
+theorem placedBinary_section : Relation.testPlaced.binary = some (placedBinary.section 11) := by
+  decide +kernel
+
+/-- That binary circuit fits. -/
+theorem placedBinary_fits : placedBinary.Fits := by
+  constructor <;> decide +kernel
+
+/-- **The small key's binary circuit is one that halo2 wrote**, and its compiled circuit has the
+other checks of `Relation.parse`. -/
+theorem smallKey_written : smallKey.relation.WrittenCompiled where
+  inRange := smallKey_inRange
+  productsHaveTwoForms := smallKey_productsHaveTwoForms
+  evenEquations := smallKey_evenEquations
+  slotsWithinField := smallKey_slotsWithinField
+  derivedInOrder := smallKey_derivedInOrder
+  binary := by
+    intro section_ hsection
+    rw [smallBinary_section, Option.some.injEq] at hsection
+    subst hsection
+    exact ⟨smallBinary, smallBinary_fits, rfl⟩
+
+/-- **The small key's compiled circuit has what `Relation.parse` checks**: its binary section is
+counted in its own bytes because halo2's writer wrote it (`Relation.WrittenCompiled.compiled`). -/
+theorem smallKey_compiled : smallKey.relation.Compiled := smallKey_written.compiled
 
 /-- **The numbers of the small key's compiled circuit fit in their bytes.** -/
 theorem smallKey_fits : smallKey.relation.Fits where
@@ -161,5 +230,12 @@ theorem smallKey_exportKey :
     ∃ file, Capture.KeyFile.parse (Capture.exportKey smallKey) = some file
       ∧ file.key = .ok smallKey :=
   Capture.key_of_exportKey smallKey_exportable smallKey_compiled smallKey_fits
+
+/-- **The small key's file reads back to the small key**, in the form for a binary circuit that
+halo2 wrote. -/
+theorem smallKey_exportKey_written :
+    ∃ file, Capture.KeyFile.parse (Capture.exportKey smallKey) = some file
+      ∧ file.key = .ok smallKey :=
+  Capture.key_of_exportKey_of_written smallKey_exportable smallKey_written smallKey_fits
 
 end PQZcash.Hinoki.Composition.Witness

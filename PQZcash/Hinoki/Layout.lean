@@ -74,7 +74,9 @@ structure GateGroup where
 
 /-- The groups of the gate sumcheck: the products, in runs of neighbours with the same number of
 forms (`chunk_by` in the Rust, `List.splitBy` here). The bit products, in runs with the same right
-bit, go with a first group of two forms, which is added if there is none. -/
+bit, go with a first group of two forms, which is added if there is none. A transcription of
+`Layout::new`, line for line, gives the same groups (`Relation.gateGroups_eq_halo2`, in
+`PQZcash/Hinoki/Relation/WriteGroups.lean`). -/
 def gateGroups (r : Relation) : List GateGroup :=
   let groups := ((r.products.toList.map (·.forms.length)).splitBy (· == ·)).filterMap fun run =>
     run.head?.map fun degree =>
