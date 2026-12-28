@@ -105,6 +105,7 @@ import PQZcash.Hinoki.Soundness.Beep.Batch
 import PQZcash.Hinoki.Soundness.Beep.Binding
 import PQZcash.Hinoki.Soundness.Beep.Committed
 import PQZcash.Hinoki.Soundness.Beep.Rounds
+import PQZcash.Hinoki.Soundness.Beep.Search
 import PQZcash.Hinoki.Soundness.BinaryGates
 import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
 import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
@@ -5746,12 +5747,40 @@ assert_axioms PQZcash.Oracle.MultiOracleComp.runTables_logged
 assert_axioms PQZcash.Oracle.MultiOracleComp.outcome_logged
 assert_axioms PQZcash.Oracle.MultiOracleComp.event_prob_le_of_tables_log
 
--- The extractor (`Beep.Join.messageOfBytes`): the word, the binding points and the data words
--- are read from the log by functions; the choice of the committed message among its candidates
--- (`Beep.committed`) is the one step that is not computed. `Beep.committedRow`,
--- `Beep.committedWord` and `Beep.Join.pointsOf` are pinned as computed above, with their files.
+-- The extractor (`Beep.Join.messageOfBytes`) is computed in every step: the word, the binding
+-- points and the data words are read from the log by functions, and the committed message is
+-- the first candidate that a search through every message of the length meets
+-- (`PQZcash/Hinoki/Soundness/Beep/Search.lean`). The search counts through the `2 ^ 128` words
+-- for each element, and goes through no `Fintype F128`; it is a function, not a decoder that one
+-- could run at a policy's sizes. What it returns is a candidate, and if there is one it returns
+-- one. `Beep.committedRow`, `Beep.committedWord` and `Beep.Join.pointsOf` are pinned as computed
+-- above, with their files. `Beep.committed` takes no choice: `Coding.agreement` counts a
+-- `Finset`, whose proofs do, so it counts along a list (`Beep.countAgreement`). The three
+-- messages take `+choice` only through `Beep.committedWord`: CompPoly's decoding of a field
+-- element from bytes (`ByteCodec F128`) has it in its proofs, which the row of a leaf reads.
+assert_computable PQZcash.Hinoki.Beep.findBelow
+assert_axioms PQZcash.Hinoki.Beep.findBelow_spec
+assert_axioms PQZcash.Hinoki.Beep.isSome_findBelow
+assert_computable PQZcash.Hinoki.Beep.ofIndex
+assert_axioms PQZcash.Hinoki.Beep.ofIndex_toNat
+assert_computable PQZcash.Hinoki.Beep.findF128
+assert_axioms PQZcash.Hinoki.Beep.findF128_spec
+assert_axioms PQZcash.Hinoki.Beep.isSome_findF128
+assert_computable PQZcash.Hinoki.Beep.findMessage
+assert_axioms PQZcash.Hinoki.Beep.findMessage_spec
+assert_axioms PQZcash.Hinoki.Beep.isSome_findMessage
+assert_computable PQZcash.Hinoki.Beep.countAgreement
+assert_axioms PQZcash.Hinoki.Beep.countAgreement_eq
+assert_computable PQZcash.Hinoki.Beep.isCandidate
+assert_axioms PQZcash.Hinoki.Beep.isCandidate_iff
+assert_computable PQZcash.Hinoki.Beep.committed
+assert_axioms PQZcash.Hinoki.Beep.mem_candidates_of_committed
+assert_axioms PQZcash.Hinoki.Beep.isSome_committed
 assert_computable PQZcash.Hinoki.Beep.Join.dataAt
 assert_computable PQZcash.Hinoki.Beep.Join.dataOf
+assert_computable PQZcash.Hinoki.Beep.Join.messageOf +choice
+assert_computable PQZcash.Hinoki.Beep.Join.messageOfLog +choice
+assert_computable PQZcash.Hinoki.Beep.Join.messageOfBytes +choice
 
 -- The extractor reads the same message from the log of the game and from the log of the game
 -- that asks for the binding points first, for an accepted run (`Verifier/Extract.lean`).

@@ -722,8 +722,11 @@ of that order, or concurrently, where it makes sense.
   `Beep.Join.messageOfBytes`, read from the log of the game and the bytes of the proof, and the
   verifier accepts while the relation does not hold of that message with the same probability at
   most. The statements about some message follow from these. The committed word, the binding points
-  and the data words are read from the log by functions; the choice of the committed message among
-  the codewords near the word (`Beep.committed`) is by existence, and is not computed. The theorems
+  and the data words are read from the log by functions, and the committed message is the first
+  message near the word with the binding evaluations that a search through every message of the
+  length meets (`Beep.committed`), so the extractor is computed in every step. The search is not a
+  decoder that one could run at the policy's sizes: an efficient extractor would list decode the
+  word at the first level's threshold, which is not formalized. The theorems
   for the verifier within larger limits name it too
   (`Recovery.verifyWithin_soundness_read_extract_prob_le_of_adversary`), read from the log of that
   verifier's game: with no limit met it asks the model's queries, in the same order

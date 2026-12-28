@@ -142,7 +142,7 @@ theorem mem_queries_beepOpening {O : blake3.Tables} {key : Key} {b : Bounds} {po
 /-- **The message of an opening, by a log alone**: `messageOf` at the binding points that the log
 holds, with the mask read within `scales` reads for a scale. It is a function of the log and of the
 root, the seed and the two binding evaluations of the proof. -/
-noncomputable def messageOfLog (scales : ℕ) (p : Policy) (log : blake3.Log) (root seed : Digest)
+def messageOfLog (scales : ℕ) (p : Policy) (log : blake3.Log) (root seed : Digest)
     (values : Vector UInt8 32) : List F128 :=
   messageOf scales p log root seed (pointsOf p log root seed) values
 
