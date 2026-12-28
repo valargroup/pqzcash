@@ -86,6 +86,7 @@ import PQZcash.Hinoki.Soundness.Bound
 import PQZcash.Hinoki.Soundness.Bound.KeyNumbers
 import PQZcash.Hinoki.Soundness.Bound.Limits
 import PQZcash.Hinoki.Soundness.Bound.Opening
+import PQZcash.Hinoki.Soundness.Bound.OwnQueries
 import PQZcash.Hinoki.Soundness.Bound.Queries
 import PQZcash.Hinoki.Soundness.Bound.Quotient
 import PQZcash.Hinoki.Soundness.Bound.ReadKey
@@ -161,6 +162,13 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Stage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Ties
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Untied
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Walk
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Basic
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.BitSumcheck
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Bitz
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Opening
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.Pallas
+import PQZcash.Hinoki.Soundness.Composition.Verifier.OwnQueries.RingSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasBatched
@@ -4726,3 +4734,53 @@ assert_axioms PQZcash.Hinoki.Complete.Opening.holdsOf_honestMessage
 -- hashes and any challenges, the four checks of the opening pass: the Merkle check of each level,
 -- the final test, and the rebuilding of the rows of the second level.
 assert_axioms PQZcash.Hinoki.Complete.Opening.checks_of_packedHolds
+
+/-! ## The verifier's own queries (`Soundness/Composition/Verifier/OwnQueries/`) -/
+
+-- The start is two queries and the masked Pallas reduction is within a count of the key's
+-- numbers, for every input (`OwnQueries/Pallas.lean`).
+assert_computable PQZcash.Hinoki.OwnQueries.Pallas.reduceQueries
+assert_computable PQZcash.Hinoki.OwnQueries.pallasReductionQueries
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_pallasReduction
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_startOfBytes
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_pallasOfBytes
+
+-- The bit sumcheck, the BitZ reduction and the ring switch are within counts of the key's
+-- numbers and of the limits on their samples, for every input
+-- (`OwnQueries/BitSumcheck.lean`, `OwnQueries/Bitz.lean`, `OwnQueries/RingSwitch.lean`).
+assert_computable PQZcash.Hinoki.OwnQueries.bitSumcheckQueries
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_bitSumcheckWithin
+assert_computable PQZcash.Hinoki.OwnQueries.Bitz.exchangeQueries
+assert_computable PQZcash.Hinoki.OwnQueries.bitzQueries
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_bitzReductionUsing
+assert_computable PQZcash.Hinoki.OwnQueries.RingSwitch.reduceQueries
+assert_computable PQZcash.Hinoki.OwnQueries.RingSwitch.runQueries
+assert_computable PQZcash.Hinoki.OwnQueries.ringSwitchQueries
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_ringSwitchUsing
+
+-- The BEEP opening is within a count of the key's policy and of the limit on the samples of a
+-- level's positions, with the Merkle checks of its two levels, for every input
+-- (`OwnQueries/Opening.lean`).
+assert_axioms PQZcash.Hinoki.OwnQueries.Merkle.queryBound_verify
+assert_computable PQZcash.Hinoki.OwnQueries.Beep.levelQueries
+assert_computable PQZcash.Hinoki.OwnQueries.Beep.foldsQueries
+assert_computable PQZcash.Hinoki.OwnQueries.Beep.exchangeQueries
+assert_computable PQZcash.Hinoki.OwnQueries.openingQueries
+assert_axioms PQZcash.Hinoki.OwnQueries.queryBound_beepOpeningWithin
+
+-- The verifier's own count, the sum of those of its stages, bounds its queries for every input,
+-- and an adversary's budget with it bounds the game's (`Verifier/OwnQueries.lean`).
+assert_computable PQZcash.Hinoki.Key.ownQueriesWithin
+assert_computable PQZcash.Hinoki.Key.ownQueries
+assert_axioms PQZcash.Hinoki.Key.queryBound_verifyWithin
+assert_axioms PQZcash.Hinoki.Key.queryBound_verify
+assert_axioms PQZcash.Hinoki.Composition.queryBound_game
+
+-- At a key with the Recovery key's numbers and bound bits the verifier's own count is 37,238 in
+-- all, and the last top theorem holds for an adversary with `(∑ i, qA i) + 37238 ≤ 2 ^ bits`
+-- (`Bound/OwnQueries.lean`). `hasBoundBits` is a program to run on the key, as `hasCounts` is.
+assert_computable PQZcash.Hinoki.Composition.Recovery.hasBoundBits
+assert_axioms PQZcash.Hinoki.Composition.Recovery.bitz?_of_ringSwitchSetup?
+assert_axioms PQZcash.Hinoki.Composition.Recovery.logBits_of_bitz?
+assert_axioms PQZcash.Hinoki.Composition.Recovery.sum_ownQueries_eq
+assert_axioms PQZcash.Hinoki.Composition.Recovery.verifyWithin_soundness_read_prob_le_of_adversary
