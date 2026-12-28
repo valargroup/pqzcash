@@ -31,11 +31,13 @@ import PQZcash.Hinoki.Capture.Proof
 import PQZcash.Hinoki.Capture.Replay
 import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
+import PQZcash.Hinoki.Capture.WriteKey
 import PQZcash.Hinoki.Key
 import PQZcash.Hinoki.Merkle
 import PQZcash.Hinoki.Pallas
 import PQZcash.Hinoki.Proof
 import PQZcash.Hinoki.Relation.Bytes
+import PQZcash.Hinoki.Relation.WriteBytes
 import PQZcash.Hinoki.RingSwitch
 import PQZcash.Hinoki.RingSwitch.Circuit
 import PQZcash.Hinoki.RingSwitch.Claim
@@ -4463,3 +4465,18 @@ assert_axioms PQZcash.Hinoki.Pallas.Lookup.ownEquations_iff
 -- flag. That the bits of the index meet `Lowered` is a hypothesis: it is about the slots' values.
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.reads_of_equationsHold
 assert_axioms PQZcash.Hinoki.Pallas.Lookup.reads_table
+
+/-! ## Writing a key, and reading it back -/
+
+-- That the readers of a key file take what halo2's `export_key` writes
+-- (`PQZcash/Hinoki/Capture/WriteKey.lean`): a transcription of the writer, and the round trips
+-- of the key file, of a length, and of the key digest's input. The whole file reads back to
+-- the key for a key that halo2 can export and whose compiled circuit has what `Relation.parse`
+-- checks (`PQZcash/Hinoki/Relation/WriteBytes.lean`), with the reader's round trip of the
+-- compiled circuit as the hypothesis `hread`.
+assert_axioms PQZcash.Hinoki.Capture.readU64_putU64
+assert_axioms PQZcash.Hinoki.Capture.KeyFile.parse_write
+assert_axioms PQZcash.Hinoki.Capture.KeyInput.parse_keyInputBytes
+assert_axioms PQZcash.Hinoki.Capture.KeyInput.key?_ofKey
+assert_axioms PQZcash.Hinoki.Capture.key_of_exportKey
+assert_axioms PQZcash.Hinoki.Relation.parse_encode
