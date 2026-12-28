@@ -237,8 +237,9 @@ theorem Key.verify_accepts_of_start (O : blake3.Tables) (nonce : Transcript → 
       Bitz.Join.BitSumcheckClaim layout through.pallas.claim bits.terminal
         (honestColumns key.relation through.pallas.batch.words layout bit).toList bit →
       BitzStageAccepts O key layout message through bits)
-    (hopening : ∀ (through : BitSumcheck.Run) (bits : BitSumcheck.Output)
-      (stage : BitzStageAccepts O key layout message through bits),
+    (hopening : ∀ (through : BitSumcheck.Run) (bits : BitSumcheck.Output),
+      (key.bitSumcheckOfBytes publicInputs bytes).runTables O = some (.ok through) →
+      through.bits = .ok bits → ∀ stage : BitzStageAccepts O key layout message through bits,
       OpeningHonest O nonce key setup p message pad through.proof stage.reduction) :
     (key.verify publicInputs bytes).runTables O = true := by
   -- The third stage.
@@ -283,7 +284,7 @@ theorem Key.verify_accepts_of_start (O : blake3.Tables) (nonce : Transcript → 
     simp only [Option.map_some, hpallasRun, Except.map, hbitsRun]
   have stage := h5 _ bitsOut hthrough rfl hbitsClaim
   exact Key.verify_accepts_of_bitSumcheck O nonce hlayoutKey hsetup hpolicy hlevels hstop hlayout
-    hdata hbinary htriples hsquare pad hthrough rfl stage (hopening _ _ stage)
+    hdata hbinary htriples hsquare pad hthrough rfl stage (hopening _ _ hthrough rfl stage)
 
 /-- **The transcript that the verifier's start leaves** for a proof, against the oracles: the
 circuit transcript after its header, the seed that it samples, and the proof's nonce. -/
@@ -351,8 +352,9 @@ theorem Key.verify_accepts (O : blake3.Tables) (nonce : Transcript → ℕ → U
         (honestColumns key.relation through.pallas.batch.words P.layout
           (Composition.bitsOfMessage P message)).toList (Composition.bitsOfMessage P message) →
       BitzStageAccepts O key P.layout message through bits)
-    (hopening : ∀ (through : BitSumcheck.Run) (bits : BitSumcheck.Output)
-      (stage : BitzStageAccepts O key P.layout message through bits),
+    (hopening : ∀ (through : BitSumcheck.Run) (bits : BitSumcheck.Output),
+      (key.bitSumcheckOfBytes publicInputs proof.encode).runTables O = some (.ok through) →
+      through.bits = .ok bits → ∀ stage : BitzStageAccepts O key P.layout message through bits,
       OpeningHonest O nonce key P.setup P.policy message pad through.proof stage.reduction) :
     (key.verify publicInputs proof.encode).runTables O = true := by
   have hstart := Complete.Key.startOfBytes_complete hshape hhas hfits htakes hwork

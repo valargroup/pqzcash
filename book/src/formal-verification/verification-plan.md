@@ -213,10 +213,16 @@ of that order, or concurrently, where it makes sense.
   that the key takes and a message of which the relation of the soundness theorems holds,
   `Key.verify` accepts the bytes of a proof whose streams are an honest prover's, under the
   conditions of the honest runs. It takes the fifth stage, the BitZ reduction, as one hypothesis by
-  name (`Complete.BitzStageAccepts`), since that stage is not proved complete, and it takes that the
-  honest streams have the lengths of the key and that one proof has all of them, which are not
-  proved yet. So no theorem says yet, without those, that the verifier accepts an honest prover's
-  proof. The prover's program is a non-goal: the honest messages are defined from the
+  name (`Complete.BitzStageAccepts`), since that stage is not proved complete. The honest prover's
+  proof is one value (`Complete.honestProof`): its streams are built in the verifier's order, each
+  from the transcript that the stages before it leave, with the stream of the fifth stage as a
+  parameter, and each stage is proved to read its own stream and the fields before it only. The
+  verifier accepts the bytes of that proof (`Complete.Key.verify_accepts_honest`) for a key that
+  passes four checks, which one of the small keys is proved to pass (`Complete.smallKey_meets`). The
+  theorem takes the fifth stage's hypothesis, that the honest proof has the lengths of the key,
+  which is not proved, and the conditions of the runs, which no key is shown to meet with them. So
+  no theorem says yet, without those, that the verifier accepts an honest prover's proof. The
+  prover's program is a non-goal: the honest messages are defined from the
   committed message and from what the verifier samples. That a prover who is accepted holds a
   message with the
   claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round
