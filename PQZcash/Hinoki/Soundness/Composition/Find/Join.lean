@@ -13,7 +13,6 @@ is data in what is computed; the place of what is found is counted by the combin
 * `Placed.one`: a finder of one part. `Placed.empty`: of a property that no log has, in no part.
 * `Placed.or`: of `A log ∨ B log`, the parts of `A` first, then those of `B`.
 * `Placed.ofIff`: of a property that the same logs have.
-* `Placed.ofList`: over a list that is computed (of rounds, say), from a finder for each.
 * `exists_mem_cons_bad`, `exists_mem_append_bad`, `exists_mem_cons_event`,
   `exists_mem_append_event`: the lists of classes and of events, as `∨`, for `Placed.ofIff`.
 
@@ -93,15 +92,6 @@ def ofIff {Bad Bad' : blake3.Log → Prop} (F : Placed Bad) (h : ∀ log, Bad' l
   parts := F.parts
   place := F.place
   place_lt := F.place_lt
-
-/-- **A finder over a list that is computed**: for each element a finder of its property, joined
-in the order of the list. The list is data here, so it has to be computed: a list of rounds, not
-of classes. -/
-def ofList {α : Type} {Bad : α → blake3.Log → Prop} (F : ∀ a, Placed (Bad a)) :
-    (xs : List α) → Placed fun log => ∃ a ∈ xs, Bad a log
-  | [] => empty fun _ => by simp
-  | a :: xs => ((F a).or (ofList F xs)).ofIff fun log => by
-    simp only [List.mem_cons, or_and_right, exists_or, exists_eq_left]
 
 /-- The scan of a placed finder finds a witness exactly when the property holds. -/
 theorem isSome_find_iff {Bad : blake3.Log → Prop} (F : Placed Bad) (log : blake3.Log) :

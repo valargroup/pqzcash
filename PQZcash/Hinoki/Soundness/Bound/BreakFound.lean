@@ -11,8 +11,8 @@ with the break returned by a function that is computed (`breakOf`), which names 
 event by its place and holds the entry of the log or the two entries, and with the limit decided
 (`limitMetTest`).
 
-The finders of the third to the sixth stage are parameters for now; the opening's and the
-events' are in.
+The finders of the third, the fourth and the sixth stage, and that of the fifth stage's classes,
+are parameters for now; the fifth stage's event, the opening's and the events' are in.
 -/
 
 namespace PQZcash.Hinoki.Composition.Recovery
@@ -36,8 +36,8 @@ theorem verifyWithin_soundness_read_break_capstone {key : Key} {A : Adversary}
       (Capture.KeyFile.length_domain_of_key hread)))
     (bitSumcheck : StageFinders (bitSumcheckTies (scales := limits.opening.scales) (A := A) P
       (Capture.KeyFile.length_domain_of_key hread)))
-    (bitz : StageFinders (BitzTie.bitzStageTies (scales := limits.opening.scales) (A := A) P
-      (Capture.KeyFile.length_domain_of_key hread)))
+    (bitzWays : Placed fun log => ∃ w ∈ (BitzTie.bitzStageTies (scales := limits.opening.scales)
+      (A := A) P (Capture.KeyFile.length_domain_of_key hread)).ways, w.Bad log)
     (ringSwitch : StageFinders (RingSwitchTie.sixthTies (scales := limits.opening.scales)
       (A := A) P (Capture.KeyFile.length_domain_of_key hread)))
     (O : blake3.Tables)
@@ -48,8 +48,8 @@ theorem verifyWithin_soundness_read_break_capstone {key : Key} {A : Adversary}
           (Beep.Join.messageOfBytes limits.opening.scales key
             ((soundnessGame A (key.verifyWithin limits)).logFrom O [])
             ((soundnessGame A (key.verifyWithin limits)).runTables O).proof))
-      ∨ (breakOf P (Capture.KeyFile.length_domain_of_key hread) pallas bitSumcheck bitz ringSwitch
-          (logOf limits.opening.scales key A O)).isSome
+      ∨ (breakOf P (Capture.KeyFile.length_domain_of_key hread) pallas bitSumcheck bitzWays
+          ringSwitch (logOf limits.opening.scales key A O)).isSome
       ∨ limitMetTest key (logOf limits.opening.scales key A O) = true := by
   rcases verifyWithin_soundness_read_reduction_capstone hread P hle hslots htest O haccepted with
     h | h | h

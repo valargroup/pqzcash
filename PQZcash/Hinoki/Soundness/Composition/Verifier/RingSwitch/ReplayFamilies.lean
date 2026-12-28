@@ -24,14 +24,15 @@ open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
 /-- The replay of the lead of the sacrifice: its data at a state, if a run leads there. -/
 def tauReach? (c : Circuit) (s : Transcript) :
     Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
-  workReach? 1 (tauLead c ()) (tauEntries c) (tauConsume c) (tauSpell c) s
+  workReach? 1 (tauLead c) (tauEntries c) (tauConsume c) (tauSpell c)
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the sacrifice finds the data of exactly the runs that lead to the state.** -/
 theorem tauReach?_iff (c : Circuit) (s : Transcript)
     (d : List F128 × F128 × List Bitz.Round × F128 × F128) :
     tauReach? c s = some d
       ↔ ∃ i : Reach 1 (tauLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
-  workReach?_iff (spells_tauLead c) (plays_tauLead c) s d
+  workReach?_iff (LeadReplay.ofPlays (spells_tauLead c) (plays_tauLead c)) s d
 
 /-- The computed blocks of the sacrifice at a state. -/
 def tauAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
@@ -48,7 +49,8 @@ theorem tauAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Transc
 /-- The replay of the lead of the point that batches the gates: whether a run leads to a
 state. -/
 def gatesReach? (c : Circuit) (s : Transcript) : Option Unit :=
-  workReach? (arity c.gates) (gatesLead ()) 1 Consume.none (fun _ => ()) s
+  workReach? (arity c.gates) gatesLead 1 Consume.none (fun _ => ())
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the point that batches the gates finds exactly the runs that lead to the
 state.** -/
@@ -56,7 +58,7 @@ theorem gatesReach?_iff (c : Circuit) (s : Transcript) (d : Unit) :
     gatesReach? c s = some d
       ↔ ∃ i : Reach (arity c.gates) gatesLead,
         afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
-  workReach?_iff spells_gatesLead plays_gatesLead s d
+  workReach?_iff (LeadReplay.ofPlays spells_gatesLead plays_gatesLead) s d
 
 /-- The computed blocks of the point that batches the gates at a state. -/
 def gatesAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
@@ -76,7 +78,8 @@ theorem gatesAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Tran
 there. -/
 def productReach? (c : Circuit) (j : ℕ) (s : Transcript) :
     Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
-  workReach? 1 (productLead c j ()) (productEntries c j) (productConsume c j) (productSpell c j) s
+  workReach? 1 (productLead c j) (productEntries c j) (productConsume c j) (productSpell c j)
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of a round over the products finds the data of exactly the runs that lead to
 the state.** -/
@@ -85,7 +88,7 @@ theorem productReach?_iff (c : Circuit) (j : ℕ) (s : Transcript)
     productReach? c j s = some d
       ↔ ∃ i : Reach 1 (productLead c j),
         afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
-  workReach?_iff (spells_productLead c j) (plays_productLead c j) s d
+  workReach?_iff (LeadReplay.ofPlays (spells_productLead c j) (plays_productLead c j)) s d
 
 /-- The computed blocks of round `j` over the products at a state. -/
 def productAcceptOf (setup : Setup) (c : Circuit) (j : ℕ) (r : List F128) (s : Transcript)
@@ -103,14 +106,15 @@ theorem productAcceptOf_eq (setup : Setup) (c : Circuit) (j : ℕ) (r : List F12
 /-- The replay of the lead of the join: its data at a state, if a run leads there. -/
 def joinReach? (c : Circuit) (s : Transcript) :
     Option (List F128 × F128 × List Bitz.Round × F128 × F128) :=
-  workReach? 1 (joinLead c ()) (joinEntries c) (joinConsume c) (joinSpell c) s
+  workReach? 1 (joinLead c) (joinEntries c) (joinConsume c) (joinSpell c)
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the join finds the data of exactly the runs that lead to the state.** -/
 theorem joinReach?_iff (c : Circuit) (s : Transcript)
     (d : List F128 × F128 × List Bitz.Round × F128 × F128) :
     joinReach? c s = some d
       ↔ ∃ i : Reach 1 (joinLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
-  workReach?_iff (spells_joinLead c) (plays_joinLead c) s d
+  workReach?_iff (LeadReplay.ofPlays (spells_joinLead c) (plays_joinLead c)) s d
 
 /-- The computed blocks of the join at a state. -/
 def joinAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
@@ -126,14 +130,15 @@ theorem joinAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Trans
 
 /-- The replay of the lead of the block of four: its data at a state, if a run leads there. -/
 def fourReach? (c : Circuit) (s : Transcript) : Option (List F128 × F128 × Bitz.Layer) :=
-  workReach? 4 (fourLead c ()) (fourEntries c) (fourConsume c) (fourSpell c) s
+  workReach? 4 (fourLead c) (fourEntries c) (fourConsume c) (fourSpell c)
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the block of four finds the data of exactly the runs that lead to the
 state.** -/
 theorem fourReach?_iff (c : Circuit) (s : Transcript) (d : List F128 × F128 × Bitz.Layer) :
     fourReach? c s = some d
       ↔ ∃ i : Reach 4 (fourLead c), afterWork i.exchange.transcript i.nonce = s ∧ i.data = d :=
-  workReach?_iff (spells_fourLead c) (plays_fourLead c) s d
+  workReach?_iff (LeadReplay.ofPlays (spells_fourLead c) (plays_fourLead c)) s d
 
 /-- The computed blocks of the block of four at a state. -/
 def fourAcceptOf (setup : Setup) (c : Circuit) (r : List F128) (s : Transcript)
@@ -150,13 +155,14 @@ theorem fourAcceptOf_eq (setup : Setup) (c : Circuit) (r : List F128) (s : Trans
 /-- The replay of the lead of the seed of the weights: its data at a state, if a run leaves
 it. -/
 def seedLead? (c : Circuit) (s : Transcript) : Option BinaryMessages :=
-  plainReach? (seedLead c ()) (seedEntries c) (seedConsume c) (seedSpell c) s
+  plainReach? (seedLead c) (seedEntries c) (seedConsume c) (seedSpell c)
+    (fun t => canon t.history) (fun _ => ()) s
 
 /-- **The replay of the seed's lead finds the data of exactly the runs that leave the
 state.** -/
 theorem seedLead?_iff (c : Circuit) (s : Transcript) (d : BinaryMessages) :
     seedLead? c s = some d ↔ ∃ i : Lead (seedLead c), i.exchange.transcript = s ∧ i.data = d :=
-  plainReach?_iff (spells_seedLead c) (plays_seedLead c) s d
+  plainReach?_iff (LeadReplay.ofPlays (spells_seedLead c) (plays_seedLead c)) s d
 
 /-- The computed set of the weights of the bound bits, from the replay of the seed's lead. -/
 def weightsAcceptReplay (scales : ℕ) (key : Key) (setup : Setup) (c : Circuit)

@@ -36,7 +36,7 @@ open PQZcash.Hinoki.RingSwitch PQZcash.Hinoki.RingSwitch.Join
 open PQZcash.Hinoki.RingSwitch.Gates PQZcash.Hinoki.RingSwitch.Packing
 open PQZcash.Hinoki.Encoding (bitzNonce nonceWidth)
 
-variable {δ : Type}
+variable {π δ : Type}
 
 /-! ## The exchange that a lead ran from -/
 
@@ -49,11 +49,12 @@ def startOf (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8) 
     bytes := consume compact (lastEntries n t) ++ rest
     compactWork := compact }
 
-/-- Whether the lead, run against the oracles of `t`'s history from the exchange rebuilt from
-`t`, is accepted and leaves `t`. -/
-def leaves (lead : Bitz.Step δ) (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8)
-    (compact : Bool) (t : Transcript) (rest : List UInt8) : Bool :=
-  match lead.result (canon t.history) (startOf n consume compact t rest) with
+/-- Whether the lead, for the parameter `paramOf t`, run against the oracles `tables t` from the
+exchange rebuilt from `t`, is accepted and leaves `t`. -/
+def leaves (lead : π → Bitz.Step δ) (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8)
+    (tables : Transcript → blake3.Tables) (paramOf : Transcript → π) (compact : Bool)
+    (t : Transcript) (rest : List UInt8) : Bool :=
+  match (lead (paramOf t)).result (tables t) (startOf n consume compact t rest) with
   | .ok (_, e) => decide (e.transcript = t)
   | .error _ => false
 
@@ -69,10 +70,11 @@ theorem take_of_append {t : Transcript} {front entries : List Transcript.Entry}
   rw [h, List.length_append, Nat.add_sub_cancel, List.take_left]
 
 /-- A run that the test accepts. -/
-theorem exists_of_leaves {lead : Bitz.Step δ} {n : ℕ}
-    {consume : Bool → List Transcript.Entry → List UInt8} {compact : Bool} {t : Transcript}
-    {rest : List UInt8} (h : leaves lead n consume compact t rest = true) :
-    ∃ d e, lead.result (canon t.history) (startOf n consume compact t rest) = .ok (d, e)
+theorem exists_of_leaves {lead : π → Bitz.Step δ} {n : ℕ}
+    {consume : Bool → List Transcript.Entry → List UInt8} {tables : Transcript → blake3.Tables}
+    {paramOf : Transcript → π} {compact : Bool} {t : Transcript}
+    {rest : List UInt8} (h : leaves lead n consume tables paramOf compact t rest = true) :
+    ∃ d e, (lead (paramOf t)).result (tables t) (startOf n consume compact t rest) = .ok (d, e)
       ∧ e.transcript = t := by
   unfold leaves at h
   split at h
@@ -81,11 +83,12 @@ theorem exists_of_leaves {lead : Bitz.Step δ} {n : ℕ}
   · cases h
 
 /-- The test accepts a run that leaves `t`. -/
-theorem leaves_of_result {lead : Bitz.Step δ} {n : ℕ}
-    {consume : Bool → List Transcript.Entry → List UInt8} {compact : Bool} {t : Transcript}
+theorem leaves_of_result {lead : π → Bitz.Step δ} {n : ℕ}
+    {consume : Bool → List Transcript.Entry → List UInt8} {tables : Transcript → blake3.Tables}
+    {paramOf : Transcript → π} {compact : Bool} {t : Transcript}
     {rest : List UInt8} {d : δ} {e : Bitz.Exchange}
-    (h : lead.result (canon t.history) (startOf n consume compact t rest) = .ok (d, e))
-    (ht : e.transcript = t) : leaves lead n consume compact t rest = true := by
+    (h : (lead (paramOf t)).result (tables t) (startOf n consume compact t rest) = .ok (d, e))
+    (ht : e.transcript = t) : leaves lead n consume tables paramOf compact t rest = true := by
   unfold leaves
   rw [h]
   exact decide_eq_true ht
@@ -104,7 +107,7 @@ theorem result_startOf {n : ℕ} {consume : Bool → List Transcript.Entry → L
   have hctx₀ : OrdinaryContext first.transcript.context := by
     rw [← hadded₀.context]
     exact hctx
-  obtain ⟨entries, hlength, hadded, -, -, hreplay⟩ := hplays O first d e hctx₀ hrun
+  obtain ⟨entries, hlength, hadded, -, -, hreplay⟩ := hplays O first d e hrun
   have hlast := lastEntries_of_append hadded.history
   have htake := take_of_append hadded.history
   rw [hlength] at hlast htake
@@ -113,16 +116,56 @@ theorem result_startOf {n : ℕ} {consume : Bool → List Transcript.Entry → L
     unfold startOf
     rw [hlast, htake, hadded.context]
   rw [hstart]
-  exact hreplay _ (List.prefix_refl _) rest
+  exact hreplay hctx₀ _ (List.prefix_refl _) _ rfl rest
+
+/-- **What a test needs of a lead.** The entries spell its data; every accepted run adds `n`
+entries, keeps the width of a nonce and read `consume` of them off its stream; the oracles
+`tables t` answer the transcript as those of `t`'s history; and a run that leaves `t` from an
+ordinary context is also, for the parameter `paramOf t`, the run against `tables t` from the
+exchange rebuilt from `t` with any rest of the stream, with the same data. -/
+structure LeadReplay (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (spell : List Transcript.Entry → δ)
+    (tables : Transcript → blake3.Tables) (paramOf : Transcript → π) : Prop where
+  /-- The entries spell the data. -/
+  spells : Spells n spell lead
+  /-- What a run adds and reads. -/
+  moves : ∀ (p : π) (O : blake3.Tables) (e : Bitz.Exchange) (a : δ) (last : Bitz.Exchange),
+    (lead p).result O e = .ok (a, last) →
+      ∃ entries : List Transcript.Entry, entries.length = n ∧ Added e last entries
+        ∧ last.compactWork = e.compactWork ∧ e.bytes = consume e.compactWork entries ++ last.bytes
+  /-- The oracles answer the transcript as those of the history. -/
+  transcript : ∀ t : Transcript, (tables t) .transcript = canon t.history .transcript
+  /-- The replay. -/
+  replay : ∀ (O : blake3.Tables) (p : π) (first e : Bitz.Exchange) (d : δ),
+    OrdinaryContext e.transcript.context → (lead p).result O first = .ok (d, e) →
+      ∀ rest : List UInt8, (lead (paramOf e.transcript)).result (tables e.transcript)
+        (startOf n consume first.compactWork e.transcript rest) = .ok (d, { e with bytes := rest })
+
+/-- **A lead without a parameter that plays has its replay against `canon`.** -/
+theorem LeadReplay.ofPlays {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
+    {spell : List Transcript.Entry → δ} {lead : Unit → Bitz.Step δ}
+    (hspells : Spells n spell lead) (hplays : Plays n consume (lead ())) :
+    LeadReplay lead n consume spell (fun t => canon t.history) (fun _ => ()) where
+  spells := hspells
+  moves p O e a last h := by
+    cases p
+    obtain ⟨entries, hlength, hadded, hwidth, hbytes, -⟩ := hplays O e a last h
+    exact ⟨entries, hlength, hadded, hwidth, hbytes⟩
+  transcript _ := rfl
+  replay O p first e d hctx hrun rest := by
+    cases p
+    exact result_startOf hspells hplays hrun hctx rest
 
 /-- **The run from a rebuilt exchange that leaves `t` leaves the rest of the stream** and the
 width of a nonce that was tried. -/
 theorem leaves_bytes {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {lead : Bitz.Step δ} (hplays : Plays n consume lead) {compact : Bool} {t : Transcript}
-    {rest : List UInt8} (hctx : OrdinaryContext t.context) {d : δ} {e : Bitz.Exchange}
-    (hrun : lead.result (canon t.history) (startOf n consume compact t rest) = .ok (d, e))
+    {spell : List Transcript.Entry → δ} {lead : π → Bitz.Step δ}
+    {tables : Transcript → blake3.Tables} {paramOf : Transcript → π}
+    (h : LeadReplay lead n consume spell tables paramOf) {compact : Bool} {t : Transcript}
+    {rest : List UInt8} {d : δ} {e : Bitz.Exchange}
+    (hrun : (lead (paramOf t)).result (tables t) (startOf n consume compact t rest) = .ok (d, e))
     (ht : e.transcript = t) : e.bytes = rest ∧ e.compactWork = compact := by
-  obtain ⟨entries, hlength, hadded, hwidth, hbytes, -⟩ := hplays _ _ d e hctx hrun
+  obtain ⟨entries, hlength, hadded, hwidth, hbytes⟩ := h.moves _ _ _ d e hrun
   have hlast : lastEntries n t = entries := by
     rw [← hlength]
     apply lastEntries_of_append
@@ -139,66 +182,83 @@ theorem leaves_bytes {n : ℕ} {consume : Bool → List Transcript.Entry → Lis
 /-- **Whether a run of the lead leaves the state**, decided by the replay: the state is in the
 context of the ring switch, and the lead, replayed from the exchange rebuilt from it in one of
 the two widths of a nonce, leaves it. -/
-def plainTest (lead : Bitz.Step δ) (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8)
-    (s : Transcript) : Bool :=
-  decide (s.context = .ringSwitch) && (leaves lead n consume false s [] || leaves lead n consume true s [])
+def plainTest (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (tables : Transcript → blake3.Tables)
+    (paramOf : Transcript → π) (s : Transcript) : Bool :=
+  decide (s.context = .ringSwitch)
+    && (leaves lead n consume tables paramOf false s []
+      || leaves lead n consume tables paramOf true s [])
+
+section Replay
+
+variable {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
+  {spell : List Transcript.Entry → δ} {lead : π → Bitz.Step δ}
+  {tables : Transcript → blake3.Tables} {paramOf : Transcript → π}
 
 /-- **The replay decides the runs of a lead that leave a state.** -/
-theorem plainTest_iff {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {spell : List Transcript.Entry → δ} {lead : Unit → Bitz.Step δ}
-    (hspells : Spells n spell lead) (hplays : Plays n consume (lead ())) (s : Transcript) :
-    plainTest (lead ()) n consume s = true ↔ ∃ i : Lead lead, i.exchange.transcript = s := by
+theorem plainTest_iff (h : LeadReplay lead n consume spell tables paramOf) (s : Transcript) :
+    plainTest lead n consume tables paramOf s = true
+      ↔ ∃ i : Lead lead, i.exchange.transcript = s := by
   unfold plainTest
   rw [Bool.and_eq_true, decide_eq_true_iff, Bool.or_eq_true]
   constructor
   · rintro ⟨hctx, hleaves⟩
-    have hone : ∀ compact, leaves (lead ()) n consume compact s [] = true →
+    have hone : ∀ compact, leaves lead n consume tables paramOf compact s [] = true →
         ∃ i : Lead lead, i.exchange.transcript = s := by
-      intro compact h
-      obtain ⟨d, e, hrun, he⟩ := exists_of_leaves h
-      exact ⟨⟨canon s.history, (), _, d, e, hrun, by rw [he]; exact hctx⟩, he⟩
-    rcases hleaves with h | h
-    · exact hone false h
-    · exact hone true h
+      intro compact hl
+      obtain ⟨d, e, hrun, he⟩ := exists_of_leaves hl
+      exact ⟨⟨tables s, paramOf s, _, d, e, hrun, by rw [he]; exact hctx⟩, he⟩
+    rcases hleaves with hl | hl
+    · exact hone false hl
+    · exact hone true hl
   · rintro ⟨⟨O, p, first, d, e, hrun, hstage⟩, rfl⟩
-    cases p
     refine ⟨hstage, ?_⟩
     have hctx : OrdinaryContext e.transcript.context := by rw [hstage]; decide
-    have h := leaves_of_result (result_startOf hspells hplays hrun hctx []) rfl
+    have hl := leaves_of_result (h.replay O p first e d hctx hrun []) rfl
     cases hc : first.compactWork
-    · rw [hc] at h; exact Or.inl h
-    · rw [hc] at h; exact Or.inr h
+    · rw [hc] at hl; exact Or.inl hl
+    · rw [hc] at hl; exact Or.inr hl
+
+end Replay
 
 /-- **The data of the run of a lead that leaves a state**, if there is one: the test, and the
 data read from the state's last entries. -/
-def plainReach? (lead : Bitz.Step δ) (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8)
-    (spell : List Transcript.Entry → δ) (s : Transcript) : Option δ :=
-  if plainTest lead n consume s then some (spell (lastEntries n s)) else none
+def plainReach? (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (spell : List Transcript.Entry → δ)
+    (tables : Transcript → blake3.Tables) (paramOf : Transcript → π) (s : Transcript) :
+    Option δ :=
+  if plainTest lead n consume tables paramOf s then some (spell (lastEntries n s)) else none
+
+section Replay
+
+variable {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
+  {spell : List Transcript.Entry → δ} {lead : π → Bitz.Step δ}
+  {tables : Transcript → blake3.Tables} {paramOf : Transcript → π}
 
 /-- **The replay of a plain block finds the data of exactly the runs that leave the state.** -/
-theorem plainReach?_iff {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {spell : List Transcript.Entry → δ} {lead : Unit → Bitz.Step δ}
-    (hspells : Spells n spell lead) (hplays : Plays n consume (lead ())) (s : Transcript)
+theorem plainReach?_iff (h : LeadReplay lead n consume spell tables paramOf) (s : Transcript)
     (d : δ) :
-    plainReach? (lead ()) n consume spell s = some d
+    plainReach? lead n consume spell tables paramOf s = some d
       ↔ ∃ i : Lead lead, i.exchange.transcript = s ∧ i.data = d := by
   unfold plainReach?
   split
-  · rename_i h
-    obtain ⟨i, hi⟩ := (plainTest_iff hspells hplays s).mp h
+  · rename_i ht
+    obtain ⟨i, hi⟩ := (plainTest_iff h s).mp ht
     rw [Option.some.injEq]
     constructor
     · rintro rfl
       refine ⟨i, hi, ?_⟩
       rw [← hi]
-      exact (hspells.decode_lead i).symm
+      exact (h.spells.decode_lead i).symm
     · rintro ⟨j, hj, rfl⟩
       rw [← hj]
-      exact hspells.decode_lead j
-  · rename_i h
+      exact h.spells.decode_lead j
+  · rename_i ht
     refine ⟨(fun hnone => by cases hnone), ?_⟩
     rintro ⟨j, hj, -⟩
-    exact absurd ((plainTest_iff hspells hplays s).mpr ⟨j, hj⟩) h
+    exact absurd ((plainTest_iff h s).mpr ⟨j, hj⟩) ht
+
+end Replay
 
 /-! ## Blocks behind a proof of work -/
 
@@ -299,67 +359,86 @@ theorem nonce_eq_of_afterBlock {O : blake3.Tables} {t : Transcript} {nonce nonce
 
 /-- Whether the lead, replayed in the width `compact` with the nonce on the stream after it,
 leaves `t`, and the nonce reads back in that width. -/
-def workLeaves (lead : Bitz.Step δ) (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8)
-    (compact : Bool) (t : Transcript) (nonce : UInt64) : Bool :=
+def workLeaves (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (tables : Transcript → blake3.Tables)
+    (paramOf : Transcript → π) (compact : Bool) (t : Transcript) (nonce : UInt64) : Bool :=
   decide (UInt64.ofNat (ofListLE (nonceBytes compact nonce)) = nonce)
-    && leaves lead n consume compact t (nonceBytes compact nonce)
+    && leaves lead n consume tables paramOf compact t (nonceBytes compact nonce)
 
 /-- **Whether a run of the lead, and a block of `count` challenges behind a proof of work after
 it, lead to the state**, decided by the replay: the state is a transcript after a proof of work,
 in the context of the ring switch; the work passes against the oracles of its history; and the
 lead, replayed in one of the two widths with the nonce on the stream after it, leaves the
 transcript before the nonce. -/
-def workTest (count : ℕ) (lead : Bitz.Step δ) (n : ℕ)
-    (consume : Bool → List Transcript.Entry → List UInt8) (s : Transcript) : Bool :=
+def workTest (count : ℕ) (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (tables : Transcript → blake3.Tables)
+    (paramOf : Transcript → π) (s : Transcript) : Bool :=
   decide (count ≠ 0) && decide (s = afterWork (beforeWork s) (nonceOf s))
     && decide ((beforeWork s).context = .ringSwitch)
     && (((beforeWork s).checkWork (arity (3 * count)) (nonceOf s)).runTables
       (canon (beforeWork s).history)).isSome
-    && (workLeaves lead n consume false (beforeWork s) (nonceOf s)
-      || workLeaves lead n consume true (beforeWork s) (nonceOf s))
+    && (workLeaves lead n consume tables paramOf false (beforeWork s) (nonceOf s)
+      || workLeaves lead n consume tables paramOf true (beforeWork s) (nonceOf s))
+
+/-- **The data of the run that leads to a state behind a proof of work**, if there is one: the
+test, and the data read from the entries before the nonce. -/
+def workReach? (count : ℕ) (lead : π → Bitz.Step δ) (n : ℕ)
+    (consume : Bool → List Transcript.Entry → List UInt8) (spell : List Transcript.Entry → δ)
+    (tables : Transcript → blake3.Tables) (paramOf : Transcript → π) (s : Transcript) :
+    Option δ :=
+  if workTest count lead n consume tables paramOf s then
+    some (spell (lastEntries n (beforeWork s)))
+  else none
+
+section Replay
+
+variable {count n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
+  {spell : List Transcript.Entry → δ} {lead : π → Bitz.Step δ}
+  {tables : Transcript → blake3.Tables} {paramOf : Transcript → π}
 
 /-- **The replay decides the runs that lead to a state behind a proof of work.** -/
-theorem workTest_iff {count n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {spell : List Transcript.Entry → δ} {lead : Unit → Bitz.Step δ}
-    (hspells : Spells n spell lead) (hplays : Plays n consume (lead ())) (s : Transcript) :
-    workTest count (lead ()) n consume s = true
+theorem workTest_iff (h : LeadReplay lead n consume spell tables paramOf) (s : Transcript) :
+    workTest count lead n consume tables paramOf s = true
       ↔ ∃ i : Reach count lead, afterWork i.exchange.transcript i.nonce = s := by
   unfold workTest
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, Option.isSome_iff_exists]
   constructor
   · rintro ⟨⟨⟨⟨hcount, hs⟩, hctx⟩, t', hcheck⟩, hleaves⟩
-    have hord : OrdinaryContext (beforeWork s).context := by rw [hctx]; decide
-    have hone : ∀ compact, workLeaves (lead ()) n consume compact (beforeWork s) (nonceOf s)
-        = true → ∃ i : Reach count lead, afterWork i.exchange.transcript i.nonce = s := by
-      intro compact h
-      rw [workLeaves, Bool.and_eq_true, decide_eq_true_eq] at h
-      obtain ⟨hread, h⟩ := h
-      obtain ⟨d, e, hrun, he⟩ := exists_of_leaves h
-      obtain ⟨hbytes, hwidth⟩ := leaves_bytes hplays hord hrun he
-      have hnonce : (bitzNonce (arity (3 * count))).result (canon (beforeWork s).history) e
+    have hcheck' : ((beforeWork s).checkWork (arity (3 * count)) (nonceOf s)).runTables
+        (tables (beforeWork s)) = some t' := by
+      rw [runTables_checkWork_congr (h.transcript _)]
+      exact hcheck
+    have hone : ∀ compact,
+        workLeaves lead n consume tables paramOf compact (beforeWork s) (nonceOf s) = true →
+          ∃ i : Reach count lead, afterWork i.exchange.transcript i.nonce = s := by
+      intro compact hl
+      rw [workLeaves, Bool.and_eq_true, decide_eq_true_eq] at hl
+      obtain ⟨hread, hl⟩ := hl
+      obtain ⟨d, e, hrun, he⟩ := exists_of_leaves hl
+      obtain ⟨hbytes, hwidth⟩ := leaves_bytes h hrun he
+      have hnonce : (bitzNonce (arity (3 * count))).result (tables (beforeWork s)) e
           = .ok ((), { e with bytes := [], transcript := t' }) := by
         refine result_bitzNonce (nonce := nonceBytes compact (nonceOf s))
           (by rw [hbytes, List.append_nil]) (by rw [hwidth, nonceBytes, length_toListLE]) ?_
         rw [he, hread]
-        exact hcheck
+        exact hcheck'
       have ht' : t' = afterWork (beforeWork s) (nonceOf s) := (Transcript.of_checkWork hcheck).1
-      have hchallenge := result_challenge hcount (canon (beforeWork s).history) e
+      have hchallenge := result_challenge hcount (tables (beforeWork s)) e
       rw [Step.result_bind, hnonce] at hchallenge
       dsimp only at hchallenge
       rw [result_fields] at hchallenge
-      refine ⟨⟨canon (beforeWork s).history, (), _, d, e, hrun, nonceOf s, _, _, hchallenge,
-        ?_, by rw [he]; exact hctx⟩, ?_⟩
+      refine ⟨⟨tables (beforeWork s), paramOf (beforeWork s), _, d, e, hrun, nonceOf s, _, _,
+        hchallenge, ?_, by rw [he]; exact hctx⟩, ?_⟩
       · show afterBlock _ t' count
           = afterBlock _ (afterWork e.transcript (nonceOf s)) count
         rw [ht', he]
       · show afterWork e.transcript (nonceOf s) = s
         rw [he]
         exact hs.symm
-    rcases hleaves with h | h
-    · exact hone false h
-    · exact hone true h
+    rcases hleaves with hl | hl
+    · exact hone false hl
+    · exact hone true hl
   · rintro ⟨⟨O, p, first, d, e, hrun, nonce, block, last, hsampled, hleft, hstage⟩, rfl⟩
-    cases p
     have hcount : count ≠ 0 := by
       rintro rfl
       rw [Bitz.challenge, ite_eq_left rfl, Step.result_pure, Except.ok.injEq,
@@ -377,9 +456,7 @@ theorem workTest_iff {count n : ℕ} {consume : Bool → List Transcript.Entry �
       apply nonce_eq_of_afterBlock (O := O) (t := e.transcript) (count := count)
       rw [← hleft, ← hf.2, ← hmidt]
     have hctx : OrdinaryContext e.transcript.context := by rw [hstage]; decide
-    obtain ⟨_, _, hadded₀, _⟩ := hspells () O first d e hrun
-    obtain ⟨-, -, -, hwidth, -, -⟩ :=
-      hplays O first d e (by rw [← hadded₀.context]; exact hctx) hrun
+    obtain ⟨_, -, -, hwidth, -⟩ := h.moves p O first d e hrun
     have hle : x.length ≤ 8 := by
       rw [hlength, nonceWidth]
       split <;> norm_num
@@ -389,47 +466,41 @@ theorem workTest_iff {count n : ℕ} {consume : Bool → List Transcript.Entry �
       rw [nonceBytes, hnonce, UInt64.toNat_ofNat_of_lt' hlt, ← hlength, toListLE_ofListLE]
     rw [beforeWork_afterWork, nonceOf_afterWork]
     refine ⟨⟨⟨⟨hcount, rfl⟩, hstage⟩, _, runTables_checkWork_canon (hnonce ▸ hcheck) _⟩, ?_⟩
-    have hleaves : workLeaves (lead ()) n consume e.compactWork e.transcript nonce = true := by
+    have hleaves :
+        workLeaves lead n consume tables paramOf e.compactWork e.transcript nonce = true := by
       rw [workLeaves, Bool.and_eq_true, decide_eq_true_eq, hx]
       refine ⟨hnonce.symm, ?_⟩
-      have h := result_startOf hspells hplays hrun hctx x
-      rw [← hwidth] at h
-      exact leaves_of_result h rfl
+      have hr := h.replay O p first e d hctx hrun x
+      rw [← hwidth] at hr
+      exact leaves_of_result hr rfl
     cases hc : e.compactWork
     · rw [hc] at hleaves; exact Or.inl hleaves
     · rw [hc] at hleaves; exact Or.inr hleaves
 
-/-- **The data of the run that leads to a state behind a proof of work**, if there is one: the
-test, and the data read from the entries before the nonce. -/
-def workReach? (count : ℕ) (lead : Bitz.Step δ) (n : ℕ)
-    (consume : Bool → List Transcript.Entry → List UInt8) (spell : List Transcript.Entry → δ)
-    (s : Transcript) : Option δ :=
-  if workTest count lead n consume s then some (spell (lastEntries n (beforeWork s))) else none
-
 /-- **The replay of a block behind a proof of work finds the data of exactly the runs that lead
 to the state.** -/
-theorem workReach?_iff {count n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
-    {spell : List Transcript.Entry → δ} {lead : Unit → Bitz.Step δ}
-    (hspells : Spells n spell lead) (hplays : Plays n consume (lead ())) (s : Transcript)
+theorem workReach?_iff (h : LeadReplay lead n consume spell tables paramOf) (s : Transcript)
     (d : δ) :
-    workReach? count (lead ()) n consume spell s = some d
+    workReach? count lead n consume spell tables paramOf s = some d
       ↔ ∃ i : Reach count lead, afterWork i.exchange.transcript i.nonce = s ∧ i.data = d := by
   unfold workReach?
   split
-  · rename_i h
-    obtain ⟨i, hi⟩ := (workTest_iff hspells hplays s).mp h
+  · rename_i ht
+    obtain ⟨i, hi⟩ := (workTest_iff h s).mp ht
     rw [Option.some.injEq]
     constructor
     · rintro rfl
       refine ⟨i, hi, ?_⟩
       rw [← hi]
-      exact (hspells.decode_reach i).symm
+      exact (h.spells.decode_reach i).symm
     · rintro ⟨j, hj, rfl⟩
       rw [← hj]
-      exact hspells.decode_reach j
-  · rename_i h
+      exact h.spells.decode_reach j
+  · rename_i ht
     refine ⟨(fun hnone => by cases hnone), ?_⟩
     rintro ⟨j, hj, -⟩
-    exact absurd ((workTest_iff hspells hplays s).mpr ⟨j, hj⟩) h
+    exact absurd ((workTest_iff h s).mpr ⟨j, hj⟩) ht
+
+end Replay
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

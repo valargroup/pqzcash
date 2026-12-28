@@ -49,21 +49,23 @@ def Consume.bind (n : ℕ) (first next : Bool → List Transcript.Entry → List
 /-- No bytes read. -/
 def Consume.none : Bool → List Transcript.Entry → List UInt8 := fun _ _ => []
 
-/-- **A step plays back from the entries that it added.** From an exchange whose transcript has
-an ordinary context, every accepted run adds `n` entries, keeps the width of a nonce, read
-`consume` of the entries off the front of the stream, and is also the run against the oracles of
-any history that its transcript at the end is a start of, from the exchange with those bytes and
-any rest. -/
+/-- **A step plays back from the entries that it added.** Every accepted run adds `n` entries,
+keeps the width of a nonce, and read `consume` of the entries off the front of the stream; and,
+from an exchange whose transcript has an ordinary context, it is also the run against the oracles
+of any history that its transcript at the end is a start of, or against any oracles that answer
+the transcript as those do, from the exchange with those bytes and any rest. -/
 def Plays (n : ℕ) (consume : Bool → List Transcript.Entry → List UInt8) (step : Bitz.Step α) :
     Prop :=
   ∀ (O : blake3.Tables) (e : Bitz.Exchange) (a : α) (last : Bitz.Exchange),
-    OrdinaryContext e.transcript.context → step.result O e = .ok (a, last) →
+    step.result O e = .ok (a, last) →
       ∃ entries : List Transcript.Entry, entries.length = n ∧ Added e last entries
         ∧ last.compactWork = e.compactWork
         ∧ e.bytes = consume e.compactWork entries ++ last.bytes
-        ∧ ∀ hist : List Transcript.Entry, last.transcript.history <+: hist → ∀ rest : List UInt8,
-          step.result (canon hist) { e with bytes := consume e.compactWork entries ++ rest }
-            = .ok (a, { last with bytes := rest })
+        ∧ (OrdinaryContext e.transcript.context → ∀ hist : List Transcript.Entry,
+          last.transcript.history <+: hist →
+          ∀ O' : blake3.Tables, O' .transcript = canon hist .transcript → ∀ rest : List UInt8,
+            step.result O' { e with bytes := consume e.compactWork entries ++ rest }
+              = .ok (a, { last with bytes := rest }))
 
 /-- A step that plays, with its number of entries written another way. -/
 theorem Plays.of_eq {n n' : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
@@ -74,42 +76,42 @@ theorem Plays.of_eq {n n' : ℕ} {consume : Bool → List Transcript.Entry → L
 theorem Plays.congr {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
     {step step' : Bitz.Step α} (h : ∀ O e, step.result O e = step'.result O e)
     (h' : Plays n consume step') : Plays n consume step := by
-  intro O e a last hctx hrun
+  intro O e a last hrun
   rw [h] at hrun
-  obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h' O e a last hctx hrun
-  exact ⟨entries, hlength, hadded, hwidth, hbytes, fun hist hprefix rest => by
-    rw [h]; exact hreplay hist hprefix rest⟩
+  obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h' O e a last hrun
+  exact ⟨entries, hlength, hadded, hwidth, hbytes, fun hctx hist hprefix O' hO' rest => by
+    rw [h]; exact hreplay hctx hist hprefix O' hO' rest⟩
 
 /-- A step that only returns plays: it adds nothing and reads nothing. -/
 theorem Plays.pure (a : α) : Plays 0 Consume.none (Pure.pure a : Bitz.Step α) := by
-  intro O e b last _ h
+  intro O e b last h
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact ⟨[], rfl, Added.refl e, rfl, rfl, fun _ _ _ => rfl⟩
+  exact ⟨[], rfl, Added.refl e, rfl, rfl, fun _ _ _ _ _ _ => rfl⟩
 
 /-- A refusal, or a step that plays. -/
 theorem Plays.refuse_or {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
     {b : Bitz.Step α} (c : Prop) [Decidable c] (h : Plays n consume b) :
     Plays n consume (if c then Step.refuse else b) := by
-  intro O e a last hctx hrun
+  intro O e a last hrun
   split at hrun
   · rw [Step.result_refuse] at hrun
     exact absurd hrun (by simp)
-  · obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h O e a last hctx hrun
-    refine ⟨entries, hlength, hadded, hwidth, hbytes, fun hist hprefix rest => ?_⟩
+  · obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h O e a last hrun
+    refine ⟨entries, hlength, hadded, hwidth, hbytes, fun hctx hist hprefix O' hO' rest => ?_⟩
     rw [ite_eq_right (by assumption)]
-    exact hreplay hist hprefix rest
+    exact hreplay hctx hist hprefix O' hO' rest
 
 /-- A step that plays, or a refusal. -/
 theorem Plays.or_refuse {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
     {b : Bitz.Step α} (c : Prop) [Decidable c] (h : Plays n consume b) :
     Plays n consume (if c then b else Step.refuse) := by
-  intro O e a last hctx hrun
+  intro O e a last hrun
   split at hrun
-  · obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h O e a last hctx hrun
-    refine ⟨entries, hlength, hadded, hwidth, hbytes, fun hist hprefix rest => ?_⟩
+  · obtain ⟨entries, hlength, hadded, hwidth, hbytes, hreplay⟩ := h O e a last hrun
+    refine ⟨entries, hlength, hadded, hwidth, hbytes, fun hctx hist hprefix O' hO' rest => ?_⟩
     rw [ite_eq_left (by assumption)]
-    exact hreplay hist hprefix rest
+    exact hreplay hctx hist hprefix O' hO' rest
   · rw [Step.result_refuse] at hrun
     exact absurd hrun (by simp)
 
@@ -118,14 +120,12 @@ and then those of the rest. -/
 theorem Plays.bind {n m : ℕ} {first next : Bool → List Transcript.Entry → List UInt8}
     {step : Bitz.Step α} {k : α → Bitz.Step β} (hstep : Plays n first step)
     (hk : ∀ x, Plays m next (k x)) : Plays (n + m) (Consume.bind n first next) (step >>= k) := by
-  intro O e b last hctx h
+  intro O e b last h
   obtain ⟨x, mid, hx, hrest⟩ := Step.of_result_bind h
-  obtain ⟨before, hbefore, hadded, hwidth, hbytes, hreplay⟩ := hstep O e x mid hctx hx
-  have hctx' : OrdinaryContext mid.transcript.context := by rw [hadded.context]; exact hctx
-  obtain ⟨after, hafter, hadded', hwidth', hbytes', hreplay'⟩ :=
-    hk x O mid b last hctx' hrest
+  obtain ⟨before, hbefore, hadded, hwidth, hbytes, hreplay⟩ := hstep O e x mid hx
+  obtain ⟨after, hafter, hadded', hwidth', hbytes', hreplay'⟩ := hk x O mid b last hrest
   refine ⟨before ++ after, by rw [List.length_append, hbefore, hafter], hadded.trans hadded',
-    hwidth'.trans hwidth, ?_, fun hist hprefix rest => ?_⟩
+    hwidth'.trans hwidth, ?_, fun hctx hist hprefix O' hO' rest => ?_⟩
   · simp only [Consume.bind, List.take_left' hbefore, List.drop_left' hbefore]
     rw [hbytes, hbytes', hwidth, List.append_assoc]
   · simp only [Consume.bind, List.take_left' hbefore, List.drop_left' hbefore]
@@ -133,18 +133,19 @@ theorem Plays.bind {n m : ℕ} {first next : Bool → List Transcript.Entry → 
       refine List.IsPrefix.trans ?_ hprefix
       rw [hadded'.history]
       exact List.prefix_append _ _
-    rw [List.append_assoc, Step.result_bind, hreplay hist hmid]
+    have hctx' : OrdinaryContext mid.transcript.context := by rw [hadded.context]; exact hctx
+    rw [List.append_assoc, Step.result_bind, hreplay hctx hist hmid O' hO']
     dsimp only
     rw [← hwidth]
-    exact hreplay' hist hprefix rest
+    exact hreplay' hctx' hist hprefix O' hO' rest
 
 /-- **A step that plays replays from an ordinary transcript.** -/
 theorem Plays.replaysFrom {n : ℕ} {consume : Bool → List Transcript.Entry → List UInt8}
     {step : Bitz.Step α} (h : Plays n consume step) :
     Encoding.bitzFrame.ReplaysFrom step := by
   intro O e a last hctx hrun hist hprefix
-  obtain ⟨_, -, -, -, hbytes, hreplay⟩ := h O e a last hctx hrun
-  have := hreplay hist hprefix last.bytes
+  obtain ⟨_, -, -, -, hbytes, hreplay⟩ := h O e a last hrun
+  have := hreplay hctx hist hprefix (canon hist) rfl last.bytes
   rw [← hbytes] at this
   exact this
 
@@ -156,7 +157,7 @@ def readConsume : Bool → List Transcript.Entry → List UInt8 :=
 
 /-- **A read plays**: it read the message that the transcript absorbed. -/
 theorem plays_read (length : ℕ) : Plays 1 readConsume (Bitz.read length) := by
-  intro O e m last _ h
+  intro O e m last h
   unfold Bitz.read at h
   rw [Step.result_bind, Step.result_get] at h
   dsimp only at h
@@ -168,8 +169,8 @@ theorem plays_read (length : ℕ) : Plays 1 readConsume (Bitz.read length) := by
     rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     obtain ⟨hbytes, hlength⟩ := eq_append_of_readBytes hread
-    refine ⟨[.absorbed message], rfl, ⟨rfl, rfl⟩, rfl, hbytes, fun hist _ rest' => ?_⟩
-    show (Bitz.read length).result (canon hist) { e with bytes := message ++ rest' } = _
+    refine ⟨[.absorbed message], rfl, ⟨rfl, rfl⟩, rfl, hbytes, fun _ hist _ O' _ rest' => ?_⟩
+    show (Bitz.read length).result O' { e with bytes := message ++ rest' } = _
     unfold Bitz.read
     rw [Step.result_bind, Step.result_get]
     dsimp only
@@ -191,11 +192,50 @@ theorem plays_absorb (message : List UInt8) :
     Plays 1 Consume.none (RingSwitch.absorb message) := by
   have hresult : ∀ (O : blake3.Tables) (e : Bitz.Exchange), (RingSwitch.absorb message).result O e
       = .ok ((), { e with transcript := e.transcript.absorb message }) := fun _ _ => rfl
-  intro O e u last _ h
+  intro O e u last h
   rw [hresult, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
-  exact ⟨[.absorbed message], rfl, ⟨rfl, rfl⟩, rfl, rfl, fun hist _ rest => by
+  exact ⟨[.absorbed message], rfl, ⟨rfl, rfl⟩, rfl, rfl, fun _ hist _ O' _ rest => by
     rw [hresult]; rfl⟩
+
+/-- A proof of work asks only the transcript oracle: two oracles that answer it alike pass or
+fail it alike. -/
+theorem runTables_checkWork_congr {O O' : blake3.Tables} (h : O .transcript = O' .transcript)
+    (t : Transcript) (bits : ℕ) (nonce : UInt64) :
+    (t.checkWork bits nonce).runTables O = (t.checkWork bits nonce).runTables O' := by
+  have hrun : ∀ O'' : blake3.Tables, (t.checkWork bits nonce).runTables O''
+      = if bits ≤ Transcript.leadingZeros 8 (O'' .transcript
+          (Transcript.workQuery (O'' .transcript t.digestQuery) bits nonce))
+        then some (t.absorb (encodeU64 nonce.toNat)) else none := fun _ => rfl
+  rw [hrun, hrun, h]
+
+/-- A sample asks only the transcript oracle. -/
+theorem runTables_sample_congr {O O' : blake3.Tables} (h : O .transcript = O' .transcript)
+    (t : Transcript) (n : ℕ) (hn : n ≤ 64) :
+    (t.sample n hn).runTables O = (t.sample n hn).runTables O' := by
+  have hrun : ∀ O'' : blake3.Tables, (t.sample n hn).runTables O''
+      = (Vector.ofFn fun i : Fin n => (show Block from O'' .transcript (t.sampleQuery n))[i.val],
+        { t with history := t.history ++ [.sampled (Vector.ofFn fun i : Fin n =>
+          (show Block from O'' .transcript (t.sampleQuery n))[i.val]).toList] }) := fun _ => rfl
+  rw [hrun, hrun, h]
+
+/-- Samples ask only the transcript oracle. -/
+theorem block_congr {O O' : blake3.Tables} (h : O .transcript = O' .transcript) (count : ℕ) :
+    ∀ t : Transcript, blockOf O t count = blockOf O' t count
+      ∧ afterBlock O t count = afterBlock O' t count := by
+  induction count with
+  | zero => exact fun _ => ⟨rfl, rfl⟩
+  | succ count ih =>
+    intro t
+    have hs := runTables_sample_congr h t 16 (by decide)
+    obtain ⟨hblock, hafter⟩ := ih ((t.sample 16).runTables O).2
+    refine ⟨?_, ?_⟩
+    · show fieldOfBlock (O .transcript _) :: blockOf O ((t.sample 16).runTables O).2 count
+        = fieldOfBlock (O' .transcript _) :: blockOf O' ((t.sample 16).runTables O').2 count
+      rw [hblock, h, hs]
+    · show afterBlock O ((t.sample 16).runTables O).2 count
+        = afterBlock O' ((t.sample 16).runTables O').2 count
+      rw [hafter, hs]
 
 /-- The bytes of a nonce: the absorbed nonce, in the width of the exchange. -/
 def nonceConsume : Bool → List Transcript.Entry → List UInt8 :=
@@ -206,7 +246,7 @@ def nonceConsume : Bool → List Transcript.Entry → List UInt8 :=
 the nonce that the transcript absorbed; and the proof of work passes against any oracles of a
 history, which answer it with zeros. -/
 theorem plays_bitzNonce (bits : ℕ) : Plays 1 nonceConsume (bitzNonce bits) := by
-  intro O e u last _ h
+  intro O e u last h
   unfold bitzNonce at h
   rw [Step.result_bind, Step.result_get] at h
   dsimp only at h
@@ -235,13 +275,13 @@ theorem plays_bitzNonce (bits : ℕ) : Plays 1 nonceConsume (bitzNonce bits) := 
         exact toListLE_ofListLE_encodeU64 hle
       refine ⟨[.absorbed (encodeU64 (UInt64.ofNat (ofListLE nonce)).toNat)], rfl,
         ⟨by rw [ht]; rfl, by rw [ht]; rfl⟩, rfl, by rw [hconsume]; exact hbytes,
-        fun hist _ rest' => ?_⟩
+        fun _ hist _ O' hO' rest' => ?_⟩
       rw [hconsume]
       unfold bitzNonce
       rw [Step.result_bind, Step.result_get]
       dsimp only
       rw [← hlength, readBytes_append, Step.result_bind, RingSwitch.result_lift,
-        runTables_checkWork_canon hchecked hist]
+        runTables_checkWork_congr hO', runTables_checkWork_canon hchecked hist]
       rfl
     | none =>
       rw [RingSwitch.result_throw] at h
@@ -284,17 +324,18 @@ theorem block_canon {O : blake3.Tables} {hist : List Transcript.Entry} (count : 
 
 /-- **Samples play**: they read nothing, and replay. -/
 theorem plays_fields (count : ℕ) : Plays count Consume.none (Bitz.fields count) := by
-  intro O e block last hctx h
+  intro O e block last h
   rw [result_fields, Except.ok.injEq, Prod.mk.injEq] at h
   obtain ⟨rfl, rfl⟩ := h
   refine ⟨(BitzTie.sampledBytes O e.transcript count).map .sampled, ?_,
     ⟨BitzTie.context_afterBlock O _ count, BitzTie.history_afterBlock O _ count⟩, rfl, rfl,
-    fun hist hprefix rest => ?_⟩
+    fun hctx hist hprefix O' hO' rest => ?_⟩
   · rw [List.length_map, BitzTie.length_sampledBytes]
   · obtain ⟨hblock, hafter⟩ := block_canon count e.transcript hctx hprefix
+    obtain ⟨hblock', hafter'⟩ := block_congr hO' count e.transcript
     rw [result_fields]
     dsimp only [Consume.none]
-    rw [List.nil_append, hblock, hafter]
+    rw [List.nil_append, hblock', hafter', hblock, hafter]
 
 /-- The bytes of a block of challenges: its nonce, and none for an empty block. -/
 def challengeConsume (count : ℕ) : Bool → List Transcript.Entry → List UInt8 :=

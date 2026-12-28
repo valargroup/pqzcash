@@ -777,11 +777,15 @@ of that order, or concurrently, where it makes sense.
   (`Frame.ReplaysFrom`, `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The opening needs none,
   since its classes are stated about the messages read back from the history
   (`Opening.reads_parse`). The replay decides the runs of the third stage
-  (`Composition.pallasAt?_eq_some_iff`) and six of the ten kinds of run of the sixth. The fifth
+  (`Composition.pallasAt?_eq_some_iff`), what the third and the fourth stage leave at the circuit's
+  transcript (`Composition.leaves?_eq_some_iff`), the mixes of the fourth
+  (`Composition.mixAt?_eq_some_iff`), and six of the ten kinds of run of the sixth. The fifth
   stage's finders are built (`BitzTie.bitzStageWaysFinder`), on a reading of the log that is not
-  computed yet. Not done: the runs of the fourth stage, the four kinds of run of the sixth that ask
+  computed yet. Not done: the rounds of the fourth stage's sumcheck, the four kinds of run of the
+  sixth that ask
   an oracle for weights that a history does not hold, and the joining of the third, the fourth and
-  the sixth stage's finders. Several tests are searches through every message or every element of
+  the sixth stage's finders and of the fifth stage's classes; the fifth stage's event is built in.
+  Several tests are searches through every message or every element of
   the field, as the extractor's is.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings

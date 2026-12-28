@@ -1,4 +1,4 @@
-import PQZcash.Hinoki.Soundness.Composition.Find.Join
+import PQZcash.Hinoki.Soundness.Composition.Find.JoinList
 import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Find.Work
 import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
@@ -112,12 +112,10 @@ def roundFinder {key : Key} {scales : ℕ} {A : Adversary} (P : KeyParts key) (r
 /-- **The finder of the opening's classes**: those of its rounds, in their order. -/
 def waysFinder {key : Key} {scales : ℕ} {A : Adversary} (P : KeyParts key) :
     Placed fun log => ∃ w ∈ (openingStageTies (scales := scales) (A := A) P).ways, w.Bad log :=
-  (Placed.ofList (fun round => Placed.one (roundFinder (scales := scales) (A := A) P round))
-    (Beep.rounds P.policy)).ofIff fun log => by
-    change (∃ w ∈ (Beep.rounds P.policy).map
-      (wayOf P.policy (parse P.policy) (untiedTies (scales := scales) (A := A) P).way),
-      Way.Bad w log) ↔ _
-    simp only [List.mem_map, exists_exists_and_eq_and]
+  (Placed.ofNames (roundFinder (scales := scales) (A := A) P) (Beep.rounds P.policy)).ofIff
+    fun log => exists_mem_map_bad
+      (wayOf P.policy (parse P.policy) (untiedTies (scales := scales) (A := A) P).way)
+      (Beep.rounds P.policy) log
 
 /-- **The finder of the opening's event**: a Merkle hash that is a root of the opening's own
 transcripts. -/
