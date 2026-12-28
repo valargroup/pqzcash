@@ -562,12 +562,14 @@ private theorem ite_pure_yield {m : Type → Type} [Monad m] {β : Type} (c : Pr
       else Pure.pure (ForInStep.yield b)) = Pure.pure (ForInStep.yield (if c then a else b)) := by
   split <;> rfl
 
-/-- The weight of a limb while its bits are added. -/
+/-- The weight of a limb while its bits are added. The state is that of the loop of
+`BitWeights.weightColumns` over the bits of a limb, which has the weight and three counters: the
+position of the next bit, the number of bits that remain, and the offset of the next part. -/
 structure WeightIn (s : (Fin n → Fq2) → Coordinates × ℕ × ℕ × ℕ) : Prop where
   /-- The weight, as a function of the point, is in the window of the whole point. -/
   weight : InWindow 0 n fun x => (s x).1
   /-- The three counters do not depend on the point. -/
-  rest : ∃ c, ∀ x, (s x).2 = c
+  counters : ∃ position remaining offset : ℕ, ∀ x, (s x).2 = (position, remaining, offset)
 
 /-- The coefficients of the mixes while the slots are added. -/
 structure SlotsIn (s : (Fin n → Fq2) → Array Coordinates × ℕ) : Prop where
@@ -596,13 +598,13 @@ theorem tableIn_weightColumns (r : Relation) (words : Array PallasBaseField) :
   refine foldl_induction (TableIn 0 n 25) _ _ _ ht ?_
   intro t k ht
   refine ht.modify _ fun v hv => hv.add (InWindow.scale ?_ _)
-  refine (foldl_induction WeightIn _ _ _ ⟨InWindow.zero _ _, ⟨_, fun _ => rfl⟩⟩ ?_).weight
+  refine (foldl_induction WeightIn _ _ _ ⟨InWindow.zero _ _, ⟨_, _, _, fun _ => rfl⟩⟩ ?_).weight
   intro w _ hw
-  obtain ⟨c, hc⟩ := hw.rest
+  obtain ⟨position, remaining, offset, hc⟩ := hw.counters
   simp only [hc]
-  by_cases hremaining : c.2.1 ≠ 0
+  by_cases hremaining : remaining ≠ 0
   · simp only [ne_eq, hremaining, not_false_eq_true, ↓reduceIte]
-    refine ⟨?_, ⟨_, fun _ => rfl⟩⟩
+    refine ⟨?_, ⟨_, _, _, fun _ => rfl⟩⟩
     have hsuffix := foldl_induction (π := Fin n → Fq2)
       (TableIn 0 ((n + 1) / 2) (2 ^ ((n + 1) / 2) + 1))
       (fun x b a => b.set! (2 ^ ((n + 1) / 2) - 1 - a)
@@ -615,7 +617,7 @@ theorem tableIn_weightColumns (r : Relation) (words : Array PallasBaseField) :
     exact hw.weight.add (((inWindow_high hhalf _).mul
       ((hsuffix.entry _).sub ((hsuffix.entry _).scale _))).scale _)
   · simp only [hremaining, ↓reduceIte]
-    exact ⟨hw.weight, ⟨_, fun _ => rfl⟩⟩
+    exact ⟨hw.weight, ⟨_, _, _, fun _ => rfl⟩⟩
 
 /-- A sum of products of fixed mixes with the entries of a list of the point, whose length does
 not depend on the point and whose entries are polynomials of degree at most 1 in each coordinate,
