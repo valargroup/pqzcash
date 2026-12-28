@@ -51,7 +51,8 @@ level's at the place `offset`, for a round that comes after that root.
 
 ## What the lemma takes
 
-* `Beep.RoundByRound` of the key's policy, as before.
+* Nothing of the round-by-round soundness: the policy of the key is within the ranges
+  (`Beep.Analysis.ranges_of_policy?`), which the opening's step derives.
 * `Reads`, for every round: the transcript at a round's station fixes what the exchange read
   before the round, for an exchange that starts from the opening's header.
 * `SecondRootAt`: the number of bytes of the opening's messages before its second root.
@@ -103,34 +104,34 @@ def HasTie (round : Round) : Prop := BehindWork round ∨ round = .pin
 64 bits at most, a computation with `q i` queries to each oracle `i` goes wrong in the round's
 class with probability at most the number of its queries times the round's term, which is the
 term of the round in `Counts.opening`. -/
-theorem tiedWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem tiedWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) {round : Round} (htied : HasTie round)
     (hbits : round.work p ≤ 64) {G : Blake3Comp α} {q : Blake3Oracle → ℕ}
     (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (tiedWay hyp read parse round).Bad y.2}
+    (G.runRandom []).toOuterMeasure {y | (tiedWay read parse round).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (roundTerm p round).error) := by
   rcases htied with hwork | rfl
-  · rw [tiedWay_of_behindWork hyp read parse hwork]
+  · rw [tiedWay_of_behindWork read parse hwork]
     cases round with
     | binding => exact absurd hwork id
     | pin => exact absurd hwork id
     | queries tier => exact absurd hwork id
     | batch =>
-      exact workWay_le hyp read _ (count := 2) (m := Tier.first.list p) rfl rfl rfl hbits hq
+      exact workWay_le hr read _ (count := 2) (m := Tier.first.list p) rfl rfl rfl hbits hq
     | join =>
-      exact workWay_le hyp read _ (count := Beep.pinSamples p + Tier.first.queries p)
+      exact workWay_le hr read _ (count := Beep.pinSamples p + Tier.first.queries p)
         (m := Tier.second.list p) (by change 1 + _ + _ = _; omega) rfl rfl hbits hq
     | fold tier index part =>
       cases part with
       | points => exact absurd hwork id
       | challenge =>
-        exact workWay_le hyp read _ (count := 0) (m := tier.outside p + 1 + 2 * tier.list p)
+        exact workWay_le hr read _ (count := 0) (m := tier.outside p + 1 + 2 * tier.list p)
           rfl rfl (by rw [pow_zero, Nat.mul_one]; rfl) hbits hq
       | batch =>
-        exact workWay_le hyp read _ (count := tier.samples p index) (m := tier.list p) rfl rfl
+        exact workWay_le hr read _ (count := tier.samples p index) (m := tier.list p) rfl rfl
           rfl hbits hq
   · rw [tiedWay_pin]
-    exact blockWay_le hyp read _ rfl rfl hq
+    exact blockWay_le hr read _ rfl rfl hq
 
 -- At the two policies of the Rust's tests, every round's proof of work has 64 bits at most, and
 -- there is a point that binds the second level: the hypotheses of `tiedWay_le` and of
@@ -163,15 +164,15 @@ def Untied {p : Policy} (sets : Sets p)
 points or of a round that has a tie, or it has an event of two queries, or it is bad in the
 class of the points of a fold, or the positions of a level's queries are in their set, for the
 words that the log gives the two roots. -/
-def OpeningBad {p : Policy} (scales : ℕ) (hyp : RoundByRound p)
+def OpeningBad {p : Policy} (scales : ℕ)
     (parse : Round → List Transcript.Entry → Messages) (offset : ℕ) (claim : PackedClaim)
     (m : Messages) (points : List F128) (log : blake3.Log) : Prop :=
   (bindingWay p (Reading.ofLog p)).Bad log
-    ∨ (∃ round ∈ rounds p, HasTie round ∧ (tiedWay hyp (Reading.ofLog p) parse round).Bad log)
+    ∨ (∃ round ∈ rounds p, HasTie round ∧ (tiedWay (Reading.ofLog p) parse round).Bad log)
     ∨ PairBad offset log
     ∨ (∃ tier index, Round.fold tier index .points ∈ rounds p
-      ∧ (pointsWay hyp (Reading.ofLog p) parse tier index).Bad log)
-    ∨ Untied (setsOf hyp (committedWord log claim.root (Beep.Johnson.firstCode p)) claim.root
+      ∧ (pointsWay (Reading.ofLog p) parse tier index).Bad log)
+    ∨ Untied (setsOf (committedWord log claim.root (Beep.Johnson.firstCode p)) claim.root
         claim.bindingValues claim.target (extendedOf scales p claim) points)
       (committedWord log m.folded.root (Beep.Johnson.secondCode p)) m
 
@@ -327,7 +328,7 @@ station fixes what the exchange read before, and that the opening's second root 
 `offset`. Then *either* the packed claim holds of the message that the log of `G` gives the
 claim's root, seed and binding evaluations, *or* the opening went wrong, as the log has it
 (`OpeningBad`). -/
-theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound policy)
+theorem opening_or_bad {α : Type} {key : Key} {policy : Policy}
     (hpolicy : key.policy? = some policy) (hpin : 0 < Round.length policy .pin)
     {parse : Round → List Transcript.Entry → Messages}
     (hreads : ∀ round, Reads policy round (parse round)) {offset : ℕ}
@@ -340,7 +341,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
     (hfirst : PointsFirst scales O policy claim (G.logFrom O [])) :
     PackedHolds claim.weights claim.target
         (messageOfLog scales policy (G.logFrom O []) claim.root claim.mixerSeed claim.bindingValues)
-      ∨ OpeningBad scales hyp parse offset claim output.messages output.binding.points
+      ∨ OpeningBad (p := policy) scales parse offset claim output.messages output.binding.points
         (G.logFrom O []) := by
   have hL : ∀ e ∈ G.logFrom O [], O e.1.1 e.1.2 = e.2 :=
     (G.logFrom_spec O (log := []) fun _ he => by cases he).2.2
@@ -372,7 +373,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
   unfold PointsFirst at hfirst
   unfold OpeningBad
   rw [extendedOf_eq hextend] at hfirst ⊢
-  have hstep := Beep.Join.packedHolds_or_wrong hyp hpolicy hrun hL hL
+  have hstep := Beep.Join.packedHolds_or_wrong hpolicy hrun hL hL
   rw [SamplingLimits.reading_scales, extendedOf_eq hextend] at hstep
   rcases hstep with h | h | h | h | h
   · -- The packed claim holds: the message is that of the whole log.
@@ -434,7 +435,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
                 Touches policy claim extended.toList before entry.1 →
                 (round.afterRoot = true →
                   HoldsSecond offset output.messages.folded.root before entry) →
-                challenge ∈ roundSet hyp (Reading.ofLog policy) round before
+                challenge ∈ roundSet (Reading.ofLog policy) round before
                   (fixedOf claim extended.toList (output.messages.before round)) := by
               intro after entry before hlog htouch hholds
               have hbefore : ∀ e ∈ before, O e.1.1 e.1.2 = e.2 := fun e he =>
@@ -461,7 +462,7 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
               rw [← hseen, ← hpts, ← hstable after entry before hlog htouch] at hgoal
               exact hgoal
             rcases htied with (hwork | rfl) | ⟨tier, index, rfl⟩
-            · rcases tied_bad hyp (Reading.ofLog policy) (hreads round) hoffset G O rfl rfl rfl
+            · rcases tied_bad (Reading.ofLog policy) (hreads round) hoffset G O rfl rfl rfl
                   rfl (Beep.Join.length_toList_of_extend hextend) hpointsLength hexchange hasked
                   hround hwork hchallenge hset with hbad | hguess | hcollision
               · exact .inr (.inr (.inl ⟨round, hround, .inl hwork, hbad⟩))
@@ -471,12 +472,12 @@ theorem opening_or_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByR
             · obtain rfl : output.messages.folded.pinPoints = challenge :=
                 Option.some.inj hchallenge
               exact .inr (.inr (.inl ⟨.pin, hround, .inr rfl,
-                pin_bad hyp (Reading.ofLog policy) (hreads .pin) hoffset G O rfl rfl rfl rfl
+                pin_bad (Reading.ofLog policy) (hreads .pin) hoffset G O rfl rfl rfl rfl
                   (Beep.Join.length_toList_of_extend hextend) hpointsLength hexchange hasked
                   hpin fun after entry before hlog htouch hholds =>
                     hset after entry before hlog htouch fun _ => hholds⟩))
             · exact .inr (.inr (.inr (.inr (.inl ⟨tier, index, hround,
-                foldPoints_bad hyp (Reading.ofLog policy) (hreads _) hoffset G O rfl rfl rfl rfl
+                foldPoints_bad (Reading.ofLog policy) (hreads _) hoffset G O rfl rfl rfl rfl
                   (Beep.Join.length_toList_of_extend hextend) hpointsLength hexchange hasked
                   hround hchallenge hset⟩))))
           · have hcut : ∃ after entry before, G.logFrom O [] = after ++ entry :: before

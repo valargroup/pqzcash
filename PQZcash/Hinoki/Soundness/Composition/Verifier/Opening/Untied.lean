@@ -34,8 +34,8 @@ first 32 bytes, are among the eight events of `pairEvents`. So the tie adds no e
 ## What is proved, and what is not
 
 Proved: `untiedTies`, for every key's parts and every adversary. It uses what
-`openingTiesOf` uses: the round-by-round soundness of the key's policy
-(`Beep.Analysis.roundByRound_of_policy?`), `reads_parseOf`, `secondRootAt` and
+`openingTiesOf` uses: that the key's policy is within the ranges
+(`Beep.Analysis.ranges_of_policy?`), `reads_parseOf`, `secondRootAt` and
 `pointsFirst_logOf`. Of the policy's numbers it uses `work_le_of_policy?` and
 `positions_dvd_of_policy?`. Nothing is left as a hypothesis.
 -/
@@ -58,7 +58,7 @@ what the exchange read before, and that the opening's second root is at `offset`
 positions of a level's queries are in their set, for the words that the log of `G` gives the
 two roots, then the log is bad in the class of a level's positions, *or* it has an event of two
 queries. -/
-theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound policy)
+theorem untied_bad {α : Type} {key : Key} {policy : Policy}
     (hpolicy : key.policy? = some policy)
     {parse : Round → List Transcript.Entry → Messages}
     (hreads : ∀ tier, Reads policy (.queries tier) (parse (.queries tier))) {offset : ℕ}
@@ -70,12 +70,12 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
         stream).queries O, x ∈ G.queries O)
     (hfirst : PointsFirst scales O policy claim (G.logFrom O []))
     (huntied : Untied
-      (setsOf hyp (committedWord (G.logFrom O []) claim.root (Beep.Johnson.firstCode policy))
+      (setsOf (committedWord (G.logFrom O []) claim.root (Beep.Johnson.firstCode policy))
         claim.root claim.bindingValues claim.target (extendedOf scales policy claim)
         output.binding.points)
       (committedWord (G.logFrom O []) output.messages.folded.root
         (Beep.Johnson.secondCode policy)) output.messages) :
-    (∃ tier, (queriesWay hyp (Reading.ofLog policy) tier
+    (∃ tier, (queriesWay (Reading.ofLog policy) tier
         (fun history => parse (.queries tier) history.dropLast) Beep.bounds.samples).Bad
           (G.logFrom O []))
       ∨ PairBad offset (G.logFrom O []) := by
@@ -119,7 +119,7 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
           Touches policy claim extended.toList before entry.1 →
           HoldsSecond offset output.messages.folded.root before entry →
           ∀ opened ∈ output.messages.rows tier, opened.position
-            ∈ positionsSet hyp (Reading.ofLog policy) tier before
+            ∈ positionsSet (Reading.ofLog policy) tier before
               (fixedOf claim extended.toList (output.messages.before (.queries tier))) := by
         intro after entry before hlog htouch hholds opened hopened
         have hbefore : ∀ e ∈ before, O e.1.1 e.1.2 = e.2 := fun e he =>
@@ -130,7 +130,7 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
           exact pointsOf_eq hbefore policy claim (hfirst after entry before hlog htouch)
         have hroot : (output.messages.before (.queries tier)).folded.root
             = output.messages.folded.root := root_before output.messages rfl
-        change opened.position ∈ (setsOf hyp
+        change opened.position ∈ (setsOf
             (committedWord before claim.root (Beep.Johnson.firstCode policy)) claim.root
             claim.bindingValues claim.target extended.toList
             (pointsOf policy before claim.root claim.mixerSeed)).positions tier
@@ -140,7 +140,7 @@ theorem untied_bad {α : Type} {key : Key} {policy : Policy} (hyp : RoundByRound
         rw [hstable after entry before hlog htouch, hpts, hroot,
           hstable' after entry before hlog htouch hholds]
         exact htier opened hopened
-      rcases queries_bad hyp (Reading.ofLog policy) tier (hreads tier) hoffset G O rfl rfl rfl
+      rcases queries_bad (Reading.ofLog policy) tier (hreads tier) hoffset G O rfl rfl rfl
           rfl (Beep.Join.length_toList_of_extend hextend) hpointsLength hexchange hasked hset
         with hbad | hguess | hcollision
       · exact .inl ⟨tier, hbad⟩
@@ -179,16 +179,16 @@ no hypothesis. The class of a level is `queriesWay`, for the reading of the open
 the verifier's bound on the samples. Its term is the round's, with the proof of work of the
 queries. -/
 noncomputable def untiedTies {key : Key} {A : Adversary} (P : KeyParts key) :
-    UntiedTies scales key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
+    UntiedTies scales key A P.policy
       (secondRootOffset P.policy) where
-  way tier := queriesWay (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
-    (Reading.ofLog P.policy) tier
+  way tier := queriesWay (Reading.ofLog P.policy) tier
     (fun history => parseOf P.policy (.queries tier) history.dropLast) Beep.bounds.samples
   term_eq _ := rfl
-  le tier _ hq := queriesWay_le _ _ tier _ _ (work_le_of_policy? P.policy_eq (.queries tier))
+  le tier _ hq := queriesWay_le (Beep.Analysis.ranges_of_policy? P.policy_eq) _ tier _ _
+    (work_le_of_policy? P.policy_eq (.queries tier))
     (positions_dvd_of_policy? P.policy_eq tier) hq
   bad O s hrun huntied :=
-    untied_bad (Beep.Analysis.roundByRound_of_policy? P.policy_eq) P.policy_eq
+    untied_bad P.policy_eq
       (fun tier => reads_parseOf P.policy (.queries tier)) (secondRootAt P.policy)
       (pointsFirst scales key A) O hrun.opened
       (fun x hx => mem_queries_pointsFirst key A O (mem_queries_game key A O (by

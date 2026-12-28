@@ -760,12 +760,23 @@ of that order, or concurrently, where it makes sense.
   which class or event with its proof (`Composition.Break`), and a reduction can return one with its
   witness through a finder for each class and event (`Composition.findBreak`). The scans are
   computed: the newest bad answer for a test of a class's set, and two answers of an oracle that
-  agree. The three events of two answers that are collisions are returned as data, with their two
-  entries. The other events, guesses of a nonce, a digest, a seed or a context, and the hits of the
-  classes, are stated as properties of the log and are not returned: the set of each class is a
-  `Set` reached through the transcript state and the data of its step by existence, and the sets of
-  the opening are those that the round-by-round hypothesis gives by choice, so no class has a test
-  of its set that is computed yet.
+  agree. Every event of two answers has a finder that is computed: the three collisions with their
+  two entries, and the guesses of a nonce, a digest, a seed or a context (`workGuessFinder` and
+  those beside it, `PQZcash/Hinoki/Soundness/Composition/Find/`). Whether a limit is met is decided
+  (`limitMetTest_iff`). Each way of building a class has a finder from a test of the class's set
+  that is computed: the state of a query is read back from its bytes, and the log is searched for
+  the block behind a proof of work (`Finder.ofStates`, `Finder.ofWorkBlocks`, `Finder.ofBlockHit`).
+  What is not finished is the tests of the sets. A set says that some run of the steps before the
+  challenge leaves the state, and that the answer is in the set of that run's data. The second part
+  has a test for the classes of the fifth and the sixth stage, for the sets of the opening, which
+  are now the explicit sets of the analysis and not chosen (`Beep.Join.setsOf`), and for three
+  classes of the third stage. The first part is decided by a replay: a run that is accepted against
+  any functions is accepted, with the same result, against the functions of the history that it
+  leaves, which answer each sample with the bytes that the history records (`Frame.ReplaysFrom`,
+  `Replays.exists_iff`, `PQZcash/Hinoki/Soundness/Composition/Replay.lean`). The replay is proved
+  for the ways in which the stages are built from their steps, and not yet for the stages. So the
+  function that returns the break of a run, which class and which entry, is not assembled, and the
+  hits of the classes are still stated as a property of the log.
 - [ ] Rust-to-Lean fingerprint fixtures on captured proofs, both honest and negative. These also
   have to cover what no proof can check in the transcripts and Merkle trees: the context strings
   and the order of the bytes.

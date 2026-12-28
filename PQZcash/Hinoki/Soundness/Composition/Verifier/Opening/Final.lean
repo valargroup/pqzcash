@@ -14,7 +14,8 @@ opening's `StageTies` from named hypotheses. This file gives the same structure 
 
 `openingTiesOf` takes no hypothesis on the policy, on the game or on the transcript:
 
-* the round-by-round soundness is `Beep.Analysis.roundByRound_of_policy?`;
+* the policy is within the ranges of the analysis (`Beep.Analysis.ranges_of_policy?`), so its
+  explicit sets are no larger than the errors allow and the round-by-round soundness holds;
 * every round's proof of work has 64 bits at most (`work_le_of_policy?`);
 * there is a point that binds the second level (`pin_pos_of_policy?`);
 * the binding points come first in the log of the game that asks for them
@@ -59,10 +60,10 @@ two conditions on its numbers, that the binding points come first in the game's 
 transcript at a round fixes what was read before, and the place of the second root are
 proved. -/
 noncomputable def openingTiesOf {key : Key} {A : Adversary} (P : KeyParts key)
-    (untied : UntiedTies scales key A P.policy (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
+    (untied : UntiedTies scales key A P.policy
       (secondRootOffset P.policy)) :
     StageTies scales key A P.counts.opening (openingWrongOf scales key A) :=
-  openingTies P (Beep.Analysis.roundByRound_of_policy? P.policy_eq)
+  openingTies P (Beep.Analysis.ranges_of_policy? P.policy_eq)
     (fun round _ => work_le_of_policy? P.policy_eq round) (pin_pos_of_policy? P.policy_eq)
     (reads_parseOf P.policy) (secondRootAt P.policy)
     (fun O claim => pointsFirst_logOf A P.policy_eq O claim) untied

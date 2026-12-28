@@ -5,17 +5,17 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Level
 # The class and the tie of the positions of a level's queries
 
 The opening's step says that the positions of a level's queries are all in their set
-(`Untied`), a set of positions that the hypothesis gives (`Beep.Sets.positions`). The verifier
+(`Untied`), a set of positions of the analysis (`Beep.Sets.positions`). The verifier
 samples the positions behind a proof of work, one after another, until enough are distinct.
 This file gives that way of going wrong its class in the composition, with the round's term,
 and its tie.
 
 ## The class
 
-* `positionsSet hyp read tier log d` is the set of positions of a level, for a reading of the
+* `positionsSet read tier log d` is the set of positions of a level, for a reading of the
   log and what a state of the opening's transcript fixes. It has `Tier.agreement` positions at
   most (`card_positionsSet_le`), by `Beep.Join.setsOf_bounded`.
-* `queriesWay hyp read tier parse attempts` is the class: the test of the positions
+* `queriesWay read tier parse attempts` is the class: the test of the positions
   (`positionsTest`) behind the proof of work of the queries passes, for the set of the state
   that the positions are sampled from. Its term is `roundTerm p (.queries tier)`, the term of
   the round in `Counts.opening`, with the work of the queries.
@@ -59,37 +59,37 @@ open Beep.Join (setsOf setsOf_bounded)
 /-! ## The set and the class -/
 
 /-- **The set of the positions of a level's queries**, for a reading of the log and what a
-state fixes: the set that the hypothesis gives the level (`Beep.Join.setsOf`), for the words
+state fixes: the set of the analysis for the level (`Beep.Join.setsOf`), for the words
 and the binding points that the log gives, and for what the exchange read before the
 positions. -/
-noncomputable def positionsSet {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def positionsSet {p : Policy} (read : Reading p)
     (tier : Tier) (log : blake3.Log) (d : Fixed) : Finset ℕ :=
-  (setsOf hyp (read.first log d.root) d.root d.values d.target d.extended
+  (setsOf (read.first log d.root) d.root d.values d.target d.extended
       (read.points log d.root d.seed)).positions tier
     ⟨d.before, some (read.second log d.before.folded.root)⟩
 
 /-- The set of a level's positions has `Tier.agreement` positions at most. -/
-theorem card_positionsSet_le {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem card_positionsSet_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (tier : Tier) (log : blake3.Log) (d : Fixed) :
-    (positionsSet hyp read tier log d).card ≤ tier.agreement p :=
-  (setsOf_bounded hyp _ _ _ _ _ _).2 tier _
+    (positionsSet read tier log d).card ≤ tier.agreement p :=
+  (setsOf_bounded hr _ _ _ _ _ _).2 tier _
 
 open Classical in
 /-- **Whether positions are all in the set of the state that they are sampled from**, for the
 log before them: the state gives something, and each position is in the level's set for it. -/
-noncomputable def queriesAccept {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def queriesAccept {p : Policy} (read : Reading p)
     (tier : Tier) (parse : List Transcript.Entry → Messages) (log : blake3.Log)
     (s : Transcript) (found : List ℕ) : Bool :=
-  decide (∃ d, Gives p parse d s ∧ ∀ x ∈ found, x ∈ positionsSet hyp read tier log d)
+  decide (∃ d, Gives p parse d s ∧ ∀ x ∈ found, x ∈ positionsSet read tier log d)
 
 open Classical in
 /-- Positions are accepted exactly if the state gives something for which each is in the
 level's set. -/
-theorem queriesAccept_iff {p : Policy} (hyp : RoundByRound p) (read : Reading p) (tier : Tier)
+theorem queriesAccept_iff {p : Policy} (read : Reading p) (tier : Tier)
     (parse : List Transcript.Entry → Messages) (log : blake3.Log) (s : Transcript)
     (found : List ℕ) :
-    queriesAccept hyp read tier parse log s found = true
-      ↔ ∃ d, Gives p parse d s ∧ ∀ x ∈ found, x ∈ positionsSet hyp read tier log d := by
+    queriesAccept read tier parse log s found = true
+      ↔ ∃ d, Gives p parse d s ∧ ∀ x ∈ found, x ∈ positionsSet read tier log d := by
   unfold queriesAccept
   exact decide_eq_true_iff
 
@@ -98,32 +98,32 @@ the queries passes and the positions that the verifier's sampling finds, within 
 samples, are all in the set of the state that they are sampled from, for the log before the
 sampling was touched, and no two digests agree in their first 32 bytes. Its term is the
 round's. -/
-noncomputable def queriesWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def queriesWay {p : Policy} (read : Reading p)
     (tier : Tier) (parse : List Transcript.Entry → Messages) (attempts : ℕ) : Way :=
-  ⟨(Way.ofWorkPositions (queriesAccept hyp read tier parse) p.queryWork (tier.positions p)
+  ⟨(Way.ofWorkPositions (queriesAccept read tier parse) p.queryWork (tier.positions p)
     (tier.queries p) attempts (tier.agreement p)).Bad, roundTerm p (.queries tier)⟩
 
 /-- **The chance of the class of the positions of a level's queries.** For a work of 64 bits
 at most and a number of positions that divides `2 ^ 128`, a computation with `q i` queries to
 each oracle `i` goes wrong in the class with probability at most the number of its queries
 times the round's term. -/
-theorem queriesWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem queriesWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (tier : Tier) (parse : List Transcript.Entry → Messages) (attempts : ℕ)
     (hbits : p.queryWork ≤ 64) (hdvd : tier.positions p ∣ 2 ^ 128) {G : Blake3Comp α}
     {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (queriesWay hyp read tier parse attempts).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (queriesWay hyp read tier parse attempts).term.error) :=
-  Way.ofWorkPositions_le (accept := queriesAccept hyp read tier parse) (attempts := attempts)
+    (G.runRandom []).toOuterMeasure {y | (queriesWay read tier parse attempts).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (queriesWay read tier parse attempts).term.error) :=
+  Way.ofWorkPositions_le (accept := queriesAccept read tier parse) (attempts := attempts)
     hbits hdvd (fun before s => by
       by_cases hgives : ∃ d, Gives p parse d s
       · obtain ⟨d, hd⟩ := hgives
-        refine ⟨positionsSet hyp read tier before d, card_positionsSet_le hyp read tier before d,
+        refine ⟨positionsSet read tier before d, card_positionsSet_le hr read tier before d,
           fun found hfound x hx => ?_⟩
-        obtain ⟨d', hd', hmem⟩ := (queriesAccept_iff hyp read tier parse before s found).mp hfound
+        obtain ⟨d', hd', hmem⟩ := (queriesAccept_iff read tier parse before s found).mp hfound
         rw [← hd'.eq hd]
         exact hmem x hx
       · refine ⟨∅, Nat.zero_le _, fun found hfound => absurd ?_ hgives⟩
-        obtain ⟨d, hd, -⟩ := (queriesAccept_iff hyp read tier parse before s found).mp hfound
+        obtain ⟨d, hd, -⟩ := (queriesAccept_iff read tier parse before s found).mp hfound
         exact ⟨d, hd⟩) hq
 
 /-! ## The verifier's sampling is the test -/
@@ -327,7 +327,7 @@ that the state after the nonce gives `d`, and that the positions are in the leve
 `d` and the log before each query that touches the sampling. Then the log of the run is bad in
 the class of the positions, *or* a work in it was asked before its digest came out, *or* two
 digests in it agree in their first 32 bytes. -/
-theorem queriesWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem queriesWay_bad {α : Type} {p : Policy} (read : Reading p)
     (tier : Tier) (parse : List Transcript.Entry → Messages) (G : Blake3Comp α)
     (O : blake3.Tables) {attempts : ℕ} {t : Transcript} {nonce : UInt64} (ht : t.Valid)
     (hcontext : t.context ≠ .openingWork) {found : List ℕ}
@@ -336,16 +336,16 @@ theorem queriesWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : R
     {d : Fixed} (hgives : Gives p parse d (afterWork t nonce))
     (hmem : ∀ after e before, G.logFrom O [] = after ++ e :: before →
       TouchesWork p.queryWork attempts before (t, nonce) e.1 →
-      ∀ x ∈ found, x ∈ positionsSet hyp read tier before d) :
-    (queriesWay hyp read tier parse attempts).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
+      ∀ x ∈ found, x ∈ positionsSet read tier before d) :
+    (queriesWay read tier parse attempts).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
       ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
   rcases workTestHit_logFrom
-      (C := fun before s => positionsTest (queriesAccept hyp read tier parse before s)
+      (C := fun before s => positionsTest (queriesAccept read tier parse before s)
         (tier.positions p) (tier.queries p) attempts [] s)
       (bits := p.queryWork) (count := attempts) G O ht hcontext hpositioned.digest
       hpositioned.work hpositioned.pass (fun before x hx => hpositioned.queries _ x hx)
       (fun after e before hlog htouch => (hpositioned.result _).trans
-        ((queriesAccept_iff hyp read tier parse _ _ _).mpr
+        ((queriesAccept_iff read tier parse _ _ _).mpr
           ⟨d, hgives, hmem after e before hlog htouch⟩)) with hhit | hguess
   · by_cases hcollision : (G.logFrom O []).HasProjCollision .transcript Transcript.half
     · exact Or.inr (Or.inr hcollision)
@@ -360,7 +360,7 @@ before the positions, at the log before each query that touches the opening's tr
 holds the root of the second level or comes after a query that does. Then the log of `G` is bad
 in the class of the level's positions, *or* a work in it was asked before its digest came out,
 *or* two digests in it agree in their first 32 bytes. -/
-theorem queries_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem queries_bad {α : Type} {p : Policy} (read : Reading p)
     {parse : Round → List Transcript.Entry → Messages} (tier : Tier)
     (hreads : Reads p (.queries tier) (parse (.queries tier))) {offset : ℕ}
     (hoffset : SecondRootAt p offset) (G : Blake3Comp α) (O : blake3.Tables) {attempts : ℕ}
@@ -377,9 +377,9 @@ theorem queries_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Read
       Touches p claim extended before entry.1 →
       HoldsSecond offset m.folded.root before entry →
       ∀ opened ∈ m.rows tier, opened.position
-        ∈ positionsSet hyp read tier before
+        ∈ positionsSet read tier before
           (fixedOf claim extended (m.before (.queries tier)))) :
-    (queriesWay hyp read tier (fun history => parse (.queries tier) history.dropLast)
+    (queriesWay read tier (fun history => parse (.queries tier) history.dropLast)
         attempts).Bad (G.logFrom O [])
       ∨ WorkGuess (G.logFrom O [])
       ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
@@ -401,7 +401,7 @@ theorem queries_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Read
     · change m.before (.queries tier) = parse (.queries tier) (s.transcript.history ++ [_]).dropLast
       rw [List.dropLast_concat]
       exact hbefore
-  refine queriesWay_bad hyp read tier _ G O hvalid (by rw [hheader.1]; decide)
+  refine queriesWay_bad read tier _ G O hvalid (by rw [hheader.1]; decide)
     (hpositioned.mono hqueries) hgives fun after entry before hlog htouch x hx => ?_
   obtain ⟨opened, hopened, rfl⟩ := hfound x hx
   obtain ⟨more, hmore⟩ := hrooted.history hran.history_rooted

@@ -1,6 +1,7 @@
 import PQZcash.Hinoki.Soundness.BinaryGates.Equality
 import PQZcash.Hinoki.Soundness.Beep.Binding
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Fold
+import PQZcash.Hinoki.Soundness.Beep.Search
 
 /-!
 # The switch between the levels of the BEEP opening, round by round
@@ -187,12 +188,14 @@ theorem card_agreeing_lt {u : s.Word} {w : List F128} (hlength : w.length = 2 ^ 
 
 /-- **The set of a level's queries**, for a word of one lane and messages that are candidates
 for it: if a candidate is not near the word, the positions at which its codeword has the
-word's symbol. It is used where there is one candidate at most. -/
+word's symbol. The candidate is the first that a search through the messages of `2 ^ rank`
+words meets (`Beep.findMessage`), so that a test that is computed can make the same choice. It
+is used where there is one candidate at most. -/
 noncomputable def farSet (u : s.Word) (candidates : Set (List F128)) : Finset ℕ :=
   open Classical in
-  if h : ∃ w, w ∈ candidates ∧ w.length = 2 ^ s.rank ∧ ¬s.Near 1 u w then
-    s.agreeing u h.choose
-  else ∅
+  match findMessage (fun w => decide (w ∈ candidates ∧ ¬s.Near 1 u w)) (2 ^ s.rank) with
+  | some w => s.agreeing u w
+  | none => ∅
 
 /-- **The set of a level's queries has fewer positions than the threshold asks for.** -/
 theorem card_farSet_le (u : s.Word) (candidates : Set (List F128)) :
@@ -200,8 +203,9 @@ theorem card_farSet_le (u : s.Word) (candidates : Set (List F128)) :
   classical
   unfold farSet
   split
-  · rename_i h
-    exact (s.card_agreeing_lt h.choose_spec.2.1 h.choose_spec.2.2).le
+  · rename_i w hw
+    obtain ⟨hlength, hfar⟩ := findMessage_spec hw
+    exact (s.card_agreeing_lt hlength (of_decide_eq_true hfar).2).le
   · simp
 
 /-- **The queries of a level.** For a word of one lane and one candidate at most: a candidate
@@ -220,12 +224,15 @@ theorem queries_step {u : s.Word} {candidates : Set (List F128)}
     obtain ⟨hlt, hsymbol⟩ := hpositions x hx
     unfold farSet
     split
-    · rename_i h
-      have hchosen : h.choose = w := hone h.choose_spec.1 hw
+    · rename_i w' hw'
+      have hchosen : w' = w := hone (of_decide_eq_true (findMessage_spec hw').2).1 hw
       rw [hchosen, agreeing, Finset.mem_image]
       exact ⟨⟨x, hlt⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hsymbol⟩, rfl⟩
-    · rename_i h
-      exact absurd ⟨w, hw, hlength, hnear⟩ h
+    · rename_i hnone
+      have h := isSome_findMessage (f := fun w => decide (w ∈ candidates ∧ ¬s.Near 1 u w))
+        hlength (decide_eq_true ⟨hw, hnear⟩)
+      rw [hnone] at h
+      cases h
 
 /-! ## What a queried row folds to -/
 

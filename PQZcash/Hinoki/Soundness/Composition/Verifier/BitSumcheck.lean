@@ -312,7 +312,7 @@ variable {key : Key} {A : Adversary}
 
 /-- The reading of the bits of the committed message, from the log before a query and the
 state that the query samples from. -/
-noncomputable def bitsAt (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
+def bitsAt (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (s : Transcript) : ℕ → Bool :=
   bitsOfMessage P (messageAt scales key before s)
 

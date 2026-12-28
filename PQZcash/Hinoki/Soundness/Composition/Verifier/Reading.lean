@@ -59,7 +59,7 @@ variable {scales : ℕ}
 key's policy, by the log `before`, for the root, the seed and the binding evaluations that the
 state `s` holds. It is the empty list for a key with no policy and for a state that holds no
 commitment. -/
-noncomputable def messageAt (scales : ℕ) (key : Key) (before : blake3.Log) (s : Transcript) : List
+def messageAt (scales : ℕ) (key : Key) (before : blake3.Log) (s : Transcript) : List
     F128 :=
   match key.policy?, commitment? s with
   | some policy, some c => Beep.Join.messageOfLog scales policy before c.1 c.2.1 c.2.2

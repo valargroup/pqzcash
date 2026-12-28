@@ -536,7 +536,7 @@ theorem result_seedLead {c : Circuit} {first summed : Bitz.Exchange} {m : Binary
 /-- **The target of the hyperplane of the weights**, for a message and the messages of the
 sumcheck over the products: the gap of the joined claim, and the four values of the end with
 the challenges of the block of four. -/
-noncomputable def weightsTarget (setup : Setup) (c : Circuit) (message : List F128)
+def weightsTarget (setup : Setup) (c : Circuit) (message : List F128)
     (m : BinaryMessages) : F128 :=
   joinedGap c (bitsOf setup.masks.witnessWords (wordOf message)) (binaryMasks setup message)
       m.point m.linear m.layer

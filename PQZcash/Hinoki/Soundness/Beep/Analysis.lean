@@ -933,6 +933,13 @@ theorem roundByRound_of_ofFrame? {logWords dataWords : ℕ} {frame : Vector UInt
     (h : Policy.ofFrame? logWords dataWords frame = some p) : RoundByRound p :=
   (ranges_of_ofFrame? h).roundByRound
 
+/-- **The policy of a key is within the ranges**: `Ranges` of the key's policy, which the
+lemmas of an accepted verifier's opening take for the explicit sets of the analysis. -/
+theorem ranges_of_policy? {key : Key} (h : key.policy? = some p) : Ranges p := by
+  unfold Key.policy? at h
+  obtain ⟨layout, -, h⟩ := Option.bind_eq_some_iff.mp h
+  exact ranges_of_ofFrame? h
+
 /-- **The opening of a key is round-by-round sound**: `Beep.RoundByRound` of the key's policy,
 which is the hypothesis that the lemmas of an accepted verifier's opening take. -/
 theorem roundByRound_of_policy? {key : Key} (h : key.policy? = some p) : RoundByRound p := by

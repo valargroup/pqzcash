@@ -5,7 +5,7 @@ import PQZcash.Hinoki.Soundness.Join.Opening.Log
 # The class of a round of the opening
 
 The opening's step says that a challenge of the exchange is in its set
-(`Beep.Sets.Hit`), for the sets that the hypothesis gives (`Beep.Join.setsOf`). The composition
+(`Beep.Sets.Hit`), for the explicit sets of the analysis (`Beep.Join.setsOf`). The composition
 counts answers of the oracles. This file is the step between the two that every round of field
 elements shares: the set of a round as a function of the log before a query and of the state
 that the round's block is sampled from, the class, the bound on its chance with the round's
@@ -27,15 +27,15 @@ the whole committed message, followed by more entries, and that `parse` reads fr
 of `s` what the exchange read before. A state gives one `d` at most (`Gives.eq`): the header is
 read back message by message, and `parse` is a function. So the set of a state is one set
 (`roundSet`), and it has
-at most `Round.setSize` blocks (`ncard_roundAccept_le`), by `Beep.Join.setsOf_bounded`, which
-is all that is known of the sets.
+at most `Round.setSize` blocks (`ncard_roundAccept_le`), by `Beep.Join.setsOf_bounded`, for a
+policy within the ranges.
 
 ## The classes
 
-* `workWay hyp read round parse` is the class of a round whose block is behind a proof of work:
+* `workWay read round parse` is the class of a round whose block is behind a proof of work:
   the first batch, the challenge and the batch of a fold, and the batch between the levels. Its
   event is that of `Way.ofWorkBlocks`.
-* `blockWay hyp read round parse` is the class of a round whose block has no proof of work and
+* `blockWay read round parse` is the class of a round whose block has no proof of work and
   starts after a message: the points that bind the second level.
 
 Both have the term `roundTerm p round`, which is the term of the round in `Counts.opening`.
@@ -157,60 +157,60 @@ theorem Gives.eq {p : Policy} {parse : List Transcript.Entry → Messages} {d d'
 
 /-! ## The set of a round -/
 
-/-- **The set of a round**, for a reading of the log and what a state fixes: the set that the
-hypothesis gives the round (`Beep.Join.setsOf`), for the word and the binding points that the
+/-- **The set of a round**, for a reading of the log and what a state fixes: the set of the
+analysis for the round (`Beep.Join.setsOf`), for the word and the binding points that the
 log gives the root and the seed, and for what the exchange read before the round. -/
-noncomputable def roundSet {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def roundSet {p : Policy} (read : Reading p)
     (round : Round) (log : blake3.Log) (d : Fixed) : Set (List F128) :=
-  (setsOf hyp (read.first log d.root) d.root d.values d.target d.extended
+  (setsOf (read.first log d.root) d.root d.values d.target d.extended
       (read.points log d.root d.seed)).elements round
     ⟨d.before, if round.afterRoot then some (read.second log d.before.folded.root) else none⟩
 
 /-- The set of a round is finite, with at most `Round.setSize` challenges. -/
-theorem ncard_roundSet_le {p : Policy} (hyp : RoundByRound p) (read : Reading p) (round : Round)
-    (log : blake3.Log) (d : Fixed) :
-    (roundSet hyp read round log d).Finite
-      ∧ (roundSet hyp read round log d).ncard ≤ round.setSize p :=
-  Set.encard_le_coe_iff_finite_ncard_le.mp ((setsOf_bounded hyp _ _ _ _ _ _).1 round _)
+theorem ncard_roundSet_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
+    (round : Round) (log : blake3.Log) (d : Fixed) :
+    (roundSet read round log d).Finite
+      ∧ (roundSet read round log d).ncard ≤ round.setSize p :=
+  Set.encard_le_coe_iff_finite_ncard_le.mp ((setsOf_bounded hr _ _ _ _ _ _).1 round _)
 
 open Classical in
 /-- **Whether a block is in the set of the state that it is sampled from**, for the log before
 it: the state gives something, and the block is in the round's set for it. -/
-noncomputable def roundAccept {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def roundAccept {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (log : blake3.Log)
     (s : Transcript) (block : List F128) : Bool :=
-  decide (∃ d, Gives p parse d s ∧ block ∈ roundSet hyp read round log d)
+  decide (∃ d, Gives p parse d s ∧ block ∈ roundSet read round log d)
 
 open Classical in
 /-- A block is accepted exactly if the state gives something for which the block is in the
 round's set. -/
-theorem roundAccept_iff {p : Policy} (hyp : RoundByRound p) (read : Reading p) (round : Round)
+theorem roundAccept_iff {p : Policy} (read : Reading p) (round : Round)
     (parse : List Transcript.Entry → Messages) (log : blake3.Log) (s : Transcript)
     (block : List F128) :
-    roundAccept hyp read round parse log s block = true
-      ↔ ∃ d, Gives p parse d s ∧ block ∈ roundSet hyp read round log d := by
+    roundAccept read round parse log s block = true
+      ↔ ∃ d, Gives p parse d s ∧ block ∈ roundSet read round log d := by
   unfold roundAccept
   exact decide_eq_true_iff
 
 /-- **The set of a state has at most `Round.setSize` blocks**: a state gives one thing at most,
 and the hypothesis bounds the set for it. -/
-theorem ncard_roundAccept_le {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem ncard_roundAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (count : ℕ) (log : blake3.Log)
     (s : Transcript) :
-    {q : Fin count → F128 | roundAccept hyp read round parse log s (List.ofFn q) = true}.ncard
+    {q : Fin count → F128 | roundAccept read round parse log s (List.ofFn q) = true}.ncard
       ≤ round.setSize p := by
   by_cases hgives : ∃ d, Gives p parse d s
   · obtain ⟨d, hd⟩ := hgives
-    obtain ⟨hfinite, hcard⟩ := ncard_roundSet_le hyp read round log d
+    obtain ⟨hfinite, hcard⟩ := ncard_roundSet_le hr read round log d
     refine (Set.ncard_le_ncard_of_injOn (fun q : Fin count → F128 => List.ofFn q) ?_
       List.ofFn_injective.injOn hfinite).trans hcard
     intro q hq
-    obtain ⟨d', hd', hmem⟩ := (roundAccept_iff hyp read round parse log s _).mp hq
+    obtain ⟨d', hd', hmem⟩ := (roundAccept_iff read round parse log s _).mp hq
     rwa [hd'.eq hd] at hmem
   · have hempty : {q : Fin count → F128 |
-        roundAccept hyp read round parse log s (List.ofFn q) = true} = ∅ := by
+        roundAccept read round parse log s (List.ofFn q) = true} = ∅ := by
       refine Set.eq_empty_of_forall_notMem fun q hq => hgives ?_
-      obtain ⟨d, hd, -⟩ := (roundAccept_iff hyp read round parse log s _).mp hq
+      obtain ⟨d, hd, -⟩ := (roundAccept_iff read round parse log s _).mp hq
       exact ⟨d, hd⟩
     rw [hempty, Set.ncard_empty]
     exact Nat.zero_le _
@@ -225,27 +225,27 @@ def roundTerm (p : Policy) (round : Round) : Term :=
 /-- **The class of a round whose block is behind a proof of work.** The run goes wrong when the
 work passes and the block is in the set of the state that it is sampled from, for the log
 before the block was touched, and no two digests agree in their first 32 bytes. -/
-noncomputable def workWay {p : Policy} (hyp : RoundByRound p) (read : Reading p) (round : Round)
+noncomputable def workWay {p : Policy} (read : Reading p) (round : Round)
     (parse : List Transcript.Entry → Messages) : Way :=
-  ⟨(Way.ofWorkSets (roundAccept hyp read round parse) (round.work p) (round.length p)
+  ⟨(Way.ofWorkSets (roundAccept read round parse) (round.work p) (round.length p)
     (round.setSize p)).Bad, roundTerm p round⟩
 
 /-- **The chance of the class of a round behind a proof of work.** Take a round of `k + 1`
 field elements whose set has `m * (2 ^ 128) ^ k` challenges at most, and whose work is 64 bits
 at most. A computation with `q i` queries to each oracle `i` goes wrong in the round's class
 with probability at most the number of its queries times the round's term. -/
-theorem workWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem workWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     {round : Round} (parse : List Transcript.Entry → Messages) {count m : ℕ}
     (hlength : round.length p = count + 1)
     (hspace : round.space p = (2 ^ 128) ^ round.length p)
     (hsize : round.setSize p = m * (2 ^ 128) ^ count) (hbits : round.work p ≤ 64)
     {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (workWay hyp read round parse).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (workWay hyp read round parse).term.error) := by
-  have h := Way.ofWorkSets_le (accept := roundAccept hyp read round parse) (count := count)
+    (G.runRandom []).toOuterMeasure {y | (workWay read round parse).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (workWay read round parse).term.error) := by
+  have h := Way.ofWorkSets_le (accept := roundAccept read round parse) (count := count)
     (m := m) hbits (fun before s => by
       rw [← hsize]
-      exact ncard_roundAccept_le hyp read round parse (count + 1) before s) hq
+      exact ncard_roundAccept_le hr read round parse (count + 1) before s) hq
   unfold workWay roundTerm
   rw [hspace, hlength, hsize]
   exact h
@@ -253,22 +253,22 @@ theorem workWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Readi
 /-- **The class of a round whose block has no proof of work**, and is sampled from a state that
 ends with a message. The run goes wrong when the block is in the set of that state, for the log
 before the block was touched. -/
-noncomputable def blockWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def blockWay {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) : Way :=
-  ⟨BlockHit (roundAccept hyp read round parse) (round.length p), roundTerm p round⟩
+  ⟨BlockHit (roundAccept read round parse) (round.length p), roundTerm p round⟩
 
 /-- **The chance of the class of a round with no proof of work.** A computation with `q i`
 queries to each oracle `i` goes wrong in the round's class with probability at most the number
 of its queries times the round's term. -/
-theorem blockWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem blockWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     {round : Round} (parse : List Transcript.Entry → Messages)
     (hspace : round.space p = (2 ^ 128) ^ round.length p) (hwork : round.work p = 0)
     {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (blockWay hyp read round parse).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (blockWay hyp read round parse).term.error) := by
-  have h := Way.ofBlockSets_le (accept := roundAccept hyp read round parse)
+    (G.runRandom []).toOuterMeasure {y | (blockWay read round parse).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (blockWay read round parse).term.error) := by
+  have h := Way.ofBlockSets_le (accept := roundAccept read round parse)
     (count := round.length p) (n := round.setSize p)
-    (fun before s => ncard_roundAccept_le hyp read round parse _ before s) hq
+    (fun before s => ncard_roundAccept_le hr read round parse _ before s) hq
   unfold blockWay roundTerm
   rw [hspace, hwork]
   exact h
@@ -323,7 +323,7 @@ of the block gives `d`, and that the block is in the round's set for `d` and the
 each query that touches the block. Then the log of the run is bad in the round's class, *or* a
 work in it was asked before its digest came out, *or* two digests in it agree in their first 32
 bytes. -/
-theorem workWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem workWay_bad {α : Type} {p : Policy} (read : Reading p)
     {round : Round} (parse : List Transcript.Entry → Messages) (G : Blake3Comp α)
     (O : blake3.Tables) {t : Transcript} {nonce : UInt64} (ht : t.Valid)
     (hcontext : t.context ≠ .openingWork) (hcount : 0 < round.length p) {block : List F128}
@@ -331,12 +331,12 @@ theorem workWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Read
     {d : Fixed} (hgives : Gives p parse d (afterWork t nonce))
     (hmem : ∀ after e before, G.logFrom O [] = after ++ e :: before →
       TouchesWork (round.work p) (round.length p) before (t, nonce) e.1 →
-      block ∈ roundSet hyp read round before d) :
-    (workWay hyp read round parse).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
+      block ∈ roundSet read round before d) :
+    (workWay read round parse).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
       ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
-  rcases workHit_logFrom (accept := roundAccept hyp read round parse) G O ht hcontext hcount
+  rcases workHit_logFrom (accept := roundAccept read round parse) G O ht hcontext hcount
       hworked.digest hworked.work hworked.pass hworked.queries
-      (fun after e before hlog htouch => (roundAccept_iff hyp read round parse _ _ _).mpr
+      (fun after e before hlog htouch => (roundAccept_iff read round parse _ _ _).mpr
         ⟨d, hgives, by
           rw [hworked.block_eq]
           exact hmem after e before hlog htouch⟩) with hhit | hguess
@@ -349,18 +349,18 @@ theorem workWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Read
 the functions `O` asks the queries of a round's block from a valid state that ends with a
 message, that the state gives `d`, and that the block is in the round's set for `d` and the log
 before each query of the block. Then the log of the run is bad in the round's class. -/
-theorem blockWay_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem blockWay_bad {α : Type} {p : Policy} (read : Reading p)
     {round : Round} (parse : List Transcript.Entry → Messages) (G : Blake3Comp α)
     (O : blake3.Tables) {s : Transcript} (hs : s.Valid) (hstart : StartsBlock s)
     (hcount : 0 < round.length p) {block : List F128}
     (hsampled : Sampled O (G.queries O) (round.length p) s block)
     {d : Fixed} (hgives : Gives p parse d s)
     (hmem : ∀ after e before, G.logFrom O [] = after ++ e :: before →
-      InBlock (round.length p) s e.1 → block ∈ roundSet hyp read round before d) :
-    (blockWay hyp read round parse).Bad (G.logFrom O []) :=
-  blockHit_logFrom (accept := roundAccept hyp read round parse) G O hs hstart hcount
+      InBlock (round.length p) s e.1 → block ∈ roundSet read round before d) :
+    (blockWay read round parse).Bad (G.logFrom O []) :=
+  blockHit_logFrom (accept := roundAccept read round parse) G O hs hstart hcount
     hsampled.queries fun after e before hlog hin =>
-      (roundAccept_iff hyp read round parse _ _ _).mpr ⟨d, hgives, by
+      (roundAccept_iff read round parse _ _ _).mpr ⟨d, hgives, by
         rw [hsampled.block_eq]
         exact hmem after e before hlog hin⟩
 

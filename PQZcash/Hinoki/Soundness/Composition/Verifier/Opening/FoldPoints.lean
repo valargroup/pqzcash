@@ -105,35 +105,35 @@ theorem blockQueries_add (O : blake3.Tables) : ∀ (head count : ℕ) (u : Trans
 
 /-- **Whether the tail of a block is in the round's set, for the state after its head.** The
 head has `head` elements. -/
-noncomputable def tailAccept {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def tailAccept {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (head : ℕ) (log : blake3.Log)
     (u : Transcript) (block : List F128) : Bool :=
-  roundAccept hyp read round parse log (sampledWith u (block.take head)) (block.drop head)
+  roundAccept read round parse log (sampledWith u (block.take head)) (block.drop head)
 
 /-- **A state has at most `(2 ^ 128) ^ head * Round.setSize` accepted blocks**: each head has
 `Round.setSize` tails at most. -/
-theorem ncard_tailAccept_le {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem ncard_tailAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (head count : ℕ)
     (log : blake3.Log) (u : Transcript) :
     {q : Fin (head + count) → F128 |
-        tailAccept hyp read round parse head log u (List.ofFn q) = true}.ncard
+        tailAccept read round parse head log u (List.ofFn q) = true}.ncard
       ≤ (2 ^ 128) ^ head * round.setSize p := by
   classical
   rw [ncard_setOf_eq_sum]
   rw [← Fintype.sum_equiv (Fin.appendEquiv head count)
     (fun x : (Fin head → F128) × (Fin count → F128) =>
-      if roundAccept hyp read round parse log (sampledWith u (List.ofFn x.1)) (List.ofFn x.2)
+      if roundAccept read round parse log (sampledWith u (List.ofFn x.1)) (List.ofFn x.2)
         = true then 1 else 0) _ fun x => by
       have hlength : (List.ofFn x.1).length = head := List.length_ofFn
       rw [tailAccept, show Fin.appendEquiv head count x = Fin.append x.1 x.2 from rfl,
         List.ofFn_fin_append, List.take_left' hlength, List.drop_left' hlength]]
   rw [Fintype.sum_prod_type]
   calc ∑ a : Fin head → F128, ∑ b : Fin count → F128,
-          (if roundAccept hyp read round parse log (sampledWith u (List.ofFn a)) (List.ofFn b)
+          (if roundAccept read round parse log (sampledWith u (List.ofFn a)) (List.ofFn b)
             = true then 1 else 0)
       ≤ ∑ _a : Fin head → F128, round.setSize p := Finset.sum_le_sum fun a _ => by
         rw [← ncard_setOf_eq_sum]
-        exact ncard_roundAccept_le hyp read round parse count log _
+        exact ncard_roundAccept_le hr read round parse count log _
     _ = (2 ^ 128) ^ head * round.setSize p := by
         rw [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, F128.card,
           smul_eq_mul]
@@ -141,25 +141,25 @@ theorem ncard_tailAccept_le {p : Policy} (hyp : RoundByRound p) (read : Reading 
 /-- **The class of a round whose block is the tail of a block.** The run goes wrong when the
 tail of a block of `head + Round.length` elements, from a state that ends with a message, is
 in the round's set for the state after the head, for the log before the block was touched. -/
-noncomputable def tailWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def tailWay {p : Policy} (read : Reading p)
     (round : Round) (parse : List Transcript.Entry → Messages) (head : ℕ) : Way :=
-  ⟨BlockHit (tailAccept hyp read round parse head) (head + round.length p), roundTerm p round⟩
+  ⟨BlockHit (tailAccept read round parse head) (head + round.length p), roundTerm p round⟩
 
 /-- **The chance of the class of a tail.** A computation with `q i` queries to each oracle `i`
 goes wrong in the class with probability at most the number of its queries times the round's
 term. -/
-theorem tailWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem tailWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     {round : Round} (parse : List Transcript.Entry → Messages) (head : ℕ)
     (hspace : round.space p = (2 ^ 128) ^ round.length p) (hwork : round.work p = 0)
     {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (tailWay hyp read round parse head).Bad y.2}
-      ≤ bound ((∑ i, q i : ℕ) * (tailWay hyp read round parse head).term.error) := by
+    (G.runRandom []).toOuterMeasure {y | (tailWay read round parse head).Bad y.2}
+      ≤ bound ((∑ i, q i : ℕ) * (tailWay read round parse head).term.error) := by
   have hne : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ 0 := by norm_num
   have htop : ((2 ^ 128 : ℕ) : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have hcancel : ((2 ^ 128 : ℕ) : ℝ≥0∞) ^ head * (((2 ^ 128 : ℕ) : ℝ≥0∞)⁻¹) ^ head = 1 := by
     rw [← _root_.mul_pow, ENNReal.mul_inv_cancel hne htop, _root_.one_pow]
   refine (blockHit_prob_le_of_card
-    (fun before s => ncard_tailAccept_le hyp read round parse head (round.length p) before s)
+    (fun before s => ncard_tailAccept_le hr read round parse head (round.length p) before s)
     hq).trans_eq ?_
   rw [bound_mul, bound_natCast, bound_error _ (by
     change round.space p ≠ 0
@@ -375,20 +375,20 @@ theorem tail_of_ran {O : blake3.Tables} {known : List blake3.Query} {attempts : 
 
 /-- **The class of the points of a fold**: the tails of the blocks that start with as many
 elements as the batch before the points has. -/
-noncomputable def pointsWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def pointsWay {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) (tier : Tier) (index : ℕ) : Way :=
-  tailWay hyp read (.fold tier index .points) (parse (.fold tier index .points))
+  tailWay read (.fold tier index .points) (parse (.fold tier index .points))
     ((batchBefore tier index).length p)
 
 /-- **The chance of the class of the points of a fold.** A computation with `q i` queries to
 each oracle `i` goes wrong in the class with probability at most the number of its queries
 times the round's term, which is the term of the round in `Counts.opening`. -/
-theorem pointsWay_le {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem pointsWay_le {α : Type} {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) (tier : Tier) (index : ℕ)
     {G : Blake3Comp α} {q : Blake3Oracle → ℕ} (hq : G.QueryBound q) :
-    (G.runRandom []).toOuterMeasure {y | (pointsWay hyp read parse tier index).Bad y.2}
+    (G.runRandom []).toOuterMeasure {y | (pointsWay read parse tier index).Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * (roundTerm p (.fold tier index .points)).error) :=
-  tailWay_le hyp read _ _ rfl rfl hq
+  tailWay_le hr read _ _ rfl rfl hq
 
 /-- **The points of a fold in their set make the log bad.** Take an accepted exchange from the
 opening's header, with weights for the whole committed message and two binding points, whose
@@ -397,7 +397,7 @@ and suppose that they are in the round's set, for what the header fixes and what
 them, at the log before each query that touches the opening's transcript and, for a fold of
 the second level, holds the root of that level. Then the log of `G` is bad in the class of the
 points. -/
-theorem foldPoints_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem foldPoints_bad {α : Type} {p : Policy} (read : Reading p)
     {parse : Round → List Transcript.Entry → Messages} {tier : Tier} {index : ℕ}
     (hreads : Reads p (.fold tier index .points) (parse (.fold tier index .points)))
     {offset : ℕ} (hoffset : SecondRootAt p offset) (G : Blake3Comp α) (O : blake3.Tables)
@@ -416,9 +416,9 @@ theorem foldPoints_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : R
       Touches p claim extended before entry.1 →
       ((Round.fold tier index .points).afterRoot = true →
         HoldsSecond offset m.folded.root before entry) →
-      challenge ∈ roundSet hyp read (.fold tier index .points) before
+      challenge ∈ roundSet read (.fold tier index .points) before
         (fixedOf claim extended (m.before (.fold tier index .points)))) :
-    (pointsWay hyp read parse tier index).Bad (G.logFrom O []) := by
+    (pointsWay read parse tier index).Bad (G.logFrom O []) := by
   obtain ⟨st, hran⟩ := ran_of_exchange (Stepped.of_result hrun)
   obtain ⟨t, s, nonce, batch, hgrown, hrooted, hgrown', hstation, hbatch, hstate, hsampled⟩ :=
     tail_of_ran hpoints hrun hran hround hchallenge
@@ -446,7 +446,7 @@ theorem foldPoints_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : R
       ((batchBefore tier index).length p + Round.length p (.fold tier index .points))
       = batch ++ challenge := by
     rw [blockOf_add, hbatch.block_eq, ← hstate, hsampled.block_eq]
-  change BlockHit (tailAccept hyp read (.fold tier index .points)
+  change BlockHit (tailAccept read (.fold tier index .points)
     (parse (.fold tier index .points)) ((batchBefore tier index).length p))
     ((batchBefore tier index).length p + Round.length p (.fold tier index .points))
     (G.logFrom O [])
@@ -459,7 +459,7 @@ theorem foldPoints_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : R
     · rw [← hstate] at hx
       exact hqueries x (hsampled.queries x hx)
   · rw [tailAccept, hblock, List.take_left' hlength, List.drop_left' hlength, ← hs]
-    refine (roundAccept_iff _ _ _ _ _ _ _).mpr ⟨fixedOf claim extended (m.before _),
+    refine (roundAccept_iff _ _ _ _ _ _).mpr ⟨fixedOf claim extended (m.before _),
       ⟨hextended, ⟨claim.context, trail', hstate'⟩, hbefore⟩,
       hset after entry before hlog (touches_of_inBlock hvalid hheader hin before)
         fun hafter => ?_⟩

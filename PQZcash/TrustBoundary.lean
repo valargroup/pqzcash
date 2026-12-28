@@ -94,6 +94,10 @@ import PQZcash.Hinoki.RingSwitch.Trace
 import PQZcash.Hinoki.RingSwitch.WriteCircuit
 import PQZcash.Hinoki.Soundness.Beep
 import PQZcash.Hinoki.Soundness.Beep.Analysis
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Computed
+import PQZcash.Hinoki.Soundness.Beep.Analysis.DeepTest
+import PQZcash.Hinoki.Soundness.Beep.Analysis.PointsTest
+import PQZcash.Hinoki.Soundness.Beep.Analysis.Tests
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Deep
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Encoder
 import PQZcash.Hinoki.Soundness.Beep.Analysis.Evader
@@ -104,8 +108,10 @@ import PQZcash.Hinoki.Soundness.Beep.Analysis.Switch
 import PQZcash.Hinoki.Soundness.Beep.Batch
 import PQZcash.Hinoki.Soundness.Beep.Binding
 import PQZcash.Hinoki.Soundness.Beep.Committed
+import PQZcash.Hinoki.Soundness.Beep.Count
 import PQZcash.Hinoki.Soundness.Beep.Rounds
 import PQZcash.Hinoki.Soundness.Beep.Search
+import PQZcash.Hinoki.Soundness.Beep.Tests
 import PQZcash.Hinoki.Soundness.BinaryGates
 import PQZcash.Hinoki.Soundness.BinaryGates.Bindings
 import PQZcash.Hinoki.Soundness.BinaryGates.Circuit
@@ -113,6 +119,7 @@ import PQZcash.Hinoki.Soundness.BinaryGates.Equality
 import PQZcash.Hinoki.Soundness.BinaryGates.Gates
 import PQZcash.Hinoki.Soundness.BinaryGates.Pass
 import PQZcash.Hinoki.Soundness.BinaryGates.Sumcheck
+import PQZcash.Hinoki.Soundness.BinaryGates.Tests
 import PQZcash.Hinoki.Soundness.BinaryGates.Written
 import PQZcash.Hinoki.Soundness.BitSumcheck
 import PQZcash.Hinoki.Soundness.Bound
@@ -140,7 +147,22 @@ import PQZcash.Hinoki.Soundness.Composition
 import PQZcash.Hinoki.Soundness.Composition.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Challenges
 import PQZcash.Hinoki.Soundness.Composition.CircuitWork
+import PQZcash.Hinoki.Soundness.Composition.Consumes
 import PQZcash.Hinoki.Soundness.Composition.Counted
+import PQZcash.Hinoki.Soundness.Composition.Find.Asked
+import PQZcash.Hinoki.Soundness.Composition.Find.Blocks
+import PQZcash.Hinoki.Soundness.Composition.Find.CircuitWork
+import PQZcash.Hinoki.Soundness.Composition.Find.Events
+import PQZcash.Hinoki.Soundness.Composition.Find.Limits
+import PQZcash.Hinoki.Soundness.Composition.Find.Locators
+import PQZcash.Hinoki.Soundness.Composition.Find.Primes
+import PQZcash.Hinoki.Soundness.Composition.Find.Search
+import PQZcash.Hinoki.Soundness.Composition.Find.Sets
+import PQZcash.Hinoki.Soundness.Composition.Find.StageEvents
+import PQZcash.Hinoki.Soundness.Composition.Find.States
+import PQZcash.Hinoki.Soundness.Composition.Find.Weights
+import PQZcash.Hinoki.Soundness.Composition.Find.Work
+import PQZcash.Hinoki.Soundness.Composition.Find.WorkTest
 import PQZcash.Hinoki.Soundness.Composition.Limits.Agree
 import PQZcash.Hinoki.Soundness.Composition.Limits.BitSumcheck
 import PQZcash.Hinoki.Soundness.Composition.Limits.Bitz
@@ -154,6 +176,7 @@ import PQZcash.Hinoki.Soundness.Composition.Place
 import PQZcash.Hinoki.Soundness.Composition.Positions
 import PQZcash.Hinoki.Soundness.Composition.Preamble
 import PQZcash.Hinoki.Soundness.Composition.Recorded
+import PQZcash.Hinoki.Soundness.Composition.Replay
 import PQZcash.Hinoki.Soundness.Composition.Touched
 import PQZcash.Hinoki.Soundness.Composition.Unusable
 import PQZcash.Hinoki.Soundness.Composition.Verifier
@@ -167,6 +190,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Density
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Exchange
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Inputs
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Primes
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Reads
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
@@ -175,6 +199,8 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Stage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ties
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Trace
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.TreeParse
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.WayTests
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Ways
 import PQZcash.Hinoki.Soundness.Composition.Verifier.BreakData
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
@@ -183,6 +209,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.Game
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Instance
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Binding
+import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.BindingTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Class
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Opening.Final
@@ -217,12 +244,14 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasNamed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasOwn
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasPoint
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasRecorded
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificeTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSacrificed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasSplit
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStates
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasTies
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Point
+import PQZcash.Hinoki.Soundness.Composition.Verifier.PointTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
 import PQZcash.Hinoki.Soundness.Composition.Verifier.ReadKey
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Reading
@@ -232,13 +261,17 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Binary
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Blocks
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Claim
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Contexts
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Decode
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.DecodeSwitch
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Expansion
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Fixed
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Message
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Start
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Steps
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Switch
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Tests
 import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.Weights
+import PQZcash.Hinoki.Soundness.Composition.Verifier.RingSwitch.WeightsTest
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 import PQZcash.Hinoki.Soundness.Composition.Verifier.States
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
@@ -305,9 +338,11 @@ import PQZcash.Hinoki.Soundness.RingSwitch.Dual.Rows
 import PQZcash.Hinoki.Soundness.RingSwitch.Packing
 import PQZcash.Hinoki.Soundness.RingSwitch.Sumcheck
 import PQZcash.Hinoki.Soundness.RingSwitch.Table
+import PQZcash.Hinoki.Soundness.RingSwitch.Tests
 import PQZcash.Hinoki.Step
 import PQZcash.Hinoki.Verifier
 import PQZcash.Hinoki.Transcript
+import PQZcash.Hinoki.Transcript.Decode
 import PQZcash.Meta.AxiomCheck
 import PQZcash.Oracle.Breaks
 import PQZcash.Oracle.Charge
@@ -320,6 +355,7 @@ import PQZcash.Oracle.Preamble
 import PQZcash.Oracle.Preimage
 import PQZcash.Oracle.Scan
 import PQZcash.Oracle.Soundness
+import PQZcash.Polynomial.AgreeTest
 import PQZcash.Polynomial.Agreement
 import PQZcash.Polynomial.MultilinearFold
 import PQZcash.Polynomial.SchwartzZippel
@@ -5844,6 +5880,12 @@ assert_computable PQZcash.Hinoki.Beep.Join.messageOf +choice
 assert_computable PQZcash.Hinoki.Beep.Join.messageOfLog +choice
 assert_computable PQZcash.Hinoki.Beep.Join.messageOfBytes +choice
 
+-- The message and the bits that are read before a challenge, from the log before it and the
+-- state that the challenge is sampled from, are computed too (`Verifier/Reading.lean`,
+-- `Verifier/BitSumcheck.lean`): they call the extractor's message, and have its flag.
+assert_computable PQZcash.Hinoki.Composition.messageAt +choice
+assert_computable PQZcash.Hinoki.Composition.bitsAt +choice
+
 -- The extractor reads the same message from the log of the game and from the log of the game
 -- that asks for the binding points first, for an accepted run (`Verifier/Extract.lean`).
 assert_axioms PQZcash.Hinoki.Composition.answersOf_cons_of_ne
@@ -5944,3 +5986,638 @@ assert_axioms PQZcash.Hinoki.Composition.pairEvents_get_three
 assert_computable PQZcash.Hinoki.Composition.transcriptHalfFinder +choice
 assert_computable PQZcash.Hinoki.Composition.saltedLeafFinder +choice
 assert_computable PQZcash.Hinoki.Composition.nodeFinder +choice
+
+/-! ## The opening's sets made explicit, with tests that are computed (piece find-c) -/
+
+-- The sets of the opening's challenges are the explicit sets of the analysis
+-- (`Beep.Join.setsOf` is `Beep.Analysis.sets`), so they can be tested; the lemmas that bound them
+-- take that the key's policy is within the ranges.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.ranges_of_policy?
+
+-- Tests that are computed for the sets of the opening whose list is that of the first level's
+-- word (`Soundness/Beep/Tests.lean`): membership in the list, in the binding set (a search for
+-- two messages of the list with the same evaluations) and in the set of a batch (a search for a
+-- message that the batch lets through). Each is a search through every message: a program, not
+-- a decoder that one could run. The class of the binding points has its test computed, equal to
+-- `bindingAccept` at every argument (`Opening/BindingTest.lean`).
+assert_computable PQZcash.Hinoki.Beep.inListOf
+assert_axioms PQZcash.Hinoki.Beep.inListOf_iff
+assert_computable PQZcash.Hinoki.Beep.bindingSetTest
+assert_axioms PQZcash.Hinoki.Beep.bindingSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.batchSetTest
+assert_axioms PQZcash.Hinoki.Beep.batchSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.listBatchSetTest
+assert_axioms PQZcash.Hinoki.Beep.listBatchSetTest_iff
+assert_computable PQZcash.Hinoki.Composition.Opening.digestOf?
+assert_axioms PQZcash.Hinoki.Composition.Opening.digestOf?_toList
+assert_computable PQZcash.Hinoki.Composition.Opening.bindingRootSeed?
+assert_axioms PQZcash.Hinoki.Composition.Opening.bindingRootSeed?_bindingState
+assert_computable PQZcash.Hinoki.Composition.Opening.bindingAcceptTest
+assert_axioms PQZcash.Hinoki.Composition.Opening.bindingAcceptTest_eq
+-- find-b2: the tests of the classes of the fifth stage. The product tree's sets are tested by
+-- the data of the state, read back from its history (`treeData?`), and each class of blocks has
+-- the computed twin of its argument (`blockAccept`), for any reading that is computed. The
+-- `+choice` comes from the proof fields of CompPoly's `Semigroup` and `Ring` instances of
+-- `ConcreteBF128Ghash` (`F128`), which the generic functions of the product tree reach
+-- (`extension`, `subtree`, `weighted`, `^`); nothing computed calls `Classical.choice`.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.takeSampled
+assert_computable PQZcash.Hinoki.Composition.BitzTie.parseRound
+assert_computable PQZcash.Hinoki.Composition.BitzTie.parseRounds
+assert_computable PQZcash.Hinoki.Composition.BitzTie.parseLayer
+assert_computable PQZcash.Hinoki.Composition.BitzTie.parseLayers
+assert_computable PQZcash.Hinoki.Composition.BitzTie.treeLength
+assert_computable PQZcash.Hinoki.Composition.BitzTie.treeCandidate
+assert_computable PQZcash.Hinoki.Composition.BitzTie.TreeData.shapedTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.treeData?
+assert_computable PQZcash.Hinoki.Composition.BitzTie.dataSetTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.TreeData.placedTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.hitsTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.blockAccept
+assert_computable PQZcash.Hinoki.Composition.BitzTie.pointBadTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.joinBadTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.batchBadTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.sacrificeSetTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.generator
+assert_computable PQZcash.Hinoki.Composition.BitzTie.roundValue +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.roundSetAtTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.joinSetAtTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.rootTargetsTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.roundTargetsTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.tauTargetsTest
+assert_computable PQZcash.Hinoki.Composition.BitzTie.joinTargetsTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.batchTargetsTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.rootAccept +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.roundAccept +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.tauAccept
+assert_computable PQZcash.Hinoki.Composition.BitzTie.joinAccept +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.batchAccept +choice
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.takeSampled_map
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.parseRound_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.parseRounds_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.parseLayer_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.parseLayers_entries
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.TreeData.shapedTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeCandidate_history
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.treeData?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.dataSetTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.TreeData.placedTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.hitsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.blockAccept_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.pointBadTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.joinBadTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchBadTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.sacrificeSetTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.generator_ne_zero
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.generator_ne_one
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.eval_roundPolynomial
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.eq_of_three_points
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.roundSetAtTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.joinSetAtTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.rootTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.roundTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.tauTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.joinTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.rootAccept_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.roundAccept_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.tauAccept_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.joinAccept_eq
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.batchAccept_eq
+-- find-b2: the computed twin of the argument of the class of the primes (`primeAccept`). The
+-- `+choice` comes from Mathlib's `Nat.minFac`, under `Nat.Prime`'s decision and
+-- `Nat.primeFactorsList`: its well-founded recursion is justified with a proof that uses it.
+assert_computable PQZcash.Hinoki.Composition.BitzTie.primeSetTest +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.primeList +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.primeCount +choice
+assert_computable PQZcash.Hinoki.Composition.BitzTie.primeAcceptTest +choice
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primeSetTest_iff
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.mem_primeList
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.ncard_primeSet_fin
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primeAcceptTest_eq
+
+/-! ## find-b1: computed tests of the sets of the third and the fourth stage -/
+
+-- The test of `agreeSet`, through the values of the two polynomials
+-- (`PQZcash/Polynomial/AgreeTest.lean`).
+assert_computable PQZcash.Polynomial.agreeTest
+assert_axioms PQZcash.Polynomial.eq_iff_eval_points
+assert_axioms PQZcash.Polynomial.agreeTest_iff
+
+-- The tests of the sets of the third stage's sacrifices
+-- (`Composition/Verifier/PallasSacrificeTest.lean`). `+choice`: every operation of the Pallas
+-- base field reaches the proof fields of its `Field` instance, which use `Classical.choice`
+-- (`a - b` alone does); nothing that is computed uses it.
+assert_computable PQZcash.Hinoki.Composition.sacrificeQuotient +choice
+assert_axioms PQZcash.Hinoki.Composition.mem_sacrificeSet_iff
+assert_computable PQZcash.Hinoki.Composition.ownSetsTest +choice
+assert_axioms PQZcash.Hinoki.Composition.ownSetsTest_iff
+assert_computable PQZcash.Hinoki.Composition.batchSacrificeSetsTest +choice
+assert_axioms PQZcash.Hinoki.Composition.batchSacrificeSetsTest_iff
+
+-- The test of the sets of a coordinate of the point that batches the equations, through the
+-- data that the state's history gives back (`Composition/Verifier/PointTest.lean`); `equationsAt`
+-- is computed now. `+choice` as for the sacrifices: the Pallas field's instance; for
+-- `headerOnly`, the type `Fp64.Fq2` of a bit sumcheck's rounds (`[] : List BitRound` alone has it).
+assert_computable PQZcash.Hinoki.Composition.equationsAt +choice
+assert_computable PQZcash.Hinoki.Composition.cellOf? +choice
+assert_axioms PQZcash.Hinoki.Composition.cellOf?_cellBytes
+assert_axioms PQZcash.Hinoki.Composition.mapM_cellOf?_cellBytes
+assert_computable PQZcash.Hinoki.Composition.inputsMessages +choice
+assert_computable PQZcash.Hinoki.Composition.inputsParses +choice
+assert_axioms PQZcash.Hinoki.Composition.mem_inputsParses
+assert_computable PQZcash.Hinoki.Composition.sampledBlock?
+assert_axioms PQZcash.Hinoki.Composition.sampledBlock?_firstBytes
+assert_axioms PQZcash.Hinoki.Composition.mapM_sampledBlock?
+assert_computable PQZcash.Hinoki.Composition.absorbed?
+assert_axioms PQZcash.Hinoki.Composition.mapM_absorbed?
+assert_computable PQZcash.Hinoki.Composition.vec32?
+assert_axioms PQZcash.Hinoki.Composition.vec32?_toList
+assert_computable PQZcash.Hinoki.Composition.headerOnly +choice
+assert_computable PQZcash.Hinoki.Composition.pointCandidates +choice
+assert_axioms PQZcash.Hinoki.Composition.of_mem_pointCandidates
+assert_axioms PQZcash.Hinoki.Composition.length_le_inputsMessages
+assert_axioms PQZcash.Hinoki.Composition.startState_headerOnly
+assert_axioms PQZcash.Hinoki.Composition.getD_six
+assert_axioms PQZcash.Hinoki.Composition.exists_pointCandidates
+assert_computable PQZcash.Hinoki.Composition.zeroBelowTest +choice
+assert_axioms PQZcash.Hinoki.Composition.zeroBelowTest_iff
+assert_computable PQZcash.Hinoki.Composition.foldTest +choice
+assert_axioms PQZcash.Hinoki.Composition.foldTest_iff
+assert_computable PQZcash.Hinoki.Composition.pointSetsTest +choice
+assert_axioms PQZcash.Hinoki.Composition.pointSetsTest_iff
+
+/-! ## The tests of the sixth stage's classes (find-b3) -/
+
+-- Tests that are computed of the sets of the binary gates and of the ring switch
+-- (`PQZcash/Hinoki/Soundness/BinaryGates/Tests.lean`,
+-- `PQZcash/Hinoki/Soundness/RingSwitch/Tests.lean`), each with the lemma that it decides its set.
+-- `+choice` where a test takes a power or a sum in the field: `Monoid.npow` and `Finset.sum` of
+-- `F128` are projections of its field instance, whose proof fields depend on `Classical.choice`;
+-- nothing that is computed does (a product alone, as in `sacrificeSetTest`, needs no flag).
+assert_computable PQZcash.Hinoki.RingSwitch.Gates.sacrificeSetTest
+assert_computable PQZcash.Hinoki.RingSwitch.Gates.joinSetTest +choice
+assert_computable PQZcash.Hinoki.RingSwitch.Gates.hyperplaneTest +choice
+assert_computable PQZcash.Hinoki.RingSwitch.Gates.roundSetTest +choice
+assert_computable PQZcash.Hinoki.RingSwitch.Gates.gateSetTest +choice
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.sacrificeSetTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.joinSetTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.hyperplaneTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.roundSetTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Gates.gateSetTest_iff
+assert_computable PQZcash.Hinoki.RingSwitch.Packing.batchSetTest +choice
+assert_computable PQZcash.Hinoki.RingSwitch.Packing.scalarSetTest +choice
+assert_computable PQZcash.Hinoki.RingSwitch.Packing.weightSetTest +choice
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.batchSetTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.scalarSetTest_iff
+assert_axioms PQZcash.Hinoki.RingSwitch.Packing.weightSetTest_iff
+-- The tests of the blocks of the sixth stage
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Tests.lean`): the test of the set
+-- of each family on the data of its lead, and the computed twins of `Blocks.accept` from a replay.
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfWork
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfPlain
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfWork_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Blocks.acceptOfPlain_eq
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundSetAfterTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundSetAfterTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.gatesMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.productMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauMemTest
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.tauMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.joinMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fourMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaMemTest_iff
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaMemTest +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaMemTest_iff
+-- The computed twin of `weightsAccept` from a replay of the seed's lead
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/WeightsTest.lean`), and the target
+-- of its hyperplane, whose `noncomputable` mark is dropped.
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsTarget +choice
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptOf +choice
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.weightsAcceptOf_eq
+-- The data of each lead of the sixth stage read back from the last entries of a state
+-- (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/Decode.lean`, `DecodeSwitch.lean`):
+-- the spells that are computed, the functions of the state, and the lemmas that a run of the
+-- lead has the data that they read.
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Spell.bind
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.Spell.skip
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.spelled
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.of_eq
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.pure
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.bind
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.bind_adds
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.refuse_or
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.or_refuse
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.lastEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.beforeWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.beforeWork_afterWork
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.decode
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.decode_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.Spells.decode_lead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fieldSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_field
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.challengeSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_challenge
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.scalarSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_scalar
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fieldsSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_fields
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_absorb
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_round
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundsSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_rounds
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.layerSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_layer
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.binarySpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_binaryExchange
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundLeadSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_roundLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_gatesLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_productLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_tauLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_joinLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_fourLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.gatesData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.productData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.tauData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.joinData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.fourData
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.gatesData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.productData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.tauData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.joinData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.fourData_reach
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.traceValuesSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_traceValues
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.firstSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_firstLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.openingRoundSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_openingRoundLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_deltaLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_etaLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.roundData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.deltaData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.etaData
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.roundData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.deltaData_reach
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.etaData_reach
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedEntries
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaSpell
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedSpell
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_betaLead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.spells_seedLead
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.betaData
+assert_computable PQZcash.Hinoki.Composition.RingSwitchTie.seedData
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.betaData_lead
+assert_axioms PQZcash.Hinoki.Composition.RingSwitchTie.seedData_lead
+-- The generic finders (`Hinoki/Transcript/Decode.lean`, `Composition/Find/`). The state of a
+-- query is read from its bytes by functions that are computed: the inverse of
+-- `Transcript.encode`, and from it the valid state whose digest a query asks for, the valid
+-- state that it samples from, and the parts of the query of a proof of work. The two states
+-- that `Composition/Verifier/Commitment.lean` names by existence are these. With the reader a
+-- class of single challenges has its finder from a `Bool` test of its sets, which has to decide
+-- the set of a state only if the state is valid. The finders take `+choice` only through the
+-- proofs in their fields (`stateTest_iff`) and through the types of the fields that the tests
+-- are about (`Fq2`, and the reading `pallasOfBlock`); the test that they scan with
+-- (`stateTest`) and the readers do not take it.
+assert_computable PQZcash.Hinoki.Transcript.Entry.read?
+assert_axioms PQZcash.Hinoki.Transcript.Entry.read?_bytes_append
+assert_axioms PQZcash.Hinoki.Transcript.Entry.of_read?
+assert_computable PQZcash.Hinoki.Transcript.decodeFuel
+assert_computable PQZcash.Hinoki.Transcript.decode?
+assert_axioms PQZcash.Hinoki.Transcript.decodeFuel_succ_of_read?
+assert_axioms PQZcash.Hinoki.Transcript.decodeFuel_encode
+assert_axioms PQZcash.Hinoki.Transcript.of_decodeFuel
+assert_axioms PQZcash.Hinoki.Transcript.length_le_length_encode
+assert_axioms PQZcash.Hinoki.Transcript.decode?_eq_some_iff
+assert_computable PQZcash.Hinoki.Transcript.digestState?
+assert_axioms PQZcash.Hinoki.Transcript.digestState?_eq_some_iff
+assert_computable PQZcash.Hinoki.Transcript.sampleState?
+assert_axioms PQZcash.Hinoki.Transcript.sampleState?_eq_some_iff
+assert_computable PQZcash.Hinoki.Transcript.sampledState?
+assert_axioms PQZcash.Hinoki.Transcript.sampledState?_eq_some_iff
+assert_computable PQZcash.Hinoki.Transcript.workParts?
+assert_axioms PQZcash.Hinoki.Transcript.toList_ofFn_getD
+assert_axioms PQZcash.Hinoki.Transcript.encodeU64_ofNat_ofListLE
+assert_axioms PQZcash.Hinoki.Transcript.workParts?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Transcript.workParts?_workQuery
+assert_computable PQZcash.Hinoki.Transcript.circuitWorkParts?
+assert_axioms PQZcash.Hinoki.Transcript.circuitWorkParts?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.digestStateOf?_eq
+assert_axioms PQZcash.Hinoki.Composition.stateOf?_eq
+assert_computable PQZcash.Hinoki.Composition.stateTest
+assert_axioms PQZcash.Hinoki.Composition.stateTest_iff
+assert_computable PQZcash.Hinoki.Composition.Finder.ofStates +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofPallasStates +choice
+assert_computable PQZcash.Hinoki.Composition.fq2StateTest +choice
+assert_axioms PQZcash.Hinoki.Composition.fq2StateTest_iff
+assert_computable PQZcash.Hinoki.Composition.Finder.ofFq2States +choice
+
+/-! ## The opening's remaining sets, tested (piece find-c, round 2) -/
+
+-- The codeword of a level, computed by the weights of the basis at a position's point, equal to
+-- `Setting.enc`, and the test of a near message, which counts the positions that agree
+-- (`Soundness/Beep/Analysis/Computed.lean`).
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.laneOf
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.laneOf_eq
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.encOf
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.encOf_eq
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.nearTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.nearTest_iff
+
+-- Tests that are computed for the sets of the analysis that read a level's list
+-- (`Soundness/Beep/Analysis/Tests.lean`): a batch over the list (a fold's batch, the end of the
+-- set between the levels), the pin's set, a fold's sumcheck set, and the set of a level's queries
+-- for candidates given by a test, which meets the candidate that `Setting.farSet` meets (its
+-- choice is the first far candidate of a search). Each is a search through every message.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.length_of_mem_list
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.listBatchTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.listBatchTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.pinSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pinSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.sumcheckSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.sumcheckSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.agreeingTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.agreeingTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.farSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.farSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.pinnedTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.pinnedTest_iff
+
+/-! ## find-b1, round 2: the replay of a run from its history -/
+
+-- The oracles of a history, and the steps that replay against them
+-- (`Composition/Replay.lean`). `+choice`: the equality test `==` of two `List UInt8` (the
+-- `DecidableEq` instance of lists in scope carries proofs that use it).
+assert_computable PQZcash.Hinoki.Composition.zeroBlock
+assert_computable PQZcash.Hinoki.Composition.padBlock
+assert_computable PQZcash.Hinoki.Composition.sampledAt +choice
+assert_computable PQZcash.Hinoki.Composition.canonAnswer +choice
+assert_computable PQZcash.Hinoki.Composition.canon +choice
+assert_axioms PQZcash.Hinoki.Composition.eq_nil_of_encode_eq_nil
+assert_axioms PQZcash.Hinoki.Composition.take_eq_of_encode
+assert_axioms PQZcash.Hinoki.Composition.sampledAt_unique
+assert_axioms PQZcash.Hinoki.Composition.canonAnswer_sampleQuery
+assert_axioms PQZcash.Hinoki.Composition.runTables_sample_canon
+assert_axioms PQZcash.Hinoki.Composition.leadingZeros_zeroBlock
+assert_axioms PQZcash.Hinoki.Composition.runTables_checkWork_canon
+assert_axioms PQZcash.Hinoki.Composition.runTables_checkCircuitWork_canon
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.of_free
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.pure
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.of_never
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.refuse
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.of_state
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.get_bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.exists_iff
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.exists_prefix_iff
+
+-- A sample replays only from a transcript that is not of a proof of work: `ReplaysFrom`
+-- asks it of the state that the run starts from (`Composition/Replay.lean`).
+assert_axioms PQZcash.Hinoki.Composition.Frame.Replays.replaysFrom
+assert_axioms PQZcash.Hinoki.Composition.Frame.ReplaysFrom.bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.ReplaysFrom.forIn
+assert_axioms PQZcash.Hinoki.Composition.Frame.ReplaysFrom.of_state
+assert_axioms PQZcash.Hinoki.Composition.Frame.ReplaysFrom.get_bind
+assert_axioms PQZcash.Hinoki.Composition.Frame.ReplaysFrom.exists_prefix_iff
+
+-- A step that reads only a start of its stream is accepted alike on any stream with that start
+-- (`Composition/Consumes.lean`): what a replay needs of the bytes that were not read.
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.of_blind
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.pure
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.of_never
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.refuse
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.bind
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.forIn
+assert_axioms PQZcash.Hinoki.Composition.StreamOf.Consumes.get_bind
+-- find-b2, round 2: the circuit state of the fifth stage's reading, found by a scan of the log
+-- with the reader of a sample query (`Transcript.sampledState?`).
+assert_computable PQZcash.Hinoki.Composition.BitzTie.circuitOfEntry
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.circuitOfEntry_eq_some_iff
+assert_computable PQZcash.Hinoki.Composition.BitzTie.circuitAt
+-- The search behind a test (`Composition/Find/Search.lean`, `Blocks.lean`, `Work.lean`,
+-- `Sets.lean`). A class behind a proof of work or a test names a transcript, functions that
+-- give the answers of the log, and an entry of the log. The functions are the answers of the
+-- log (`answersOf`), the entry one of its splits (`splitsOf`), and the transcript one that is
+-- read from its queries, so the property is a search that is computed (`Finder.ofSplits`), with
+-- the scan for two digests that agree in their first 32 bytes (`Finder.withoutHalfCollision`).
+-- The pins with `+choice` take it only through proofs, which are erased: the lemma that a
+-- decision is given with (`decidable_of_iff` with `inBlock_iff`, `touchesWork_iff`,
+-- `exists_split_iff_mem`) and the lemmas in the fields of a finder (`exists_split_iff`). What
+-- they run (`stepsOf?`, `splitsOf`, `answersOf`, `Finder.ofSearch`, the lists of candidates)
+-- is pinned without it.
+assert_axioms PQZcash.Hinoki.Transcript.encode_append
+assert_axioms PQZcash.Hinoki.Transcript.stepsAfter?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.answersOf_of_mem
+assert_axioms PQZcash.Hinoki.Composition.agrees_answersOf
+assert_axioms PQZcash.Hinoki.Composition.run_eq_of_agree
+assert_axioms PQZcash.Hinoki.Composition.run_answersOf
+assert_axioms PQZcash.Hinoki.Composition.mem_splitsOf
+assert_axioms PQZcash.Hinoki.Composition.exists_split_iff_mem
+assert_axioms PQZcash.Hinoki.Composition.exists_split_iff
+assert_axioms PQZcash.Hinoki.Composition.mem_transcriptInputs
+assert_axioms PQZcash.Hinoki.Composition.mem_transcriptAnswers
+assert_axioms PQZcash.Hinoki.Composition.mem_digestStates
+assert_axioms PQZcash.Hinoki.Composition.mem_sampledStates
+assert_axioms PQZcash.Hinoki.Composition.mem_prefixesOf
+assert_axioms PQZcash.Hinoki.Composition.mem_prefixStates
+assert_axioms PQZcash.Hinoki.Composition.mem_workNonces
+assert_axioms PQZcash.Hinoki.Composition.mem_circuitNonces
+assert_axioms PQZcash.Hinoki.Composition.stepsOf?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.toList_firstBytes_blockOfBytes
+assert_axioms PQZcash.Hinoki.Composition.afterSamples_eq
+assert_axioms PQZcash.Hinoki.Composition.inBlock_iff
+assert_axioms PQZcash.Hinoki.Composition.block_answersOf
+assert_axioms PQZcash.Hinoki.Composition.touchesWork_iff
+assert_computable PQZcash.Hinoki.Transcript.stepsAfter?
+assert_computable PQZcash.Hinoki.Composition.zeroAnswer
+assert_computable PQZcash.Hinoki.Composition.answersOf
+assert_computable PQZcash.Hinoki.Composition.Agrees.decidable
+assert_computable PQZcash.Hinoki.Composition.splitsOf
+assert_computable PQZcash.Hinoki.Composition.Finder.ofSearch
+assert_computable PQZcash.Hinoki.Composition.Finder.ofSplits +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofIff
+assert_computable PQZcash.Hinoki.Composition.decidableExistsSome
+assert_computable PQZcash.Hinoki.Composition.Finder.andNot
+assert_computable PQZcash.Hinoki.Composition.decidableHalfCollision
+assert_computable PQZcash.Hinoki.Composition.Finder.withoutHalfCollision
+assert_computable PQZcash.Hinoki.Composition.transcriptInputs
+assert_computable PQZcash.Hinoki.Composition.answerIf
+assert_computable PQZcash.Hinoki.Composition.transcriptAnswers
+assert_computable PQZcash.Hinoki.Composition.digestStates
+assert_computable PQZcash.Hinoki.Composition.sampledStates
+assert_computable PQZcash.Hinoki.Composition.prefixesOf
+assert_computable PQZcash.Hinoki.Composition.prefixStates
+assert_computable PQZcash.Hinoki.Composition.workNonces
+assert_computable PQZcash.Hinoki.Composition.circuitNonces
+assert_computable PQZcash.Hinoki.Composition.stepsOf?
+assert_computable PQZcash.Hinoki.Composition.isBlockStep
+assert_computable PQZcash.Hinoki.Composition.blockOfBytes
+assert_computable PQZcash.Hinoki.Composition.InBlock.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.StartsBlock.decidable
+assert_computable PQZcash.Hinoki.Composition.BlockHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.blockFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofBlockHit +choice
+assert_computable PQZcash.Hinoki.Composition.TouchesWork.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.TouchedWork.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.WorkHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.workFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofWorkBlocks +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofBlockSets +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofWorkSets +choice
+
+-- The other classes behind a test (`Composition/Find/Asked.lean`, `WorkTest.lean`,
+-- `CircuitWork.lean`): a block whose set a computation gives, with and without a proof of
+-- work, a test behind a proof of work (the positions of a level's queries), and a test behind
+-- a proof of work of the circuit transcript (a challenge of the extension). The same search;
+-- the computations run the same against the answers of the log (`run_answersOf`). `+choice`
+-- as above: only through the lemmas that the decisions and the finders are given with.
+assert_axioms PQZcash.Hinoki.Composition.samplesAfterWork_iff
+assert_axioms PQZcash.Hinoki.Composition.touchesCircuitWork_iff
+assert_axioms PQZcash.Hinoki.Composition.circuitWorkHit_of_eq
+assert_axioms PQZcash.Hinoki.Composition.fq2Test_congr
+assert_axioms PQZcash.Hinoki.Composition.circuitWorkFq2_iff
+assert_computable PQZcash.Hinoki.Composition.isSampleStep
+assert_computable PQZcash.Hinoki.Composition.circuitSteps
+assert_computable PQZcash.Hinoki.Composition.AskedHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.askedFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofAskedBlocks +choice
+assert_computable PQZcash.Hinoki.Composition.AskedWorkHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.askedWorkFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofAskedWorkBlocks +choice
+assert_computable PQZcash.Hinoki.Composition.WorkTestHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.workTestFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofWorkPositions +choice
+assert_computable PQZcash.Hinoki.Composition.TouchesCircuitWork.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.TouchedCircuitWork.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.CircuitWorkHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.circuitWorkFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofCircuitWorkFq2 +choice
+
+-- The three primes and the weights of a seed (`Composition/Find/Primes.lean`,
+-- `Weights.lean`): the same search for the fifth stage's class of the primes and the sixth
+-- stage's class of the weights. `+choice` as above.
+assert_axioms PQZcash.Hinoki.Composition.answerAt?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.later_iff
+assert_axioms PQZcash.Hinoki.Composition.seedAsked_iff
+assert_computable PQZcash.Hinoki.Composition.answerAt?
+assert_computable PQZcash.Hinoki.Composition.seedIs
+assert_computable PQZcash.Hinoki.Composition.isSeedQuery
+assert_computable PQZcash.Hinoki.Composition.Later.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.StartsPrimes.decidable
+assert_computable PQZcash.Hinoki.Composition.PrimesHitAt.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.primesFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofPrimes +choice
+assert_computable PQZcash.Hinoki.Composition.SeedAsked.decidable
+assert_computable PQZcash.Hinoki.Composition.WeightsHitAt.decidable
+assert_computable PQZcash.Hinoki.Composition.weightsFinder +choice
+assert_computable PQZcash.Hinoki.Composition.Finder.ofWeights +choice
+
+-- The events that are not two equal answers, and the limits (`Composition/Find/Events.lean`,
+-- `StageEvents.lean`, `Limits.lean`). An answer that fits a query before it (a digest that a
+-- proof of work was asked for, a Merkle hash that an earlier query held, a seed or a context
+-- that was used before) is found by a search through the entries of the log; the root that a
+-- query holds is computed by `rootRead`, which is `rootOf`. Whether a limit is met is decided
+-- by running the three tests against the answers of the log from the states that it samples
+-- from (`Limits.LimitMet.decidable`, `limitMetTest`). `+choice` only through what is erased:
+-- the lemma that the finder of a guessed work is given with (`workGuess_iff`), the type of
+-- the finder of a guessed root, which names `rootOf` (the scan runs `rootRead`, pinned
+-- without it), the lemma that the decision of a passed test is given with (`passed_iff`),
+-- and, for the limit of a challenge, the type `Fq2` that the existing `Limits.notElement`
+-- reads.
+assert_axioms PQZcash.Hinoki.Composition.workParts?_workQuery_mod
+assert_axioms PQZcash.Hinoki.Composition.exists_seedQuery_iff
+assert_axioms PQZcash.Hinoki.Composition.transcriptAnswer?_eq_some_iff
+assert_axioms PQZcash.Hinoki.Composition.workAsked_iff
+assert_axioms PQZcash.Hinoki.Composition.workGuess_iff
+assert_axioms PQZcash.Hinoki.Composition.inDigests_iff
+assert_axioms PQZcash.Hinoki.Composition.digestTargetsTest_iff
+assert_axioms PQZcash.Hinoki.Composition.digestGuess_iff
+assert_axioms PQZcash.Hinoki.Composition.commitmentOfInput?_eq
+assert_axioms PQZcash.Hinoki.Composition.rootRead_eq
+assert_axioms PQZcash.Hinoki.Composition.seedGuess_iff
+assert_axioms PQZcash.Hinoki.Composition.contextGuess_iff
+assert_axioms PQZcash.Hinoki.Composition.passed_iff
+assert_axioms PQZcash.Hinoki.Composition.startsRun_iff
+assert_axioms PQZcash.Hinoki.Composition.unusableTest_first
+assert_axioms PQZcash.Hinoki.Composition.shortTest_first
+assert_axioms PQZcash.Hinoki.Composition.limitMetTest_iff
+assert_computable PQZcash.Hinoki.Composition.transcriptAnswer?
+assert_computable PQZcash.Hinoki.Composition.WorkAsked.decidable
+assert_computable PQZcash.Hinoki.Composition.workGuessFinder +choice
+assert_computable PQZcash.Hinoki.Composition.inDigests
+assert_computable PQZcash.Hinoki.Composition.digestTargetsTest
+assert_computable PQZcash.Hinoki.Composition.digestGuessFinder
+assert_computable PQZcash.Hinoki.Composition.commitmentOfInput?
+assert_computable PQZcash.Hinoki.Composition.rootRead
+assert_computable PQZcash.Hinoki.Composition.rootGuessFinder +choice
+assert_computable PQZcash.Hinoki.Composition.leftGuessFinder
+assert_computable PQZcash.Hinoki.Composition.rightGuessFinder
+assert_computable PQZcash.Hinoki.Composition.seedGuessFinder
+assert_computable PQZcash.Hinoki.Composition.contextGuessFinder
+assert_computable PQZcash.Hinoki.Composition.ownRootGuessFinder
+assert_computable PQZcash.Hinoki.Composition.isBadSample
+assert_computable PQZcash.Hinoki.Composition.StartsRun.decidable
+assert_computable PQZcash.Hinoki.Composition.UnusableRun.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.Limits.ChallengeLimit.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.Limits.PrimeLimit.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.Limits.PositionsLimit.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.Limits.LimitMet.decidable +choice
+assert_computable PQZcash.Hinoki.Composition.limitMetTest +choice
+
+/-! ## The opening's remaining sets, tested (piece find-c, round 3) -/
+
+-- A pretender and the challenges with one, decided by searches through every message and every
+-- set of positions (`Soundness/Beep/Analysis/DeepTest.lean`).
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.correlatedTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.correlatedTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.pretenderTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pretenderTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.deepSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.deepSetTest_iff
+
+-- A count over the field through the numbers below `2 ^ 128`, equal to the `encard` of the set
+-- that its test decides (`Soundness/Beep/Count.lean`).
+assert_computable PQZcash.Hinoki.Beep.countBelow
+assert_axioms PQZcash.Hinoki.Beep.countBelow_eq
+assert_computable PQZcash.Hinoki.Beep.countF128
+assert_axioms PQZcash.Hinoki.Beep.toNat_ofIndex
+assert_axioms PQZcash.Hinoki.Beep.countF128_eq_encard
+
+-- The sets of a fold's points and of its challenge, by the count over the field of the
+-- challenges with a pretender, and the set of the batch between the levels
+-- (`Soundness/Beep/Analysis/PointsTest.lean`). The evaluations of a fold's points matter only
+-- through their fold, so those of twice as many entries as the points are enough.
+assert_axioms PQZcash.Hinoki.Beep.Analysis.bindLow_take
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.deepSet_take
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.exists_pointsSet_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.pointsSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.pointsSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.Setting.challengeSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.Setting.challengeSetTest_iff
+assert_computable PQZcash.Hinoki.Beep.Analysis.joinSetTest
+assert_axioms PQZcash.Hinoki.Beep.Analysis.joinSetTest_iff

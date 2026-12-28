@@ -1,3 +1,4 @@
+import PQZcash.Hinoki.Soundness.Beep.Analysis
 import PQZcash.Hinoki.Soundness.Beep.Binding
 import PQZcash.Hinoki.Soundness.Join.Opening.Data
 import PQZcash.Hinoki.Soundness.Join.Opening.Run
@@ -8,9 +9,9 @@ import PQZcash.Hinoki.Soundness.Join.Opening.Run
 The verifier's last stage opens the packed claim that the ring switch left. This file says what
 that gives, for an accepted run: the packed claim holds of the message that the proof's root
 commits to, in the form that the ring switch's lemma takes it
-(`RingSwitch.Packing.PackedHolds`), or the run went wrong in one of four named ways. The
-round-by-round soundness of the opening stays the hypothesis `Beep.RoundByRound` of the key's
-policy.
+(`RingSwitch.Packing.PackedHolds`), or the run went wrong in one of four named ways. The sets of
+the challenges are the explicit sets of the analysis (`Beep.Analysis.sets`), and the round-by-round
+soundness is proved for them (`Beep.Analysis.Ranges.holds_or_hit`).
 
 ## The message
 
@@ -39,14 +40,14 @@ messages of the run, `output.messages`, the run went wrong in one of these ways:
 | `Broken`, first level | a query of the check, not in `first` | the digests fixed | `1 + 2 q` |
 | `Broken`, second level | a query of the check, not in `second` | the digests fixed | `1 + 2 q` |
 
-`setsOf` names the sets that the hypothesis gives, of which `elements` and `positions` are the
-fields: a function of the first word, of the claim's root, binding evaluations and target, of
-the extended weights and of the binding points. The opening's transcript absorbs all of these
-but the word and the points before its first challenge. The set of a round is taken at what the
-exchange read and sampled before the round, and at the second word once the exchange has read
+`setsOf` names the explicit sets of the analysis (`Beep.Analysis.sets`), of which `elements` and
+`positions` are the fields: a function of the first word, of the claim's root, binding evaluations
+and target, of the extended weights and of the binding points. The opening's transcript absorbs all
+of these but the word and the points before its first challenge. The set of a round is taken at what
+the exchange read and sampled before the round, and at the second word once the exchange has read
 its root (`Beep.seenAt`). The queries of a level are in their set when every position is.
-`setsOf_bounded` has the bounds, and `encard_bindingSet_le_of_policy?` the bound of the binding
-points.
+`setsOf_bounded` has the bounds, for a policy within the ranges (`Beep.Analysis.Ranges`), and
+`encard_bindingSet_le_of_policy?` the bound of the binding points.
 
 In the last two rows the digests fixed are those of the log and the root
 (`Beep.fixedDigests`): the root, and the halves of the log's queries to the node oracle, of
@@ -76,16 +77,16 @@ The queries of a Merkle check are to the oracles of the leaves and of the inner 
 
 Proved: `packedHolds_or_wrong`, for every pair of logs.
 
-`Beep.RoundByRound` of the key's policy is a hypothesis here, which
-`PQZcash/Hinoki/Soundness/Beep/Analysis.lean` proves. That each challenge is the answer of the
-query above, which logs to take, and the chance of each way of going wrong are the
-composition's. A set is fixed before its challenge only if the words are read from logs that
-hold no query after the challenge. `PQZcash/Hinoki/Soundness/Join/Opening/Log.lean` has the
-message as a function of the whole log of a run, and relates it to the message that the
-queries before the binding points give. `PQZcash/Hinoki/Soundness/Join/Opening/Queries.lean`
-proves that the queries of the two Merkle checks are queries of the stage, and
-`PQZcash/Hinoki/Soundness/Join/Opening/Verify.lean` has the message as a function of the key,
-the log and the proof's bytes.
+The key's policy is within the ranges (`Beep.Analysis.ranges_of_policy?`), and
+`PQZcash/Hinoki/Soundness/Beep/Analysis.lean` proves the round-by-round soundness for its sets. That
+each challenge is the answer of the query above, which logs to take, and the chance of each way of
+going wrong are the composition's. A set is fixed before its challenge only if the words are read
+from logs that hold no query after the challenge. `PQZcash/Hinoki/Soundness/Join/Opening/Log.lean`
+has the message as a function of the whole log of a run, and relates it to the message that the
+queries before the binding points give. `PQZcash/Hinoki/Soundness/Join/Opening/Queries.lean` proves
+that the queries of the two Merkle checks are queries of the stage, and
+`PQZcash/Hinoki/Soundness/Join/Opening/Verify.lean` has the message as a function of the key, the
+log and the proof's bytes.
 -/
 
 namespace PQZcash.Hinoki.Beep.Join
@@ -126,38 +127,36 @@ theorem opened_claimOf {p : Policy} {claim : PackedClaim} {extended bindingPoint
     first_rows := h.first_rows
     second_rows := h.second_rows }
 
-open Classical in
-/-- **The sets of the challenges that the hypothesis gives**, by name: for a word of the first
-level, the root, the binding evaluations and the target of a claim, its extended weights and
-the binding points. They are the sets of `RoundByRound.sound`, and empty where its conditions
-on the word, the weights and the points do not hold. -/
-noncomputable def setsOf {p : Policy} (hyp : RoundByRound p)
+/-- **The sets of the challenges**, by name: for a word of the first level, the root, the binding
+evaluations and the target of a claim, its extended weights and the binding points. They are the
+explicit sets of the analysis (`Beep.Analysis.sets`), and empty where the conditions on the
+word, the weights and the points of `RoundByRound.sound` do not hold. -/
+noncomputable def setsOf {p : Policy}
     (word : Fin (Johnson.firstCode p).positions → List F128) (root : Digest)
     (values : Vector UInt8 32) (target : F128) (extended bindingPoints : List F128) : Sets p :=
-  if h : (∀ position, (word position).length = (Johnson.firstCode p).lanes)
+  if (∀ position, (word position).length = (Johnson.firstCode p).lanes)
       ∧ extended.length = 2 ^ p.packedLog ∧ bindingPoints.length = 2 then
-    Classical.choose
-      (hyp.sound word h.1 (claimOf root values target) extended bindingPoints h.2.1 h.2.2)
+    Analysis.sets p word (claimOf root values target) extended bindingPoints
   else { elements := fun _ _ => ∅, positions := fun _ _ => ∅ }
 
 /-- **The sets are no larger than the errors of the rounds allow**: a set of field elements has
-at most `Round.setSize` of them, and a set of positions at most `Tier.agreement`. -/
-theorem setsOf_bounded {p : Policy} (hyp : RoundByRound p)
+at most `Round.setSize` of them, and a set of positions at most `Tier.agreement`, for a policy
+within the ranges (`Analysis.Ranges.sets_bounded`). -/
+theorem setsOf_bounded {p : Policy} (hr : Analysis.Ranges p)
     (word : Fin (Johnson.firstCode p).positions → List F128) (root : Digest)
     (values : Vector UInt8 32) (target : F128) (extended bindingPoints : List F128) :
-    (setsOf hyp word root values target extended bindingPoints).Bounded := by
+    (setsOf word root values target extended bindingPoints).Bounded := by
   unfold setsOf
   split
   · rename_i h
-    exact (Classical.choose_spec
-      (hyp.sound word h.1 (claimOf root values target) extended bindingPoints h.2.1 h.2.2)).1
+    exact hr.sets_bounded word _ h.2.1 h.2.2
   · exact ⟨fun _ _ => by simp, fun _ _ => by simp⟩
 
-/-- **The hypothesis, with its sets by name.** For an accepted exchange whose opened rows are
-rows of the word and of a second word: *either* a message of the word's list has the claim's
-binding evaluations at the binding points and the packed claim holds of it, *or* a challenge is
-in its set. -/
-theorem holds_or_hit {p : Policy} (hyp : RoundByRound p)
+/-- **The round-by-round soundness, with the sets by name.** For a policy within the ranges and
+an accepted exchange whose opened rows are rows of the word and of a second word: *either* a
+message of the word's list has the claim's binding evaluations at the binding points and the
+packed claim holds of it, *or* a challenge is in its set (`Analysis.Ranges.holds_or_hit`). -/
+theorem holds_or_hit {p : Policy} (hr : Analysis.Ranges p)
     {word : Fin (Johnson.firstCode p).positions → List F128}
     (hword : ∀ position, (word position).length = (Johnson.firstCode p).lanes)
     (claim : PackedClaim) {extended bindingPoints : List F128}
@@ -166,14 +165,12 @@ theorem holds_or_hit {p : Policy} (hyp : RoundByRound p)
     (hopened : Opened p claim extended bindingPoints word second m) :
     (∃ message ∈ candidates p word bindingPoints (bindingClaims claim.bindingValues),
         HoldsOf extended claim.target message)
-      ∨ (setsOf hyp word claim.root claim.bindingValues claim.target extended
+      ∨ (setsOf word claim.root claim.bindingValues claim.target extended
           bindingPoints).Hit second m := by
   unfold setsOf
   split
-  · rename_i h
-    exact (Classical.choose_spec
-      (hyp.sound word h.1 (claimOf claim.root claim.bindingValues claim.target) extended
-        bindingPoints h.2.1 h.2.2)).2 second m (opened_claimOf hopened)
+  · exact hr.holds_or_hit (claim := claimOf claim.root claim.bindingValues claim.target) hword
+      hextended (opened_claimOf hopened)
   · rename_i hnot
     exact absurd ⟨hword, hextended, hpoints⟩ hnot
 
@@ -200,7 +197,7 @@ the first log, *or* the run went wrong: the binding points are in the set of the
 challenge of the exchange is in its set, or the Merkle extraction is broken at the first level, by
 the first log, or at the second, by the second log. -/
 theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {b : Bounds} {policy : Policy}
-    (hyp : RoundByRound policy) (hpolicy : key.policy? = some policy) {claim : PackedClaim}
+    (hpolicy : key.policy? = some policy) {claim : PackedClaim}
     {stream : List UInt8} {output : Output}
     (hrun : (key.beepOpeningWithin b claim stream).runTables O = some (.ok output))
     {first second : blake3.Log} (hfirst : ∀ e ∈ first, O e.1.1 e.1.2 = e.2)
@@ -210,7 +207,7 @@ theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {b : Bounds} {polic
           claim.bindingValues)
       ∨ output.binding.points
           ∈ bindingSet policy (committedWord first claim.root (Johnson.firstCode policy))
-      ∨ (setsOf hyp (committedWord first claim.root (Johnson.firstCode policy)) claim.root
+      ∨ (setsOf (committedWord first claim.root (Johnson.firstCode policy)) claim.root
             claim.bindingValues claim.target (extendedOf b.scales policy claim)
             output.binding.points).Hit
           (committedWord second output.messages.folded.root (Johnson.secondCode policy))
@@ -225,7 +222,8 @@ theorem packedHolds_or_wrong {O : blake3.Tables} {key : Key} {b : Bounds} {polic
     exact length_points_bindingPoints O policy claim
   rw [extendedOf_eq hextend]
   rcases opened_or_broken hexchange hfirst hsecond with hopened | hbroken | hbroken
-  · rcases holds_or_hit hyp (length_committedWord first claim.root (Johnson.firstCode policy))
+  · rcases holds_or_hit (Analysis.ranges_of_policy? hpolicy)
+        (length_committedWord first claim.root (Johnson.firstCode policy))
         claim (length_toList_of_extend hextend) hpoints hopened with
       ⟨message, hmessage, hholds⟩ | hhit
     · by_cases hset : output.binding.points

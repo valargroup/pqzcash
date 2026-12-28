@@ -9,7 +9,7 @@ round's class. This file puts together the class of a round
 (`PQZcash/Hinoki/Soundness/Composition/Verifier/Opening/Class.lean`) and the state that the
 round's block is sampled from (`…/Opening/Rounds.lean`).
 
-* `tiedWay hyp read parse round` is the class of a round: `workWay` for a round behind a proof
+* `tiedWay read parse round` is the class of a round: `workWay` for a round behind a proof
   of work, with `parse` applied to the history before the nonce, and `blockWay` for the points
   that bind the second level.
 * `tied_bad` and `pin_bad` are the ties, for an accepted exchange from the opening's header
@@ -120,32 +120,32 @@ theorem touches_of_touchesWork {p : Policy} {claim : PackedClaim} {extended : Li
 /-- **The class of a round**: for a round behind a proof of work, the blocks behind a passed
 work that are in the set of the state that they are sampled from, with what came before read
 from the history before the nonce. For another round, the blocks with no proof of work. -/
-noncomputable def tiedWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+noncomputable def tiedWay {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) (round : Round) : Way :=
   open Classical in
-  if BehindWork round then workWay hyp read round fun history => parse round history.dropLast
-  else blockWay hyp read round (parse round)
+  if BehindWork round then workWay read round fun history => parse round history.dropLast
+  else blockWay read round (parse round)
 
 /-- The class of a round behind a proof of work. -/
-theorem tiedWay_of_behindWork {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem tiedWay_of_behindWork {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) {round : Round}
     (hwork : BehindWork round) :
-    tiedWay hyp read parse round
-      = workWay hyp read round fun history => parse round history.dropLast := by
+    tiedWay read parse round
+      = workWay read round fun history => parse round history.dropLast := by
   unfold tiedWay
   exact ite_eq_left_of_eq_true _ _ (eq_true hwork)
 
 /-- The class of the points that bind the second level. -/
-theorem tiedWay_pin {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem tiedWay_pin {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) :
-    tiedWay hyp read parse .pin = blockWay hyp read .pin (parse .pin) := by
+    tiedWay read parse .pin = blockWay read .pin (parse .pin) := by
   unfold tiedWay
   exact ite_eq_right_of_eq_false _ _ (eq_false id)
 
 /-- The class of a round has the round's term. -/
-theorem term_tiedWay {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem term_tiedWay {p : Policy} (read : Reading p)
     (parse : Round → List Transcript.Entry → Messages) (round : Round) :
-    (tiedWay hyp read parse round).term = roundTerm p round := by
+    (tiedWay read parse round).term = roundTerm p round := by
   unfold tiedWay
   split <;> rfl
 
@@ -271,7 +271,7 @@ the log before each query that touches the opening's transcript and, for a round
 root of the second level, holds that root or comes after a query that does. Then the log of `G`
 is bad in the round's class, *or* a work in it was asked before its digest came out, *or* two
 digests in it agree in their first 32 bytes. -/
-theorem tied_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem tied_bad {α : Type} {p : Policy} (read : Reading p)
     {parse : Round → List Transcript.Entry → Messages} {round : Round}
     (hreads : Reads p round (parse round)) {offset : ℕ} (hoffset : SecondRootAt p offset)
     (G : Blake3Comp α) (O : blake3.Tables) {attempts : ℕ} {claim : PackedClaim}
@@ -288,8 +288,8 @@ theorem tied_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading
     (hset : ∀ after entry before, G.logFrom O [] = after ++ entry :: before →
       Touches p claim extended before entry.1 →
       (round.afterRoot = true → HoldsSecond offset m.folded.root before entry) →
-      challenge ∈ roundSet hyp read round before (fixedOf claim extended (m.before round))) :
-    (tiedWay hyp read parse round).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
+      challenge ∈ roundSet read round before (fixedOf claim extended (m.before round))) :
+    (tiedWay read parse round).Bad (G.logFrom O []) ∨ WorkGuess (G.logFrom O [])
       ∨ (G.logFrom O []).HasProjCollision .transcript Transcript.half := by
   obtain ⟨st, hran⟩ := ran_of_exchange (Stepped.of_result hrun)
   obtain ⟨s, nonce, hstation, hgrown, hworked, hafter⟩ :=
@@ -309,8 +309,8 @@ theorem tied_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading
     · change m.before round = parse round (s.transcript.history ++ [_]).dropLast
       rw [List.dropLast_concat]
       exact hbefore
-  rw [tiedWay_of_behindWork hyp read parse hwork]
-  refine workWay_bad hyp read _ G O hvalid (by rw [hheader.1]; decide)
+  rw [tiedWay_of_behindWork read parse hwork]
+  refine workWay_bad read _ G O hvalid (by rw [hheader.1]; decide)
     (length_pos_of_behindWork p hwork) (hworked.mono hqueries) hgives
     fun after entry before hlog htouch =>
       hset after entry before hlog (touches_of_touchesWork hvalid hheader htouch)
@@ -324,7 +324,7 @@ exchange as in `tied_bad`, with one such point at least, and suppose that the po
 their set, for what the header fixes and what came before them, at the log before each query
 that touches the opening's transcript and holds the root of the second level. Then the log of
 `G` is bad in the class of the points. -/
-theorem pin_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading p)
+theorem pin_bad {α : Type} {p : Policy} (read : Reading p)
     {parse : Round → List Transcript.Entry → Messages} (hreads : Reads p .pin (parse .pin))
     {offset : ℕ} (hoffset : SecondRootAt p offset) (G : Blake3Comp α) (O : blake3.Tables)
     {attempts : ℕ} {claim : PackedClaim} {extended bindingPoints : List F128}
@@ -341,8 +341,8 @@ theorem pin_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading 
       Touches p claim extended before entry.1 →
       HoldsSecond offset m.folded.root before entry →
       m.folded.pinPoints
-        ∈ roundSet hyp read .pin before (fixedOf claim extended (m.before .pin))) :
-    (tiedWay hyp read parse .pin).Bad (G.logFrom O []) := by
+        ∈ roundSet read .pin before (fixedOf claim extended (m.before .pin))) :
+    (tiedWay read parse .pin).Bad (G.logFrom O []) := by
   obtain ⟨st, hran⟩ := ran_of_exchange (Stepped.of_result hrun)
   obtain ⟨hstation, hgrown, hstart, hsampled⟩ := sampled_pin hran
   obtain ⟨hvalid, ⟨trail, hstate⟩, hbefore⟩ :=
@@ -351,7 +351,7 @@ theorem pin_bad {α : Type} {p : Policy} (hyp : RoundByRound p) (read : Reading 
     rw [hstate]
     exact ⟨rfl, trail, rfl⟩
   rw [tiedWay_pin]
-  exact blockWay_bad hyp read _ G O hvalid hstart hcount (hsampled.mono hqueries)
+  exact blockWay_bad read _ G O hvalid hstart hcount (hsampled.mono hqueries)
     ⟨hextended, ⟨claim.context, trail, hstate⟩, hbefore⟩
     fun after entry before hlog hin =>
       hset after entry before hlog (touches_of_inBlock hvalid hheader hin before)

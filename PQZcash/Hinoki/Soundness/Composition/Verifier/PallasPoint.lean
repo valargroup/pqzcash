@@ -37,7 +37,7 @@ variable {key : Key} {A : Adversary}
 /-- The reading of the values of the equations, from the log before a query, the state that
 the query samples from, and the public inputs: the values at the slots that the bits of the
 message give. -/
-noncomputable def equationsAt (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
+def equationsAt (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
     (s : Transcript) (publicInputs : List (List Fp)) : ℕ → Fp :=
   Pallas.equationValue key.relation publicInputs
     (Bitz.Join.slotValues key.relation (bitsAt scales key P before s))

@@ -3,6 +3,7 @@ import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
 import PQZcash.Hinoki.Soundness.Composition.Verifier.PallasStage
 import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
+import PQZcash.Hinoki.Transcript.Decode
 
 /-!
 # The inputs of the fifth stage, read from the log
@@ -162,15 +163,64 @@ theorem circuit_of_run {key : Key} {O : blake3.Tables} {publicInputs : List (Lis
 
 /-! ## The circuit state of a context, by a log -/
 
-open Classical in
-/-- **The circuit state that a log has the sample of a context from**: a valid state with a
-sample of 32 bytes in the log whose answer starts with the context, if there is one. -/
-noncomputable def circuitAt (before : blake3.Log) (context : Digest) : Option Transcript :=
-  if h : ∃ c : Transcript, c.Valid ∧ ∃ block : Block,
-      (⟨⟨.transcript, c.sampleQuery 32⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1) ∈ before
-        ∧ Transcript.half block = context then
-    some h.choose
-  else none
+/-- The circuit state of an entry of a log: the valid state that the entry samples 32 bytes
+from, if the entry is a sample of the transcript's oracle whose answer starts with the context. -/
+def circuitOfEntry (context : Digest) : (Σ x : blake3.Query, blake3.range x.1) → Option Transcript
+  | ⟨⟨.transcript, input⟩, block⟩ =>
+    match Transcript.sampledState? input with
+    | some (c, len) => if len = 32 ∧ Transcript.half block = context then some c else none
+    | none => none
+  | _ => none
+
+/-- An entry gives a circuit state exactly when it is the sample of 32 bytes from that valid
+state, with an answer that starts with the context. -/
+theorem circuitOfEntry_eq_some_iff {context : Digest} {e : Σ x : blake3.Query, blake3.range x.1}
+    {c : Transcript} :
+    circuitOfEntry context e = some c
+      ↔ c.Valid ∧ ∃ block : Block,
+        e = (⟨⟨.transcript, c.sampleQuery 32⟩, block⟩ : Σ x : blake3.Query, blake3.range x.1)
+          ∧ Transcript.half block = context := by
+  obtain ⟨⟨i, input⟩, answer⟩ := e
+  cases i
+  case transcript =>
+    cases hq : Transcript.sampledState? input with
+    | none =>
+      simp only [circuitOfEntry, hq, reduceCtorEq, false_iff, not_and, not_exists]
+      intro hc block heq _
+      have hinput : input = c.sampleQuery 32 := by
+        injection heq with h1 _
+        injection h1
+      rw [hinput, Transcript.sampledState?_eq_some_iff.mpr ⟨hc, by norm_num, rfl⟩] at hq
+      exact absurd hq (by simp)
+    | some p =>
+      obtain ⟨c', len⟩ := p
+      obtain ⟨hc', hlen, hinput⟩ := Transcript.sampledState?_eq_some_iff.mp hq
+      simp only [circuitOfEntry, hq]
+      constructor
+      · intro h
+        split_ifs at h with hcond
+        obtain ⟨rfl, hhalf⟩ := hcond
+        cases h
+        exact ⟨hc', answer, by rw [hinput], hhalf⟩
+      · rintro ⟨hc, block, heq, hhalf⟩
+        injection heq with hqe hblock
+        have hinput' : input = c.sampleQuery 32 := by
+          injection hqe
+        rw [hinput'] at hinput
+        obtain ⟨rfl, rfl⟩ := Transcript.sampleQuery_inj hc' hc hlen (by norm_num) hinput
+        subst hblock
+        simp only [hhalf, and_self, ↓reduceIte]
+  all_goals
+    simp only [circuitOfEntry, reduceCtorEq, false_iff, not_and, not_exists]
+    intro _ block heq
+    injection heq with h1 _
+    injection h1 with h3 _
+    cases h3
+
+/-- **The circuit state that a log has the sample of a context from**: the valid state of the
+first sample of 32 bytes in the log whose answer starts with the context, if there is one. -/
+def circuitAt (before : blake3.Log) (context : Digest) : Option Transcript :=
+  before.findSome? (circuitOfEntry context)
 
 /-- **The circuit state of a context is the one whose sample the log has**, unless two answers
 of the log to different queries agree in their first 32 bytes. -/
@@ -181,17 +231,20 @@ theorem circuitAt_eq {before : blake3.Log} {context : Digest} {c : Transcript} (
     (hhalf : Transcript.half block = context)
     (hcollision : ¬before.HasProjCollision .transcript Transcript.half) :
     circuitAt before context = some c := by
-  have hex : ∃ c' : Transcript, c'.Valid ∧ ∃ block' : Block,
-      (⟨⟨.transcript, c'.sampleQuery 32⟩, block'⟩ : Σ x : blake3.Query, blake3.range x.1)
-        ∈ before ∧ Transcript.half block' = context := ⟨c, hc, block, hmem, hhalf⟩
-  obtain ⟨hvalid, block', hmem', hhalf'⟩ := hex.choose_spec
-  have hsame : hex.choose = c := by
-    by_contra hne
-    refine hcollision ⟨hex.choose.sampleQuery 32, c.sampleQuery 32, block', block, fun hq => ?_,
-      hhalf'.trans hhalf.symm, hmem', hmem⟩
-    exact hne (Transcript.sampleQuery_inj hvalid hc (by norm_num) (by norm_num) hq).1
   unfold circuitAt
-  rw [dite_eq_left hex, hsame]
+  cases hfind : before.findSome? (circuitOfEntry context) with
+  | none =>
+    rw [List.findSome?_eq_none_iff] at hfind
+    have := hfind _ hmem
+    rw [circuitOfEntry_eq_some_iff.mpr ⟨hc, block, rfl, hhalf⟩] at this
+    exact absurd this (by simp)
+  | some c' =>
+    obtain ⟨e, he, hentry⟩ := List.exists_of_findSome?_eq_some hfind
+    obtain ⟨hvalid, block', rfl, hhalf'⟩ := circuitOfEntry_eq_some_iff.mp hentry
+    by_contra hne
+    refine hcollision ⟨c'.sampleQuery 32, c.sampleQuery 32, block', block, fun hq => ?_,
+      hhalf'.trans hhalf.symm, he, hmem⟩
+    exact hne (congrArg some (Transcript.sampleQuery_inj hvalid hc (by norm_num) (by norm_num) hq).1)
 
 /-- The context that a state of the reduction's transcript holds: its first message, if it has
 32 bytes. -/
