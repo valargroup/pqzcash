@@ -190,23 +190,29 @@ of that order, or concurrently, where it makes sense.
   claim (`Beep.Folded.opens_honest`, `PQZcash/Hinoki/Beep/Complete.lean`): for the policy of every
   key and for any challenges, the messages of an honest prover that holds a message of which the
   packed claim holds pass the final test of the opening. That is the test of the final message
-  alone. The rest of the opening and the stage before it are proved to accept an honest prover, for
-  what they read and sample (`PQZcash/Hinoki/Complete/`). If the claim of the BitZ reduction and the
-  gates and bindings of the binary circuit hold of the message, the ring switch accepts an honest
-  prover's messages and leaves a packed claim that holds (`Complete.RingSwitch.packed_of_holds`). If
-  the packed claim holds, both Merkle checks of the opening, its final test and the rebuilt rows of
-  its second level pass (`Complete.Opening.checks_of_packedHolds`). The predicates are the soundness
-  side's, so the two stages meet at the packed claim. Both take that the committed masks are an
-  honest prover's and that the claim's weights extend to the mask, and neither holds for a sacrifice
-  challenge of zero, which the verifier refuses. Before them, the start of the verifier accepts the
-  bytes of an honest proof whose nonce passes the proof of work
-  (`Complete.Key.startOfBytes_complete`), and each step of the masked Pallas reduction that reads
-  the proof accepts what an honest prover sends (`PQZcash/Hinoki/Complete/Pallas.lean`). No theorem
-  says yet that the verifier accepts an honest prover's proof. The third stage as a whole, the bit
-  sumcheck and the BitZ reduction are not proved complete, the ring switch and the opening are not
-  proved for their transcripts, proofs of work, sampled positions and bytes, and the stages are not
-  joined. The prover's program is a non-goal: the honest messages are defined from the committed
-  message and from what the verifier samples. That a prover who is accepted holds a message with the
+  alone. The start of the verifier and four of its five later stages are proved to accept an honest
+  prover, as statements about the verifier's own functions on the bytes of a proof
+  (`PQZcash/Hinoki/Complete/`). The start accepts the bytes of an honest proof whose nonce passes
+  the proof of work (`Complete.Key.startOfBytes_complete`). The third stage accepts an honest
+  prover's stream and leaves the claim that the fourth takes, if the equations hold of the values of
+  the slots and the committed masks have right multiplication triples
+  (`Complete.pallasReduction_complete`), and the fourth leaves the claim that the fifth takes
+  (`Complete.bitSumcheck_complete`). The sixth, the ring switch, accepts an honest stream and leaves
+  a packed claim that holds of the message, if the claim of the BitZ reduction and the gates and
+  bindings of the binary circuit hold of it (`Complete.RingSwitch.Key.ringSwitch_accepts`). The
+  seventh, the opening, accepts an honest stream for a packed claim that holds
+  (`Complete.Opening.Key.beepOpening_accepts`): the positions are the verifier's own samples, and
+  both Merkle checks, the final test and the rebuilt rows of the second level pass. The predicates
+  between the stages are the soundness side's, so the ring switch and the opening meet at the packed
+  claim. These theorems name the cases in which an honest prover is refused: no nonce passes a proof
+  of work, a sacrifice challenge or the first fold challenge is zero, or a sampling loop meets its
+  limit. For the third and fourth stages they are a case of the conclusion, and for the last two a
+  condition of the run. Their chance is not bounded here, but for the limits, which the soundness
+  side bounds. No theorem says yet that the verifier accepts an honest prover's proof: the fifth
+  stage, the BitZ reduction, is not proved complete, and the stages are not joined into
+  `Key.verify`. The prover's program is a non-goal: the honest messages are defined from the
+  committed message and from what the verifier samples. That a prover who is accepted holds a
+  message with the
   claimed sum or was lucky with a challenge, is the analysis of BEEP, which is proved round by round
   in the soundness lemma below (`Beep.Analysis.roundByRound_of_policy?`), and the chance of each
   round is bounded in the composition below. An accepted verifier is proved to have got to the

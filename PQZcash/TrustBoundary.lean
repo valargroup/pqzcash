@@ -33,16 +33,26 @@ import PQZcash.Hinoki.Capture.RingSwitch
 import PQZcash.Hinoki.Capture.Verifier
 import PQZcash.Hinoki.Capture.WriteKey
 import PQZcash.Hinoki.Capture.WriteKeyWitness
+import PQZcash.Hinoki.Complete.BeepStream
+import PQZcash.Hinoki.Complete.BitSumcheck
 import PQZcash.Hinoki.Complete.Opening
+import PQZcash.Hinoki.Complete.OpeningExchange
 import PQZcash.Hinoki.Complete.OpeningMask
 import PQZcash.Hinoki.Complete.OpeningMerkle
 import PQZcash.Hinoki.Complete.OpeningStage
+import PQZcash.Hinoki.Complete.OpeningStream
 import PQZcash.Hinoki.Complete.Pallas
+import PQZcash.Hinoki.Complete.PallasBatch
+import PQZcash.Hinoki.Complete.PallasGate
+import PQZcash.Hinoki.Complete.PallasProver
+import PQZcash.Hinoki.Complete.PallasStage
 import PQZcash.Hinoki.Complete.RingSwitchBinary
 import PQZcash.Hinoki.Complete.RingSwitchPacking
 import PQZcash.Hinoki.Complete.RingSwitchRounds
 import PQZcash.Hinoki.Complete.RingSwitchStage
+import PQZcash.Hinoki.Complete.RingSwitchStream
 import PQZcash.Hinoki.Complete.Start
+import PQZcash.Hinoki.Complete.Stream
 import PQZcash.Hinoki.Encoding
 import PQZcash.Hinoki.Encoding.Bitz
 import PQZcash.Hinoki.Encoding.Opening
@@ -4567,6 +4577,7 @@ assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_compiled
 assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_fits
 assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_parse_encode
 assert_axioms PQZcash.Hinoki.Composition.Witness.smallKey_exportKey
+
 /-! ## The completeness of the ring switch (`PQZcash/Hinoki/Complete/RingSwitch*.lean`) -/
 
 -- An honest prover's rounds of a sumcheck over the products of two tables, for any challenges.
@@ -4646,6 +4657,43 @@ assert_axioms PQZcash.Hinoki.Complete.Opening.pairwise_parentsOf
 assert_axioms PQZcash.Hinoki.Complete.Opening.climb_honest
 assert_axioms PQZcash.Hinoki.Complete.Opening.verify_honest
 assert_axioms PQZcash.Hinoki.Complete.Opening.verify_honestOpening
+-- The first level of the opening: with the claim's root the root of the honest commitment to
+-- the rows of the code of the message, and the honest opening at the sampled positions, the
+-- Merkle check of the first level and the final test both pass on an honest prover's messages,
+-- under what `Beep.Folded.opens_honest` takes.
+assert_computable PQZcash.Hinoki.Complete.Opening.firstRow
+assert_computable PQZcash.Hinoki.Complete.Opening.firstRoot +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.opening_honest
+assert_axioms PQZcash.Hinoki.Complete.Opening.firstLevel_honest
+-- The second level of the opening: the fold weights have a lane to leave out, the rows that the
+-- verifier rebuilds from the final message (as `Beep.finalRows` does) from an honest prover's
+-- rows without that lane are the honest rows, and with the exchange's second root the root of
+-- the honest commitment, their Merkle check accepts.
+assert_axioms PQZcash.Hinoki.Complete.Opening.lane_eq_of_dot_eq
+assert_axioms PQZcash.Hinoki.Complete.Opening.reconstruct_eraseIdx
+assert_computable PQZcash.Hinoki.Complete.Opening.secondRow
+assert_computable PQZcash.Hinoki.Complete.Opening.secondRoot +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.rebuild_secondRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.secondLevel_honest
+-- The compact mask: an honest prover commits to the data words hidden under its pads, for the
+-- verifier's mixes. The verifier takes the mask off and finds the data again, so the ring
+-- switch's claim of the data (`Packing.PackedHolds`) gives the opening's claim of the committed
+-- message (`Beep.HoldsOf`), whatever the pads, if the claim's weights extend.
+assert_axioms PQZcash.Hinoki.Complete.Opening.allBelow_swapIfInBounds
+assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_laneMixes
+assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_lanesMixes
+assert_axioms PQZcash.Hinoki.Complete.Opening.of_visit
+assert_computable PQZcash.Hinoki.Complete.Opening.maskedOf
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_maskedOf
+assert_axioms PQZcash.Hinoki.Complete.Opening.unmask_maskedOf
+assert_computable PQZcash.Hinoki.Complete.Opening.honestMessage
+assert_axioms PQZcash.Hinoki.Complete.Opening.dataOf_honestMessage
+assert_axioms PQZcash.Hinoki.Complete.Opening.holdsOf_honestMessage
+-- The opening, joined: if the ring switch's claim holds of the data words (`Packing.PackedHolds`)
+-- and the claim's weights extend, then for an honest prover's messages, any functions of the
+-- hashes and any challenges, the four checks of the opening pass: the Merkle check of each level,
+-- the final test, and the rebuilding of the rows of the second level.
+assert_axioms PQZcash.Hinoki.Complete.Opening.checks_of_packedHolds
 
 /-! ## Completeness of the stages before the ring switch (`PQZcash/Hinoki/Complete/`) -/
 
@@ -4675,6 +4723,329 @@ assert_axioms PQZcash.Hinoki.Complete.message_complete
 assert_computable PQZcash.Hinoki.Complete.afterProduct +choice
 assert_axioms PQZcash.Hinoki.Complete.result_then_pure
 assert_axioms PQZcash.Hinoki.Complete.mul_complete
+
+-- The honest prover of the masked Pallas reduction is a step over the same exchange that writes
+-- where the verifier reads; the verifier follows it (`Mirror`), and its steps either accept with
+-- honest forms or stop at a proof of work with no nonce or a zero sacrifice challenge
+-- (`Complete/PallasProver.lean`). The gate sumcheck accepts the honest prover's messages and
+-- leaves the values at the point and honest forms (`Complete/PallasGate.lean`).
+assert_axioms PQZcash.Hinoki.Complete.Mirror.pure
+assert_axioms PQZcash.Hinoki.Complete.Mirror.refuse
+assert_axioms PQZcash.Hinoki.Complete.Mirror.bind
+assert_axioms PQZcash.Hinoki.Complete.Mirror.ite
+assert_axioms PQZcash.Hinoki.Complete.Mirror.forIn
+assert_axioms PQZcash.Hinoki.Complete.Mirror.forIn_range
+assert_axioms PQZcash.Hinoki.Complete.Mirror.constrain
+assert_axioms PQZcash.Hinoki.Complete.Mirror.challenge
+assert_axioms PQZcash.Hinoki.Complete.Outcome.of_ok
+assert_axioms PQZcash.Hinoki.Complete.Outcome.mono
+assert_axioms PQZcash.Hinoki.Complete.Outcome.bind
+assert_axioms PQZcash.Hinoki.Complete.Outcome.forIn
+assert_axioms PQZcash.Hinoki.Complete.Outcome.forIn_range
+assert_computable PQZcash.Hinoki.Complete.honestRead +choice
+assert_axioms PQZcash.Hinoki.Complete.result_honestRead
+assert_axioms PQZcash.Hinoki.Complete.Mirror.read
+assert_computable PQZcash.Hinoki.Complete.honestMaskAt +choice
+assert_axioms PQZcash.Hinoki.Complete.Mirror.maskAt
+assert_computable PQZcash.Hinoki.Complete.honestMessage +choice
+assert_axioms PQZcash.Hinoki.Complete.result_honestMessage
+assert_axioms PQZcash.Hinoki.Complete.result_honestMessage_of_eq
+assert_axioms PQZcash.Hinoki.Complete.Mirror.message
+assert_computable PQZcash.Hinoki.Complete.workedTranscript
+assert_axioms PQZcash.Hinoki.Complete.result_honestGrind
+assert_axioms PQZcash.Hinoki.Complete.result_honestGrind_of_noNonce
+assert_axioms PQZcash.Hinoki.Complete.Mirror.grind
+assert_computable PQZcash.Hinoki.Complete.honestMaskedProduct +choice
+assert_axioms PQZcash.Hinoki.Complete.Mirror.maskedProduct
+assert_computable PQZcash.Hinoki.Complete.honestSacrifice +choice
+assert_axioms PQZcash.Hinoki.Complete.Mirror.sacrifice
+assert_computable PQZcash.Hinoki.Complete.honestMul +choice
+assert_axioms PQZcash.Hinoki.Complete.Mirror.mul
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_public
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_masked
+assert_axioms PQZcash.Hinoki.Complete.PadsBelow.scale
+assert_axioms PQZcash.Hinoki.Complete.PadsBelow.addScaled
+assert_axioms PQZcash.Hinoki.Complete.Good.append
+assert_axioms PQZcash.Hinoki.Complete.Good.push
+assert_axioms PQZcash.Hinoki.Complete.Good.of_eq
+assert_axioms PQZcash.Hinoki.Complete.Outcome.message
+assert_axioms PQZcash.Hinoki.Complete.Outcome.grind
+assert_axioms PQZcash.Hinoki.Complete.result_honestMaskedProduct
+assert_axioms PQZcash.Hinoki.Complete.result_honestSacrifice
+assert_axioms PQZcash.Hinoki.Complete.result_honestSacrifice_of_zero
+assert_axioms PQZcash.Hinoki.Complete.Outcome.mul
+assert_axioms PQZcash.Hinoki.Complete.Outcome.forIn_rangeFrom
+assert_axioms PQZcash.Hinoki.Complete.Outcome.mirror
+assert_axioms PQZcash.Hinoki.Complete.eval_higherTerms_coeff
+assert_axioms PQZcash.Hinoki.Complete.eval_sentPolynomial_honest
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_roundClaim
+assert_axioms PQZcash.Hinoki.Complete.Mirror.gateRounds
+assert_axioms PQZcash.Hinoki.Complete.Outcome.gateSumcheckRounds
+assert_computable PQZcash.Hinoki.Complete.groupProducts +choice
+assert_axioms PQZcash.Hinoki.Complete.groupProducts_append_singleton
+assert_axioms PQZcash.Hinoki.Complete.Outcome.gateProducts
+assert_axioms PQZcash.Hinoki.Complete.Outcome.gateRounds
+assert_axioms PQZcash.Hinoki.Complete.gateRounds_complete
+
+-- The check of the products in one batch accepts the honest prover's rounds and leaves honest
+-- forms (`Complete/PallasBatch.lean`).
+assert_axioms PQZcash.Hinoki.Complete.Mirror.get_bind
+assert_axioms PQZcash.Hinoki.Complete.exists_of_mem_zipWith
+assert_axioms PQZcash.Hinoki.Complete.Outcome.get_bind
+assert_axioms PQZcash.Hinoki.Complete.result_honestMaskAt
+assert_axioms PQZcash.Hinoki.Complete.Outcome.maskAt
+assert_axioms PQZcash.Hinoki.Complete.Outcome.challenge
+assert_axioms PQZcash.Hinoki.Complete.Outcome.maskedProduct
+assert_axioms PQZcash.Hinoki.Complete.Outcome.sacrifice
+assert_axioms PQZcash.Hinoki.Complete.isSum_batchSumcheck
+assert_axioms PQZcash.Hinoki.Complete.Mirror.checkBatchedProducts
+assert_axioms PQZcash.Hinoki.Complete.eval_quadratic_honest
+assert_axioms PQZcash.Hinoki.Complete.Outcome.checkBatchedProducts
+
+-- The third stage accepts the honest prover's stream and leaves a claim that holds of the
+-- message, for slots that satisfy the equations and right triples, unless the prover is stopped
+-- at a proof of work with no nonce or a zero sacrifice challenge (`Complete/PallasStage.lean`).
+assert_axioms PQZcash.Hinoki.Complete.Mirror.batchChecks
+assert_axioms PQZcash.Hinoki.Complete.Mirror.finish
+assert_axioms PQZcash.Hinoki.Complete.PadsBelow.batchFrom
+assert_axioms PQZcash.Hinoki.Complete.exists_claim?_of_padsBelow
+assert_axioms PQZcash.Hinoki.Complete.Outcome.batchChecks
+assert_axioms PQZcash.Hinoki.Complete.Outcome.finish
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_getD
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_weigh
+assert_axioms PQZcash.Hinoki.Complete.padsBelow_project
+assert_axioms PQZcash.Hinoki.Complete.Mirror.reduce
+assert_axioms PQZcash.Hinoki.Complete.one_le_of_mem_gateDegrees
+assert_axioms PQZcash.Hinoki.Complete.sum_map_sub_one_add_length
+assert_axioms PQZcash.Hinoki.Complete.messages_pallasLayout
+assert_axioms PQZcash.Hinoki.Complete.products_pallasLayout
+assert_axioms PQZcash.Hinoki.Complete.messages_le_words
+assert_axioms PQZcash.Hinoki.Complete.productStart_add_le_words
+assert_axioms PQZcash.Hinoki.Complete.prod_range_getD
+assert_axioms PQZcash.Hinoki.Complete.groupProducts_flatten
+assert_axioms PQZcash.Hinoki.Complete.groupProducts_tableValues
+assert_axioms PQZcash.Hinoki.Complete.sentValues_eq_tableValues
+assert_axioms PQZcash.Hinoki.Complete.Outcome.reduce
+assert_axioms PQZcash.Hinoki.Complete.equationValue_of_le
+assert_axioms PQZcash.Hinoki.Complete.pallasReduction_of_reduce
+assert_axioms PQZcash.Hinoki.Complete.pallasReduction_complete
+assert_computable PQZcash.Hinoki.Complete.honestPallasStart
+
+-- The bit sumcheck accepts the honest columns and rounds and leaves a claim that holds of the
+-- message, from the claim of the masked Pallas reduction, unless the prover is stopped at a proof
+-- of work with no nonce or a challenge at its limit of samples (`Complete/BitSumcheck.lean`).
+assert_axioms PQZcash.Hinoki.Complete.testBit_ofBits
+assert_axioms PQZcash.Hinoki.Complete.ofBits_testBit
+assert_axioms PQZcash.Hinoki.Complete.ofBits_congr
+assert_axioms PQZcash.Hinoki.Complete.unmasked_unmasked
+assert_axioms PQZcash.Hinoki.Complete.sum_vertices_eq_columnSum
+assert_computable PQZcash.Hinoki.Complete.honestColumn +choice
+assert_computable PQZcash.Hinoki.Complete.honestColumns +choice
+assert_axioms PQZcash.Hinoki.Complete.honestColumn_lt
+assert_axioms PQZcash.Hinoki.Complete.toNat_honestColumns
+assert_axioms PQZcash.Hinoki.Complete.hiddenColumn_honest
+assert_axioms PQZcash.Hinoki.Complete.recomposes_honest
+assert_axioms PQZcash.Hinoki.Complete.batched_honest
+assert_axioms PQZcash.Hinoki.Complete.result_honestBitWork
+assert_axioms PQZcash.Hinoki.Complete.result_honestBitWork_of_not
+assert_axioms PQZcash.Hinoki.Complete.result_checkWork
+assert_axioms PQZcash.Hinoki.Complete.result_absorbAll
+assert_axioms PQZcash.Hinoki.Complete.honestBitRounds_complete
+assert_axioms PQZcash.Hinoki.Complete.challenges_outcome
+assert_axioms PQZcash.Hinoki.Complete.honestBitExchange_complete
+assert_axioms PQZcash.Hinoki.Complete.terminal_holds_honest
+assert_computable PQZcash.Hinoki.Complete.honestBits +choice
+assert_axioms PQZcash.Hinoki.Complete.bitSumcheck_complete
+
+/-! ## An honest prover on the stream (`PQZcash/Hinoki/Complete/*Stream.lean`) -/
+
+-- A prover is a function of the transcript: the bytes that it writes, the transcript after them,
+-- the value that the verifier gets, and the condition that the honest prover cannot guarantee
+-- there (that its nonce passes). The readers of a stage's stream read back what an honest prover
+-- writes, for every oracle: a message, a field element, sampled field elements, and a block of
+-- challenges behind a nonce that passes at the transcript that the run reaches.
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.pure
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.bind
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_pure
+assert_axioms PQZcash.Hinoki.Complete.Stream.honestAt_bind
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_bind
+assert_axioms PQZcash.Hinoki.Complete.Stream.HonestAt.congr
+assert_axioms PQZcash.Hinoki.Complete.Stream.result_monadLift
+assert_axioms PQZcash.Hinoki.Complete.Stream.result_set
+assert_axioms PQZcash.Hinoki.Complete.Stream.result_liftM
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.lift
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_lift
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.absorb
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_absorb
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.write
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_read
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.field
+assert_axioms PQZcash.Hinoki.Complete.Stream.length_fieldBytes
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_field
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.sample
+assert_axioms PQZcash.Hinoki.Complete.Stream.bytes_sample
+assert_axioms PQZcash.Hinoki.Complete.Stream.ok_sample
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_fields
+assert_computable PQZcash.Hinoki.Complete.Stream.nonceWidth
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.challenge
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_challenge
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.scalar
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_scalar
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.unless
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_unless
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_ite_false
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.context
+assert_axioms PQZcash.Hinoki.Complete.Stream.honest_context
+assert_computable PQZcash.Hinoki.Complete.Stream.Prover.fieldList
+assert_axioms PQZcash.Hinoki.Complete.Stream.length_sample
+assert_axioms PQZcash.Hinoki.Complete.Stream.length_challenge
+-- The first part of the ring switch on the stream: an honest prover's rounds, layer, sumcheck over
+-- the products, weights of the bound bits and scalar of the batch, each message for the
+-- challenges that the transcript gave before it. The verifier accepts them if each nonce passes
+-- and the sacrifice challenge is not zero at the transcripts that the run reaches, and what it
+-- leaves is the claim of `honestBatched` for challenges that fit the circuit.
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.round
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_round
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.rounds +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_rounds
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.length_rounds
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.value_rounds
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.layer +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_layer
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.binary +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_binary
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.value_binary
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.binding
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_binding
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.batchScalar
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_batchScalar
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.reduce +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_reduce
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.fit_binary
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.value_reduce
+assert_axioms PQZcash.Hinoki.Complete.Stream.value_fieldList
+-- The second part of the ring switch on the stream, and the stage: an honest prover's rounds of
+-- the opening's sumcheck, trace packing and context, and the run of the stage on the proof's
+-- opening stream. If the claims that the stage takes hold of the message and the stream starts
+-- with what the honest prover writes, `RingSwitch.run` accepts and the packed claim holds, under
+-- the conditions of the run: each nonce passes at the transcript that the run reaches, and the
+-- sacrifice challenge sampled there is not zero.
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_traceValues
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.trace +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_trace
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.value_trace
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.switchOutput
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.switch +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.honest_switch
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.terminal_switchOutput
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.value_switch
+assert_computable PQZcash.Hinoki.Complete.RingSwitch.Prover.ringSwitch +choice
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.run_accepts
+-- The same for the stage that the verifier runs for a key (`Key.ringSwitch`, with `F128.mulFast`),
+-- with the claim and context of the BitZ reduction: the setup of a key fits and its circuit is
+-- well formed.
+assert_axioms PQZcash.Hinoki.Complete.RingSwitch.Key.ringSwitch_accepts
+
+-- The readers of the opening's stream read back what an honest prover writes, for every oracle,
+-- with the opening's records in the state: messages of a fixed width, field elements, digests, a
+-- proof of work on an 8-byte nonce that passes at the transcript that the run reaches, and
+-- sampled points.
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.pure
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.bind
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.modify
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.lift
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.pieces
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.fields
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.hashes
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.work
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.points
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_pure
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honestAt_bind
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_bind
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_modify
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_lift
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.cut_flatten
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_flatten
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_pieces
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_fields
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.digestOf_toList
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_hashes
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_work
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.bytes_points
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.ok_points
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_points
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_points
+-- The positions of a level: an honest prover sends nothing for them; the verifier's samples give
+-- positions that increase and are rows of the table, and under the condition of the run (found
+-- within the limit on samples) as many as the level asks for. The queries of a level accept an
+-- honest prover's rows, digests and salts, and its Merkle check accepts at those positions.
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.positions
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.bytes_positions
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_positions
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.pairwise_insertPosition
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.pairwise_insertPosition.mem_insertPosition
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.value_positions
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_levelSiblings
+assert_axioms PQZcash.Hinoki.Complete.Opening.parentsOf_eq
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_allSiblings
+assert_axioms PQZcash.Hinoki.Complete.Opening.openedRows_map
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.queries +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_queries
+-- The folds of an opening level on the stream: an honest prover's evaluations and coefficients
+-- for the points that the transcript sampled, its nonces, and nothing for the challenges. The
+-- verifier accepts them under the conditions of the run (each nonce passes, and the very first
+-- fold challenge is not zero), and what it reads is `honestFolds` of what it read.
+assert_computable PQZcash.Hinoki.Complete.BeepStream.Prover.unless
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honest_unless
+assert_computable PQZcash.Hinoki.Complete.Opening.deepRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_evaluationsOf
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.fold
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_fold
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.folds
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_folds
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_folds
+assert_axioms PQZcash.Hinoki.Complete.Opening.value_folds
+-- The rows of the two levels on the stream: the reader of the first level's rows reads an honest
+-- prover's rows of the code at the sampled positions, and the reader of the final level's rows
+-- reads its lanes without the omitted one and rebuilds the rows. The positions are as many as the
+-- level asks for, under the condition of the run.
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_positions
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.cut_flatten'
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.length_flatten'
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.firstRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_firstRows
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.finalRows
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_finalRows
+-- A law for a fixed rest of the opening's stream, for its last test that nothing is left; and the
+-- honest prover's messages of an exchange are `Folded.honest` of them when each is the honest one
+-- for what was read before it.
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.HonestAt.rest
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honestRest_bind
+assert_axioms PQZcash.Hinoki.Complete.BeepStream.honestRest_leftover
+assert_computable PQZcash.Hinoki.Complete.Opening.rowsAfter
+assert_axioms PQZcash.Hinoki.Complete.Opening.secondRow_eq
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_folded
+-- The opening's exchange on the stream: an honest prover's messages (those of `Folded.honest` for
+-- what the exchange samples), the second root of the honest commitment, the honest openings at the
+-- sampled positions, and the nonces. The exchange accepts them and leaves nothing of the stream,
+-- under the conditions of the run, if the packed claim holds of the message, its binding values are
+-- the message's evaluations, and its root is the honest commitment.
+assert_computable PQZcash.Hinoki.Complete.Opening.pinsOf
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.secondPart +choice
+assert_computable PQZcash.Hinoki.Complete.Opening.Prover.exchange +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_fields_map
+assert_axioms PQZcash.Hinoki.Complete.Opening.value_queries
+assert_computable PQZcash.Hinoki.Complete.Opening.secondStep +choice
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_secondPart
+assert_axioms PQZcash.Hinoki.Complete.Opening.length_codeRow
+assert_axioms PQZcash.Hinoki.Complete.Opening.honest_exchange
+-- The opening on its stream: `Beep.runExchange` accepts an honest prover's stream after the
+-- header, for the binding points that the witness binding samples, if the claim's weights extend;
+-- and the verifier's opening for a key accepts it, for the message that hides the data words under
+-- the prover's pads, if the ring switch's claim holds of the data words.
+assert_computable PQZcash.Hinoki.Complete.Opening.startOf
+assert_axioms PQZcash.Hinoki.Complete.Opening.runExchange_accepts
+assert_axioms PQZcash.Hinoki.Complete.Opening.Key.beepOpening_accepts
 
 /-! ## That a proof has one encoding (`PQZcash/Hinoki/Encoding.lean`, `Encoding/`) -/
 
@@ -4715,42 +5086,6 @@ assert_axioms PQZcash.Hinoki.Encoding.rest_eq_of_runExchange
 -- a stream absorbed the same, are the same bytes.
 assert_axioms PQZcash.Hinoki.Encoding.of_verify
 assert_axioms PQZcash.Hinoki.Encoding.eq_of_verify
--- The first level of the opening: with the claim's root the root of the honest commitment to
--- the rows of the code of the message, and the honest opening at the sampled positions, the
--- Merkle check of the first level and the final test both pass on an honest prover's messages,
--- under what `Beep.Folded.opens_honest` takes.
-assert_computable PQZcash.Hinoki.Complete.Opening.firstRow
-assert_computable PQZcash.Hinoki.Complete.Opening.firstRoot +choice
-assert_axioms PQZcash.Hinoki.Complete.Opening.opening_honest
-assert_axioms PQZcash.Hinoki.Complete.Opening.firstLevel_honest
--- The second level of the opening: the fold weights have a lane to leave out, the rows that the
--- verifier rebuilds from the final message (as `Beep.finalRows` does) from an honest prover's
--- rows without that lane are the honest rows, and with the exchange's second root the root of
--- the honest commitment, their Merkle check accepts.
-assert_axioms PQZcash.Hinoki.Complete.Opening.lane_eq_of_dot_eq
-assert_axioms PQZcash.Hinoki.Complete.Opening.reconstruct_eraseIdx
-assert_computable PQZcash.Hinoki.Complete.Opening.secondRow
-assert_computable PQZcash.Hinoki.Complete.Opening.secondRoot +choice
-assert_axioms PQZcash.Hinoki.Complete.Opening.secondLevel_honest
--- The compact mask: an honest prover commits to the data words hidden under its pads, for the
--- verifier's mixes. The verifier takes the mask off and finds the data again, so the ring
--- switch's claim of the data (`Packing.PackedHolds`) gives the opening's claim of the committed
--- message (`Beep.HoldsOf`), whatever the pads, if the claim's weights extend.
-assert_axioms PQZcash.Hinoki.Complete.Opening.allBelow_swapIfInBounds
-assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_laneMixes
-assert_axioms PQZcash.Hinoki.Complete.Opening.pad_lt_of_lanesMixes
-assert_axioms PQZcash.Hinoki.Complete.Opening.of_visit
-assert_computable PQZcash.Hinoki.Complete.Opening.maskedOf
-assert_axioms PQZcash.Hinoki.Complete.Opening.length_maskedOf
-assert_axioms PQZcash.Hinoki.Complete.Opening.unmask_maskedOf
-assert_computable PQZcash.Hinoki.Complete.Opening.honestMessage
-assert_axioms PQZcash.Hinoki.Complete.Opening.dataOf_honestMessage
-assert_axioms PQZcash.Hinoki.Complete.Opening.holdsOf_honestMessage
--- The opening, joined: if the ring switch's claim holds of the data words (`Packing.PackedHolds`)
--- and the claim's weights extend, then for an honest prover's messages, any functions of the
--- hashes and any challenges, the four checks of the opening pass: the Merkle check of each level,
--- the final test, and the rebuilding of the rows of the second level.
-assert_axioms PQZcash.Hinoki.Complete.Opening.checks_of_packedHolds
 
 /-! ## The verifier's own queries (`Soundness/Composition/Verifier/OwnQueries/`) -/
 

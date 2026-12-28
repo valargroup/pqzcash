@@ -31,13 +31,14 @@ it sends the two differences that the sacrifice's forms ask for (`sacrificeValue
   left, and then, if the products are not checked in a batch, runs the triple's sacrifice from
   the state that the product leaves (`afterProduct`).
 
-## What is not proved
+## What is not proved here
 
 That the whole exchange (`Pallas.reduce`) accepts an honest prover's stream, and that the claim it
-leaves holds of the committed message: the gate sumcheck, the batch of the products and the end of
-the exchange are not done here. Two things can refuse an honest prover in these steps and are
-named hypotheses where they are used: a proof of work whose nonce does not pass for the oracles,
-and a sacrifice challenge that is zero (`sacrifice` refuses it, as the Rust does).
+leaves holds of the committed message: that is `pallasReduction_complete`
+(`Complete/PallasStage.lean`), with the honest prover of `Complete/PallasProver.lean`. Two things
+can refuse an honest prover in these steps and are named hypotheses where they are used: a proof
+of work whose nonce does not pass for the oracles, and a sacrifice challenge that is zero
+(`sacrifice` refuses it, as the Rust does).
 -/
 
 namespace PQZcash.Hinoki.Complete

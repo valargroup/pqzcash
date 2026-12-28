@@ -157,6 +157,82 @@ def secondRoot (O : blake3.Tables) (p : Policy) (f : Folded) (salt : ℕ → Dig
     (message : List F128) (height : ℕ) : Digest :=
   tree O (rowLeaf O salt (secondRow p f message)) height 0
 
+/-- **The verifier rebuilds the honest rows of the second level.** For a message of
+`2 ^ packedLog` words and an exchange with the policy's numbers of folds, the fold weights of the
+second level of an honest prover's messages have a lane to leave out. Each honest row of the second
+level without that lane has one lane less than there are fold weights, and at any positions the
+rows that the verifier rebuilds from the final message, as `Beep.finalRows` does, from those rows
+are the honest rows. -/
+theorem rebuild_secondRows {p : Policy}
+    (hfolds : p.first.lanesLog + p.second.lanesLog ≤ p.packedLog)
+    (extended bindingPoints : List F128) {message : List F128}
+    (hmessage : message.length = 2 ^ p.packedLog) {f : Folded}
+    (hfirst : f.first.length = p.first.lanesLog) (hsecond : f.second.length = p.second.lanesLog) :
+    ∃ omitted, omittedLane (Bitz.eqTable (· * ·)
+          (foldPoint (f.honest (· * ·) p extended bindingPoints message).second)).toList
+        = some omitted
+      ∧ (∀ position, ((secondRow p f message position).eraseIdx omitted).length
+        = (Bitz.eqTable (· * ·)
+          (foldPoint (f.honest (· * ·) p extended bindingPoints message).second)).toList.length - 1)
+      ∧ ∀ ps : List ℕ, List.zipWith
+          (reconstruct (· * ·) (Bitz.eqTable (· * ·)
+            (foldPoint (f.honest (· * ·) p extended bindingPoints message).second)).toList omitted)
+          (ps.map fun position =>
+            dot (· * ·) (f.honest (· * ·) p extended bindingPoints message).final
+              ((NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog
+                (fieldOfNat position)))
+          (ps.map fun position => (secondRow p f message position).eraseIdx omitted)
+        = ps.map (secondRow p f message) := by
+  have hpoint : foldPoint (f.honest (· * ·) p extended bindingPoints message).second
+      = foldPoint f.second := by
+    simp only [Folded.honest]
+    exact foldPoint_honestFolds _ _ _ _ _ _ _
+  have hfinal : (f.honest (· * ·) p extended bindingPoints message).final
+      = bindAll (· * ·) (foldPoint f.second) (bindAll (· * ·) (foldPoint f.first) message) := by
+    simp only [Folded.honest]
+  rw [hpoint, hfinal]
+  obtain ⟨omitted, homitted⟩ := Option.isSome_iff_exists.mp
+    (omittedLane_eqTable_isSome (foldPoint f.second))
+  have hfoldLength : (foldPoint f.second).length = p.second.lanesLog := by
+    rw [foldPoint, List.length_map, hsecond]
+  have hfirstLength : (foldPoint f.first).length = p.first.lanesLog := by
+    rw [foldPoint, List.length_map, hfirst]
+  have hfolded : (bindAll (· * ·) (foldPoint f.first) message).length
+      = 2 ^ p.finalLog * 2 ^ (foldPoint f.second).length := by
+    rw [length_bindAll _ (by omega) hmessage, hfirstLength, hfoldLength, ← pow_add, Policy.finalLog]
+    congr 1
+    omega
+  -- The lane that is left out has a fold weight that is not zero, inside the row.
+  obtain ⟨hbasis, hne'⟩ : omitted < (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.length
+      ∧ (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.getD omitted 0 ≠ 0 := by
+    rw [omittedLane, List.findIdx?_eq_some_iff_getElem] at homitted
+    obtain ⟨hlt', hval, -⟩ := homitted
+    refine ⟨hlt', ?_⟩
+    rw [List.getD_eq_getElem _ _ hlt']
+    simpa using hval
+  have hrowLength : ∀ position, (secondRow p f message position).length
+      = (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.length := fun position => by
+    rw [secondRow, codeRow, List.length_map, List.length_range, Array.length_toList,
+      RingSwitch.size_eqTable, hfoldLength]
+  have hrow : ∀ position, reconstruct (· * ·) (Bitz.eqTable (· * ·) (foldPoint f.second)).toList
+        omitted
+        (dot (· * ·) (bindAll (· * ·) (foldPoint f.second)
+            (bindAll (· * ·) (foldPoint f.first) message))
+          ((NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog (fieldOfNat position)))
+        ((secondRow p f message position).eraseIdx omitted)
+      = secondRow p f message position := fun position => by
+    have hcode := dot_codeRow_eqTable (NovelBasis.new (· * ·) p.packedLog) p.finalLog
+      (foldPoint f.second) hfolded position
+    rw [hfoldLength] at hcode
+    rw [dot_comm, ← hcode]
+    exact reconstruct_eraseIdx (hrowLength position) hbasis hne'
+  refine ⟨omitted, homitted, fun position => ?_, fun ps => ?_⟩
+  · rw [List.length_eraseIdx_of_lt (by rw [hrowLength]; exact hbasis), hrowLength]
+  · induction ps with
+    | nil => rfl
+    | cons position ps ih => rw [List.map_cons, List.map_cons, List.zipWith_cons_cons, hrow, ih,
+        List.map_cons]
+
 /-- **The second level of the opening, with an honest prover's messages.** Fix the functions of
 the hashes, a message of `2 ^ packedLog` words, and salts for the rows of the second level. Let
 the root of the second level's commitment in the exchange be the root of the honest commitment.
@@ -191,58 +267,12 @@ theorem secondLevel_honest (O : blake3.Tables) {p : Policy}
         = ps.map (secondRow p f message)
       ∧ ((honestOpening O salt (secondRow p f message) height ps).verify
           (f.honest (· * ·) p extended bindingPoints message).root height).runTables O = true := by
-  have hpoint : foldPoint (f.honest (· * ·) p extended bindingPoints message).second
-      = foldPoint f.second := by
-    simp only [Folded.honest]
-    exact foldPoint_honestFolds _ _ _ _ _ _ _
-  have hfinal : (f.honest (· * ·) p extended bindingPoints message).final
-      = bindAll (· * ·) (foldPoint f.second) (bindAll (· * ·) (foldPoint f.first) message) := by
-    simp only [Folded.honest]
+  obtain ⟨omitted, homitted, -, hrows⟩ :=
+    rebuild_secondRows hfolds extended bindingPoints hmessage hfirst hsecond
   have hroot' : (f.honest (· * ·) p extended bindingPoints message).root = f.root := by
     simp only [Folded.honest]
-  rw [hpoint, hfinal, hroot']
-  obtain ⟨omitted, homitted⟩ := Option.isSome_iff_exists.mp
-    (omittedLane_eqTable_isSome (foldPoint f.second))
-  have hfoldLength : (foldPoint f.second).length = p.second.lanesLog := by
-    rw [foldPoint, List.length_map, hsecond]
-  have hfirstLength : (foldPoint f.first).length = p.first.lanesLog := by
-    rw [foldPoint, List.length_map, hfirst]
-  have hfolded : (bindAll (· * ·) (foldPoint f.first) message).length
-      = 2 ^ p.finalLog * 2 ^ (foldPoint f.second).length := by
-    rw [length_bindAll _ (by omega) hmessage, hfirstLength, hfoldLength, ← pow_add, Policy.finalLog]
-    congr 1
-    omega
-  -- The lane that is left out has a fold weight that is not zero, inside the row.
-  obtain ⟨hbasis, hne'⟩ : omitted < (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.length
-      ∧ (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.getD omitted 0 ≠ 0 := by
-    rw [omittedLane, List.findIdx?_eq_some_iff_getElem] at homitted
-    obtain ⟨hlt', hval, -⟩ := homitted
-    refine ⟨hlt', ?_⟩
-    rw [List.getD_eq_getElem _ _ hlt']
-    simpa using hval
-  have hrowLength : ∀ position, (secondRow p f message position).length
-      = (Bitz.eqTable (· * ·) (foldPoint f.second)).toList.length := fun position => by
-    rw [secondRow, codeRow, List.length_map, List.length_range, Array.length_toList,
-      RingSwitch.size_eqTable, hfoldLength]
-  refine ⟨omitted, homitted, ?_, ?_⟩
-  · have hrow : ∀ position, reconstruct (· * ·) (Bitz.eqTable (· * ·) (foldPoint f.second)).toList
-          omitted
-          (dot (· * ·) (bindAll (· * ·) (foldPoint f.second)
-              (bindAll (· * ·) (foldPoint f.first) message))
-            ((NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog (fieldOfNat position)))
-          ((secondRow p f message position).eraseIdx omitted)
-        = secondRow p f message position := fun position => by
-      have hcode := dot_codeRow_eqTable (NovelBasis.new (· * ·) p.packedLog) p.finalLog
-        (foldPoint f.second) hfolded position
-      rw [hfoldLength] at hcode
-      rw [dot_comm, ← hcode]
-      exact reconstruct_eraseIdx (hrowLength position) hbasis hne'
-    clear hinc hlt hne
-    induction ps with
-    | nil => rfl
-    | cons position ps ih => rw [List.map_cons, List.map_cons, List.zipWith_cons_cons, hrow, ih,
-        List.map_cons]
-  · rw [hroot, secondRoot]
-    exact verify_honestOpening O salt (secondRow p f message) hne hinc hlt
+  refine ⟨omitted, homitted, hrows ps, ?_⟩
+  rw [hroot', hroot, secondRoot]
+  exact verify_honestOpening O salt (secondRow p f message) hne hinc hlt
 
 end PQZcash.Hinoki.Complete.Opening
