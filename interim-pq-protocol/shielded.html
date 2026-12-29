@@ -36,7 +36,7 @@
             const path_to_root = "../";
             const default_light_theme = "rust";
             const default_dark_theme = "rust";
-            window.path_to_searchindex_js = "../searchindex-b3ffe17b.js";
+            window.path_to_searchindex_js = "../searchindex-fc3d6233.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-e915c5b1.js"></script>
@@ -222,16 +222,22 @@ between two of them, or is already in the pool’s nullifier set.</p>
 <p>The statements rely on that rule. A statement does not require its two inputs’ nullifiers to differ.
 So without the rule, one note in both inputs would have its value counted twice.</p>
 <h3 id="a-proof-is-bound-to-its-transaction"><a class="header" href="#a-proof-is-bound-to-its-transaction">A proof is bound to its transaction</a></h3>
-<p>Each statement has <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span> as a primary input, and its proof is a signature of knowledge
-on it. <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span> has to commit to every statement’s other primary inputs that the
-transaction holds: the anchors, the nullifiers, the new note commitments, and the pool balance
-values. A proof is authorizing data, so it is not itself committed to.</p>
+<p>Each statement takes <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span> as a primary input. Its proof is a signature of knowledge
+on that hash. <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span> commits to every statement’s nullifiers, new note commitments,
+and pool balance values. <a href="#anchors-and-device-signing">Anchors</a> and proofs are authorizing data
+and are excluded from <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span>.</p>
 <p>So a proof verifies only in the transaction that it was made for. The statements rely on that, and a
 transaction that recovers relies on it most. Its recovery statement and its IronwoodJoinSplit do not
 share any witness. Without the binding, someone could take the recovery statement’s proof from a
 transaction, and pair it with an IronwoodJoinSplit of their own that makes notes for another
 recipient. The result would still balance. With the binding, that pairing has other note commitments
 and so another <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span>, and the recovery statement’s proof does not verify for it.</p>
+<h3 id="anchors-and-device-signing"><a class="header" href="#anchors-and-device-signing">Anchors and device signing</a></h3>
+<p>As in <a href="https://zips.z.cash/zip-0248">ZIP 248</a>, anchors are authorizing data. Each proof commits
+to its anchor, while <span class="katex"><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathsf">SigHash</span></span></span></span></span> excludes it. With
+<a href="shielded/ironwood-joinsplit.html#the-bonsai-lite-option">Bonsai Lite</a>, this lets the host choose
+an anchor after the hardware wallet has signed, or regenerate the proof against a newer root
+without asking the user to sign again.</p>
 <h3 id="balance"><a class="header" href="#balance">Balance</a></h3>
 <p>Each statement reveals a pool balance value, the net value that leaves its pool. Consensus has two
 rules over those values, and both read public data only.</p>
