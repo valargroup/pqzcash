@@ -373,6 +373,15 @@ structure Packed where
   /-- The claimed inner product. -/
   target : F128
 
+/-- The 128 coefficients of the bit-linear map. The compact opening absorbs
+these coefficients before it expands them to one weight per occupied word. -/
+def packingCoefficients (dual : Array F128) (terminal : Terminal) (batch : BitLinear) :
+    Array F128 :=
+  let laneWeights := (Bitz.eqTable mul (terminal.point.take 7)).map (mul · terminal.weight)
+  (Array.range 128).map fun lane =>
+    (laneWeights.zip dual).foldl
+      (fun sum (weight, d) => sum + mul d (batch.at (mul (fieldOfNat (2 ^ lane)) weight))) 0
+
 /-- **The packed claim** (`reduce_masked`, and `reduce` in `trace_packing.rs`), for the dual
 basis, the number of words that hold the witness and the pads of the BitZ reduction, what the
 opening's sumcheck ended with, the weights of the masks of the claim that went into it, and what
@@ -386,16 +395,13 @@ multiplier. The 128 seeds of the trace packing and its two blinds have the last 
 def pack (dual : Array F128) (witnessWords : ℕ) (terminal : Terminal) (maskWeights : Array F128)
     (m : TraceMessages) : Packed :=
   let packedEq := Bitz.eqTable mul (terminal.point.drop 7)
-  let laneWeights := (Bitz.eqTable mul (terminal.point.take 7)).map (mul · terminal.weight)
   let tail := terminal.point.foldl mul 1
   let sumcheckWeights :=
     maskWeights.map (mul · tail) ++ (sumcheckMaskWeights mul terminal.point).toArray
   let delta := m.delta.toArray
   let gamma := delta.map fun d => mul d d
   let batch := BitLinear.new gamma
-  let packedMap := BitLinear.new <| (Array.range 128).map fun lane =>
-    (laneWeights.zip dual).foldl
-      (fun sum (weight, d) => sum + mul d (batch.at (mul (fieldOfNat (2 ^ lane)) weight))) 0
+  let packedMap := BitLinear.new (packingCoefficients mul dual terminal batch)
   let multiplier := dot mul dual gamma
   { target := dot mul gamma m.values.toArray + mul rho (batch.at terminal.target)
       + mul m.blinded m.blinded + mul m.eta m.blinded

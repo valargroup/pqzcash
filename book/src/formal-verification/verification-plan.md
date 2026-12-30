@@ -18,6 +18,32 @@ repository.
 | Recovery gadgets | [zcash/halo2#1019](https://github.com/zcash/halo2/pull/1019)    | `complete-addition-chip` |
 | Recovery circuit | [zcash/orchard#605](https://github.com/zcash/orchard/pull/605)  | `ironwood-recovery`      |
 
+### Hinoki in zakura-core/common
+
+The S1 verifier in zakura-core/common at
+[51cd96d3](https://github.com/zakura-core/common/tree/51cd96d3009a6814306f480de319568ad317402c/crates/hinoki)
+has a separate Lean entry point, `PQZcash.Hinoki.Common.verify`. It takes a compiled key,
+public inputs and proof bytes. The caller supplies a trusted key. The model reuses the proof
+decoder and the Pallas, bit sumcheck, BitZ and ring-switch reductions. It uses BLAKE2s and
+BLAKE2Xs, absorbs a compact description of the packed weights, and checks an unsalted first
+tree and a salted second tree. The final message omits its trailing zero words.
+
+`Common.of_verify` establishes the shape and canonical encoding of an accepted proof.
+`Common.of_opening` shows that the opening authenticated both trees, checked the final
+equation and consumed all remaining bytes. `Common.relation_of_verify` recovers the BitZ
+layout and ring-switch setup and proves the length of the padded final message. It assumes
+the key's indices are in range, its products, selection equations and slots pass the key
+checks, and the primality test bases suffice. Given a full masked
+message that satisfies the extended inner product, unmasking yields a message that satisfies
+the compiled equations and binary constraints, or a challenge falls in one of the exceptional
+sets of stages three through six.
+
+The remaining S1 work includes extracting that message from the opening, bounding the
+exceptional events and proving completeness. The Recovery probability bound and the checked-in
+Recovery captures still refer to the Halo 2 version above. The S1 comparison runs with
+`./scripts/check-hinoki-common.sh`. It checks agreement on upstream examples and does not
+establish equivalence of the Lean and Rust programs on all inputs.
+
 ## Targets
 
 We intend to follow as closely as possible the [breaks as computed

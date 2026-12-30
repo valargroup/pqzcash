@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Every module that the key check computes with must be in the path filter of the Fixtures
-# workflow. The key check (`PQZcash/Hinoki/Fixtures/KeyCheck.lean`) runs only in that workflow's
-# `verify` job, which the filter gates: a module that the filter misses can change without the
-# key check running, and the `Fixtures CI` gate then reports a skipped job as a pass.
+# Every module used by either key check must be in the path filter of the Fixtures workflow.
+# Both checks run only in its `verify` job. If the filter misses a module, it can change
+# without the checks running and the `Fixtures CI` gate reports a skipped job as a pass.
 #
-# This follows the `import PQZcash.…` lines from `KeyCheck.lean` through the repository's own
+# This follows the imports from KeyCheck.lean and CommonCheck.lean through the repository's own
 # modules, and fails if a file that it reaches matches no pattern of the filter. It reads text
 # only: no Lean, no build.
 set -euo pipefail
@@ -12,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 workflow=.github/workflows/fixtures.yml
-root=PQZcash/Hinoki/Fixtures/KeyCheck.lean
+roots=(PQZcash/Hinoki/Fixtures/KeyCheck.lean PQZcash/Hinoki/Fixtures/CommonCheck.lean)
 
 # The patterns of the filter `fixtures:`: the quoted entries of its list, up to the next key.
 patterns=$(awk '
@@ -33,9 +32,9 @@ if [[ -z "$patterns" ]]; then
   exit 1
 fi
 
-# The import closure of the key check, among the repository's own modules.
+# The import closure of both checks among the repository's own modules.
 declare -A seen=()
-queue=("$root")
+queue=("${roots[@]}")
 while ((${#queue[@]})); do
   file=${queue[0]}
   queue=("${queue[@]:1}")
@@ -72,12 +71,12 @@ while IFS= read -r file; do
     fi
   done <<< "$patterns"
   if ((matched == 0)); then
-    echo "VIOLATION: $file is in the import closure of $root and in no pattern of the filter \`fixtures:\` of $workflow" >&2
+    echo "VIOLATION: $file is used by a key check and in no pattern of the filter \`fixtures:\` of $workflow" >&2
     status=1
   fi
 done < <(printf '%s\n' "${!seen[@]}" | sort)
 
 if ((status == 0)); then
-  echo "fixture paths: ${count} module(s) of the key check, all in the filter."
+  echo "fixture paths: ${count} module(s) of the key checks, all in the filter."
 fi
 exit $status

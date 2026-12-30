@@ -87,7 +87,7 @@ theorem Tied.relation_or_breaks (P : KeyParts key) (T : Tied scales key A P)
   have hbitz : bitzHolds scales key A P O
       (Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2) :=
     fun s hrun => by
-      rcases bitzHolds_or_wrong hrun P.layout_eq P.setup_eq
+      rcases bitzHolds_or_wrong hrun.reductions P.layout_eq P.setup_eq
           (hpacked s hrun) with h | hwrong
       · exact h
       · exact absurd (T.ringSwitch O s hrun hwrong) hbreaks
@@ -95,14 +95,14 @@ theorem Tied.relation_or_breaks (P : KeyParts key) (T : Tied scales key A P)
       (Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2) :=
     fun s hrun => by
       obtain ⟨hclaim, hbinary⟩ := hbitz s hrun
-      rcases bitSumcheckClaim_or_wrong htest hrun P.layout_eq hclaim with h | hwrong
+      rcases bitSumcheckClaim_or_wrong htest hrun.reductions P.layout_eq hclaim with h | hwrong
       · exact ⟨h, hbinary⟩
       · exact absurd (T.bitz O s hrun hwrong) hbreaks
   have hpallas : pallasHolds scales key A P O
       (Beep.Join.messageOfBytes scales key (logOf scales key A O) (A.runTables O).2) :=
     fun s hrun => by
       obtain ⟨hfourth, hbinary⟩ := hbits s hrun
-      rcases pallasClaim_or_wrong hrun P.layout_eq
+      rcases pallasClaim_or_wrong hrun.reductions P.layout_eq
           ((Key.of_soundnessConditions hkey).2.2 P.layout P.layout_eq) _ hfourth with
         h | hwrong
       · exact ⟨h, hbinary⟩

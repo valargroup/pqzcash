@@ -99,13 +99,16 @@ def defaultJohnson (positions logInvRate : ℕ) : Threshold where
 `⌈√(positions * dimension)⌉ + ⌈positions / 2 ^ slackLog⌉`, and the other positions are outside
 it. Two codewords agree at fewer than `dimension` rows, which bounds the number of codewords that
 each agree with a word at `agreement` rows. -/
-def johnson (code : Code) (slackLog : ℕ) : Threshold :=
+def johnsonAt (code : Code) (dimension slackLog : ℕ) : Threshold :=
   let positions := code.positions
-  let dimension := positions >>> code.logInvRate
   let agreement := ceilSqrt (positions * dimension) + divCeil positions (2 ^ slackLog)
   let overlap := dimension - 1
   { outside := positions - agreement
     list := positions * (agreement - overlap) / (agreement * agreement - positions * overlap) }
+
+/-- The original profile uses the whole message for the degree bound. -/
+def johnson (code : Code) : ℕ → Threshold :=
+  johnsonAt code (code.positions >>> code.logInvRate)
 
 /-- The least number of independent queries that all land among `agreement` of the `positions`
 with probability at most `2 ^ -bits` (`independent_queries`): the least `q` from 1 on with
@@ -202,10 +205,10 @@ default, and the queries are counted as independent, with one more.
 
 The work of a fold challenge and of a batching challenge are the specification's:
 `⌈log₂ (b + 1 + 2 L)⌉` and `⌈log₂ L⌉`. -/
-def security (code : Code) (slackLog : Option ℕ) (queryWork : ℕ) : Security :=
+def securityAt (code : Code) (dimension : ℕ) (slackLog : Option ℕ) (queryWork : ℕ) : Security :=
   let positions := code.positions
   let default := defaultJohnson positions code.logInvRate
-  let threshold := (slackLog.map (johnson code)).getD default
+  let threshold := (slackLog.map (johnsonAt code dimension)).getD default
   let agreement := positions - threshold.outside
   let defaultSampleBits := 128 + 3 * (128 + arity default.list) + 2 * arity (default.outside + 1)
   { positions := positions
@@ -220,6 +223,10 @@ def security (code : Code) (slackLog : Option ℕ) (queryWork : ℕ) : Security 
         max defaultSampleBits
           (128 + 3 * (128 + arity threshold.list) - 2 * (threshold.outside + 1).log2)
       else defaultSampleBits }
+
+/-- The original profile takes the full code dimension at both levels. -/
+def security (code : Code) : Option ℕ → ℕ → Security :=
+  securityAt code (code.positions >>> code.logInvRate)
 
 /-! ## The policy -/
 

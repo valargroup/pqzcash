@@ -11,10 +11,12 @@ name: Fixtures
 # driver proves anything or draws randomness, and the exporter emits its fields in a fixed
 # order. A difference therefore means that a fixture or a pin changed, not run-to-run noise.
 #
-# The pins are single-sourced in `scripts/regenerate-fingerprint-fixtures.sh`: exact commits
+# The Recovery pins are single-sourced in `scripts/regenerate-fingerprint-fixtures.sh`: exact commits
 # of zcash/orchard and zcash/halo2. The script fetches Orchard at its pin and asserts that
 # its Cargo.lock entry resolves the pinned zcash/halo2 commit through the canonical URL
 # before it runs Cargo `--locked`.
+# The S1 check exports two upstream known answers from the separate common
+# revision pinned in scripts/check-hinoki-common.sh into a temporary directory.
 
 # Always triggers, so the `Fixtures CI` gate always reports (a workflow skipped by
 # `on.paths` would leave a required check pending). The heavy regeneration is instead
@@ -75,7 +77,7 @@ jobs:
         run: ./scripts/check_fixture_manifest.sh
       # The path filter below gates the key check, which runs nowhere else, so it must hold
       # every module that the key check computes with. This follows the imports of
-      # `KeyCheck.lean` through the repository's modules and fails on one that the filter
+      # `KeyCheck.lean` and `CommonCheck.lean` through the modules and fails on one that the filter
       # misses. It does not depend on the filter, and reads text only.
       - name: Check that the filter covers the key check's modules
         run: ./scripts/check_fixture_paths.sh
@@ -99,6 +101,8 @@ jobs:
               - 'PQZcash/Hinoki/Fixtures/**/Fixture.lean'
               - 'PQZcash/Hinoki/Fixtures/Recovery/PinnedKey.lean'
               - 'PQZcash/Hinoki/Fixtures/KeyCheck.lean'
+              - 'PQZcash/Hinoki/Fixtures/CommonCheck.lean'
+              - 'PQZcash/Hinoki/Common/**'
               - 'PQZcash/Hinoki/Fixtures/LayoutCases.lean'
               - 'PQZcash/Hash/**'
               - 'PQZcash/Hinoki/Capture.lean'
@@ -139,6 +143,8 @@ jobs:
               - 'PQZcash/Oracle/Random.lean'
               - 'PQZcash/Polynomial/MultilinearFold.lean'
               - 'scripts/regenerate-fingerprint-fixtures.sh'
+              - 'scripts/check-hinoki-common.sh'
+              - 'scripts/hinoki-common.rs'
               - 'scripts/check-layouts-against-halo2.py'
               - 'scripts/check_fixture_paths.sh'
               - '.github/workflows/fixtures.yml'
@@ -186,6 +192,8 @@ jobs:
       # parameters. The modules that the cases import are built for the key check above.
       - name: Compare the Lean layouts with halo2's
         run: python3 scripts/check-layouts-against-halo2.py
+      - name: Check the S1 verifier against zakura-core/common
+        run: ./scripts/check-hinoki-common.sh
 
   fixtures-ci:
     # The single stable check to mark as a required status check. It always runs, so it

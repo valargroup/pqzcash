@@ -606,7 +606,7 @@ def reductions (P : KeyParts key) (T : Tied scales key A P)
     · exact .inr hbreaks
     · refine .inl fun s hrun => ?_
       obtain ⟨hfourth, hbinary⟩ := hclaim s hrun
-      rcases pallasClaim_or_wrong hrun P.layout_eq
+      rcases pallasClaim_or_wrong hrun.reductions P.layout_eq
           ((Key.of_soundnessConditions hkey).2.2 P.layout P.layout_eq) _ hfourth with
         h | hwrong
       · exact ⟨h, hbinary⟩
@@ -616,14 +616,14 @@ def reductions (P : KeyParts key) (T : Tied scales key A P)
     · exact .inr hbreaks
     · refine .inl fun s hrun => ?_
       obtain ⟨hbitz, hbinary⟩ := hclaim s hrun
-      rcases bitSumcheckClaim_or_wrong htest hrun P.layout_eq hbitz with h | hwrong
+      rcases bitSumcheckClaim_or_wrong htest hrun.reductions P.layout_eq hbitz with h | hwrong
       · exact ⟨h, hbinary⟩
       · exact absurd (T.bitz O s hrun hwrong) hbreaks
   ringSwitch O haccepts hclaim := by
     by_cases hbreaks : Breaks T.ways (pairEvents ++ T.extra) (logOf scales key A O)
     · exact .inr hbreaks
     · refine .inl fun s hrun => ?_
-      rcases bitzHolds_or_wrong hrun P.layout_eq P.setup_eq
+      rcases bitzHolds_or_wrong hrun.reductions P.layout_eq P.setup_eq
           (hclaim s hrun) with h | hwrong
       · exact h
       · exact absurd (T.ringSwitch O s hrun hwrong) hbreaks

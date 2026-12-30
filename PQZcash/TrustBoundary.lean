@@ -78,6 +78,8 @@ public import PQZcash.Hinoki.Encoding.Pallas
 public import PQZcash.Hinoki.Encoding.Proof
 public import PQZcash.Hinoki.Encoding.Reads
 public import PQZcash.Hinoki.Encoding.RingSwitch
+public import PQZcash.Hinoki.Common.Key
+public import PQZcash.Hinoki.Common.Reduction
 public import PQZcash.Hinoki.Key
 public import PQZcash.Hinoki.Merkle
 public import PQZcash.Hinoki.Pallas
@@ -914,6 +916,24 @@ assert_computable PQZcash.Hinoki.Beep.accepted +choice
 assert_computable PQZcash.Hinoki.Key.verify +choice
 assert_axioms PQZcash.Hinoki.Key.runTables_beepOfBytes
 assert_axioms PQZcash.Hinoki.Key.runTables_verify
+
+-- The S1 verifier of zakura-core/common and its conditional reduction to
+-- the packed claim. The Recovery probability bound below uses the older suite.
+assert_computable PQZcash.Hinoki.Common.verify +choice
+assert_computable PQZcash.Hinoki.Common.keyDigest
+assert_computable PQZcash.Hinoki.Common.circuitDigest? +choice
+assert_axioms PQZcash.Hinoki.Common.pending_digest
+assert_axioms PQZcash.Hinoki.Common.pending_sample
+assert_axioms PQZcash.Hinoki.Common.dot_extend
+assert_axioms PQZcash.Hinoki.Common.finalWords_le
+assert_axioms PQZcash.Hinoki.Common.of_verify
+assert_axioms PQZcash.Hinoki.Common.of_firstQueries
+assert_axioms PQZcash.Hinoki.Common.of_exchange
+assert_axioms PQZcash.Hinoki.Common.of_opening
+assert_axioms PQZcash.Hinoki.Common.Accepted.openingChecks
+assert_axioms PQZcash.Hinoki.Common.stages_of_run
+assert_axioms PQZcash.Hinoki.Common.relation_of_run
+assert_axioms PQZcash.Hinoki.Common.relation_of_verify
 
 -- What an accepted verifier opened: a packed claim of the proof's commitment, with a weight
 -- for each data word of the key's policy, which the opening extended and read to the end of

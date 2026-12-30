@@ -50,7 +50,21 @@ open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Step (asked)
 
-variable {scales : ℕ}
+/-- The reductions that both verifier versions run. The decoder and the
+opening depend on the protocol version and are checked separately. -/
+structure Stages.Reductions (O : blake3.Tables) (key : Key) (inputs : List (List Fp))
+    (s : Stages) : Prop where
+  pallas : (key.pallasReduction inputs s.proof s.start).runTables O = .ok s.pallas
+  bits : (key.bitSumcheck s.pallas.batch.words s.proof s.pallas.transcript).runTables O
+    = .ok s.bits
+  reduction : (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
+    s.bits.transcript).runTables O = some (.ok s.reduction)
+  switched : (key.ringSwitch s.reduction s.proof).runTables O = some (.ok s.switched)
+
+theorem Stages.Run.reductions {O : blake3.Tables} {key : Key} {inputs : List (List Fp)}
+    {scales : ℕ} {bytes : List UInt8} {s : Stages} (h : s.Run O key scales inputs bytes) :
+    s.Reductions O key inputs :=
+  ⟨h.pallas, h.bits, h.reduction, h.switched⟩
 
 /-! ## The third stage -/
 
@@ -309,7 +323,7 @@ establishes about the bit sumcheck holds of the bits of the message, then *eithe
 that the masked Pallas reduction left holds of them, *or* a challenge of the stage is in its
 set. The slots are taken to be among the bits that the sumcheck counts. -/
 theorem pallasClaim_or_wrong {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} {s : Stages} (hrun : s.Run O key scales publicInputs bytes)
+    {s : Stages} (hrun : s.Reductions O key publicInputs)
     {layout : BitzLayout} (hlayout : key.bitz? = some layout)
     (hslots : Bridge.SlotsCounted key.relation layout.grid.logBits fun a =>
       a < layout.firstBit ∧ a / layout.grid.rows < layout.activeColumns)
@@ -347,8 +361,8 @@ the BitZ reduction holds of the message, as the sum over the witness grid
 sumcheck holds of the message's bits, *or* a challenge of the stage is in its set. The seven bases
 of the test of primality are taken to be enough. -/
 theorem bitSumcheckClaim_or_wrong (htest : BasesSuffice) {O : blake3.Tables} {key : Key}
-    {publicInputs : List (List Fp)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
+    {publicInputs : List (List Fp)} {s : Stages}
+    (hrun : s.Reductions O key publicInputs) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {message : List F128}
     (hclaim : BitzHolds layout s.reduction.claim message) :
     BitSumcheckClaim layout s.pallas.claim s.bits.terminal s.proof.bits.columns.toList
@@ -384,8 +398,7 @@ claim that the stage leaves holds of the message, then *either* the claim of the
 holds of it, as the sum over the witness grid, and the gates and the bindings of the key's
 binary circuit hold of its bits, *or* a challenge of the stage is in its set. -/
 theorem bitzHolds_or_wrong {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key scales publicInputs bytes) {layout : BitzLayout}
+    {s : Stages} (hrun : s.Reductions O key publicInputs) {layout : BitzLayout}
     (hlayout : key.bitz? = some layout) {setup : Setup}
     (hsetup : key.ringSwitchSetup? = some setup) {message : List F128}
     (hpacked : PackedHolds s.switched.packed.weights s.switched.packed.target message) :

@@ -3,9 +3,32 @@
 Every `Fixture.lean` under this directory is generated. None is edited by hand, and
 `scripts/check_fixture_manifest.sh` checks each against its digest in `MANIFEST.tsv`.
 
-## Pins
+## Hinoki S1 known answers
 
-The pins are in `scripts/regenerate-fingerprint-fixtures.sh`, and nowhere else.
+`./scripts/check-hinoki-common.sh` checks a separate set of examples from
+[zakura-core/common](https://github.com/zakura-core/common/tree/51cd96d3009a6814306f480de319568ad317402c/crates/hinoki/src/proof/tests).
+The script fetches its pinned commit into a temporary directory. To use a local clone
+containing the commit, run `COMMON_SRC=../common ./scripts/check-hinoki-common.sh` from
+the repository root. The script archives the commit and ignores local changes.
+
+The script makes the gate schedule and instance columns visible to a test module in
+the temporary copy. It runs the upstream known-answer tests with proof regeneration
+disabled. The extra test in `scripts/hinoki-common.rs` exports the compiled relations,
+coefficient tables in compiler order, key parameters, expected digests and stored proofs.
+The relation uses the existing Lean reader's interchange format. No transcripts, intermediate
+claims or hash states cross from Rust to Lean.
+
+`CommonCheck.lean` reconstructs the chunked circuit digest and the v2 key digest for the
+product gate, binary circuit and indexed lookup keys. The binary encoder covers listed gates
+with consecutive placement and no temporary products or word additions. It checks each
+address before encoding a block. Both implementations verify the two stored proofs and
+reject truncated and extended copies. For the binary circuit they also reject a public
+input above the byte range and a change to the final Merkle salt. The product gate test
+has only pinned digests. These files are temporary and have no entries in `MANIFEST.tsv`.
+
+## Recovery pins
+
+The Recovery regeneration script is `scripts/regenerate-fingerprint-fixtures.sh`.
 
 | Source | Commit | Branch |
 | --- | --- | --- |
