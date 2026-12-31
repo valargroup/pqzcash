@@ -112,7 +112,33 @@ public import PQZcash.Hinoki.ZK.CoinFreeCantor
 public import PQZcash.Hinoki.ZK.CoinFreeCantorExists
 public import PQZcash.Hinoki.ZK.KeyOpeningHiding
 public import PQZcash.Hinoki.ZK.KeyOpeningComplete
+public import PQZcash.Hinoki.ZK.KeyOpeningRom
+public import PQZcash.Hinoki.ZK.KeyOpeningSites
 public import PQZcash.Hinoki.ZK.KeyOpeningRust
+public import PQZcash.Hinoki.ZK.PadFibre
+public import PQZcash.Hinoki.ZK.LeafRank
+public import PQZcash.Hinoki.ZK.LeafRankNovel
+public import PQZcash.Hinoki.ZK.LeafRankMembers
+public import PQZcash.Hinoki.ZK.LeafView
+public import PQZcash.Hinoki.ZK.CoinHits
+public import PQZcash.Hinoki.ZK.LeafViewRust
+public import PQZcash.Hinoki.ZK.LeafViewEndpoints
+public import PQZcash.Hinoki.ZK.LeavesPlain
+public import PQZcash.Hinoki.ZK.FiatShamirPlain
+public import PQZcash.Hinoki.ZK.FiatShamirPlainRun
+public import PQZcash.Hinoki.ZK.FiatShamirPlainForget
+public import PQZcash.Hinoki.ZK.FiatShamirPlainRoot
+public import PQZcash.Hinoki.ZK.Blake2sPlainOpen
+public import PQZcash.Hinoki.ZK.WorkChainsPlain
+public import PQZcash.Hinoki.ZK.FiatShamirPlainSeed
+public import PQZcash.Hinoki.ZK.Blake2sPlainBound
+public import PQZcash.Hinoki.ZK.RecoveryPlainRom
+public import PQZcash.Hinoki.ZK.KeyPlainRom
+public import PQZcash.Hinoki.ZK.PlainGuessView
+public import PQZcash.Hinoki.ZK.PlainColumnWork
+public import PQZcash.Hinoki.ZK.PlainColumnCoins
+public import PQZcash.Hinoki.ZK.PlainColumnKey
+public import PQZcash.Hinoki.ZK.PlainColumnKeys
 public import PQZcash.Meta.AxiomCheck
 public import PQZcash.Polynomial.SchwartzZippel
 public import PQZcash.Ledger.Model
@@ -4230,6 +4256,29 @@ assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_extraWide_prob_le
 assert_axioms PQZcash.Hinoki.ZK.eventClose_iff_abs
 -- KeyOpeningRom.lean: the games with salts at both levels, kept for the `2^15` headline at the
 -- revisions where both trees have salts, and the sizes of the five keys
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyRealGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySimGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_stage_sums
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_blocks_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_numeric_error_bound_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_queries₀_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_queries₁_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit2Piv +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_queries₀_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_queries₁_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.orchardRecoveryPiv +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_queries₀_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_queries₁_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.saplingRecoveryPiv +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_queries₀_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_queries₁_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit5Piv +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_queries₀_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_queries₁_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.keySwitchPiv +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery15_keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.finalRealGame_eq_keyRealGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.finalSimGame_eq_keySimGame
 -- PlainWorkBound.lean, KeyOpeningRomPlain.lean: the bound of the games without salts at level 0
 -- in closed form, and the statements at every key on those games
 -- KeyOpeningRomComplete.lean
@@ -4252,6 +4301,27 @@ assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_joinSplit5₁
 assert_axioms PQZcash.Hinoki.ZK.RustDecoder.rustDecoder_hdec_of_capBound
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_cube_zero
 -- KeyOpeningSites.lean
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_openSized
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_openSized
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_openSized
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_openSized
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_openSized
+assert_axioms PQZcash.Hinoki.ZK.Recovery.KeySizes
+assert_computable PQZcash.Hinoki.ZK.Recovery.KeySizes.joinSplit2
+assert_computable PQZcash.Hinoki.ZK.Recovery.KeySizes.orchardRecovery
+assert_computable PQZcash.Hinoki.ZK.Recovery.KeySizes.saplingRecovery
+assert_computable PQZcash.Hinoki.ZK.Recovery.KeySizes.joinSplit5
+assert_computable PQZcash.Hinoki.ZK.Recovery.KeySizes.keySwitch
+assert_computable PQZcash.Hinoki.ZK.Recovery.keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyBlocks_mono
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery16_beepBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery17_beepBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_beepBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_keyBlocks
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_keyBlocks
 -- RecoveryAtWorkBound.lean
 assert_axioms PQZcash.Hinoki.ZK.Recovery.workBound_prog_le_of
 assert_axioms PQZcash.Hinoki.ZK.Recovery.workBound_junk_le_of
@@ -4319,6 +4389,175 @@ assert_axioms PQZcash.Hinoki.ZK.blake2s_compact_cap_prob_le
 assert_axioms PQZcash.Hinoki.ZK.compact_sum_le
 assert_axioms PQZcash.Hinoki.ZK.search_overflow_prob_le
 
+-- Hinoki ZK: a closed column of level 0 (`PadFibre.lean`, `LeafRank.lean`, `LeafRankNovel.lean`,
+-- `LeafRankMembers.lean`; `notes/drop-salts-lean.md` §1-§3). What the pads leave of a CLOSED
+-- COLUMN OF LEVEL 0, modulo the view of an opening: Lemma A of the proposal to drop the leaf salts
+-- of level 0 (`notes/ideas.md` §A). THESE ARE STATEMENTS OF LINEAR ALGEBRA ABOUT THE DESIGNED
+-- PROVER; NO STATEMENT HERE IS ABOUT A HASH OR A GAME. The game whose first tree has no salts uses
+-- them through the blocks "the first tree without salts" below.
+-- `Fibre.guess_prob_le_of_coset_fibres`: the fibre lemma, no protocol content: `p` uniform, a view
+-- whose fibres are cosets, an event `E` of the view on which a linear `L` has rank at least `t` on
+-- those cosets: `Pr[E and L p = g(view)] <= |F|^-t * Pr[E]` for every guess `g`; linear, affine
+-- and staged forms. `LeafRank.leaf_rank`, `LeafRank.leaf_rank_novel_capstone`: for EVERY value of
+-- the coins, every weight that vanishes on the cube and `x` not opened, the column at `x` has rank
+-- at least `2^(lanes₀-1) - coinHits` on the pads modulo the pins, all of `laterRows` and the WHOLE
+-- message of level 1. THE BOUND IS NOT `2^(lanes₀-1)` FOR ALL COINS: `coinHits` counts the binding
+-- points and first-round DEEP points that fall on `x`, and can reach `pins + deep₀ 0` (8 at the
+-- Recovery openings, 7 at the key switch). `leaf_fibre_prob_le`, `leaf_guess_prob_le`,
+-- `leaf_staged_guess_prob_le`: fixed coins and data, uniform pads, the column from the view w.p. at
+-- most `|B|^-(2^(lanes₀-1) - coinHits)`; `leaf_value_prob_le`, `leaf_pair_prob_le`: with NOTHING
+-- conditioned on, `|B|^-(2^lanes₀)`. `LeafRoom` holds at six openings: `2^15` words (S), the four
+-- Recovery keys and the key switch with the fixed placement (`joinSplit2S`, ..., `keySwitchS`);
+-- the rank and the guess there (`|F128|^-(8 - j)`). PLACEMENTS OF `LayoutS.lean` ONLY: the seeded
+-- witness masking of the Rust at upstream `main` puts weight on the pad words, so the weight does
+-- not vanish on the cube and nothing here applies to it. NOT SHOWN: columns of level 1; the
+-- random-oracle step.
+-- BEGIN Hinoki ZK: a closed column of level 0
+-- PadFibre.lean
+assert_axioms PQZcash.Hinoki.ZK.Fibre.natCard_ker_domRestrict_mul
+assert_axioms PQZcash.Hinoki.ZK.Fibre.ncard_coset_inter_mul_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.cast_le_inv_pow_mul
+assert_axioms PQZcash.Hinoki.ZK.Fibre.guess_prob_le_of_coset_fibres
+assert_axioms PQZcash.Hinoki.ZK.Fibre.prob_le_of_true_and
+assert_axioms PQZcash.Hinoki.ZK.Fibre.linear_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.linear_fibre_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.value_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.finrank_map_ker_mono
+assert_axioms PQZcash.Hinoki.ZK.Fibre.affine_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.affine_fibre_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Fibre.affine_value_prob_le
+assert_computable PQZcash.Hinoki.ZK.Fibre.stagedView
+assert_axioms PQZcash.Hinoki.ZK.Fibre.staged_guess_prob_le
+-- LeafRank.lean
+assert_computable PQZcash.Hinoki.ZK.LeafRank.outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.openColumn_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.tens_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.foldN_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.unconsTable_symm_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.fold1_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.tens_id_symm_single
+assert_computable PQZcash.Hinoki.ZK.LeafRank.spread
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.unconsTable_spread
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.fold1_spread
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.spread_injective
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.tens_id_spread
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.deepRow_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.exists_first_fold_kernel
+assert_computable PQZcash.Hinoki.ZK.LeafRank.leafColumn
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.view
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.outer_mem_cubeWords
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leafColumn_outer
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leafColumn_comp_P_surjective
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_rank
+-- LeafRankNovel.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.columnAt
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.columnAt_pos₀
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.coinHits
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.exists_cube_interpolant
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_rank_novel_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.columnAt_comp_P_surjective
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.columnAt_sub_comp_P_surjective
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_fibre_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_staged_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.coin_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_value_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.leaf_pair_prob_le
+-- LeafRankMembers.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.LeafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.LeafRoom.leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.LeafRoom.leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.LeafRoom.leaf_value_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.LeafRoom.leaf_pair_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.recovery15_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit2_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.orchardRecovery_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.saplingRecovery_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit5_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.keySwitch_leafRoom
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.recovery15_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit2_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.orchardRecovery_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.saplingRecovery_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit5_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.keySwitch_leaf_rank_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.recovery15_leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit2_leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.orchardRecovery_leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.saplingRecovery_leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.joinSplit5_leaf_guess_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafRank.keySwitch_leaf_guess_prob_le
+
+-- Hinoki ZK: the view of the prover in rounds and a closed column of level 0 (`LeafView.lean`,
+-- `CoinHits.lean`, `LeafViewRust.lean`; `notes/drop-salts-lean.md` §5). The view of the prover in
+-- rounds (`CompactS.roundsProver`, the prover of `Recovery.romLayout`, below the hashed
+-- `workProver₃`) is a function of the staged view of the pads, for fixed statement, witness, tape
+-- and challenges (`roundsProver_view_staged_capstone`), and the level-0 bound holds for it
+-- (`roundsProver_leaf_guess_prob_le`), then averaged over the challenges and summed over the
+-- columns: `roundsProver_leaf_expect_prob_le`, `rust_leaf_expect_prob_le` (decoder and code of the
+-- Rust), `<= m₁ 2^(pins + deep₀ k₀) |B|^-(2^(lanes₀-1))`. ONE STAGE IS ENOUGH BECAUSE THE
+-- CHALLENGES ARE ARGUMENTS OF THE RUN; for coins computed from the transcript nothing is shown.
+-- HYPOTHESIS `hunif`: the hit coins are uniform under the law of the challenges; proved at
+-- `R₀.withPoints` in the block "a closed column of level 0 at the endpoints' reading". The hashed
+-- prover also publishes tree columns, roots, salts and nonces, outside this view. The endpoints on
+-- the game whose first tree has no salts use this bound through `PlainColumnKey.lean` (the block
+-- "the first tree without salts, the view").
+-- BEGIN Hinoki ZK: the view of the prover in rounds and a closed column of level 0
+-- LeafView.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafView.resultWeights
+assert_axioms PQZcash.Hinoki.ZK.LeafView.resultWeights_cube
+assert_axioms PQZcash.Hinoki.ZK.LeafView.exists_factor_of_congr
+assert_axioms PQZcash.Hinoki.ZK.LeafView.apply_eq_of_LmapC_eq
+assert_axioms PQZcash.Hinoki.ZK.LeafView.compactStaged
+assert_axioms PQZcash.Hinoki.ZK.LeafView.compactStaged_eq_iff
+assert_axioms PQZcash.Hinoki.ZK.LeafView.realRunChecked_congr
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsStaged
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_msg_congr
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_last_congr
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_view_congr
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_view_staged_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafView.column₀_eq_map_columnAt
+assert_axioms PQZcash.Hinoki.ZK.LeafView.map_lanesC_injective
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_leaf_guess_prob_le
+-- CoinHits.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafView.inv_pow_sub_le
+assert_axioms PQZcash.Hinoki.ZK.LeafView.card_pow_eq_le_one
+assert_axioms PQZcash.Hinoki.ZK.LeafView.hits
+assert_axioms PQZcash.Hinoki.ZK.LeafView.expect_hit_factor_le
+assert_axioms PQZcash.Hinoki.ZK.LeafView.expect_hits_le
+assert_computable PQZcash.Hinoki.ZK.LeafView.hitCoins
+assert_computable PQZcash.Hinoki.ZK.LeafView.hitExps
+assert_axioms PQZcash.Hinoki.ZK.LeafView.coinHits_eq_hits
+assert_axioms PQZcash.Hinoki.ZK.LeafView.expect_coinHits_le
+assert_axioms PQZcash.Hinoki.ZK.LeafView.sum_expect_coinHits_le
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_leaf_expect_prob_le
+-- LeafViewRust.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rustCode_ev₀
+assert_axioms PQZcash.Hinoki.ZK.LeafView.encodeList_injective
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rustRawAt
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rust_leaf_expect_prob_le
+
+-- Hinoki ZK: a closed column of level 0 at the endpoints' reading (`LeafViewEndpoints.lean`;
+-- `notes/drop-salts-lean.md` §6). `withPoints_hunif`: the hypothesis `hunif` HOLDS at the header
+-- reading `R₀.withPoints` when `1 + pins + deep₀ 0 <= k` (`hitSlots_le_64`: 9 at the five Recovery
+-- openings, 8 at the key switch). `rustRawAt_pos₀_ne_iff`: "not opened" by index.
+-- `roundsProver_leaf_law_prob_le`: the averaged bound for any law of the challenges under which
+-- `hunif` holds. `rust_withPoints_view_staged_capstone`, `rust_withPoints_leaf_expect_prob_le`: the
+-- view and the averaged leaf bound at the endpoints' arguments, with NO `hunif`,
+-- `<= 2^h₁ 2^(pins + deep₀ 0) |F128|^-(2^(lanes₀-1))`, for every geometry and placement with
+-- `LeafRoom`. NOT SHOWN in this block: the transfer to the law of `keyPlainRealGame` (default
+-- shadows, cut tapes) and the random-oracle step; both are in the blocks "the first tree without
+-- salts" below.
+-- BEGIN Hinoki ZK: a closed column of level 0 at the endpoints' reading
+-- LeafViewEndpoints.lean
+assert_axioms PQZcash.Hinoki.ZK.LeafView.bitsPoint_fin_injective
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rustRawAt_pos₀_ne_iff
+assert_axioms PQZcash.Hinoki.ZK.LeafView.withPoints_hunif
+assert_axioms PQZcash.Hinoki.ZK.LeafView.hitSlots_le_64
+assert_axioms PQZcash.Hinoki.ZK.LeafView.roundsProver_leaf_law_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rust_withPoints_view_staged_capstone
+assert_axioms PQZcash.Hinoki.ZK.LeafView.rust_withPoints_leaf_expect_prob_le
+
 -- Hinoki ZK: the first tree without salts, generic steps (`LeavesPlain.lean`,
 -- `FiatShamirPlain.lean`; `notes/drop-salts-lean.md` §7). The leaf oracle has two kinds
 -- (`Blake2s.lean`: `HinokiL1` without a salt, `HinokiA1` salted). The plain columns of the first
@@ -4344,15 +4583,58 @@ assert_axioms PQZcash.Hinoki.ZK.search_overflow_prob_le
 -- and the per-key endpoints on the game without salts are in the statement-layer block.
 -- BEGIN Hinoki ZK: the first tree without salts, generic steps
 -- LeavesPlain.lean
+assert_axioms PQZcash.Hinoki.ZK.count_of_delayedTry₃_none_le
+assert_axioms PQZcash.Hinoki.ZK.honestLoop₃_cache_error_bound_of_asks
+assert_axioms PQZcash.Hinoki.ZK.honestLoop₃_twoPhase_error_bound_of_asks
+assert_axioms PQZcash.Hinoki.ZK.plainLeaf_mem_keys_prob_le
+assert_axioms PQZcash.Hinoki.ZK.plainLeaves_fail_prob_le
 -- FiatShamirPlain.lean: the real game with the first tree without salts (trusted definitions)
+assert_computable PQZcash.Hinoki.ZK.secondPositions +choice
+assert_computable PQZcash.Hinoki.ZK.plainSalts
+assert_computable PQZcash.Hinoki.ZK.plainChoose₁ +choice
+assert_computable PQZcash.Hinoki.ZK.plainChoose₂ +choice
+assert_computable PQZcash.Hinoki.ZK.plainChoose₃ +choice
+assert_computable PQZcash.Hinoki.ZK.plainOutput +choice
+assert_axioms PQZcash.Hinoki.ZK.fsPlainRealGame
+assert_computable PQZcash.Hinoki.ZK.fsPlainHybrid +choice
+assert_computable PQZcash.Hinoki.ZK.plainFormat +choice
+assert_computable PQZcash.Hinoki.ZK.plainProver +choice
+assert_axioms PQZcash.Hinoki.ZK.expect_retryLoop_fail_le
 -- Trees.lean: the plain leaf input of level 0
 assert_computable PQZcash.Hinoki.ZK.plainLeafBytes +choice
 assert_axioms PQZcash.Hinoki.ZK.plainLeafBytes_injective
 assert_axioms PQZcash.Hinoki.ZK.plainLeafBytes_ne_saltedLeafBytes
+assert_axioms PQZcash.Hinoki.ZK.fsPlainRealGame_hybrid_error_bound
 -- FiatShamirPlainRun.lean: the programmed attempt as `fsOpenHybrid` after the plain columns, its
 -- footprint (the hypothesis `hfoot` above), `PlainPassFail` from its two parts, the loop's failure
+assert_axioms PQZcash.Hinoki.ZK.run_programQueries_askAll_bind
+assert_axioms PQZcash.Hinoki.ZK.run_programQueries_delayedTry₃_ask
+assert_axioms PQZcash.Hinoki.ZK.run_fsPlainHybrid
+assert_axioms PQZcash.Hinoki.ZK.run_fsPlainHybrid_attempt
+assert_axioms PQZcash.Hinoki.ZK.plainGame_attempts_eq
+assert_axioms PQZcash.Hinoki.ZK.fsPlainHybrid_footprint
+assert_axioms PQZcash.Hinoki.ZK.plainPassFail_of_split
+assert_axioms PQZcash.Hinoki.ZK.plainHybrid_loop_fail_prob_le
 -- FiatShamirPlainForget.lean: runs that agree on every lookup, the simulator without salts at
 -- level 0 and its game (trusted definitions), the inputs of the forget step, the step itself
+assert_axioms PQZcash.Hinoki.ZK.run_lookView_congr
+assert_axioms PQZcash.Hinoki.ZK.RunEquiv.twoPhase_eq
+assert_axioms PQZcash.Hinoki.ZK.runEquiv_programAll_perm
+assert_axioms PQZcash.Hinoki.ZK.plainOpened
+assert_axioms PQZcash.Hinoki.ZK.plainOpenedEntries
+assert_axioms PQZcash.Hinoki.ZK.plainPass
+assert_axioms PQZcash.Hinoki.ZK.plainSimAttempt
+assert_axioms PQZcash.Hinoki.ZK.fsPlainSimGame
+assert_axioms PQZcash.Hinoki.ZK.PlainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.PlainJunkGuess
+assert_axioms PQZcash.Hinoki.ZK.PlainSimFail
+assert_axioms PQZcash.Hinoki.ZK.plainAttempt_runEquiv
+assert_axioms PQZcash.Hinoki.ZK.plainJunkGuessMix
+assert_axioms PQZcash.Hinoki.ZK.plainForget_loop_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.plainForget_loop_eq_sim
+assert_axioms PQZcash.Hinoki.ZK.plain_forget_mixture_eventClose
+assert_axioms PQZcash.Hinoki.ZK.fiatShamir_plain_forget_error_bound
+assert_axioms PQZcash.Hinoki.ZK.fsPlainSimGame_exhaust_prob_le
 -- FiatShamirPlainRoot.lean: the three programming inputs from the first root, on average over
 -- the digests of the first tree; FiatShamirOpenRoot.lean / FiatShamirWork.lean: the same bounds
 -- with the first tree's chances left explicit (the salted lemmas are their corollaries)
@@ -4360,6 +4642,128 @@ assert_axioms PQZcash.Hinoki.ZK.treeStages_fail_le_hit
 assert_axioms PQZcash.Hinoki.ZK.fsPass₃_fail_le_hit
 assert_axioms PQZcash.Hinoki.ZK.fsJunk₂_junkHit_le_hit
 assert_axioms PQZcash.Hinoki.ZK.fsJunk₃_junkHit_le_hit
+assert_axioms PQZcash.Hinoki.ZK.runRandom_frame
+assert_axioms PQZcash.Hinoki.ZK.runRandom_frame_fst
+assert_axioms PQZcash.Hinoki.ZK.runRandom_frame_new_le
+assert_axioms PQZcash.Hinoki.ZK.plainPass_fail_avg_le
+assert_axioms PQZcash.Hinoki.ZK.plainColumns_mem_keys_prob_le
+assert_axioms PQZcash.Hinoki.ZK.programAll_junkHit_le
+assert_axioms PQZcash.Hinoki.ZK.plainTreeFail_of_root
+assert_axioms PQZcash.Hinoki.ZK.plainSimFail_of_root
+assert_axioms PQZcash.Hinoki.ZK.plainJunkGuess_of_root
+assert_axioms PQZcash.Hinoki.ZK.fiatShamir_plain_root_error_bound
+
+-- Hinoki ZK: the first tree without salts, the format (`Blake2sPlainOpen.lean`,
+-- `WorkChainsPlain.lean`, `FiatShamirPlainSeed.lean`, `Blake2sPlainBound.lean`). New trusted
+-- definitions: `PlainOpening`, `plainOpeningEntries` (the fields of the opened columns, then the
+-- siblings, no salt), `Blake2sPlainProof₃`,
+-- `blake2sPlainLayoutFormat₃` (the third stage reads the first opening with every opened column,
+-- the proof publishes it without salts), `WorkChainLayout.q₃E` / `plainRules` (the rules of a
+-- layout with several chains, the third stage after `plainOpeningEntries`), and
+-- `fsPlainSeededGame` with `plainSeedInput` / `plainSaltExpand` (one seed, for the second tree
+-- only). `blake2s_plain_seeded_shape_close`: the game of a prover of the shape `OpenShape` with
+-- derived salts is within
+-- `blake2sPlainSeedBound + blake2sPlainBound` of `fsPlainSimGame`; `hint`, `hv`, `hp` and
+-- `PlainColumnGuess` are hypotheses. `openView_forget_shadow_free`: the kept honest view does not
+-- read the shadows. `RecoveryPlainRom.lean`, `KeyPlainRom.lean`:
+-- `keyPlainRealGame` / `keyPlainSimGame` (trusted games: the prover of `keyRealGame` with the
+-- first tree without salts, as at zakura-core `18b3a519`; only the salts are of that revision)
+-- are within `keyPlainBound` given `KeyPlainLeafLaw` and `KeyPlainColumnGuess`, at every geometry
+-- and at the five keys (`*_plain_rom_close_of_columnGuess`, intermediate). NOT SHOWN in this block:
+-- `KeyPlainLeafLaw` and `KeyPlainColumnGuess` at a key (the block "the view", below); the closed
+-- form and the per-key endpoints (the statement-layer block).
+-- BEGIN Hinoki ZK: the first tree without salts, the format
+-- Blake2sPlainOpen.lean, WorkChainsPlain.lean, FiatShamirPlainSeed.lean, Blake2sPlainBound.lean,
+-- KeyPlainRom.lean: the trusted definitions of the format, the game and its bound
+assert_axioms PQZcash.Hinoki.ZK.PlainOpening
+assert_computable PQZcash.Hinoki.ZK.Merkle.Opening.toPlain
+assert_computable PQZcash.Hinoki.ZK.plainOpeningEntries +choice
+assert_axioms PQZcash.Hinoki.ZK.Blake2sPlainProof₃
+assert_computable PQZcash.Hinoki.ZK.keepRows
+assert_computable PQZcash.Hinoki.ZK.plainFirstOpening +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sPlainLayoutFormat₃ +choice
+assert_computable PQZcash.Hinoki.ZK.plainLayoutProver +choice
+assert_computable PQZcash.Hinoki.ZK.WorkChainLayout.tail₃E
+assert_computable PQZcash.Hinoki.ZK.WorkChainLayout.q₃E
+assert_computable PQZcash.Hinoki.ZK.WorkChainLayout.plainRules +choice
+assert_axioms PQZcash.Hinoki.ZK.fsPlainSeededGame
+assert_computable PQZcash.Hinoki.ZK.plainSeedInput
+assert_computable PQZcash.Hinoki.ZK.plainSaltExpand
+assert_axioms PQZcash.Hinoki.ZK.blake2sPlainSeedBound
+assert_computable PQZcash.Hinoki.ZK.blake2sPlainFoot
+assert_axioms PQZcash.Hinoki.ZK.blake2sPlainBound
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyPlainRealGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyPlainSimGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.KeyPlainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.KeyPlainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyPlainBound
+-- the steps of the format
+assert_axioms PQZcash.Hinoki.ZK.plainOpeningEntries_valid
+assert_axioms PQZcash.Hinoki.ZK.openingEntries_eq_plain
+assert_axioms PQZcash.Hinoki.ZK.openView_plainLayoutProver
+assert_axioms PQZcash.Hinoki.ZK.OpenShape.plainLayout
+assert_axioms PQZcash.Hinoki.ZK.WorkChainLayout.q₃_eq_q₃E
+assert_axioms PQZcash.Hinoki.ZK.WorkChainLayout.openShape_plain
+assert_axioms PQZcash.Hinoki.ZK.WorkChainLayout.openShape_plain_weave
+assert_axioms PQZcash.Hinoki.ZK.cutTape_congr_unstopped
+assert_axioms PQZcash.Hinoki.ZK.openViewOf_forget_congr
+assert_axioms PQZcash.Hinoki.ZK.openView_forget_congr
+assert_axioms PQZcash.Hinoki.ZK.openView_forget_shadow_free
+assert_axioms PQZcash.Hinoki.ZK.fsPlainSeededGame_error_bound
+assert_axioms PQZcash.Hinoki.ZK.plainSaltExpand_uniform
+assert_axioms PQZcash.Hinoki.ZK.plainSeedInput_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.blake2s_plain_seeded_close
+assert_axioms PQZcash.Hinoki.ZK.blake2s_plain_shape_close
+assert_axioms PQZcash.Hinoki.ZK.blake2s_plain_seeded_shape_close
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_rust_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_plain_rom_close_of_columnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_plain_rom_close_of_columnGuess
+
+-- BEGIN Hinoki ZK: the first tree without salts, the view
+-- PlainGuessView.lean: a cache drawn from a law that reads the view, against a closed column whose
+-- value is spread given the view; PlainColumnWork.lean: the view of the hashed prover with searches
+-- read from its view in rounds, on each value of the randomness
+assert_axioms PQZcash.Hinoki.ZK.log_hit_event_le
+assert_axioms PQZcash.Hinoki.ZK.guess_of_view_le
+assert_axioms PQZcash.Hinoki.ZK.plainColumnGuess_of_view
+assert_axioms PQZcash.Hinoki.ZK.expect_openTapes_mergeTapes₃
+assert_axioms PQZcash.Hinoki.ZK.workLoopProver₃_forget_view
+assert_axioms PQZcash.Hinoki.ZK.Recovery.sqRows_of_good
+assert_axioms PQZcash.Hinoki.ZK.Recovery.workProver₃_forget_rounds
+assert_axioms PQZcash.Hinoki.ZK.Recovery.workProver₃_forget_view
+assert_axioms PQZcash.Hinoki.ZK.Recovery.workProver₃_opened₁
+-- PlainColumnCoins.lean: the hit coins of the hashed prover are squeezed blocks of the first stage
+assert_axioms PQZcash.Hinoki.ZK.Rounds.regroup_getD_eq
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.groupWidth_zero_hits
+assert_axioms PQZcash.Hinoki.ZK.hitCoins_regroup
+assert_axioms PQZcash.Hinoki.ZK.hitCoins_regroup_uniform
+-- PlainColumnKey.lean: PlainColumnGuess at the hashed prover of a key
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keyChallenges_grpAt
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_plainColumnGuess
+-- PlainColumnKeys.lean: the two inputs of the game without salts at level 0, and the games'
+-- distance at each key opening
+assert_axioms PQZcash.Hinoki.ZK.blake2sPlainFoot_merkleLeaf
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.key_plainColumnGuess_holds
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_plainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_plain_rom_close
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_plainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_plain_rom_close
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_plainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_plain_rom_close
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_plainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_plain_rom_close
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_plainLeafLaw
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_plainColumnGuess
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_plain_rom_close
 
 /-! ## The ledger (`Ledger/Model.lean`) -/
 
