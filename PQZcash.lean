@@ -31,7 +31,13 @@ public import PQZcash.Hinoki.ZK.RecoverySource
 public import PQZcash.Hinoki.ZK.RecoveryRetry
 public import PQZcash.Hinoki.ZK.RecoveryRom
 public import PQZcash.Hinoki.ZK.RecoveryRomMini
+public import PQZcash.Hinoki.ZK.RecoveryFinalCompleteTier2
 public import PQZcash.Hinoki.ZK.PruneStruct
+public import PQZcash.Hinoki.ZK.RecoveryAtInstancePublish
+public import PQZcash.Hinoki.ZK.RecoveryPolicyBits
+public import PQZcash.Hinoki.ZK.RecoveryFinal
+public import PQZcash.Hinoki.ZK.RecoveryFinalComplete
+public import PQZcash.Hinoki.ZK.RecoveryAtInstance
 public import PQZcash.Hinoki.ZK.RealPassWork
 public import PQZcash.Hinoki.ZK.PruneCompact
 public import PQZcash.Hinoki.ZK.PruneComplete
@@ -95,6 +101,13 @@ public import PQZcash.Hinoki.ZK.Trees
 public import PQZcash.Hinoki.ZK.Xor
 public import PQZcash.Hinoki.ZK.CoinFreeCantor
 public import PQZcash.Hinoki.ZK.CoinFreeCantorExists
+public import PQZcash.Hinoki.ZK.KeyOpeningHiding
+public import PQZcash.Hinoki.ZK.KeyOpeningComplete
+public import PQZcash.Hinoki.ZK.KeyOpeningRust
+public import PQZcash.Hinoki.ZK.ZeroSuffix
+public import PQZcash.Hinoki.ZK.LevelComap
+public import PQZcash.Hinoki.ZK.ZeroSuffixRows
+public import PQZcash.Hinoki.ZK.ZeroSuffixHiding
 public import PQZcash.Ledger.Model
 public import PQZcash.Ledger.Effects
 public import PQZcash.Ledger.Balance
