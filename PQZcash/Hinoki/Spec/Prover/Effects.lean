@@ -1,0 +1,415 @@
+module
+
+public import PQZcash.Hinoki.Spec.Hash
+
+@[expose] public section
+
+/-!
+# Concrete transcript replay
+
+The recorder writes a BEEP binding transcript, then the circuit, Akita, ring
+switch and opening transcripts from the prover and verifier. The opening runs
+its own copy of the binding transcript without modifying the opening state.
+-/
+
+namespace PQZcash.Hinoki.Spec
+namespace TranscriptReplay
+
+def absorbTag : UInt8 := 0
+def sampleTag : UInt8 := 1
+def domainTag : UInt8 := 2
+def lengthBytes : Nat := 8
+def headerBytes : Nat := 1 + lengthBytes
+def fieldBytes : Nat := 16
+
+structure Frame where
+  tag : UInt8
+  offset : Nat
+  payload : Nat
+  stop : Nat
+  deriving Inhabited
+
+def Frame.size (frame : Frame) : Nat := frame.stop - frame.payload
+
+def readLength (input : @& ByteArray) (offset : Nat) : Nat := Id.run do
+  let mut result : UInt64 := 0
+  for i in [:lengthBytes] do
+    result := result ||| (input[offset + i]!.toUInt64 <<< (8 * i).toUInt64)
+  return result.toNat
+
+def readFrame (input : @& ByteArray) (offset limit : Nat) : Except String Frame := do
+  let payload := offset + headerBytes
+  if limit > input.size || payload > limit then
+    throw s!"truncated event header at byte {offset}"
+  let tag := input[offset]!
+  if tag > domainTag then
+    throw s!"unknown event tag {tag} at byte {offset}"
+  let len := readLength input (offset + 1)
+  if len > limit - payload then
+    throw s!"truncated event payload at byte {offset}"
+  return ⟨tag, offset, payload, payload + len⟩
+
+def readFrames (input : @& ByteArray) (start limit : Nat) : Except String (Array Frame) := do
+  let mut frames := #[]
+  let mut offset := start
+  for _ in [:(limit - start) / headerBytes + 1] do
+    if offset == limit then
+      break
+    let frame ← readFrame input offset limit
+    frames := frames.push frame
+    offset := frame.stop
+  return frames
+
+structure State where
+  chain : Array UInt32
+  compressedBytes : Nat
+  pending : ByteArray
+  deriving Inhabited
+
+def initialState : State :=
+  ⟨({ personalization := "HinokiS1".toUTF8 } : Blake2s.Params).chain 0, 0, ByteArray.empty⟩
+
+/-- Leave the last block pending so a squeeze can finalize a copy of this state. -/
+def State.update (state : State) (input : ByteArray) : State := Id.run do
+  let input := state.pending ++ input
+  let blocks := (input.size - 1) / Blake2s.blockBytes
+  let mut chain := state.chain
+  let mut compressed := state.compressedBytes
+  for block in [:blocks] do
+    compressed := compressed + Blake2s.blockBytes
+    chain := Blake2s.compress chain (Blake2s.blockWords input (block * Blake2s.blockBytes))
+      compressed.toUInt64 false
+  return ⟨chain, compressed, input.extract (blocks * Blake2s.blockBytes) input.size⟩
+
+def State.digest (state : State) : ByteArray :=
+  let bytes := state.compressedBytes + state.pending.size
+  let words := Blake2s.compress state.chain (Blake2s.blockWords state.pending 0) bytes.toUInt64 true
+  Blake2s.appendDigest ByteArray.empty words Blake2s.digestBytes
+
+def startDomain (input : @& ByteArray) (frame : Frame) (name : String) : Except String State := do
+  unless frame.tag == domainTag && input.extract frame.payload frame.stop == name.toUTF8 do
+    throw s!"expected transcript domain {name} at byte {frame.offset}"
+  return initialState.update (input.extract (frame.offset + 1) frame.stop)
+
+def replay (input : @& ByteArray) (initial : State) (frames : Array Frame) :
+    Except String State := do
+  let mut state := initial
+  for frame in frames do
+    if frame.tag == absorbTag then
+      state := state.update (input.extract frame.offset frame.stop)
+    else if frame.tag == sampleTag then
+      unless #[8, fieldBytes, 2 * fieldBytes, 4 * fieldBytes].contains frame.size do
+        throw s!"unsupported sample width {frame.size} at byte {frame.offset}"
+      state := state.update (input.extract frame.offset frame.payload)
+      let expected := expand state.digest frame.size
+      unless expected == input.extract frame.payload frame.stop do
+        throw s!"transcript sample mismatch at byte {frame.offset}"
+      state := state.update expected
+    else
+      throw s!"unexpected domain event at byte {frame.offset}"
+  return state
+
+def bindingDomain : String := "Halo2 BEEP witness binding v2"
+
+def readBinding (input : @& ByteArray) : Except String (Nat × Nat × ByteArray) := do
+  let domain ← readFrame input 0 input.size
+  let state ← startDomain input domain bindingDomain
+  let shape := #[
+    (absorbTag, Blake2s.digestBytes), (absorbTag, 6), (absorbTag, lengthBytes),
+    (sampleTag, fieldBytes), (sampleTag, fieldBytes)
+  ]
+  let mut frames := #[]
+  let mut offset := domain.stop
+  for (tag, size) in shape do
+    let frame ← readFrame input offset input.size
+    unless frame.tag == tag && frame.size == size do
+      throw s!"invalid witness binding frame at byte {offset}"
+    frames := frames.push frame
+    offset := frame.stop
+  let _ ← replay input state frames
+  let root := frames[0]!
+  return (offset, readLength input frames[2]!.payload, input.extract root.payload root.stop)
+
+structure LevelProfile where
+  queries : Nat
+  positionLog : Nat
+  foldSamples : Array Nat
+
+structure OpeningProfile where
+  first : LevelProfile
+  second : LevelProfile
+  terminalWords : Nat
+
+/-- Opening schedules at the pinned keys, identified by their active data words.
+    Positions are powers of two, so the profile stores their logarithms. -/
+def openingProfile (dataWords : Nat) : Except String OpeningProfile :=
+  match dataWords with
+  | 30916 => .ok ⟨⟨32, 18, #[6, 6, 6, 5]⟩, ⟨25, 17, #[5, 5, 5]⟩, 266⟩
+  | 3692 => .ok ⟨⟨54, 13, #[5, 5, 5, 5]⟩, ⟨32, 13, #[5, 5, 5]⟩, 53⟩
+  | _ => .error s!"unsupported BEEP profile with {dataWords} active words"
+
+/-- At each Merkle level, each active parent needs two children. -/
+def siblingCount (positions : Std.TreeSet Nat) (height : Nat) : Nat := Id.run do
+  let mut active := positions
+  let mut siblings := 0
+  for _ in [:height] do
+    let mut parents : Std.TreeSet Nat := {}
+    for position in active do
+      parents := parents.insert (position / 2)
+    siblings := siblings + (2 * parents.size - active.size)
+    active := parents
+  return siblings
+
+def expect (frames : @& Array Frame) (start : Nat) (tag : UInt8) (size count : Nat) :
+    Except String Nat := do
+  let stop := start + count
+  if stop > frames.size then
+    throw s!"truncated opening transcript at frame {start}"
+  for i in [start:stop] do
+    let frame := frames[i]!
+    unless frame.tag == tag && frame.size == size do
+      throw s!"unexpected opening frame at byte {frame.offset}, expected tag {tag} and size {size}"
+  return stop
+
+/-- The opening binds the root, frame, occupied data words, binding values, context,
+    the compact weight descriptor and the target before it runs its nested binding. -/
+def checkOpeningPrefix (input : @& ByteArray) (frames : @& Array Frame) :
+    Except String Unit := do
+  let mut next := 0
+  for size in #[Blake2s.digestBytes, 6, lengthBytes, Blake2s.digestBytes,
+      Blake2s.digestBytes, lengthBytes] do
+    next ← expect frames next absorbTag size 1
+  -- The weight descriptor gives the number of coordinates, map entries and masks.
+  for _ in [:3] do
+    let lengthFrame := next
+    next ← expect frames next absorbTag lengthBytes 1
+    let count := readLength input frames[lengthFrame]!.payload
+    next ← expect frames next absorbTag fieldBytes count
+  next ← expect frames next absorbTag fieldBytes 1
+  unless next == frames.size do
+    throw "surplus opening frames before nested witness binding"
+
+structure QueryOpening where
+  positions : Array Nat
+  rowStart : Nat
+  rowStop : Nat
+  rowWidth : Nat
+  saltStart : Nat
+  stop : Nat
+
+def checkQuery (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
+    (profile : LevelProfile) (salted : Bool) : Except String QueryOpening := do
+  let queryStart ← expect frames start absorbTag lengthBytes 1
+  let mut distinct : Std.TreeSet Nat := {}
+  let mut rowStart := queryStart
+  for i in [queryStart:frames.size] do
+    if distinct.size == profile.queries then
+      break
+    let _ ← expect frames i sampleTag fieldBytes 1
+    let sample := frames[i]!
+    let position := readLength input sample.payload % (2 ^ profile.positionLog)
+    distinct := distinct.insert position
+    rowStart := i + 1
+  unless distinct.size == profile.queries do
+    throw "truncated opening query samples"
+  let rowWidth := 2 ^ profile.foldSamples.size
+  let rowStop ← expect frames rowStart absorbTag fieldBytes (profile.queries * rowWidth)
+  let siblings := siblingCount distinct profile.positionLog
+  let salts := if salted then profile.queries else 0
+  let stop ← expect frames rowStop absorbTag Blake2s.digestBytes (siblings + salts)
+  return ⟨distinct.toArray, rowStart, rowStop, rowWidth, rowStop + siblings, stop⟩
+
+/-- Verify the breadth-first Merkle multiproof for the sampled leaves. The
+    recorder supplies full rows in both levels, including the lane that the
+    second-level wire encoding omits. -/
+def checkMerkle (input : @& ByteArray) (frames : @& Array Frame) (query : QueryOpening)
+    (height : Nat) (root : ByteArray) (salted : Bool) : Except String Unit := do
+  let mut active := #[]
+  for i in [:query.positions.size] do
+    let mut leaf := ByteArray.empty
+    if salted then
+      let salt := frames[query.saltStart + i]!
+      leaf := input.extract salt.payload salt.stop
+    let start := query.rowStart + i * query.rowWidth
+    for column in [:query.rowWidth] do
+      let field := frames[start + column]!
+      leaf := leaf ++ input.extract field.payload field.stop
+    let personalization := if salted then "HinokiA1" else "HinokiL1"
+    active := active.push (query.positions[i]!, personalizedHash personalization.toUTF8 leaf)
+  let mut siblingIndex := query.rowStop
+  for _ in [:height] do
+    let mut parents := #[]
+    let mut i := 0
+    for _ in [:active.size] do
+      let some (position, child) := active[i]? | break
+      let left := position % 2 == 0
+      let sibling :=
+        match active[i + 1]? with
+        | some (neighbor, digest) =>
+          if left && neighbor == position + 1 then some digest else none
+        | none => none
+      let mut children := ByteArray.empty
+      if let some sibling := sibling then
+        children := child ++ sibling
+        i := i + 2
+      else
+        if siblingIndex ≥ query.saltStart then
+          throw "truncated BEEP Merkle path"
+        let frame := frames[siblingIndex]!
+        let sibling := input.extract frame.payload frame.stop
+        children := if left then child ++ sibling else sibling ++ child
+        siblingIndex := siblingIndex + 1
+        i := i + 1
+      parents := parents.push (position / 2, personalizedHash "HinokiN1".toUTF8 children)
+    active := parents
+  unless siblingIndex == query.saltStart do
+    throw "surplus siblings in BEEP Merkle path"
+  unless active.size == 1 && active[0]! == (0, root) do
+    let tree := if salted then "second" else "first"
+    throw s!"BEEP {tree} Merkle root mismatch"
+
+def fieldEqualsSmall (input : @& ByteArray) (frame : Frame) (value : Nat) : Bool :=
+  readLength input frame.payload == value &&
+    readLength input (frame.payload + lengthBytes) == 0
+
+/-- The first nonzero coefficient of the fold basis has bit i set exactly when
+    its i-th fold challenge equals one. In that case the zero-bit factor 1+x
+    vanishes. The zero-bit factor is nonzero in every other case. -/
+def checkFolds (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
+    (profile : LevelProfile) (firstLevel : Bool) : Except String (Nat × Nat) := do
+  let mut next := start
+  let mut omittedLane := 0
+  for i in [:profile.foldSamples.size] do
+    let deepSamples := profile.foldSamples[i]!
+    next ← expect frames next sampleTag fieldBytes deepSamples
+    next ← expect frames next absorbTag fieldBytes (2 * deepSamples + 2)
+    let sampleIndex ← expect frames next absorbTag lengthBytes 1
+    next ← expect frames sampleIndex sampleTag fieldBytes 1
+    let challenge := frames[sampleIndex]!
+    if firstLevel && i == 0 && fieldEqualsSmall input challenge 0 then
+      throw s!"zero initial BEEP fold challenge at byte {challenge.offset}"
+    if fieldEqualsSmall input challenge 1 then
+      omittedLane := omittedLane + 2 ^ i
+    next ← expect frames next absorbTag lengthBytes 1
+    next ← expect frames next sampleTag fieldBytes (deepSamples + 1)
+  return (omittedLane, next)
+
+structure OpeningWire where
+  rootIndex : Nat
+  firstQuery : QueryOpening
+  finalQuery : QueryOpening
+  omittedLane : Nat
+
+def checkOpening (input : @& ByteArray) (frames : @& Array Frame) (p : OpeningProfile)
+    (root : ByteArray) : Except String OpeningWire := do
+  let bindingSamples := 2
+  let next ← expect frames 0 absorbTag lengthBytes 1
+  let next ← expect frames next sampleTag fieldBytes (bindingSamples + 1)
+  let (_, next) ← checkFolds input frames next p.first true
+  -- Commit the second oracle and sample and evaluate its binding points.
+  let rootIndex := next
+  let next ← expect frames next absorbTag Blake2s.digestBytes 1
+  let secondRoot := frames[rootIndex]!
+  let next ← expect frames next sampleTag fieldBytes bindingSamples
+  let next ← expect frames next absorbTag fieldBytes bindingSamples
+  let firstQuery ← checkQuery input frames next p.first false
+  checkMerkle input frames firstQuery p.first.positionLog root false
+  let next ← expect frames firstQuery.stop absorbTag lengthBytes 1
+  let next ← expect frames next sampleTag fieldBytes (1 + bindingSamples + p.first.queries)
+  let (omittedLane, next) ← checkFolds input frames next p.second false
+  let next ← expect frames next absorbTag fieldBytes p.terminalWords
+  let finalQuery ← checkQuery input frames next p.second true
+  unless finalQuery.stop == frames.size do
+    throw s!"surplus opening frames after frame {finalQuery.stop}"
+  checkMerkle input frames finalQuery p.second.positionLog
+    (input.extract secondRoot.payload secondRoot.stop) true
+  return ⟨rootIndex, firstQuery, finalQuery, omittedLane⟩
+
+def checkedOpening (events : ByteArray) : Except String (Array Frame × OpeningWire) := do
+  let (bindingEnd, dataWords, bindingRoot) ← readBinding events
+  let profile ← openingProfile dataWords
+  let remaining := events.size - bindingEnd
+  unless remaining > 0 && remaining % 2 == 0 do
+    throw "missing or unequal prover and verifier transcripts"
+  let midpoint := bindingEnd + remaining / 2
+  unless events.extract bindingEnd midpoint == events.extract midpoint events.size do
+    throw "prover and verifier transcripts differ"
+  let frames ← readFrames events bindingEnd midpoint
+  let mut domains := #[]
+  for i in [:frames.size] do
+    if frames[i]!.tag == domainTag then
+      domains := domains.push i
+  let domainNames := #[
+    "Halo2 BitZ circuit proof v1", "Halo2 BitZ Akita reduction v1",
+    "Halo2 BitZ ring switch v1", "Halo2 BEEP opening v2", bindingDomain
+  ]
+  unless domains.size == domainNames.size && domains[0]! == 0 do
+    throw "incorrect number or placement of transcript domains"
+  for i in [:3] do
+    let start := domains[i]!
+    let stop := domains[i + 1]!
+    let state ← startDomain events frames[start]! domainNames[i]!
+    let phase := frames.extract (start + 1) stop
+    unless phase.any (·.tag == sampleTag) do
+      throw s!"missing samples in transcript {domainNames[i]!}"
+    let _ ← replay events state phase
+  let openingStart := domains[3]!
+  let nestedStart := domains[4]!
+  let openingState ← startDomain events frames[openingStart]! domainNames[3]!
+  let openingPrefix := frames.extract (openingStart + 1) nestedStart
+  checkOpeningPrefix events openingPrefix
+  let root := openingPrefix[0]!
+  unless events.extract root.payload root.stop == bindingRoot do
+    throw "BEEP opening root differs from the witness binding root"
+  let openingState ← replay events openingState openingPrefix
+  let nestedOffset := frames[nestedStart]!.offset
+  let nestedEnd := nestedOffset + bindingEnd
+  unless nestedEnd ≤ midpoint && events.extract nestedOffset nestedEnd == events.extract 0 bindingEnd do
+    throw s!"nested witness binding differs at byte {nestedOffset}"
+  let suffix := (frames.extract nestedStart frames.size).filter (·.offset ≥ nestedEnd)
+  let wire ← checkOpening events suffix profile bindingRoot
+  let _ ← replay events openingState suffix
+  return (suffix, wire)
+
+end TranscriptReplay
+
+open TranscriptReplay
+
+/-- Replay both directions of a captured production transcript and verify both BEEP multiproofs.
+    The caller links the matching transcript to the pinned key, public inputs and proof. -/
+def checkEvents (events : ByteArray) : Except String Unit := do
+  let _ ← checkedOpening events
+  return ()
+
+/-- Serialize the BEEP opening from its validated transcript frames. The final queried
+    rows omit the first lane with a nonzero fold-basis coefficient. -/
+def beepWire (events : ByteArray) : Except String ByteArray := do
+  let (frames, wire) ← checkedOpening events
+  let mut bytes := ByteArray.empty
+  for i in [:frames.size] do
+    let frame := frames[i]!
+    let query := wire.finalQuery
+    let omitted := query.rowStart ≤ i && i < query.rowStop &&
+      (i - query.rowStart) % query.rowWidth == wire.omittedLane
+    if frame.tag == absorbTag && !omitted then
+      bytes := bytes ++ events.extract frame.payload frame.stop
+  return bytes
+
+/-- Check each second-tree salt at its sampled row index using the final 32-byte seed. -/
+def checkSalts (events seed : ByteArray) : Except String Unit := do
+  unless seed.size == Blake2s.digestBytes do
+    throw "BEEP salt seed must be exactly 32 bytes"
+  let (frames, wire) ← checkedOpening events
+  let root := Blake2s.digestWords { xofLength := Blake2s.unknownXofLength }
+    "Hinoki/S1/row-salts".toUTF8 seed
+  let rootBlock := root ++ Array.replicate root.size 0
+  let query := wire.finalQuery
+  for i in [:query.positions.size] do
+    let position := query.positions[i]!
+    let words := Blake2s.xofBlock rootBlock position.toUInt32
+    let salt := Blake2s.appendDigest ByteArray.empty words Blake2s.digestBytes
+    let frame := frames[query.saltStart + i]!
+    unless salt == events.extract frame.payload frame.stop do
+      throw s!"BEEP second-tree salt mismatch at row {position}"
+
+end PQZcash.Hinoki.Spec

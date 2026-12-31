@@ -1,0 +1,143 @@
+module
+public import PQZcash.Hinoki.Spec.Hash
+public import PQZcash.Hinoki.Spec.Keygen.Policy
+
+@[expose] public section
+namespace PQZcash.Hinoki.Spec
+
+def bytes (xs : List Nat) : ByteArray := ⟨(xs.map Nat.toUInt8).toArray⟩
+def le (n : Nat) (width : Nat := 8) : ByteArray :=
+  bytes ((List.range width).map fun i => n >>> (8*i))
+
+def readLE (b : ByteArray) (offset count : Nat) : Nat := Id.run do
+  let mut n := 0
+  for i in [:count] do
+    n := n + ((b[offset+i]?.getD 0).toNat <<< (8*i))
+  return n
+
+def numbers (xs : List Nat) := xs.foldl (fun a n => a ++ le n) ByteArray.empty
+
+inductive Circuit where
+  | js2 | ks
+  deriving DecidableEq, Repr
+
+/-- The two production profile inputs. The separate measurement pass
+checks gate groups and binary product arity on the supplied relation. -/
+structure Profile where
+  fieldBits : Nat
+  binaryStart : Nat
+  rowLog : Nat
+  columns : Nat
+  degree : Nat
+  groups : List Nat
+  rounds : Nat
+  productLog : Nat
+  rate : Nat
+  rate' : Nat
+  slack : Nat
+  work : Nat
+  domain : String
+  shape : List (List (Nat × Nat))
+  pin : ByteArray
+
+def profile : Circuit → Profile
+  | .js2 => ⟨3792238,2168353,16,37,5,[2,3,4,5,3],15,21,6,8,14,18,
+    "zcash/ironwood-bitz-signed-recovery/native-pallas/v1",
+    [[(1,96),(1,96),(1,64),(0,0),(0,0),(0,0),(0,0)],[(1,128),(1,128)],[(2,64)]],
+    bytes [212,181,149,194,210,206,86,193,103,72,239,25,151,250,141,136,
+      98,70,169,252,9,210,236,49,5,30,55,249,48,116,122,21]⟩
+  | .ks => ⟨357139,189084,14,16,2,[2],11,17,4,7,12,13,"zcash/ironwood-key-binding/native-pallas/v1",
+    [List.replicate 8 (1,64),[(1,128),(1,128)]],
+    bytes [103,104,250,127,49,215,172,200,162,146,10,175,7,47,232,78,
+      152,13,0,174,206,11,170,134,142,94,101,231,59,126,133,72]⟩
+
+def Profile.shapeBytes (p : Profile) : ByteArray :=
+  p.shape.foldl (fun b col => b ++ le col.length ++ bytes (col.flatMap fun (t,n) => [t,n]))
+    (le p.shape.length)
+
+structure Sections where
+  fields : ByteArray
+  binary : ByteArray
+  placement : ByteArray
+  optional : ByteArray
+  binaryStart : Nat
+
+def chunked (b : ByteArray) : ByteArray := Id.run do
+  let mut out := ByteArray.empty
+  for i in [:b.size:65536] do
+    out := out.push 1 ++ personalizedHash "HinokiKC".toUTF8 (b.extract i (i+65536))
+  return out.push 0 ++ le b.size
+
+/-- Both supported circuits have separated binary placement. The binary
+section may itself contain digests, whose preimages are outside this input. -/
+def relationDigest (p : Profile) (s : Sections) :=
+  domainHash "zcash/halo2-bitz/native-pallas-key/v1"
+    ("Pallas relation in chunks v1".toUTF8 ++ chunked s.fields ++
+     "BitZ instance shape v1".toUTF8 ++ p.shapeBytes ++
+     "binary circuit placement v2".toUTF8 ++ le s.binaryStart ++ chunked s.binary ++
+     bytes [1] ++ chunked s.placement ++ s.optional)
+
+def ceilLg (n : Nat) := if n ≤ 1 then 0 else (n-1).log2 + 1
+def Profile.products (p : Profile) := p.groups.sum - p.groups.length
+def Profile.messages (p : Profile) := 1 + p.degree*p.rounds + p.groups.sum
+def Profile.arith (p : Profile) :=
+  p.messages + if p.products < 4 then 6*p.products else 3*p.products + 2*ceilLg p.products + 6
+
+structure Layout where
+  logBits : Nat
+  first : Nat
+  pallasStart : Nat
+  witness : Nat
+  gkrRounds : Nat
+  active : Nat
+  packed : Nat
+
+def layout (p : Profile) (bits : Nat) : Layout :=
+  let first := (bits + 127) / 128
+  let start := first + 2*p.columns + 13
+  let endAt := fun log => start + 2*log + 2*p.arith + 3
+  let initial := max 20 (ceilLg bits)
+  let log := max initial (ceilLg (128 * endAt initial))
+  let witness := endAt log
+  let rounds := (p.rowLog+1)*(2*(log-p.rowLog+2)+p.rowLog)
+  let active := witness + rounds + 6*(p.rowLog+1) + (1+2*p.productLog+6) + 2*log + 130
+  ⟨log,first,start+2*log,witness,rounds,active,max (log-7) (ceilLg (active+3072))⟩
+
+def frame (p : Profile) (l : Layout) :=
+  bytes [224+l.packed,p.work,4,p.rate+16*(p.slack-7),3,p.rate'+48]
+
+def keyDigest (p : Profile) (l : Layout) (digest : ByteArray) :=
+  domainHash "zcash/halo2-hinoki/key/v2"
+    (le p.domain.toUTF8.size ++ p.domain.toUTF8 ++ digest ++ bytes [p.rowLog,l.logBits] ++
+     frame p l ++ numbers [l.active,128,128] ++ le 8 4 ++ le 2 ++ bytes [p.slack,10] ++ le 10 4)
+
+structure KeyImage where
+  domain : ByteArray
+  shape : ByteArray
+  grid : ByteArray
+  frame : ByteArray
+  policy : ByteArray
+  groups : ByteArray
+  relation : ByteArray
+  digest : ByteArray
+  deriving DecidableEq
+
+def derive (p : Profile) (s : Sections) : KeyImage :=
+  let l := layout p (readLE s.fields 0 8)
+  let d := relationDigest p s
+  ⟨p.domain.toUTF8,p.shapeBytes,numbers [p.rowLog,l.logBits,s.binaryStart],frame p l,
+   numbers (policy l.active l.packed p.rate p.rate' p.slack 10 p.work),
+   numbers ((groups l.active 128).flatMap fun (h,a,b) => [h,a,b]),d,keyDigest p l d⟩
+
+def Admissible (p : Profile) (s : Sections) : Prop :=
+  s.fields.size ≥ 64 ∧ readLE s.fields 0 8 = p.fieldBits ∧ s.binaryStart = p.binaryStart ∧
+  readLE s.fields 8 8 = 2^p.rowLog ∧ s.binary.size > 0 ∧ s.placement.size > 0
+
+instance (p : Profile) (s : Sections) : Decidable (Admissible p s) := by
+  unfold Admissible
+  infer_instance
+
+def DerivesKeyImage (c : Circuit) (s : Sections) (k : KeyImage) : Prop :=
+  Admissible (profile c) s ∧ k = derive (profile c) s ∧ k.digest = (profile c).pin
+
+end PQZcash.Hinoki.Spec

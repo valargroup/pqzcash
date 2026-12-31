@@ -1,0 +1,510 @@
+module
+public import PQZcash.Hinoki.Spec.Keygen.Gates
+
+public import PQZcash.Hinoki.Spec.Prover.Witness
+public import PQZcash.Hinoki.Spec.Prover.Effects
+
+@[expose] public section
+namespace PQZcash.Hinoki.Spec
+
+namespace PallasRun
+
+open FieldRelation (Read failRead readN field available checked linear label)
+open TranscriptReplay (Frame)
+/-- Add the constant and degree ≥2 coefficients of the polynomial obtained
+by interpolating each factor along the next Boolean coordinate. -/
+def coeffs (groups : Array Group) (degree : Nat) : Array Nat := Id.run do
+  let mut sums := Array.replicate degree 0
+  for group in groups do
+    for j in [:group.rows.size:2] do
+      let a := group.rows[j]!
+      let b := group.rows.getD (j+1) #[]
+      let mut poly := #[1]
+      for k in [:group.degree] do
+        let v := a[k]!
+        let δ := minus (b.getD k 0) v
+        let d := poly.size
+        poly := poly.push 0
+        for rev in [:d] do
+          let i := d-rev
+          poly := poly.set! i ((v*poly[i]! + δ*poly[i-1]!) % q)
+        poly := poly.modify 0 (mul v)
+      sums := sums.modify 0 (· + poly[0]!)
+      for i in [1:group.degree] do sums := sums.modify i (· + poly[i+1]!)
+  return sums.map (· % q)
+
+def fold (group : Group) (r : Nat) : Group := Id.run do
+  let mut rows := #[]
+  for j in [:group.rows.size:2] do
+    let a := group.rows[j]!
+    let b := group.rows.getD (j+1) #[]
+    let mut row := #[]
+    for i in [:a.size] do row := row.push (interp a[i]! (b.getD i 0) r)
+    rows := rows.push row
+  return ⟨group.degree,rows⟩
+
+structure Exchange where
+  events : ByteArray
+  frames : Array Frame
+  pos : Nat
+  pad : Nat := 0
+
+abbrev Step := EStateM String Exchange
+
+def frame (tag : UInt8) (width : Nat) : Step Nat := do
+  let s ← get
+  let some f := s.frames[s.pos]? | throw s!"truncated Pallas frame {s.pos}"
+  unless f.tag == tag && f.size == width do throw s!"unexpected Pallas frame {s.pos} at byte {f.offset}"
+  set {s with pos := s.pos+1}
+  return readLE s.events f.payload width
+
+def send (x : Nat) : Step Unit := do
+  let s ← get
+  unless (← frame 0 32) == x%q do throw s!"Pallas honest message mismatch at frame {s.pos}"
+
+def challenge : Step Nat := do return (← frame 1 64) % q
+def grind : Step Nat := do
+  let _ ← frame 1 32
+  let _ ← frame 0 8
+  challenge
+
+def masked (pads : Array Nat) (value : Nat) : Step Unit := do
+  let s ← get
+  let some pad := pads[s.pad]? | throw "missing Pallas message pad"
+  set {s with pad := s.pad+1}
+  send (value+pad)
+
+def sacrifice (pads : Array Nat) (i : Nat) : Step Unit := do
+  unless pads[i+5]! == mul pads[i+3]! pads[i+4]! do throw "invalid alternate Pallas triple"
+  let tau ← challenge
+  if tau == 0 then throw "zero Beaver sacrifice challenge"
+  send (minus pads[i]! (mul tau pads[i+3]!))
+  send (minus pads[i+1]! pads[i+4]!)
+
+def rounds (p : Profile) (bat : Batch) (pads : Array Nat) : Step (Array Nat × Nat × Array Nat) := do
+  let mut point := #[]
+  let mut groups := bat.groups
+  unless groups.map (·.degree) == p.groups.toArray do throw "unexpected Pallas group degrees"
+  let mut height := 0
+  for g in groups do height := max height (ceilLg g.rows.size)
+  unless height == p.rounds do throw "unexpected Pallas gate table height"
+  masked pads bat.lin
+  let mut claim := minus (minus 0 bat.constant) bat.lin
+  for _ in [:height] do
+    let co := coeffs groups p.degree
+    for a in co do masked pads a
+    let r ← grind
+    point := point.push r
+    -- h(0)+h(1) fixes the omitted linear coefficient.
+    let linCoeff := minus (minus claim co[0]!) (co.foldl (· + ·) 0 % q)
+    let mut tail := 0
+    for i in [1:co.size] do tail := (mul tail r + co[co.size-i]!) % q
+    claim := (co[0]! + r*(linCoeff+r*tail)) % q
+    groups := groups.map (fold · r)
+  let stride := if p.products < 4 then 6 else 3
+  let mut product := 0
+  let mut total := 0
+  let mut terminal := #[]
+  for g in groups do
+    let factors := g.rows[0]!
+    terminal := terminal ++ factors
+    let mut acc := factors[0]!
+    masked pads acc
+    for k in [1:g.degree] do
+      let y := factors[k]!
+      masked pads y
+      let kpad := p.messages+stride*product
+      unless pads[kpad+2]! == mul pads[kpad]! pads[kpad+1]! do throw "invalid Pallas product triple"
+      send (acc+pads[kpad]!)
+      send (y+pads[kpad+1]!)
+      if stride == 6 then sacrifice pads kpad
+      product := product+1
+      acc := mul acc y
+    total := total+acc
+  unless total % q == claim do throw "Pallas gate terminal differs from the reduced initial claim"
+  let eta ← grind
+  if p.products ≥ 4 then
+    let levels := ceilLg p.products
+    let mut mix := #[]
+    for _ in [:levels] do mix := mix.push (← challenge)
+    let eq := equality mix
+    let mut rows := #[]
+    for i in [:eq.size] do
+      let atPad := p.messages+stride*i
+      rows := rows.push (if i < product then #[pads[atPad]!,mul pads[atPad+1]! eq[i]!] else #[0,0])
+    let mut batch : Group := ⟨2,rows⟩
+    let offset := p.messages+stride*product
+    for j in [:levels] do
+      let co := coeffs #[batch] 2
+      send (co[0]!+pads[offset+2*j]!)
+      send (co[1]!+pads[offset+2*j+1]!)
+      batch := fold batch (← challenge)
+    let last := offset+2*levels
+    unless pads[last+2]! == mul pads[last]! pads[last+1]! do throw "invalid final Pallas product triple"
+    send (batch.rows[0]![0]!+pads[last]!)
+    send (batch.rows[0]![1]!+pads[last+1]!)
+    sacrifice pads last
+  let _finish ← grind
+  let s ← get
+  unless s.pad == p.messages && product == p.products do throw "Pallas message schedule incomplete"
+  return (point,eta,terminal)
+
+structure Projected where
+  words : Array Nat
+  quadraticRows : Nat
+  usedPowers : Nat
+
+def skip (n : Nat) : Read Unit := do
+  available n
+  modify fun s => {s with pos := s.pos+n}
+
+def indexedForm (coeff : Array Nat) (slots : Nat) : Read (Array (Nat × Nat)) := do
+  let n ← readN 4
+  available (8*n)
+  let mut form := #[]
+  for _ in [:n] do
+    let i ← readN 4
+    if i ≥ slots then failRead "Pallas projection term slot out of range"
+    let c ← checked coeff (← readN 4) "projection coefficient"
+    form := form.push (i,c)
+  return form
+
+def scatterForm (words : Array Nat) (form : Array (Nat × Nat)) (w : Nat) : Array Nat := Id.run do
+  let mut a := words
+  for (i,c) in form do a := a.modify i fun x => (x+w*c)%q
+  return a
+
+/-- Transpose the linear and product-factor rows back onto witness slots. -/
+def projectGates (eqs cube powers : Array Nat) : Read Projected := do
+  skip 24
+  let nSlots ← readN 8
+  let nEq ← readN 8
+  let nProd ← readN 8
+  let nPub ← readN 8
+  skip 8
+  label "Pallas relation in short numbers v1"
+  skip (8*nSlots)
+  label "Pallas coefficients by index v1"
+  let nc ← readN 8
+  available (32*nc)
+  let mut coeff := #[]
+  for _ in [:nc] do coeff := coeff.push (← field)
+  let mut words := Array.replicate nSlots 0
+  for i in [:nEq] do
+    skip 4
+    words := scatterForm words (← indexedForm coeff nSlots) (← checked eqs i "batch equation")
+  let _ ← FieldRelation.takeLabel "factored Pallas gates v1"
+  let mut power := 0
+  let mut degree := 0
+  let mut row := 0
+  let mut quadratic := 0
+  for _ in [:nProd] do
+    let eq ← checked eqs (← readN 4) "product equation"
+    let d ← readN 4
+    unless 2 ≤ d && d ≤ 5 do failRead "unsupported projected product degree"
+    if d != degree then
+      power := power+degree
+      degree := d
+      row := 0
+    let mut forms := #[]
+    for _ in [:d] do forms := forms.push (← indexedForm coeff nSlots)
+    let c ← checked coeff (← readN 4) "projected product coefficient"
+    let eqRow ← checked cube row "product row"
+    for j in [:d] do
+      let pow ← checked powers (power+j) "projected terminal"
+      let w := mul pow eqRow
+      words := scatterForm words forms[j]! (if j+1 == d then mul (mul c eq) w else w)
+    row := row+1
+    if d == 2 then quadratic := row
+  skip (12*nPub)
+  return ⟨words,quadratic,power+degree⟩
+
+/-- Convert evaluations on the Boolean cube to multilinear monomial coefficients. -/
+def monomials (arr : Array Nat) (bits : Nat) : Array Nat := Id.run do
+  let mut a := arr
+  for bit in [:bits] do
+    for mask in [:a.size] do
+      if mask.testBit bit then a := a.set! mask (minus a[mask]! a[mask-2^bit]!)
+  return a
+
+def projectSide (coeff : Array Nat) (scale : Nat) (words : Array Nat) : Read (Array Nat) := do
+  let mut a := words
+  for c in coeff do
+    match ← readN 1 with
+    | 0 => pure ()
+    | 1 =>
+      let i ← readN 4
+      if i ≥ a.size then failRead "selection projection slot out of range"
+      a := a.modify i fun x => (x+c*scale)%q
+    | _ => failRead "invalid selection projection tag"
+  return a
+
+def projectExtra (eqs point cube powers : Array Nat) (mix : Nat) (pr : Projected) :
+    Read (Array Nat) := do
+  let mut words := pr.words
+  if ← FieldRelation.takeLabel "batched Pallas bit products v1" then
+    let n ← readN 8
+    let mut row := pr.quadraticRows
+    let mut prev := none
+    let mut leftWeight := 0
+    for _ in [:n] do
+      let eq ← checked eqs (← readN 8) "projected bit-product equation"
+      let out ← readN 4
+      let l ← readN 4
+      let r ← readN 4
+      if max out (max l r) ≥ words.size then failRead "projected bit-product slot out of range"
+      words := words.modify out (minus · eq)
+      if prev != some r then
+        let scale ← checked cube row "projected bit-product row"
+        words := words.modify r fun x => (x + powers[0]! * scale)%q
+        leftWeight := mul powers[1]! scale
+        prev := some r
+        row := row+1
+      words := words.modify l fun x => (x + leftWeight * eq)%q
+  if ← FieldRelation.takeLabel "shared Pallas point selection v2" then
+    let count ← readN 8
+    let indices := point.extract 0 6
+    let lo := monomials (equality (indices.extract 0 3)) 3
+    let md := monomials (equality (indices.extract 3 6)) 3
+    let ws := equality indices
+    let query := equality (point.extract 6 point.size)
+    let mut first := pr.usedPowers
+    for _ in [:count] do
+      let n ← readN 8
+      let mut high := Array.replicate 16 0
+      for i in [:64] do
+        let mut xs := #[]
+        for _ in [:16] do xs := xs.push (← field)
+        for j in [:16] do
+          let v := interp xs[j]! (← field) mix
+          high := high.modify j fun x => (x + ws[i]!*v)%q
+      high := monomials high 4
+      let a ← checked powers first "low selection scale"
+      let b ← checked powers (first+1) "middle selection scale"
+      let c ← checked powers (first+2) "high selection scale"
+      for j in [:n] do
+        let idx ← readN 8
+        let eq ← checked eqs idx "selection equation"
+        let eq' ← checked eqs (idx+1) "selection equation"
+        let w ← checked query j "selection row"
+        words ← projectSide lo (mul a w) words
+        words ← projectSide md (mul b w) words
+        words ← projectSide high (mul (mul c w) (eq+eq')) words
+      first := first+3
+  return words
+
+def encodeWords (words : Array Nat) : ByteArray := Id.run do
+  let mut out := ByteArray.emptyWithCapacity (32*words.size)
+  for x in words do
+    for b in [:32] do out := out.push (x >>> (8*b)).toUInt8
+  return out
+
+/-- A verifier-side affine expression in the committed Pallas pads. -/
+structure Affine where
+  announced : Nat
+  coeff : Array Nat
+  deriving Inhabited
+
+def expression (n c : Nat) (terms : Array (Nat × Nat) := #[]) : Affine := Id.run do
+  let mut v := Array.replicate n 0
+  for (i,w) in terms do v := v.modify i (fun a => (a+w)%q)
+  return ⟨c%q,v⟩
+
+def Affine.scaled (a : Affine) (w : Nat) : Affine :=
+  ⟨mul a.announced w, a.coeff.map (mul · w)⟩
+
+def Affine.add (a b : Affine) (w : Nat := 1) : Affine :=
+  ⟨(a.announced+w*b.announced)%q, a.coeff.zipWith (fun x y => (x+w*y)%q) b.coeff⟩
+
+def readMaskedAt (n i : Nat) : Step Affine := do
+  return expression n (← frame 0 32) #[(i,q-1)]
+
+def readPrivate (n : Nat) : Step Affine := do
+  let s ← get
+  set {s with pad := s.pad+1}
+  readMaskedAt n s.pad
+
+/-- For each announced masked operand, constrain the new masked expression
+to equal the incoming one. The triple supplies the output expression. -/
+def multiplyAffine (n i : Nat) (a b : Affine) (checks : Array Affine) :
+    Step (Affine × Array Affine) := do
+  let x ← readMaskedAt n i
+  let y ← readMaskedAt n (i+1)
+  let v := expression n (mul x.announced y.announced)
+    #[(i,minus 0 y.announced),(i+1,minus 0 x.announced),(i+2,1)]
+  return (v,(checks.push (x.add a (q-1))).push (y.add b (q-1)))
+
+def sacrificeAffine (n i : Nat) (checks : Array Affine) : Step (Array Affine) := do
+  let tau ← challenge
+  let d ← frame 0 32
+  let e ← frame 0 32
+  return checks ++ #[
+    expression n d #[(i,q-1),(i+3,tau)],
+    expression n e #[(i+1,q-1),(i+4,1)],
+    expression n (mul d e) #[(i+2,q-1),(i+5,tau),(i+3,mul tau e),(i+4,d)]]
+
+/-- The omitted linear coefficient is determined by h(0)+h(1). -/
+def advance (claim : Affine) (c : Array Affine) (r : Nat) : Affine := Id.run do
+  let mut z := (claim.scaled r).add c[0]! (minus 1 ((2*r)%q))
+  let mut power := mul r r
+  for j in [1:c.size] do
+    z := z.add c[j]! (minus power r)
+    power := mul power r
+  return z
+
+def checkTriplesAffine (p : Profile) (checks : Array Affine) : Step (Array Affine) := do
+  let n := p.arith
+  let d := ceilLg p.products
+  let mut mix := #[]
+  for _ in [:d] do mix := mix.push (← challenge)
+  let weights := equality mix
+  let start := fun i => p.messages+3*i
+  let mut terms := #[]
+  for i in [:p.products] do terms := terms.push (start i+2,weights[i]!)
+  let mut claim := expression n 0 terms
+  let mut pt := #[]
+  let t := start p.products
+  for i in [:d] do
+    let c ← readMaskedAt n (t+2*i)
+    let quad ← readMaskedAt n (t+2*i+1)
+    let r ← challenge
+    claim := advance claim #[c,quad] r
+    pt := pt.push r
+  let eq := equality pt
+  let mut l := #[]
+  let mut r := #[]
+  for i in [:p.products] do
+    l := l.push (start i,eq[i]!)
+    r := r.push (start i+1,mul eq[i]! weights[i]!)
+  let last := t+2*d
+  let (v,checks) ← multiplyAffine n last (expression n 0 l) (expression n 0 r) checks
+  return (← sacrificeAffine n last checks).push (v.add claim (q-1))
+
+/-- Independently replay the verifier's affine algebra on the validated honest
+messages. The bridge is its final announcement followed by one weight per pad. -/
+def bridge (p : Profile) (constant : Nat) : Step Affine := do
+  let n := p.arith
+  let linear ← readPrivate n
+  let mut claim := (expression n (minus 0 constant)).add linear (q-1)
+  for _ in [:p.rounds] do
+    let mut c := #[]
+    for _ in [:p.degree] do c := c.push (← readPrivate n)
+    claim := advance claim c (← grind)
+  let mut checks := #[]
+  let mut factors := #[]
+  let mut terminal := expression n 0
+  let mut prod := 0
+  let stride := if p.products < 4 then 6 else 3
+  for degree in p.groups do
+    let mut a ← readPrivate n
+    factors := factors.push a
+    for _ in [1:degree] do
+      let b ← readPrivate n
+      factors := factors.push b
+      let start := p.messages+stride*prod
+      let (v,cs) ← multiplyAffine n start a b checks
+      a := v
+      checks := cs
+      if stride == 6 then checks ← sacrificeAffine n start checks
+      prod := prod+1
+    terminal := terminal.add a
+  checks := checks.push (terminal.add claim (q-1))
+  let eta ← grind
+  let mut projection := linear
+  let mut power := eta
+  for f in factors do
+    projection := projection.add f power
+    power := mul power eta
+  if stride == 3 then checks ← checkTriplesAffine p checks
+  let finish ← grind
+  power := finish
+  for c in checks do
+    projection := projection.add c power
+    power := mul power finish
+  return projection
+
+end PallasRun
+
+/-- Recompute the honest masked Pallas messages through the final product sacrifice.
+The subsequent fp64 opening of the projected Pallas claim is a separate stage. -/
+def pallasProjection (fields optional shape instanceBytes grid values data events : ByteArray) :
+    Except String (ByteArray × ByteArray) := do
+  let p ← if shape == (profile .js2).shapeBytes then pure (profile .js2)
+    else if shape == (profile .ks).shapeBytes then pure (profile .ks)
+    else throw "unsupported Pallas instance shape"
+  unless fields.size ≥ 64 do throw "truncated Pallas relation header"
+  let nEq := readLE fields 32 8
+  unless nEq ≤ fields.size/8 do throw "invalid Pallas equation count"
+  let l := layout p (readLE fields 0 8)
+  unless data.size == 16*l.active && data.extract 0 grid.size == grid do
+    throw "Pallas packed data length or grid prefix mismatch"
+  let mut pads := #[]
+  for i in [:p.arith] do
+    let v := readLE data (l.pallasStart*16+32*i) 32
+    unless v < FieldRelation.modulus do throw s!"noncanonical Pallas pad {i}"
+    pads := pads.push v
+  let (start,active,_) ← TranscriptReplay.readBinding events
+  let mid := start + (events.size-start)/2
+  unless active == l.active && events.extract start mid == events.extract mid events.size do
+    throw "Pallas transcript copies or active count disagree"
+  let allFrames ← TranscriptReplay.readFrames events start mid
+  let some first := allFrames[0]? | throw "missing circuit transcript"
+  let initial ← TranscriptReplay.startDomain events first "Halo2 BitZ circuit proof v1"
+  let stop := (allFrames.extract 1 allFrames.size).findIdx (·.tag == TranscriptReplay.domainTag) + 1
+  let fs := allFrames.extract 1 stop
+  let begin := fs.findIdx fun f => f.tag == 0 &&
+    events.extract f.payload f.stop == "masked Pallas circuit reduction v2".toUTF8
+  let log := ceilLg nEq
+  unless log ≤ begin && begin < fs.size do throw "missing Pallas batching point or domain"
+  let mut point := #[]
+  for i in [begin-log:begin] do
+    let f := fs[i]!
+    unless f.tag == 1 && f.size == 64 do throw "invalid equation batching challenge"
+    point := point.push (readLE events f.payload f.size % PallasRun.q)
+  let eq := (PallasRun.equality point).extract 0 nEq
+  let bat ← FieldRelation.exact "Pallas gate tables" fields (PallasRun.readGates shape instanceBytes grid values eq)
+  let bat ← FieldRelation.exact "Pallas lookup tables" optional (PallasRun.readExtra bat eq (point.getD 0 0))
+  match PallasRun.rounds p bat pads ⟨events,fs,begin+1,0⟩ with
+  | .error msg _ => throw msg
+  | .ok (foldPoint,eta,terminal) s =>
+    let _ ← TranscriptReplay.replay events initial (fs.extract 0 s.pos)
+    let some next := fs[s.pos]? | throw "missing post-Pallas trace"
+    unless next.tag == 0 && next.size == 8 do throw "surplus masked Pallas messages"
+    let cube := PallasRun.equality foldPoint
+    let mut t := eta
+    let mut powers := #[]
+    let mut expected := bat.lin
+    for a in terminal do
+      powers := powers.push t
+      expected := (expected+t*a)%PallasRun.q
+      t := PallasRun.mul t eta
+    let proj ← FieldRelation.exact "Pallas factor projection" fields
+      (PallasRun.projectGates eq cube powers)
+    let words ← FieldRelation.exact "Pallas lookup projection" optional
+      (PallasRun.projectExtra eq foldPoint cube powers (point.getD 0 0) proj)
+    let mut actual := 0
+    for i in [:words.size] do actual := actual+words[i]!*bat.slots[i]!
+    unless actual % PallasRun.q == expected do throw "Pallas projected dot product mismatch"
+    let a ← match PallasRun.bridge p bat.constant ⟨events,fs,begin+1,0⟩ with
+      | .ok v finalState =>
+        unless finalState.pos == s.pos && finalState.pad == p.messages do
+          throw "incomplete Pallas affine transcript replay"
+        pure v
+      | .error msg _ => throw msg
+    let mut value := a.announced
+    for i in [:pads.size] do value := value+a.coeff[i]!*pads[i]!
+    unless value % PallasRun.q == expected do throw "Pallas bridge evaluation differs from slot projection"
+    return (PallasRun.encodeWords words,PallasRun.encodeWords (#[a.announced] ++ a.coeff))
+
+/-- Return only the witness-slot coefficients of the Pallas projection. -/
+def pallasWeights (fields optional shape instanceBytes grid values data events : ByteArray) :
+    Except String ByteArray := do
+  return (← pallasProjection fields optional shape instanceBytes grid values data events).1
+
+/-- Check the masked Pallas wire and its projection onto the packed witness slots. -/
+def checkPallas (fields optional shape instanceBytes grid values data events : ByteArray) :
+    Except String Unit := do
+  let _ ← pallasWeights fields optional shape instanceBytes grid values data events
+  return ()
+
+end PQZcash.Hinoki.Spec
