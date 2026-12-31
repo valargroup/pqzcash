@@ -23,16 +23,15 @@ measured key geometry and the checks performed at each stage.
 
 ## Following the seven steps in Lean
 
-The step numbers follow “The protocol” in `crates/hinoki/docs/writeup.typ` in
-the common repository. Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
+The step numbers follow “The protocol” in the
+[Hinoki writeup](https://github.com/zakura-core/common/blob/cb71a5d3591a768b166f60ae677cdea488161627/crates/hinoki/docs/writeup.pdf). Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
 The equations read slots and bits from it, while the commitment sees packed words.
 The reductions explain how to check both kinds of equations with one opening.
 
 **Step 1** [packs the witness](../Spec/Prover/WitnessPacking.lean) and
 [commits to the masked message](../Spec/Prover/BeepCommitment.lean).
-For masking, follow [fixed placement](../Spec/Keygen/FixedMask.lean) and Rust’s
-`pcs/beep/fixed_mask.rs`. The older seeded layout and mixer in the writeup
-do not apply to these keys.
+Section 4.3 shows how [fixed placement](../Spec/Keygen/FixedMask.lean)
+works for both fold widths. The pinned circuits use the eight-lane second fold.
 
 **Steps 2–4** start with the [Pallas sumcheck](../Spec/Prover/PallasSumcheck.lean).
 Its output is linear in slots. The [limb bridge](../Spec/Prover/LimbBridge.lean)
@@ -50,12 +49,14 @@ now have one coefficient per bit and can be combined.
 claim into a [packed inner product](../Spec/Prover/PackedWeights.lean).
 [BEEP](../Spec/Prover/BeepFolds.lean) folds that claim against the message
 committed in Step 1. [Transcript replay](../Spec/Prover/TranscriptReplay.lean)
-reconstructs the challenges across all seven steps. Two Rust labels still
-contain “Akita” because their exact bytes enter the transcript.
+reconstructs the challenges across all seven steps. The checker uses the exact
+labels from [the fixed-placement base](https://github.com/zakura-core/common/pull/1431).
+[Common #1482](https://github.com/zakura-core/common/pull/1482) changes two
+of those labels. Switching requires updating the recorder and checker together.
 
 ## Reproduce
 
-In a checkout of `zakura-core/common` at `04d93c1a0998392818404368bb2aea0975f9e973`,
+In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `cb71a5d3591a768b166f60ae677cdea488161627`,
 run `cargo build --locked --release -p hinoki-trace --features capture`. From the pqzcash root,
 set `COMMON` to that checkout and run the following.
 
