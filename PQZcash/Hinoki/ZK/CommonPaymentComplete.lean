@@ -10,7 +10,7 @@ public import PQZcash.Hinoki.ZK.KeyOpeningComplete
 /-!
 # Completeness of the public rank check for Common's wide-fold payments
 
-The profiles use the fixed mask and the BEEP query policy at Common 71df4e4. The law samples
+The profiles use the fixed mask and the BEEP query policy at Common 42f71c3c. The law samples
 uniform binding points, uniform field coins and independent uniform sets of distinct queries.
 The bound includes the zero-coin rule of the designed checked prover.
 -/
@@ -29,17 +29,27 @@ theorem coincide_ne_four_folds :
         (sVal beta128 4 (beta128 4) * sVal beta128 4 (beta128 4)) := by
   decide +kernel
 
-/-- The two Bonsai payment profiles pinned by Common's fixed-layout tests. -/
+/-- The two Bonsai payment profiles built by Common's Orchard key generator. -/
 inductive PaymentSize where
   | twoByTwo
   | fiveByFive
 
 namespace PaymentSize
 
-/-- Active payload words, from the pinned layouts in the Rust. -/
+/-- Active payload words measured when building both pinned Payment keys. -/
 def active : PaymentSize → ℕ
-  | .twoByTwo => 61776
-  | .fiveByFive => 100352
+  | .twoByTwo => 60579
+  | .fiveByFive => 97561
+
+/-- First-level increase in the agreement threshold per fold. -/
+def foldRaise : PaymentSize → ℕ
+  | .twoByTwo => 0
+  | .fiveByFive => 64
+
+/-- Fold work at the first and second levels. -/
+def foldWork : PaymentSize → ℕ × ℕ
+  | .twoByTwo => (18, 16)
+  | .fiveByFive => (15, 17)
 
 /-- Logarithm of the full message length. -/
 def packedLog : PaymentSize → ℕ
@@ -63,7 +73,7 @@ def geometry (p : PaymentSize) : Geometry where
   deep₁ := ![5, 5, 5, 5]
   queries₀ := match p with
     | .twoByTwo => 37
-    | .fiveByFive => 36
+    | .fiveByFive => 35
   queries₁ := match p with
     | .twoByTwo => 28
     | .fiveByFive => 27
@@ -73,12 +83,13 @@ def geometry (p : PaymentSize) : Geometry where
 /-- The geometry agrees with the executable integer policy for the two pinned sizes. -/
 theorem policy_matches (p : PaymentSize) :
     let words := Spec.messageEnd p.active 256
-    let l₀ := Spec.KeyPolicy.level p.packedLog 4 6 14 (words / 16) 18
+    let l₀ := Spec.KeyPolicy.level p.packedLog 4 6 14 (words / 16) 18 p.foldRaise
     let l₁ := Spec.KeyPolicy.level (p.packedLog - 4) 4 8 10 (words / 256) 18
     l₀.positions = p.positions₀ ∧ l₁.positions = p.positions₁ ∧
       l₀.queries = p.geometry.queries₀ ∧ l₁.queries = p.geometry.queries₁ ∧
       l₀.foldSamples = List.ofFn p.geometry.deep₀ ∧ l₁.foldSamples = List.ofFn p.geometry.deep₁ ∧
-      l₀.bindingSamples = p.geometry.pins ∧ l₁.bindingSamples = p.geometry.switchPins := by
+      l₀.bindingSamples = p.geometry.pins ∧ l₁.bindingSamples = p.geometry.switchPins ∧
+      (l₀.foldWork, l₁.foldWork) = p.foldWork := by
   cases p <;> decide +kernel
 
 /-- The executable fixed layout fits the packed domain for this Payment. -/
@@ -234,7 +245,7 @@ theorem attempt_rejection_prob_le
 /-- The rounded upper bounds in parts per million for the two Payment profiles. -/
 def failureBoundPpm : PaymentSize → ℕ
   | .twoByTwo => 727
-  | .fiveByFive => 161
+  | .fiveByFive => 149
 
 set_option exponentiation.threshold 512 in
 /-- The exact grouped-query, header and field-coin terms fit the rounded upper bounds. -/
@@ -244,14 +255,14 @@ theorem attemptBound_le : p.attemptBound ≤ (p.failureBoundPpm : ℝ≥0∞) / 
     change (524293 : ℝ≥0∞) / 2 ^ 128 +
       ((((503496 / 4291494590 + 37 * (756 / 4291494590)) +
           (2618818560 / 68700865772) * (1036 / 65509)) +
-        (75 / 2 ^ 128 + (3836416 / 2 ^ 128 + 406662 / 2 ^ 128))) +
+        (75 / 2 ^ 128 + (3760896 / 2 ^ 128 + 398662 / 2 ^ 128))) +
         93 / 2 ^ 128) ≤ 727 / 10 ^ 6
   case' fiveByFive =>
     change (1048581 : ℝ≥0∞) / 2 ^ 128 +
-      ((((442260 / 17173185162 + 36 * (702 / 17173185162)) +
-          (4954521600 / 274841732262) * (972 / 131046)) +
-        (75 / 2 ^ 128 + (6205440 / 2 ^ 128 + 659587 / 2 ^ 128))) +
-        93 / 2 ^ 128) ≤ 161 / 10 ^ 6
+      ((((417690 / 17173185162 + 35 * (702 / 17173185162)) +
+          (4679270400 / 274842780770) * (945 / 131046)) +
+        (75 / 2 ^ 128 + (6051840 / 2 ^ 128 + 643263 / 2 ^ 128))) +
+        92 / 2 ^ 128) ≤ 149 / 10 ^ 6
   all_goals
     refine (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp ?_
     repeat rw [ENNReal.toReal_add (by finiteness) (by finiteness)]
@@ -259,7 +270,7 @@ theorem attemptBound_le : p.attemptBound ≤ (p.failureBoundPpm : ℝ≥0∞) / 
     norm_num
 
 /-- An honest sampled attempt with the wide Payment geometry fails the checked prover's public
-test with probability at most 727 per million for 2×2 and 161 per million for 5×5. -/
+test with probability at most 727 per million for 2×2 and 149 per million for 5×5. -/
 theorem rank_check_failure_prob_le
     (weights : (Fin p.geometry.pins → F128) → Dual F128 (Words F128 p.geometry)) :
     p.attemptSamples.toOuterMeasure {s | p.rejects weights s} ≤

@@ -64,7 +64,8 @@ structure Level where
 
 /-- Compute the per-level measurements in the explicit-slack policy. `dimension` counts
 the occupied prefix of each lane after this level's folds. -/
-def level (log foldLog rateLog slackLog dimension queryWork : Nat) : Level :=
+def level (log foldLog rateLog slackLog dimension queryWork : Nat)
+    (foldRaise : Nat := 0) : Level :=
   let positions := 2 ^ (log - foldLog + rateLog)
   let (defaultBad, defaultList) := defaultJohnson positions rateLog
   let (agreement, list) := johnson positions dimension slackLog
@@ -73,9 +74,10 @@ def level (log foldLog rateLog slackLog dimension queryWork : Nat) : Level :=
   let defaultBits := 128 + 3 * (128 + ceilLog defaultList) + 2 * ceilLog (defaultBad + 1)
   let minimumBits := 128 + 3 * (128 + batchWork) - 2 * (bad + 1).log2
   let sampleBits := max defaultBits minimumBits
+  let finalAgreement := min (agreement + foldLog * foldRaise) (positions - 1)
   { positions
-    queries := distinctQueries positions agreement (129 - queryWork)
-    foldWork := ceilLog (bad + 1 + 2 * list)
+    queries := distinctQueries positions finalAgreement (129 - queryWork)
+    foldWork := ceilLog ((bad + 1) / (foldRaise + 1) + 2 * list)
     batchWork
     bindingSamples := ceilDiv (128 + 2 * batchWork) (128 - log)
     foldSamples := (List.range foldLog).map fun i => ceilDiv sampleBits (128 - (log - (i + 1))) }
