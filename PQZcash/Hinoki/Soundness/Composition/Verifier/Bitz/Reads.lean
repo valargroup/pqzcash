@@ -15,14 +15,13 @@ the bits and the masks of the committed message, and the inputs of the reduction
 (`BitzReads`). This file gives the reading and proves that it is right, so that the ties of the
 stage take no hypothesis about it.
 
-* `bitzReading scales key P before s` reads the bits and the masks from the message of the log
-  (`messageAt`), and the inputs from the circuit state that the log has the sample of the
+* `bitzReading M key P before s` reads the bits and the masks from the message of the log
+  (`M.read`), and the inputs from the circuit state that the log has the sample of the
   state's context from (`inputsAt`).
-* `message_of_sample_before`: cut the log of the game that asks for the binding points first
-  anywhere after the entry of a sample of the game from a valid state that holds the proof's
-  commitment. Then the message of the log before the cut is the message of the whole log, *or*
-  one of the eight events of two queries holds. The cut need not be at a sample: the binding
-  points are before the earlier sample.
+* `StageModel.Stable` supplies the message at a transcript query once a sample or
+  digest has exposed the proof's commitment. This includes queries after the sample
+  that fixed the context. For the original opening, `message_of_sample_before`
+  also covers cuts at other kinds of query.
 * `reading_at_cut`: for the stages of an accepted run, cut the log at an entry that is no query
   of the circuit transcript, such that the entry or one before it holds the context of the
   reduction. The sample of that context from the circuit transcript is in the log before the
@@ -31,12 +30,12 @@ stage take no hypothesis about it.
 * `bitzReads`: `BitzReads` for `bitzReading`, with `ContextGuess` for the one event beyond the
   eight. A block that is first touched by one of its samples, a block that is first touched by
   the work for its digest, and the primes are three cuts of that kind.
-* `bitzStageTies`: the ties of the fifth stage for the verifier's theorem, with no hypothesis
+* `bitzStageWays`: the ties of the fifth stage for the verifier's theorem, with no hypothesis
   about the reading.
 
 ## What is proved, and what is not
 
-Proved: `bitzStageTies`, for a key whose domain is shorter than `2 ^ 64` bytes, which is what
+Proved: `bitzStageWays`, for a key whose domain is shorter than `2 ^ 64` bytes, which is what
 makes the circuit transcript valid. That the game asks for the binding points before a digest
 is not used: at a cut by a proof of work, the points are before the sample of the context,
 which is before the cut.
@@ -48,7 +47,7 @@ open CompElliptic.Fields.Pasta (PallasBaseField)
 open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
-variable {scales : ℕ}
+variable {M : StageModel} {scales : ℕ}
 
 variable {key : Key} {A : Adversary}
 
@@ -199,11 +198,11 @@ theorem not_circuit {x : blake3.Query} {input₀ : Context × List UInt8}
 reduction's transcript: the bits and the masks of the message that the log gives the state's
 commitment, and the inputs of the reduction for the circuit state that the log has the sample
 of the state's context from. -/
-def bitzReading (scales : ℕ) (key : Key) (P : KeyParts key) (before : blake3.Log)
+def bitzReading (M : StageModel) (key : Key) (P : StageParts key) (before : blake3.Log)
     (s : Transcript) : Reading where
-  bit := bitsOfMessage P (messageAt scales key before s)
+  bit := P.bits (M.read key before s)
   masks := RingSwitch.Packing.masksOf P.layout.endWord
-    (RingSwitch.Packing.wordOf (messageAt scales key before s))
+    (RingSwitch.Packing.wordOf (M.read key before s))
   inputs := inputsAt key P.layout before s
 
 /-- **The reading at a cut is that of the run.** Take the stages of an accepted run of the
@@ -214,12 +213,13 @@ one before it holds the context of the reduction. Then for a state of the reduct
 transcript after its start, the reading of the log before the cut is the reading of the run:
 the sample of the context is before the cut, so the message is that of the whole log and the
 inputs are those of the run. -/
-theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
+theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : StageParts key)
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
-    (hevent : ¬∃ B ∈ pairEvents ++ [ContextGuess], B ((pointsFirst scales key A).logFrom O []))
+    (hrun : s.Checked O key M A (A.runTables O).1 (A.runTables O).2)
+    (hevent : ¬∃ B ∈ pairEvents ++ [ContextGuess], B ((M.ordered key A).logFrom O []))
     {later before : blake3.Log} {x : Σ x : blake3.Query, blake3.range x.1}
-    (hlog : (pointsFirst scales key A).logFrom O [] = later ++ x :: before)
+    (hlog : (M.ordered key A).logFrom O [] = later ++ x :: before)
+    (he : x.1.1 = .transcript)
     (hx : ∀ input : Context × List UInt8, x.1 = ⟨.transcript, input⟩ →
       input.1 ≠ .circuitProof)
     {q : Σ x : blake3.Query, blake3.range x.1} (hq : q ∈ x :: before)
@@ -227,13 +227,13 @@ theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     (hcontext : state.context = .fp64Reduction)
     (hprefix : (startOf key P.layout s.proof s.reduction.exchange.context).transcript.history
       <+: state.history) :
-    bitzReading scales key P before state = runReading scales key A P O s := by
+    bitzReading M key P before state = runReading M key A P O s := by
   obtain ⟨hvalid, hcircuit, hstart, hleaves⟩ := circuit_of_run hdomain hrun
   obtain ⟨hsampled, hfirst⟩ := context_of_bitzReduction P.layout_eq hrun.reduction
   have hgame : (⟨.transcript, s.bits.transcript.sampleQuery 32⟩ : blake3.Query)
-      ∈ (game scales key A).queries O :=
-    mem_queries_game key A O (mem_queries_verify_of_bitz hrun hfirst)
-  have hentry := (pointsFirst scales key A).mem_logFrom O (mem_queries_pointsFirst key A O hgame)
+      ∈ (M.game key A).queries O :=
+    M.mem_game key A O (mem_queries_verify_of_bitz hrun hfirst)
+  have hentry := (M.ordered key A).mem_logFrom O (M.mem_ordered key A O hgame)
   -- The sample of the context is before the cut, or the context was used before it.
   have hbefore : (⟨⟨.transcript, s.bits.transcript.sampleQuery 32⟩,
       O .transcript (s.bits.transcript.sampleQuery 32)⟩
@@ -268,9 +268,9 @@ theorem reading_at_cut {O : blake3.Tables} {s : Stages} (P : KeyParts key)
     have h := holdsProof_circuit hrun.starts more
     rwa [show (⟨.circuitProof, s.start.history ++ more⟩ : Transcript) = s.bits.transcript from
       transcript_eq hcircuit.symm hmore] at h
-  have hmessage : messageAt scales key before state = messageOfRun scales key A O :=
-    (message_of_sample_before P.policy_eq hrun.decodes hvalid (by norm_num) hholdsCircuit hgame
-      hlog hbefore hs).resolve_right fun ⟨B, hB, hbad⟩ =>
+  have hmessage : M.read key before state = M.message key A O :=
+    (hrun.stable hvalid hholdsCircuit (.inl ⟨32, by norm_num, rfl⟩) hlog he
+      (List.mem_cons_of_mem _ hbefore) hs).resolve_right fun ⟨B, hB, hbad⟩ =>
         hevent ⟨B, List.mem_append_left _ hB, hbad⟩
   -- The inputs.
   have hholdsContext : contextOf? state = some s.reduction.exchange.context := by
@@ -303,10 +303,10 @@ theorem history_cons_of_prefix {layout : BitzLayout} {proof : Proof} {context : 
 the one event `ContextGuess` beyond the eight. A block that is first touched by one of its
 samples, a block that is first touched by the work for its digest, and the primes are each a
 cut whose query, or the digest before it, holds the context of the reduction. -/
-theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    BitzReads scales key A P (bitzReading scales key P) [ContextGuess] where
+theorem bitzReads (P : StageParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    BitzReads M key A P (bitzReading M key P) [ContextGuess] where
   blocks := fun O s hrun => by
-    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf scales key A O)
+    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (M.log key A O)
     · exact Or.inr hevent
     refine Or.inl fun t k count hcontext hprefix _ later x before hlog htouch => ?_
     have hstate : (startOf key P.layout s.proof s.reduction.exchange.context).transcript.history
@@ -316,7 +316,7 @@ theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 6
       obtain ⟨tail, htail⟩ := history_cons_of_prefix
         (history := (afterSamples (afterWork t k) blocks).history)
         (hstate.trans (by rw [history_afterSamples]; exact List.prefix_append _ _))
-      refine reading_at_cut P hdomain hrun hevent hlog (not_circuit hquery ?_)
+      refine reading_at_cut P hdomain hrun hevent hlog (by rw [hquery]) (not_circuit hquery ?_)
         List.mem_cons_self (by rw [hquery]; exact contextIn_sampleQuery htail 16) hcontext hstate
       change (afterSamples (afterWork t k) blocks).context ≠ _
       rw [context_afterSamples]
@@ -325,17 +325,17 @@ theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 6
       exact (by decide : Context.fp64Reduction ≠ Context.circuitProof)
     · -- The block is first touched by the work for its digest, which the log has.
       obtain ⟨tail, htail⟩ := history_cons_of_prefix (history := t.history) hprefix
-      exact reading_at_cut P hdomain hrun hevent hlog
+      exact reading_at_cut P hdomain hrun hevent hlog (by rw [hquery])
         (not_circuit hquery (by decide : Context.openingWork ≠ Context.circuitProof))
         (List.mem_cons_of_mem _ hdigest) (contextIn_digestQuery htail) hcontext hstate
   primes := fun O s hrun => by
-    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (logOf scales key A O)
+    by_cases hevent : ∃ B ∈ pairEvents ++ [ContextGuess], B (M.log key A O)
     · exact Or.inr hevent
     refine Or.inl fun t hcontext hprefix _ _ later x before hlog hx _ => ?_
     obtain ⟨more, -, hquery⟩ := hx
     obtain ⟨tail, htail⟩ := history_cons_of_prefix (history := t.history ++ more)
       (hprefix.trans (List.prefix_append _ _))
-    refine reading_at_cut P hdomain hrun hevent hlog (not_circuit hquery ?_)
+    refine reading_at_cut P hdomain hrun hevent hlog (by rw [hquery]) (not_circuit hquery ?_)
       List.mem_cons_self (by rw [hquery]; exact contextIn_sampleQuery htail 8) hcontext hprefix
     change t.context ≠ _
     rw [hcontext]
@@ -345,10 +345,10 @@ theorem bitzReads (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 6
 shorter than `2 ^ 64` bytes: `bitzTies` at the reading `bitzReading`, with the event of a
 context that is used before it is sampled. Every class of the stage is tied, and the reading
 is proved. -/
-noncomputable def bitzStageTies (P : KeyParts key)
+noncomputable def bitzStageWays (P : StageParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P) :=
-  bitzTies P (bitzReading scales key P) [ContextGuess]
+    StageWays M key A P.counts.bitz (StageModel.bitzWrongOf M key A P) :=
+  bitzTies P (bitzReading M key P) [ContextGuess]
     (fun B hB _ hq => by
       rw [List.mem_singleton.mp hB]
       exact contextGuess_le hq)
@@ -356,9 +356,17 @@ noncomputable def bitzStageTies (P : KeyParts key)
 
 /-- The ways of the fifth stage's ties charge a query of the stage `Counts.bitzError` together,
 and any other query nothing. -/
-theorem bitzStageTies_charged (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    (bitzStageTies (scales := scales) (A := A) P hdomain).ChargedBy .fp64Reduction
+theorem bitzStageWays_charged (P : StageParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (bitzStageWays (M := M) (A := A) P hdomain).ChargedBy .fp64Reduction
       P.counts.bitzError :=
-  bitzTies_charged P (bitzReading scales key P) [ContextGuess] _ (bitzReads P hdomain)
+  bitzTies_charged P (bitzReading M key P) [ContextGuess] _ (bitzReads P hdomain)
+
+noncomputable def bitzStageTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    StageTies scales key A P.counts.bitz (bitzWrongOf scales key A P) :=
+  (bitzStageWays (M := .original scales) (A := A) P.toStageParts hdomain).original P
+
+theorem bitzStageTies_charged (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    (bitzStageTies (scales := scales) (A := A) P hdomain).ChargedBy .fp64Reduction P.counts.bitzError :=
+  bitzStageWays_charged (M := .original scales) (A := A) P.toStageParts hdomain
 
 end PQZcash.Hinoki.Composition.BitzTie

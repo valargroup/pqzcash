@@ -32,15 +32,82 @@ tree and a salted second tree. The final message omits its trailing zero words.
 `Common.of_opening` shows that the opening authenticated both trees, checked the final
 equation and consumed all remaining bytes. `Common.relation_of_verify` recovers the BitZ
 layout and ring-switch setup and proves the length of the padded final message. It assumes
-the key's indices are in range, its products, selection equations and slots pass the key
-checks, and the primality test bases suffice. Given a full masked
-message that satisfies the extended inner product, unmasking yields a message that satisfies
-the compiled equations and binary constraints, or a challenge falls in one of the exceptional
-sets of stages three through six.
+the key's indices are in range and its products, selection equations and slots pass the
+key checks.
 
-The remaining S1 work includes extracting that message from the opening, bounding the
-exceptional events and proving completeness. The Recovery probability bound and the checked-in
-Recovery captures still refer to the Halo 2 version above. The S1 comparison runs with
+Under those key checks, `Common.extract_of_verify` gives a message computed from the proof
+and the verifier's query log. It satisfies the compiled equations and binary constraints
+unless a Merkle collision or an exceptional challenge occurs. The extractor reads unsalted
+leaves from the first tree and uses finite search to select a message consistent with
+both binding evaluations. It discards the zero suffix before unmasking. This is a
+specification of extraction. The search is too expensive for use as a decoder.
+
+`Common.Accepted.header_fixes_claim` proves that the compact transcript fixes the dense
+weights. The proof uses the point, the 128 coefficients of the bit-linear map and the mask
+weights. The list bound covers the full padded code. Each round uses the actual S1 sample
+count and work factor. Lean checks the following profiles in `Common.compact_error_bound`
+and `Common.default_error_bound`.
+
+| Data words | First tree queries | Second tree queries | Opening rounds |
+| ---------: | -----------------: | ------------------: | -------------: |
+|     29,076 |                 37 |                  28 |             27 |
+|     33,427 |                 39 |                  34 |             30 |
+
+For these two profiles, each round's exceptional set size divided by its challenge space
+and work factor is at most $2^{-128}$. The three known-answer keys use smaller schedules.
+The proof sums their individual round costs. It uses a conservative list bound for the
+full padded code, including when the last message omits trailing zeros.
+
+`Common.History.reads_parse` recovers the earlier messages from the history at each opening
+challenge. `Common.Accepted.exchange_hit` relates every exceptional opening challenge to a
+test on the oracle log or a Merkle or work exception. `Common.Accepted.stable` proves that
+the arithmetic stages read the same message as the extractor outside the first tree's
+exceptional events. The proofs account for asking both binding queries before using a
+commitment. The extractor still uses the original log.
+
+The S1 proof accounts for every modulus that passes the BitZ primality test, including
+possible composites. If the integer equation fails, each of the three moduli must divide
+the same nonzero difference of absolute value below $2^{280}$. That difference is fixed
+before sampling. `Bitz.Fingerprint.count` proves that at most 105,000 divisors of such a
+difference can pass the test in the interval $[2^{63},2^{64})$.
+
+For each base, all prime factors of a passing modulus agree on the step where Miller–Rabin
+reaches 1 or −1. This groups the prime factors of the difference by their seven steps.
+The kernel checks the contribution of factors below 8,192, including the exclusion of
+repeated small factors. A passing divisor uses at most six factors from a single group,
+counted with multiplicity. Within a group no two different divisors in the interval
+divide one another. The Lubell–Yamamoto–Meshalkin inequality bounds the number of such
+divisors by 375 times the integer base-two logarithm of the group's product.
+
+Every prime in the interval passes the test. The proved lower bound on their count
+gives a probability of at least $1/50$ of taking a fresh candidate even after excluding
+the two earlier moduli. `Common.samples_le` accounts for retries, giving a term of
+$(50 \cdot 105000 / 2^{62})^3$ for the three moduli together. This replaces the
+four-prime count that relies on `Bitz.BasesSuffice` in the Halo 2 proof. The general
+claim that the seven bases suffice remains unproved in this repository.
+
+`Common.soundness_prob_le` bounds the probability of accepting a false statement.
+`Common.extract_prob_le` gives the same bound for accepting without extracting a satisfying
+message. Both include Pallas, bit sumcheck, BitZ, ring switch and the opening. The prover
+can choose the statement and proof adaptively. The bounds assume ideal random oracles,
+the key checks above, a domain shorter than $2^{64}$ bytes and work factors of at most
+64 bits. The deterministic extraction theorem applies to the concrete BLAKE2s and
+BLAKE2Xs tables.
+
+For a trusted key, `Common.checkKey key bits` checks the key conditions and the numerical
+bound. If it succeeds, `Common.soundness_budget_prob_le` and `Common.extract_budget_prob_le`
+give an upper bound of $2^{-\mathrm{bits}}$ at a combined budget of $2^{64}$ prover and
+verifier queries. Lean checks the arithmetic for the following circuit sizes. The
+comparison script checks the exported keys too.
+
+| Upstream example | Data words | First tree queries | Second tree queries | Probability bound |
+| ---------------- | ---------: | -----------------: | ------------------: | ----------------: |
+| `product_gate`   |        857 |                 32 |                  25 |       $2^{-48}$   |
+| `binary_circuit` |      1,384 |                 33 |                  26 |       $2^{-51}$   |
+| `indexed_lookup` |      1,038 |                 32 |                  25 |       $2^{-48}$   |
+
+S1 completeness remains open. The Recovery probability bound and the checked-in Recovery
+captures still refer to the Halo 2 version above. The S1 comparison runs with
 `./scripts/check-hinoki-common.sh`. It checks agreement on upstream examples and does not
 establish equivalence of the Lean and Rust programs on all inputs.
 
@@ -583,7 +650,7 @@ of that order, or concurrently, where it makes sense.
   That sample is before every first touch of a challenge of the stage, or a context was used before
   it was sampled, which is one more event of two queries (`contextGuess_le`). The binding points are
   before that sample, so the message before the touch is the message of the whole log, or the
-  extraction is unstable (`message_of_sample_before`).
+  extraction is unstable (`StageModel.Stable` and `Stages.Run.checked`).
   The sixth stage's classes are tied to the log of a run
   (`PQZcash/Hinoki/Soundness/Composition/Verifier/RingSwitch/`): a challenge of the sumcheck over
   the products, the weights of the bound bits, the scalar of the batch, a round of the opening's

@@ -53,9 +53,9 @@ def gateFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
     (datum? : Transcript → Option (PallasData ((Affine × Array Fp) × Array Affine)))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (gatePrefix key.relation i) 2 s d) :
-    Finder (gateWay scales key P i).Bad :=
+    Finder (gateWay (.original scales) key P.toStageParts i).Bad :=
   Finder.ofPallasData key (gatePrefix key.relation i) 2 (gateSets key P.layout)
-    (bitsAt scales key P) P.counts.gateDegree datum? (gateSetsTest key P.layout) hdatum
+    (bitsAt (.original scales) key P.toStageParts) P.counts.gateDegree datum? (gateSetsTest key P.layout) hdatum
     (gateSetsTest_iff key P.layout)
 
 /-- **The finder of the class of the challenge of the projection** (`projectionWay`), from a
@@ -64,9 +64,9 @@ def projectionFinder (scales : ℕ) (key : Key) (P : KeyParts key)
     (datum? : Transcript → Option (PallasData ProjectionData))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (projectionPrefix key.relation) 2 s d) :
-    Finder (projectionWay scales key P).Bad :=
+    Finder (projectionWay (.original scales) key P.toStageParts).Bad :=
   Finder.ofPallasData key (projectionPrefix key.relation) 2 (projectionSets key P.layout)
-    (bitsAt scales key P) P.counts.factors datum? (projectionSetsTest key P.layout) hdatum
+    (bitsAt (.original scales) key P.toStageParts) P.counts.factors datum? (projectionSetsTest key P.layout) hdatum
     (projectionSetsTest_iff key P.layout)
 
 /-- **The finder of the class of the challenge of the batch of the forms** (`formsWay`), from a
@@ -75,9 +75,9 @@ def formsFinder (scales : ℕ) (key : Key) (P : KeyParts key)
     (datum? : Transcript → Option (PallasData FormsData))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (formsPrefix key.relation) 2 s d) :
-    Finder (formsWay scales key P).Bad :=
+    Finder (formsWay (.original scales) key P.toStageParts).Bad :=
   Finder.ofPallasData key (formsPrefix key.relation) 2 (formsSets key P.layout)
-    (bitsAt scales key P) P.counts.forms datum? (formsSetsTest key P.layout) hdatum
+    (bitsAt (.original scales) key P.toStageParts) P.counts.forms datum? (formsSetsTest key P.layout) hdatum
     (formsSetsTest_iff key P.layout)
 
 /-- **The finder of the class of coordinate `i` of the mix of the batch** (`batchMixWay`), from
@@ -86,9 +86,9 @@ def batchMixFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
     (datum? : Transcript → Option (PallasData (Array Fp)))
     (hdatum : ∀ s, s.Valid →
       ∀ d, datum? s = some d ↔ PallasAt key (batchPrefix key.relation (batchMix i)) 0 s d) :
-    Finder (batchMixWay scales key P i).Bad :=
+    Finder (batchMixWay (.original scales) key P.toStageParts i).Bad :=
   Finder.ofPallasData key (batchPrefix key.relation (batchMix i)) 0 (batchMixSets key P.layout)
-    (bitsAt scales key P) 1 datum? (batchMixSetsTest key P.layout) hdatum
+    (bitsAt (.original scales) key P.toStageParts) 1 datum? (batchMixSetsTest key P.layout) hdatum
     (batchMixSetsTest_iff key P.layout)
 
 /-- **The finder of the class of round `i` of the batch's sumcheck** (`batchRoundWay`), from a
@@ -98,10 +98,10 @@ def batchRoundFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ)
     (hdatum : ∀ s, s.Valid → ∀ d, datum? s = some d
       ↔ PallasAt key (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0
         s d) :
-    Finder (batchRoundWay scales key P i).Bad :=
+    Finder (batchRoundWay (.original scales) key P.toStageParts i).Bad :=
   Finder.ofPallasData key
     (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0
-    (batchRoundSets key P.layout) (bitsAt scales key P) 2 datum?
+    (batchRoundSets key P.layout) (bitsAt (.original scales) key P.toStageParts) 2 datum?
     (batchRoundSetsTest key P.layout) hdatum (batchRoundSetsTest_iff key P.layout)
 
 /-! ## The fourth stage -/

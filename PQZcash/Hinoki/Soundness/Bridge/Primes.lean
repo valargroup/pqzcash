@@ -284,6 +284,32 @@ theorem dvd_residual_of_fingerprints {O : blake3.Tables} {key : Key} {attempts :
     (Nat.lt_of_lt_of_le (by norm_num) (hread.primes prime hprime).2.1) hread.bridgeQuotient_lt
     hequation
 
+/-- The residual bound uses the size of the grid and the terms of the
+bridge, independently of how fingerprint moduli are sampled. -/
+theorem abs_residual_lt_of_bitz {O : blake3.Tables} {key : Key} {attempts : ℕ}
+    {pallas : Pallas.Claim} {terminal : BitSumcheck.Terminal} {proof : Proof}
+    {circuit : Transcript} {layout : BitzLayout} {reduction : Bitz.Reduction}
+    (hlayout : key.bitz? = some layout)
+    (h : (key.bitzReductionWithin attempts pallas terminal proof circuit).runTables O
+      = some (.ok reduction))
+    (bit : ℕ → Bool) (masked : ℕ) :
+    |residual bit
+      (pallasBridge layout (Inputs.of layout.grid pallas terminal proof.bits))
+      layout.quotientStart masked| < 2 ^ 280 := by
+  obtain ⟨hread, -⟩ := Key.of_bitzReductionWithin hlayout h
+  have hfits := hread.fits
+  simp only [fits, leafCounts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
+    decide_eq_true_eq] at hfits
+  have hrows := (keyLayout_of_bitz? hlayout).rows_le
+  have hsize : (pallasBridge layout
+      (Inputs.of layout.grid pallas terminal proof.bits)).terms.size + 49 ≤ 2 ^ 26 := by
+    have h1 := hfits.1
+    norm_num at hrows ⊢
+    omega
+  exact abs_residual_lt bit _ masked
+    (fun term hterm => coefficient_lt_of_mem_pallasBridge layout _ hterm)
+    (target_pallasBridge_lt layout _) hsize
+
 /-- **The set of a prime of an accepted stage has at most four elements**, whatever masked
 quotient the residual is taken with. The terms of the bridge are residues of the Pallas modulus,
 and the stage refuses a bridge that does not fit two lanes of a product tree of at most
@@ -298,19 +324,7 @@ theorem ncard_primeSet_residual_le {O : blake3.Tables} {key : Key} {attempts : �
     (primeSet (residual bit
       (pallasBridge layout (Inputs.of layout.grid pallas terminal proof.bits))
       layout.quotientStart masked)).ncard ≤ 4 := by
-  obtain ⟨hread, -⟩ := Key.of_bitzReductionWithin hlayout h
-  have hfits := hread.fits
-  simp only [fits, leafCounts, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true,
-    decide_eq_true_eq] at hfits
-  have hrows := (keyLayout_of_bitz? hlayout).rows_le
-  have hsize : (pallasBridge layout
-      (Inputs.of layout.grid pallas terminal proof.bits)).terms.size + 49 ≤ 2 ^ 26 := by
-    have h1 := hfits.1
-    norm_num at hrows ⊢
-    omega
-  refine ncard_primeSet_le (lt_of_lt_of_le (abs_residual_lt bit _ masked
-    (fun term hterm => coefficient_lt_of_mem_pallasBridge layout _ hterm)
-    (target_pallasBridge_lt layout _) hsize) ?_)
+  refine ncard_primeSet_le (lt_of_lt_of_le (abs_residual_lt_of_bitz hlayout h bit masked) ?_)
   exact pow_le_pow_right₀ (by norm_num) (by norm_num)
 
 /-- **The three primes: the fingerprints of an accepted stage.** Suppose that the seven bases of the

@@ -79,7 +79,7 @@ public import PQZcash.Hinoki.Encoding.Proof
 public import PQZcash.Hinoki.Encoding.Reads
 public import PQZcash.Hinoki.Encoding.RingSwitch
 public import PQZcash.Hinoki.Common.Key
-public import PQZcash.Hinoki.Common.Reduction
+public import PQZcash.Hinoki.Common.Concrete
 public import PQZcash.Hinoki.Key
 public import PQZcash.Hinoki.Merkle
 public import PQZcash.Hinoki.Pallas
@@ -777,6 +777,17 @@ assert_axioms PQZcash.Hinoki.Bitz.strongProbablePrime_of_isPrime
 assert_axioms PQZcash.Hinoki.Bitz.prime_of_isPrime
 assert_axioms PQZcash.Hinoki.Bitz.prime_of_exchange
 
+-- The S1 proof counts all passing divisors of the BitZ residual. It uses
+-- the actual seven tests and needs no proof that a passing modulus is prime.
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.Passes.same
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.Passes.square
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.factors_checked
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.groups_checked
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.Passes.squareFreeBelow
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.small_product
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.Passes.card_le
+assert_axioms PQZcash.Hinoki.Bitz.Fingerprint.count
+
 -- The rounds that the exchange reads are what the layout of the masks counts, for every layout.
 -- So the test that the Rust makes of the two counts never refuses, and is not made here.
 assert_axioms PQZcash.Hinoki.Bitz.layerRounds_gkr
@@ -917,8 +928,8 @@ assert_computable PQZcash.Hinoki.Key.verify +choice
 assert_axioms PQZcash.Hinoki.Key.runTables_beepOfBytes
 assert_axioms PQZcash.Hinoki.Key.runTables_verify
 
--- The S1 verifier of zakura-core/common and its conditional reduction to
--- the packed claim. The Recovery probability bound below uses the older suite.
+-- The S1 verifier, message extractor and soundness proofs for zakura-core/common.
+-- The Recovery probability bound below uses the older suite.
 assert_computable PQZcash.Hinoki.Common.verify +choice
 assert_computable PQZcash.Hinoki.Common.keyDigest
 assert_computable PQZcash.Hinoki.Common.circuitDigest? +choice
@@ -932,8 +943,67 @@ assert_axioms PQZcash.Hinoki.Common.of_exchange
 assert_axioms PQZcash.Hinoki.Common.of_opening
 assert_axioms PQZcash.Hinoki.Common.Accepted.openingChecks
 assert_axioms PQZcash.Hinoki.Common.stages_of_run
+assert_axioms PQZcash.Hinoki.Common.target_count
+assert_axioms PQZcash.Hinoki.Common.bitSumcheckClaim_or_hit
+assert_axioms PQZcash.Hinoki.Common.retry_cost
+assert_axioms PQZcash.Hinoki.Common.samples_le
+assert_axioms PQZcash.Hinoki.Common.fingerprintWay_le
+assert_axioms PQZcash.Hinoki.Common.bitzWays
 assert_axioms PQZcash.Hinoki.Common.relation_of_run
 assert_axioms PQZcash.Hinoki.Common.relation_of_verify
+assert_computable PQZcash.Hinoki.Common.extract +choice
+assert_axioms PQZcash.Hinoki.Common.firstWord_or_broken
+assert_axioms PQZcash.Hinoki.Common.opening_bounds
+assert_axioms PQZcash.Hinoki.Common.packed_or_event
+assert_axioms PQZcash.Hinoki.Common.queries_of_opening
+assert_axioms PQZcash.Hinoki.Common.extract_or_event
+assert_axioms PQZcash.Hinoki.Common.extract_of_verify
+assert_axioms PQZcash.Hinoki.Common.bindingWay_le
+assert_axioms PQZcash.Hinoki.Common.firstWord_stable
+assert_axioms PQZcash.Hinoki.Common.binding_or_tree
+assert_axioms PQZcash.Hinoki.Common.treeEvent_le
+assert_axioms PQZcash.Hinoki.Common.reduction_prob_le
+assert_axioms PQZcash.Hinoki.Common.bindingAndTreeError_eq
+assert_axioms PQZcash.Hinoki.Common.compact_error_bound
+assert_axioms PQZcash.Hinoki.Common.default_error_bound
+assert_axioms PQZcash.Hinoki.Common.Accepted.expands
+assert_axioms PQZcash.Hinoki.Common.Accepted.header_fixes_claim
+assert_axioms PQZcash.Hinoki.Common.challengesAt_of_cut
+assert_axioms PQZcash.Hinoki.Common.previous_eq
+assert_axioms PQZcash.Hinoki.Common.roundWay_le
+assert_axioms PQZcash.Hinoki.Common.rounds_prob_le
+assert_axioms PQZcash.Hinoki.Common.reduction_budget_prob_le
+assert_axioms PQZcash.Hinoki.Common.ordered_outcome
+assert_axioms PQZcash.Hinoki.Common.fixed_at_cut
+assert_axioms PQZcash.Hinoki.Common.History.ran_of_exchange
+assert_axioms PQZcash.Hinoki.Common.History.length_of_header
+assert_axioms PQZcash.Hinoki.Common.History.reads_parse
+assert_axioms PQZcash.Hinoki.Common.History.worked_of_ran
+assert_axioms PQZcash.Hinoki.Common.History.tail_of_ran
+assert_axioms PQZcash.Hinoki.Common.History.sampled_pin
+assert_axioms PQZcash.Hinoki.Common.History.queried_of_ran
+assert_axioms PQZcash.Hinoki.Common.Accepted.header_size
+assert_axioms PQZcash.Hinoki.Common.Accepted.second_offset
+assert_axioms PQZcash.Hinoki.Common.secondWord_stable
+assert_axioms PQZcash.Hinoki.Common.Trace.fixed
+assert_axioms PQZcash.Hinoki.Common.Accepted.exchange_hit
+assert_axioms PQZcash.Hinoki.Common.ordered_reduction_prob_le
+assert_axioms PQZcash.Hinoki.Common.soundness_reduction_prob_le
+assert_axioms PQZcash.Hinoki.Common.extract_ordered
+assert_axioms PQZcash.Hinoki.Common.extract_reduction_prob_le
+assert_axioms PQZcash.Hinoki.Common.Accepted.stable
+assert_axioms PQZcash.Hinoki.Common.Accepted.checked
+assert_axioms PQZcash.Hinoki.Common.stage_cases
+assert_axioms PQZcash.Hinoki.Common.stage_prob_le
+assert_axioms PQZcash.Hinoki.Common.extract_prob_le
+assert_axioms PQZcash.Hinoki.Common.soundness_prob_le
+assert_computable PQZcash.Hinoki.Common.checkKey
+assert_axioms PQZcash.Hinoki.Common.verifier_error_bound
+assert_axioms PQZcash.Hinoki.Common.extract_budget_prob_le
+assert_axioms PQZcash.Hinoki.Common.soundness_budget_prob_le
+assert_axioms PQZcash.Hinoki.Common.product_gate_error_bound
+assert_axioms PQZcash.Hinoki.Common.binary_circuit_error_bound
+assert_axioms PQZcash.Hinoki.Common.indexed_lookup_error_bound
 
 -- What an accepted verifier opened: a packed claim of the proof's commitment, with a weight
 -- for each data word of the key's policy, which the opening extended and read to the end of
@@ -3364,6 +3434,9 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.later_of_reaches_primeTest
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.later_of_reaches_primesTest
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.Later.ne_first
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primeTest_le
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primeTest_cost
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.primesHit_charged_of_chance
+assert_axioms PQZcash.Hinoki.Composition.BitzTie.samples_bad_of_bitzReduction
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.chance_primesTest_le
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.eq_of_later
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.mem_primesStarts
@@ -3746,6 +3819,8 @@ assert_axioms PQZcash.Hinoki.Composition.BitzTie.inputsAt_eq
 -- `bitzStageTies` fills the fifth stage's `StageTies` for a key whose domain is shorter than
 -- `2 ^ 64` bytes, with no hypothesis about the reading.
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.message_of_sample_before
+assert_axioms PQZcash.Hinoki.Composition.StageModel.Stable.sample
+assert_axioms PQZcash.Hinoki.Composition.Stages.Run.checked
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.context_of_bitzReduction
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.state_of_prefix
 assert_axioms PQZcash.Hinoki.Composition.BitzTie.header_cons

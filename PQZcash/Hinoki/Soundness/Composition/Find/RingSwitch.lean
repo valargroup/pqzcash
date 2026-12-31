@@ -112,11 +112,11 @@ noncomputable def SixthClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
   | .tau c => (tauBlocks P.setup c).workWay (messageAsk scales key) 1 1
   | .join c => (joinBlocks P.setup c).workWay (messageAsk scales key) 1 2
   | .four c => (fourBlocks P.setup c).workWay (messageAsk scales key) 4 1
-  | .weights c => weightsWay (weightsAccept scales key P.setup c) (boundList c).length
-  | .beta c => (betaBlocks P.setup c).plainWay (sixthReading scales key P) 1 1
-  | .round j => (roundBlocks P.setup j).workWay (sixthReading scales key P) 1 2
-  | .delta => (deltaBlocks P.setup).workWay (sixthReading scales key P) 128 128
-  | .eta => (etaBlocks P.setup).workWay (sixthReading scales key P) 1 1
+  | .weights c => weightsWay (weightsAccept (.original scales) key P.setup c) (boundList c).length
+  | .beta c => (betaBlocks P.setup c).plainWay (sixthReading (.original scales) key P.toStageParts) 1 1
+  | .round j => (roundBlocks P.setup j).workWay (sixthReading (.original scales) key P.toStageParts) 1 2
+  | .delta => (deltaBlocks P.setup).workWay (sixthReading (.original scales) key P.toStageParts) 128 128
+  | .eta => (etaBlocks P.setup).workWay (sixthReading (.original scales) key P.toStageParts) 1 1
 
 /-- **The finder of each class of the sixth stage**: the search on the computed twin of its
 argument. -/
@@ -134,18 +134,18 @@ def SixthClass.finder (scales : ℕ) (key : Key) (P : KeyParts key) :
       (workWay_bad_iff (fourAcceptOf_eq P.setup c))
   | .weights c => (weightsFinder (weightsAcceptReplay scales key P.setup c)
       (boundList c).length).ofIff fun log => by
-        have h : weightsAcceptReplay scales key P.setup c = weightsAccept scales key P.setup c :=
+        have h : weightsAcceptReplay scales key P.setup c = weightsAccept (.original scales) key P.setup c :=
           funext fun before => funext fun u => funext fun w =>
             weightsAcceptReplay_eq scales key P.setup c before u w
         rw [h]
         exact Iff.rfl
-  | .beta c => (askedFinder (sixthReading scales key P) (betaAcceptOf P.setup c) 1).ofIff
+  | .beta c => (askedFinder (sixthReading (.original scales) key P.toStageParts) (betaAcceptOf P.setup c) 1).ofIff
       (plainWay_bad_iff (betaAcceptOf_eq P.setup c))
-  | .round j => (askedWorkSearch (sixthReading scales key P) (roundAcceptOf P.setup j) 1).ofIff
+  | .round j => (askedWorkSearch (sixthReading (.original scales) key P.toStageParts) (roundAcceptOf P.setup j) 1).ofIff
       (workWay_bad_iff (roundAcceptOf_eq P.setup j))
-  | .delta => (askedWorkSearch (sixthReading scales key P) (deltaAcceptOf P.setup) 128).ofIff
+  | .delta => (askedWorkSearch (sixthReading (.original scales) key P.toStageParts) (deltaAcceptOf P.setup) 128).ofIff
       (workWay_bad_iff (deltaAcceptOf_eq P.setup))
-  | .eta => (askedWorkSearch (sixthReading scales key P) (etaAcceptOf P.setup) 1).ofIff
+  | .eta => (askedWorkSearch (sixthReading (.original scales) key P.toStageParts) (etaAcceptOf P.setup) 1).ofIff
       (workWay_bad_iff (etaAcceptOf_eq P.setup))
 
 /-- The names of the binary circuit's classes, in the order of `binaryWays`. -/

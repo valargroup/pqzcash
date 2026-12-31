@@ -1,6 +1,6 @@
 module
 
-public import PQZcash.Hinoki.Soundness.Composition.Verifier
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Shared
 
 @[expose] public section
 
@@ -10,7 +10,7 @@ public import PQZcash.Hinoki.Soundness.Composition.Verifier
 The third stage's exchange has seven classes of challenges, of five kinds: the rounds of the
 gate sumcheck, the products' own sacrifices, the projection, the check of the products in one
 batch (its mix, its rounds and its sacrifice), and the batch of the forms. This file splits
-the stage's hypothesis about them (`pallasRestClasses`, `pallasRestWrongOf`) by kind, so that
+the stage's hypothesis about them (`pallasRestClasses`, `StageModel.pallasRestWrongOf`) by kind, so that
 each kind is tied apart.
 
 * `gateClasses`, `ownClasses`, `projectionClasses`, `batchClasses` and `formsClasses` are the
@@ -33,7 +33,7 @@ namespace PQZcash.Hinoki.Composition
 open CompElliptic.Fields.Pasta
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
-variable {scales : ℕ}
+variable {M : StageModel}
 
 variable {key : Key} {A : Adversary}
 
@@ -68,53 +68,53 @@ theorem pallasRestClasses_eq (c : Counts) :
 
 /-- The challenge of a round of the gate sumcheck is in its set, for the slots and the pads
 that the committed message of the run gives. -/
-def gateWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def gateWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   GateWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Join.slotValues key.relation (P.bits (M.message key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- The challenge of a product's own sacrifice is in its set, for the pads that the committed
 message of the run gives. -/
-def ownWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def ownWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   OwnWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- The challenge of the projection is in its set, for the slots and the pads that the
 committed message of the run gives. -/
-def etaWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def etaWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   EtaWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Join.slotValues key.relation (P.bits (M.message key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- A challenge of the check of the products in one batch is in its set, for the pads that
 the committed message of the run gives. -/
-def batchWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- The challenge of the batch of the forms is in its set, for the slots and the pads that the
 committed message of the run gives. -/
-def formsWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def formsWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   FormsWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Join.slotValues key.relation (bitsOfMessage P (messageOfRun scales key A O)))
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Join.slotValues key.relation (P.bits (M.message key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-! ## The ties of the exchange, from those of the kinds -/
 
 /-- **The ties of the third stage's exchange, from those of its five kinds of classes**, in
 the order of the stage's classes. -/
-def pallasRestTies (P : KeyParts key)
-    (gate : StageTies scales key A (gateClasses P.counts) (gateWrongOf scales key A P))
-    (own : StageTies scales key A (ownClasses P.counts) (ownWrongOf scales key A P))
-    (projection : StageTies scales key A (projectionClasses P.counts) (etaWrongOf scales key A P))
-    (batch : StageTies scales key A (batchClasses P.counts) (batchWrongOf scales key A P))
-    (forms : StageTies scales key A (formsClasses P.counts) (formsWrongOf scales key A P)) :
-    StageTies scales key A (pallasRestClasses P.counts) (pallasRestWrongOf scales key A P) :=
+def pallasRestTies (P : StageParts key)
+    (gate : StageWays M key A (gateClasses P.counts) (gateWrongOf M key A P))
+    (own : StageWays M key A (ownClasses P.counts) (ownWrongOf M key A P))
+    (projection : StageWays M key A (projectionClasses P.counts) (etaWrongOf M key A P))
+    (batch : StageWays M key A (batchClasses P.counts) (batchWrongOf M key A P))
+    (forms : StageWays M key A (formsClasses P.counts) (formsWrongOf M key A P)) :
+    StageWays M key A (pallasRestClasses P.counts) (StageModel.pallasRestWrongOf M key A P) :=
   (gate.append (own.append (projection.append (batch.append forms)))).ofImp
     (pallasRestClasses_eq P.counts) fun _ _ h => h
 
@@ -137,34 +137,34 @@ theorem batchClasses_eq (c : Counts) :
 
 /-- A coordinate of the mix of the batch of the products is in its set, for the pads that the
 committed message of the run gives. -/
-def batchMixWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchMixWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchMixWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- The challenge of a round of the sumcheck of the batch of the products is in its set, for
 the pads that the committed message of the run gives. -/
-def batchRoundWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchRoundWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchRoundWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- The challenge of the sacrifice of the last product of the batch is in its set, for the
 pads that the committed message of the run gives. -/
-def batchSacrificeWrongOf (scales : ℕ) (key : Key) (A : Adversary) (P : KeyParts key)
+def batchSacrificeWrongOf (M : StageModel) (key : Key) (A : Adversary) (P : StageParts key)
     (O : blake3.Tables) (s : Stages) : Prop :=
   BatchSacrificeWrong key O (A.runTables O).1 s.proof s.start s.pallas
-    (Bitz.Bridge.pallasPad P.layout (bitsOfMessage P (messageOfRun scales key A O)))
+    (Bitz.Bridge.pallasPad P.layout (P.bits (M.message key A O)))
 
 /-- **The ties of the check of the products in one batch, from those of its three classes**,
 in the order of the stage's classes. -/
-def batchTies (P : KeyParts key)
-    (mix : StageTies scales key A (batchMixClasses P.counts) (batchMixWrongOf scales key A P))
-    (rounds : StageTies scales key A (batchRoundClasses P.counts) (batchRoundWrongOf scales key A
+def batchTies (P : StageParts key)
+    (mix : StageWays M key A (batchMixClasses P.counts) (batchMixWrongOf M key A P))
+    (rounds : StageWays M key A (batchRoundClasses P.counts) (batchRoundWrongOf M key A
         P))
-    (sacrifice : StageTies scales key A (batchSacrificeClasses P.counts)
-      (batchSacrificeWrongOf scales key A P)) :
-    StageTies scales key A (batchClasses P.counts) (batchWrongOf scales key A P) :=
+    (sacrifice : StageWays M key A (batchSacrificeClasses P.counts)
+      (batchSacrificeWrongOf M key A P)) :
+    StageWays M key A (batchClasses P.counts) (batchWrongOf M key A P) :=
   (mix.append (rounds.append sacrifice)).ofImp (batchClasses_eq P.counts) fun _ _ h => h
 
 end PQZcash.Hinoki.Composition

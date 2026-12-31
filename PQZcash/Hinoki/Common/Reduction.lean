@@ -2,7 +2,7 @@ module
 
 public import PQZcash.Hinoki.Common.Opening
 public import PQZcash.Hinoki.Common.Properties
-public import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
+public import PQZcash.Hinoki.Common.Fingerprints
 public import PQZcash.Hinoki.Soundness.KeyConditions
 
 @[expose] public section
@@ -87,7 +87,7 @@ def challengeEvent (key : Key) (inputs : List (List Fp)) (O : blake3.Tables)
     (layout : BitzLayout) (setup : RingSwitch.Setup) (s : Stages) (message : List F128) : Prop :=
   let bit := bitOf layout.endWord message
   RingSwitchWrong key setup O s message
-    ∨ BitzWrong layout s bit (masksOf layout.endWord (wordOf message))
+    ∨ bitzHit layout s bit (masksOf layout.endWord (wordOf message))
     ∨ BitSumcheckWrong key layout O s bit
     ∨ PallasWrong key O inputs s.proof s.start s.pallas
         (Bitz.Join.slotValues key.relation bit) (Bitz.Bridge.pallasPad layout bit)
@@ -97,8 +97,7 @@ the relation to the packed claim and the challenge events of stages 3–6. -/
 theorem relation_of_run (h : (run key inputs bytes).runTables O = .ok ())
     {layout : BitzLayout} (hl : key.bitz? = some layout)
     {setup : RingSwitch.Setup} (hs : key.ringSwitchSetup? = some setup)
-    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.BasesSuffice) :
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true) :
     ∃ params s, Accepted O key inputs bytes params s ∧
       ∀ message, PackedHolds s.switched.packed.weights s.switched.packed.target message →
         relation key inputs layout setup message ∨ challengeEvent key inputs O layout setup s message := by
@@ -108,7 +107,7 @@ theorem relation_of_run (h : (run key inputs bytes).runTables O = .ok ())
   have run := accepted.reductions
   obtain ⟨forms, even, slots⟩ := Key.of_soundnessConditions hkey
   rcases bitzHolds_or_wrong run hl hs packed with ⟨reduced, binary⟩ | hit
-  · rcases bitSumcheckClaim_or_wrong htest run hl reduced with bits | hit
+  · rcases bitSumcheckClaim_or_hit run hl reduced with bits | hit
     · rcases pallasClaim_or_wrong run hl (slots layout hl) _ bits with pallas | hit
       · rcases equationsHold_or_pallasWrong run.pallas forms hrange even _ _
           (fun i hi => Bitz.Join.slotValues_of_le key.relation _ hi) pallas with equations | hit
@@ -150,8 +149,7 @@ theorem Accepted.layouts {params : Parameters} {s : Stages}
 stated on a full length *masked* message. The suffix is discarded and
 each occupied data word is unmasked with the key's compact layout. -/
 theorem relation_of_verify (h : verify key inputs bytes = true)
-    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true)
-    (htest : Bitz.BasesSuffice) :
+    (hkey : key.soundnessConditions = true) (hrange : key.relation.inRange = true) :
     ∃ layout setup params s weights, key.bitz? = some layout ∧ key.ringSwitchSetup? = some setup ∧
       Accepted tables key inputs bytes params s ∧
       extend params.schedule.policy s.switched.packed = .ok weights ∧
@@ -174,7 +172,7 @@ theorem relation_of_verify (h : verify key inputs bytes = true)
     | ok value => rfl
   obtain ⟨_, _, ran⟩ := stages_of_run hr
   obtain ⟨layout, setup, hl, hs⟩ := ran.layouts
-  obtain ⟨params, s, accepted, reduce⟩ := relation_of_run hr hl hs hkey hrange htest
+  obtain ⟨params, s, accepted, reduce⟩ := relation_of_run hr hl hs hkey hrange
   obtain ⟨_, _, _, weights, he, checked, done_⟩ := accepted.openingChecks
   refine ⟨layout, setup, params, s, weights, hl, hs, accepted, he, checked, done_, ?_, ?_⟩
   · obtain ⟨sent, hlen, eq⟩ := checked.final

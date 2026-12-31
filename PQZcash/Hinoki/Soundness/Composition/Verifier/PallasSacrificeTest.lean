@@ -32,14 +32,14 @@ theorem mem_sacrificeSet_iff (pads : ℕ → Fp) (start : ℕ) (c : Fp) :
 quotient of the sacrifice, for the pads that the log's message gives. -/
 def ownSetsTest (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) (log : blake3.Log)
     (s : Transcript) (c : Fp) : Bool :=
-  c == sacrificeQuotient (Bitz.Bridge.pallasPad P.layout (bitsAt scales key P log s))
+  c == sacrificeQuotient (Bitz.Bridge.pallasPad P.layout (bitsAt (.original scales) key P.toStageParts log s))
     (key.relation.pallasLayout.productStart j)
 
 /-- **The test decides the sets of the sacrifice of product `j`.** -/
 theorem ownSetsTest_iff (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) (log : blake3.Log)
     (s : Transcript) (c : Fp) :
     ownSetsTest scales key P j log s c = true
-      ↔ c ∈ ownSets key P.layout j (bitsAt scales key P log s) := by
+      ↔ c ∈ ownSets key P.layout j (bitsAt (.original scales) key P.toStageParts log s) := by
   rw [ownSetsTest, beq_iff_eq, ownSets, Finset.mem_coe, mem_sacrificeSet_iff]
 
 /-- **The test of the sets of the sacrifice of the batch's last product**
@@ -47,14 +47,14 @@ theorem ownSetsTest_iff (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) 
 message gives. -/
 def batchSacrificeSetsTest (scales : ℕ) (key : Key) (P : KeyParts key) (log : blake3.Log)
     (s : Transcript) (c : Fp) : Bool :=
-  c == sacrificeQuotient (Bitz.Bridge.pallasPad P.layout (bitsAt scales key P log s))
+  c == sacrificeQuotient (Bitz.Bridge.pallasPad P.layout (bitsAt (.original scales) key P.toStageParts log s))
     (Pallas.batchSacrificeStart key.relation.pallasLayout)
 
 /-- **The test decides the sets of the sacrifice of the batch's last product.** -/
 theorem batchSacrificeSetsTest_iff (scales : ℕ) (key : Key) (P : KeyParts key) (log : blake3.Log)
     (s : Transcript) (c : Fp) :
     batchSacrificeSetsTest scales key P log s c = true
-      ↔ c ∈ batchSacrificeSets key P.layout (bitsAt scales key P log s) := by
+      ↔ c ∈ batchSacrificeSets key P.layout (bitsAt (.original scales) key P.toStageParts log s) := by
   rw [batchSacrificeSetsTest, beq_iff_eq, batchSacrificeSets, Finset.mem_coe,
     mem_sacrificeSet_iff]
 

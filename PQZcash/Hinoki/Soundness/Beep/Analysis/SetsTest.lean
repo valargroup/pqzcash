@@ -118,11 +118,11 @@ theorem elementsTest_iff (round : Round) (seen : Seen p) (z : List F128) :
     elementsTest p word claim extended bindingPoints round seen z = true
       ↔ z ∈ (sets p word claim extended bindingPoints).elements round seen := by
   cases round with
-  | binding => simp [elementsTest, sets]
+  | binding => simp [elementsTest, sets, setsFor]
   | batch => exact listBatchSetTest_iff _ _ _ _ _
   | fold tier index part => exact Setting.partSetTest_iff _ _ _ _ _ _ _ _
   | pin => exact Setting.pinSetTest_iff _ _ _ _ _ _
-  | queries tier => simp [elementsTest, sets]
+  | queries tier => simp [elementsTest, sets, setsFor]
   | join => exact joinSetTest_iff _ _ _ _ _ _ _ _
 
 /-- **Whether a position is in the set of a level's queries**, computed: the test of the set

@@ -142,6 +142,37 @@ theorem ownRoot_prob_le {α : Type} (offset : ℕ) {G : Blake3Comp α} {q : Blak
 
 /-! ## An unstable extraction, at a cut where the root is held -/
 
+/-- A digest fixed at a cut is the root or a child in an earlier node
+query. It remains a target after any later queries. -/
+theorem fixedDigest_mem_guessTargets {targetOf : blake3.Query → Option Digest}
+    {before : blake3.Log} {e : Σ x : blake3.Query, blake3.range x.1} {root : Digest}
+    (hroot : ∃ entry ∈ e :: before, targetOf entry.1 = some root) (later : blake3.Log) :
+    ∀ digest : Digest, digest ∈ Beep.fixedDigests before root →
+      digest ∈ guessTargets targetOf (later ++ e :: before)
+        ∨ digest ∈ guessTargets leftOf (later ++ e :: before)
+        ∨ digest ∈ guessTargets rightOf (later ++ e :: before) := by
+  intro digest hdigest
+  rcases List.mem_cons.mp hdigest with rfl | hdigest
+  · obtain ⟨entry, hentry, htarget⟩ := hroot
+    exact .inl (List.mem_filterMap.mpr ⟨entry, List.mem_append_right _ hentry, htarget⟩)
+  · obtain ⟨⟨bytes, parent⟩, hentry, hhalf⟩ := List.mem_flatMap.mp hdigest
+    have hin : (⟨⟨.merkleNode, bytes⟩, parent⟩ : Σ x : blake3.Query, blake3.range x.1)
+        ∈ later ++ e :: before :=
+      List.mem_append_right _ (List.mem_cons_of_mem _ (OracleSpec.Log.mem_entriesOf.mp hentry))
+    unfold Beep.halvesList at hhalf
+    split at hhalf
+    · rename_i children hchildren
+      rcases List.mem_cons.mp hhalf with rfl | hhalf
+      · exact .inr (.inl (List.mem_filterMap.mpr ⟨_, hin, by
+          change (Beep.halves bytes).map (·.1) = _
+          rw [hchildren, Option.map_some]⟩))
+      · rw [List.mem_singleton] at hhalf
+        subst hhalf
+        exact .inr (.inr (List.mem_filterMap.mpr ⟨_, hin, by
+          change (Beep.halves bytes).map (·.2) = _
+          rw [hchildren, Option.map_some]⟩))
+    · exact absurd hhalf (by simp)
+
 /-- **An unstable extraction is one of the events**, at a cut where the root is held. Cut a
 log, which the oracles answered as it says, at a query to the transcript oracle, and suppose
 that this query or one before it holds the root, by the reading `targetOf`. If the Merkle
@@ -184,32 +215,7 @@ theorem events_of_unstable_at {O : blake3.Tables} (targetOf : blake3.Query → O
           :: (later ++ e :: before) := by
       rw [hsplit, List.append_assoc]
       rfl
-    -- The digest that it hit is the root, or a half of an earlier query to the node oracle.
-    have hdigest : ∀ digest : Digest, digest ∈ Beep.fixedDigests before root →
-        digest ∈ guessTargets targetOf (later ++ e :: before)
-          ∨ digest ∈ guessTargets leftOf (later ++ e :: before)
-          ∨ digest ∈ guessTargets rightOf (later ++ e :: before) := by
-      intro digest hdigest
-      rcases List.mem_cons.mp hdigest with rfl | hdigest
-      · obtain ⟨entry, hentry, htarget⟩ := hroot
-        exact .inl (List.mem_filterMap.mpr ⟨entry, List.mem_append_right _ hentry, htarget⟩)
-      · obtain ⟨⟨bytes, parent⟩, hentry, hhalf⟩ := List.mem_flatMap.mp hdigest
-        have hin : (⟨⟨.merkleNode, bytes⟩, parent⟩ : Σ x : blake3.Query, blake3.range x.1)
-            ∈ later ++ e :: before :=
-          List.mem_append_right _ (List.mem_cons_of_mem _ (OracleSpec.Log.mem_entriesOf.mp hentry))
-        unfold Beep.halvesList at hhalf
-        split at hhalf
-        · rename_i children hchildren
-          rcases List.mem_cons.mp hhalf with rfl | hhalf
-          · exact .inr (.inl (List.mem_filterMap.mpr ⟨_, hin, by
-              change (Beep.halves bytes).map (·.1) = _
-              rw [hchildren, Option.map_some]⟩))
-          · rw [List.mem_singleton] at hhalf
-            subst hhalf
-            exact .inr (.inr (List.mem_filterMap.mpr ⟨_, hin, by
-              change (Beep.halves bytes).map (·.2) = _
-              rw [hchildren, Option.map_some]⟩))
-        · exact absurd hhalf (by simp)
+    have hdigest := fixedDigest_mem_guessTargets hroot later
     rw [hanswer] at hhit
     cases i
     case merkleSaltedLeaf =>

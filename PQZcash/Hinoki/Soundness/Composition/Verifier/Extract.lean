@@ -112,6 +112,25 @@ theorem entriesOf_record_eq (O : blake3.Tables) (i : Blake3Oracle) {xs ys : List
 
 /-! ## The two logs -/
 
+/-- Extra transcript queries preserve the recorded answers of every other oracle. -/
+theorem entriesOf_intercept {α : Type} (pre : blake3.Query → Blake3Comp Unit)
+    (G : Blake3Comp α) (O : blake3.Tables)
+    (h : ∀ x z, z ∈ (pre x).queries O → z.1 = .transcript)
+    {i : Blake3Oracle} (hi : i ≠ .transcript) :
+    entriesOf ((intercept pre G).logFrom O []) i = entriesOf (G.logFrom O []) i := by
+  rw [logFrom_eq_record, logFrom_eq_record, queries_intercept]
+  refine entriesOf_record_eq O i ?_
+  generalize (G).queries O = xs
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.flatMap_cons, List.filter_append, ih, List.filter_append]
+    have hpre : ((pre x).queries O).filter (fun y => decide (y.1 = i)) = [] := by
+      refine List.filter_eq_nil_iff.mpr fun z hz => ?_
+      simpa [h x z hz] using hi.symm
+    rw [hpre, List.nil_append, ← List.filter_append]
+    rfl
+
 /-- **The log of the game with the binding points first has the game's answers of every oracle
 but the transcript oracle.** The queries that it adds are those of the binding points, which
 are queries to the transcript oracle. -/
@@ -119,19 +138,10 @@ theorem entriesOf_logOf_pointsFirst (key : Key) (A : Adversary) (O : blake3.Tabl
     {i : Blake3Oracle} (hi : i ≠ .transcript) :
     entriesOf ((pointsFirst scales key A).logFrom O []) i = entriesOf ((game scales key A).logFrom
         O []) i := by
-  rw [pointsFirst, logFrom_eq_record, logFrom_eq_record, queries_intercept]
-  refine entriesOf_record_eq O i ?_
-  generalize (game scales key A).queries O = xs
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    rw [List.flatMap_cons, List.filter_append, ih, List.filter_append]
-    have hpre : ((bindingPre key x).queries O).filter (fun y => decide (y.1 = i)) = [] := by
-      refine List.filter_eq_nil_iff.mpr fun z hz => ?_
-      obtain ⟨input, rfl, -⟩ := witnessBinding_of_mem_queries_bindingPre key O x hz
-      simpa using hi.symm
-    rw [hpre, List.nil_append, ← List.filter_append]
-    rfl
+  refine entriesOf_intercept (bindingPre key) _ O ?_ hi
+  intro x z hz
+  obtain ⟨_, rfl, -⟩ := witnessBinding_of_mem_queries_bindingPre key O x hz
+  rfl
 
 /-- The digest at a node of a tree depends on a log only by its answers of the node oracle. -/
 theorem digestAt_congr {log log' : blake3.Log}

@@ -1,0 +1,189 @@
+module
+
+public import PQZcash.Hinoki.Common.Check
+public import PQZcash.Hinoki.Common.Committed
+public import PQZcash.Hinoki.Common.Reduction
+public import PQZcash.Hinoki.Soundness.Beep.Analysis
+public import PQZcash.Hinoki.Soundness.Beep.Binding
+public import PQZcash.Hinoki.Soundness.Join.Opening.Log
+
+@[expose] public section
+
+/-!
+# Extraction from the S1 opening
+
+Use the full polynomial space for the two lists, even though honest messages
+end in zeros. The verifier's actual numbers of points and rows determine the
+challenges. A successful extraction discards the suffix before unmasking.
+-/
+
+namespace PQZcash.Hinoki.Common
+
+open Beep Beep.Analysis PQZcash.Fields RingSwitch.Packing
+open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
+open RingSwitch (PackedClaim)
+
+variable {params : Parameters} {key : Key} {O : blake3.Tables}
+
+private theorem guarded {p : Prop} [Decidable p] {u : Unit}
+    (h : (guard p : Option Unit) = some u) : p := by
+  by_contra hn
+  simp [guard, hn] at h
+
+private theorem ranges_and_log (h : parameters? key = some params) :
+    Ranges params.schedule.policy ∧ params.schedule.policy.secondLog ≤ 14 := by
+  unfold parameters? at h
+  obtain ⟨layout, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨s, hs, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  simp only [schedule?] at hs
+  split at hs
+  swap
+  obtain ⟨_, _, hs⟩ := Option.bind_eq_some_iff.mp hs
+  all_goals
+    obtain ⟨slack, hslack, hs⟩ := Option.bind_eq_some_iff.mp hs
+    cases hslack
+    obtain ⟨_, hsize, hs⟩ := Option.bind_eq_some_iff.mp hs
+    obtain ⟨_, hfold, hs⟩ := Option.bind_eq_some_iff.mp hs
+    obtain ⟨_, _, hs⟩ := Option.bind_eq_some_iff.mp hs
+    obtain ⟨_, _, hs⟩ := Option.bind_eq_some_iff.mp hs
+    cases hs
+    obtain ⟨hlow, hlog, hrate, hrate', hnext, hnext'⟩ := guarded hsize
+    have hhigh := (guarded hfold).2.1
+    refine ⟨?_, by simp only [schedule, Policy.secondLog]; omega⟩
+    refine ⟨⟨⟨?_, ?_, ?_, ?_⟩, ?_, le_rfl, ?_⟩, ⟨⟨?_, ?_, ?_, ?_⟩, ?_, Nat.sub_le _ _, ?_⟩⟩
+    all_goals
+      simp only [setting, Tier.code, Tier.slack, Johnson.firstCode, Johnson.secondCode,
+        Johnson.firstSlack, Johnson.secondSlack, Option.mem_def, Option.map_none, Option.map_some,
+        Level.code, schedule, Policy.secondLog, Code.positions]
+    all_goals
+      first
+      | omega
+      | apply Nat.pow_le_pow_right (by decide); omega
+      | simp
+
+theorem ranges_of_parameters (h : parameters? key = some params) :
+    Ranges params.schedule.policy := (ranges_and_log h).1
+
+theorem pin_pos (h : parameters? key = some params) :
+    0 < params.schedule.second.bindingSamples params.schedule.policy.secondLog := by
+  have hlog := (ranges_and_log h).2
+  unfold Security.bindingSamples divCeil
+  exact Nat.div_pos (by omega) (by omega)
+
+theorem positions_of_parameters (h : parameters? key = some params) :
+    params.schedule.first.positions = (Johnson.firstCode params.schedule.policy).positions ∧
+    params.schedule.second.positions = (Johnson.secondCode params.schedule.policy).positions := by
+  rw [schedule_of_parameters h]
+  exact ⟨rfl, rfl⟩
+
+/-- The binding challenges are read only from the root, mixer seed and policy. -/
+def binding (p : Policy) (root seed : Digest) : Blake3Comp Binding :=
+  samplePoints 2 ((Transcript.new .witnessBinding).absorbAll
+    (policyHeader p (Beep.Join.seededClaim root seed)))
+
+def pointsOf (p : Policy) (log : blake3.Log) (root seed : Digest) : List F128 :=
+  ((binding p root seed).runTables (Beep.Join.answersFrom Beep.Join.zeroTables log)).points
+
+def unmasked (p : Policy) (seed : Digest) (full : List F128) : List F128 :=
+  match Mask.visit (maskLayout p) (mixer seed) bounds.scales with
+  | .error _ => []
+  | .ok mixes => (List.range p.dataWords).map
+      (Mask.unmask (maskLayout p) mixes (full.take (occupied p)))
+
+/-- Specification extractor using the finite search for a listed message
+with both binding evaluations. This is not an efficient list decoder. -/
+def messageOf (p : Policy) (log : blake3.Log) (root seed : Digest)
+    (points : List F128) (values : Vector UInt8 32) : List F128 :=
+  match committed p (firstWord log root (Johnson.firstCode p)) points (bindingClaims values) with
+  | none => []
+  | some full => unmasked p seed full
+
+def extract (key : Key) (log : blake3.Log) (bytes : List UInt8) : Option (List F128) := do
+  let params ← parameters? key
+  let proof ← Proof.decode? params.shape bytes
+  let p := params.schedule.policy
+  return messageOf p log proof.root proof.mixerSeed (pointsOf p log proof.root proof.mixerSeed)
+    proof.bindingValues
+
+/-- The bad sets for S1 have the sizes of the full code evaluated at
+the numbers of challenges actually drawn by the compact schedule. -/
+theorem opening_bounds (hp : parameters? key = some params)
+    (word : Fin (Johnson.firstCode params.schedule.policy).positions → List F128)
+    {extended points : List F128} (claim : PackedClaim)
+    (he : extend params.schedule.policy claim = .ok extended) (hn : points.length = 2) :
+    (bindingSet params.schedule.policy word).encard ≤
+        (Round.setSize params.schedule.policy .binding : ℕ) ∧
+      BoundedFor params.schedule.policy params.schedule.security
+        (setsFor params.schedule.policy word claim extended points params.schedule.security) := by
+  have hr := ranges_of_parameters hp
+  have hlen := (dot_extend he (List.replicate _ 0) (List.length_replicate ..)).1
+  exact ⟨encard_bindingSet_le_of_list (evader_of_basis hr.first.size_le hr.first.lanes_le)
+    word (hr.encard_listOf_le word), hr.sets_bounded_for _ word claim hlen hn⟩
+
+def OpeningHit (s : Schedule) (claim : PackedClaim) (extended : List F128)
+    (first second : blake3.Log) (out : Output) : Prop :=
+  let p := s.policy
+  let word := firstWord first claim.root (Johnson.firstCode p)
+  out.binding.points ∈ bindingSet p word ∨
+    (setsFor p word claim extended out.binding.points s.security).Hit
+      (committedWord second out.messages.folded.root (Johnson.secondCode p)) out.messages
+
+/-- A message computed from the first tree and the binding evaluations
+satisfies the packed claim, unless a challenge is in a bounded set or a
+tree authentication disagrees with a logged commitment. The logs can
+be fixed separately at the two commitments. -/
+theorem packed_or_event {out : Output} {switched : RingSwitch.Output}
+    (hp : parameters? key = some params)
+    (ho : (opening params switched).runTables O = .ok out)
+    {first second : blake3.Log}
+    (hf : ∀ e ∈ first, O e.1.1 e.1.2 = e.2)
+    (hs : ∀ e ∈ second, O e.1.1 e.1.2 = e.2) :
+    let p := params.schedule.policy
+    let claim := switched.packed
+    ∃ extended, extend p claim = .ok extended ∧
+      (PackedHolds claim.weights claim.target
+          (messageOf p first claim.root claim.mixerSeed out.binding.points claim.bindingValues)
+        ∨ OpeningHit params.schedule claim extended first second out
+        ∨ FirstBroken O first claim.root (Johnson.firstCode p) out.messages.folded.opening
+        ∨ Beep.Join.Broken O second out.messages.folded.root (Johnson.secondCode p)
+            out.messages.opening) := by
+  obtain ⟨extended, he, hb, read, _⟩ := of_opening ho
+  refine ⟨extended, he, ?_⟩
+  have hn : out.binding.points.length = 2 := by
+    rw [hb, Beep.Join.length_points_samplePoints]
+  obtain ⟨h₁, h₂⟩ := positions_of_parameters hp
+  obtain ⟨hv, hcount, hw⟩ := read.first.checked
+  rw [h₁] at hv
+  have ht := read.second
+  rw [h₂] at ht
+  rcases firstWord_or_broken hf (code := Johnson.firstCode params.schedule.policy) hv hw
+      with rows | broken
+  swap
+  · exact .inr (.inr (.inl broken))
+  rcases opensWord_or_break O hs (code := Johnson.secondCode params.schedule.policy) ht
+      (fun row hm => (read.secondRows row hm).1) with rows' | broken
+  swap
+  · exact .inr (.inr (.inr broken))
+  have hfinal := read.equation
+  rw [Folded.opens, beq_iff_eq] at hfinal
+  have hlen := (dot_extend he (List.replicate _ 0) (List.length_replicate ..)).1
+  have hflen : out.messages.folded.final.length = 2 ^ params.schedule.policy.finalLog := by
+    obtain ⟨sent, hl, eq⟩ := read.final
+    rw [eq, List.length_append, List.length_replicate, hl,
+      Nat.add_sub_of_le (finalWords_le hp he)]
+  rcases (ranges_of_parameters hp).holds_or_hit_for (sec := params.schedule.security)
+      (claim := switched.packed) (m := out.messages)
+      (length_firstWord first switched.packed.root _) hlen read.shape rows rows' hcount hflen hfinal
+      (fun row hm => (read.secondRows row hm).2) with ⟨full, hc, holds⟩ | hit
+  · by_cases bad : out.binding.points ∈ bindingSet params.schedule.policy
+        (firstWord first switched.packed.root (Johnson.firstCode params.schedule.policy))
+    · exact .inr (.inl (.inl bad))
+    obtain ⟨_, mixes, visit, eq⟩ := dot_extend he full hc.1.1
+    left
+    rw [messageOf, committed_eq_some hn bad hc]
+    simp only [unmasked, visit, PackedHolds]
+    exact eq.symm.trans holds
+  · exact .inr (.inl (.inr hit))
+
+end PQZcash.Hinoki.Common

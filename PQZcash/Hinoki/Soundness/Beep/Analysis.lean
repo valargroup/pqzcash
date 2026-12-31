@@ -361,12 +361,12 @@ def pinned (second : Fin (Johnson.secondCode p).positions → List F128) (f : Fo
 /-- **The set of the batch between the levels**: the set of the second word's list, for the
 claim after the first level's folds, the evaluations at the binding points of the second level,
 and the values of the queried rows. -/
-def joinSet (second : Fin (Johnson.secondCode p).positions → List F128) (f : Folded) :
+def joinSetFor (sec : Tier → Security) (second : Fin (Johnson.secondCode p).positions → List F128) (f : Folded) :
     Set (List F128) :=
   {z | (firstEnd p word claim extended bindingPoints f.batch f.first).weights.length
         = 2 ^ p.secondLog
-      ∧ f.pinPoints.length = pinSamples p ∧ f.pinClaims.length = f.pinPoints.length
-      ∧ f.opening.rows.length = Tier.first.queries p
+      ∧ f.pinPoints.length = (sec .second).bindingSamples p.secondLog ∧ f.pinClaims.length = f.pinPoints.length
+      ∧ f.opening.rows.length = (sec .first).queries
       ∧ z ∈ batchSet
         ((setting p .second).list (2 ^ p.second.lanesLog) (Setting.lanesOf second))
         (firstEnd p word claim extended bindingPoints f.batch f.first).weights
@@ -375,12 +375,33 @@ def joinSet (second : Fin (Johnson.secondCode p).positions → List F128) (f : F
           (f.opening.rows.map (·.position)))
         (f.pinClaims ++ foldedQueries (· * ·) f.first (f.opening.rows.map (·.row)))}
 
+/-- The original policy uses its full-dimension schedule. -/
+def joinSet := joinSetFor p word claim extended bindingPoints (Tier.security p)
+
 /-! ## The sets -/
+
+/-- The counts come from the actual exchange. The full code still supplies
+the agreement threshold and list bound, even for a shorter message. -/
+def samplesFor (p : Policy) (sec : Tier → Security) (tier : Tier) (index : ℕ) : ℕ :=
+  (sec tier).foldSamples (tier.halfLog p index)
+
+def setSizeFor (p : Policy) (sec : Tier → Security) : Round → ℕ
+  | .fold tier index part => (setting p tier).partSize (samplesFor p sec tier index) index part
+  | .pin => Tier.second.list p ^ 2 * (2 ^ p.secondLog - 1) ^ (sec .second).bindingSamples p.secondLog / 2
+  | .queries tier => (tier.agreement p).descFactorial (sec tier).queries
+  | .join => Tier.second.list p * (2 ^ 128) ^
+      ((sec .second).bindingSamples p.secondLog + (sec .first).queries)
+  | r => Round.setSize p r
+
+def BoundedFor (p : Policy) (sec : Tier → Security) (families : Sets p) : Prop :=
+  (∀ round seen, (families.elements round seen).encard ≤ (setSizeFor p sec round : ℕ))
+    ∧ ∀ tier seen, (families.positions tier seen).card ≤ tier.agreement p
+
 
 /-- **The sets of the challenges of the exchange**, for a word of the first level, a claim, its
 extended weights and the binding points. Each is a function of what is fixed when its challenge
 is sampled. -/
-noncomputable def sets : Sets p where
+noncomputable def setsFor (sec : Tier → Security) : Sets p where
   elements := fun round seen =>
     match round with
     | .binding => ∅
@@ -388,14 +409,14 @@ noncomputable def sets : Sets p where
       batchSet (listOf p word) extended claim.target (pins p bindingPoints)
         (bindingClaims claim.bindingValues)
     | .fold tier index part =>
-      (setting p tier).partSet (interleavedOf p tier) (tier.samples p index)
+      (setting p tier).partSet (interleavedOf p tier) (samplesFor p sec tier index)
         (startOf p word claim extended bindingPoints (secondOf p seen) seen.messages.folded tier)
         (seen.messages.folds tier) index part
     | .pin =>
       (setting p .second).pinSet (2 ^ p.second.lanesLog) (Setting.lanesOf (secondOf p seen))
-        ((setting p .second).basis.weights (· * ·) p.secondLog) (pinSamples p)
+        ((setting p .second).basis.weights (· * ·) p.secondLog) ((sec .second).bindingSamples p.secondLog)
     | .queries _ => ∅
-    | .join => joinSet p word claim extended bindingPoints (secondOf p seen) seen.messages.folded
+    | .join => joinSetFor p word claim extended bindingPoints sec (secondOf p seen) seen.messages.folded
   positions := fun tier seen =>
     match tier with
     | .first =>
@@ -408,6 +429,9 @@ noncomputable def sets : Sets p where
         (secondEnd p word claim extended bindingPoints (secondOf p seen)
           seen.messages.folded).word
         {seen.messages.folded.final}
+
+/-- The original exchange's sets. -/
+noncomputable def sets := setsFor p word claim extended bindingPoints (Tier.security p)
 
 variable {p}
 
@@ -449,11 +473,11 @@ theorem Ranges.encard_listOf_le (h : Ranges p)
 
 /-- **The sets are no larger than the errors of the rounds allow**, whatever the exchange read:
 `Sets.Bounded`. -/
-theorem Ranges.sets_bounded (h : Ranges p)
+theorem Ranges.sets_bounded_for (h : Ranges p) (sec : Tier → Security)
     (word : Fin (Johnson.firstCode p).positions → List F128) (claim : PackedClaim)
     {extended bindingPoints : List F128} (hextended : extended.length = 2 ^ p.packedLog)
     (hpoints : bindingPoints.length = 2) :
-    (sets p word claim extended bindingPoints).Bounded := by
+    BoundedFor p sec (setsFor p word claim extended bindingPoints sec) := by
   refine ⟨fun round seen => ?_, fun tier seen => ?_⟩
   · cases round with
     | binding =>
@@ -473,14 +497,13 @@ theorem Ranges.sets_bounded (h : Ranges p)
       exact hbound
     | fold tier index part =>
       have hbound := (h.valid tier).encard_partSet_le (interleavedOf_le h tier)
-        (tier.samples p index)
+        (samplesFor p sec tier index)
         (startOf p word claim extended bindingPoints (secondOf p seen) seen.messages.folded tier)
         (seen.messages.folds tier) index part
-      rw [partSize_eq] at hbound
       exact hbound
     | pin =>
       exact h.second.encard_pinSet_le _
-        (zeroEvader_weights h.second.size_le (secondLog_le p)) h.second_words (pinSamples p)
+        (zeroEvader_weights h.second.size_le (secondLog_le p)) h.second_words ((sec .second).bindingSamples p.secondLog)
     | queries tier =>
       show (∅ : Set (List F128)).encard ≤ _
       simp
@@ -489,8 +512,8 @@ theorem Ranges.sets_bounded (h : Ranges p)
       by_cases hguard :
           (firstEnd p word claim extended bindingPoints f.batch f.first).weights.length
             = 2 ^ p.secondLog
-          ∧ f.pinPoints.length = pinSamples p ∧ f.pinClaims.length = f.pinPoints.length
-          ∧ f.opening.rows.length = Tier.first.queries p
+          ∧ f.pinPoints.length = (sec .second).bindingSamples p.secondLog ∧ f.pinClaims.length = f.pinPoints.length
+          ∧ f.opening.rows.length = (sec .first).queries
       · obtain ⟨hweights, hpin, hclaims, hrows⟩ := hguard
         have hbound := encard_batchSet_le
           (h.second.encard_list_le (2 ^ p.second.lanesLog)
@@ -513,19 +536,34 @@ theorem Ranges.sets_bounded (h : Ranges p)
               hclaims])
         have hlength : (Setting.joinRows (setting p .second).basis p.secondLog f.pinPoints
             (f.opening.rows.map (·.position))).length
-            = pinSamples p + Tier.first.queries p := by
+            = (sec .second).bindingSamples p.secondLog + (sec .first).queries := by
           simp only [Setting.joinRows, List.length_append, List.length_map, hpin, hrows]
         rw [hlength] at hbound
         exact (Set.encard_le_encard fun z hz => hz.2.2.2.2).trans hbound
-      · have hempty : joinSet p word claim extended bindingPoints (secondOf p seen) f = ∅ :=
+      · have hempty : joinSetFor p word claim extended bindingPoints sec (secondOf p seen) f = ∅ :=
           Set.eq_empty_of_forall_notMem fun z hz =>
             hguard ⟨hz.1, hz.2.1, hz.2.2.1, hz.2.2.2.1⟩
-        show (joinSet p word claim extended bindingPoints (secondOf p seen) f).encard ≤ _
+        show (joinSetFor p word claim extended bindingPoints sec (secondOf p seen) f).encard ≤ _
         rw [hempty]
         simp
   · cases tier with
     | first => exact Setting.card_farSet_le _ _ _
     | second => exact Setting.card_farSet_le _ _ _
+
+/-- Recover the original bounds with the full-dimension schedule. -/
+theorem Ranges.sets_bounded (h : Ranges p)
+    (word : Fin (Johnson.firstCode p).positions → List F128) (claim : PackedClaim)
+    {extended bindingPoints : List F128} (hextended : extended.length = 2 ^ p.packedLog)
+    (hpoints : bindingPoints.length = 2) :
+    (sets p word claim extended bindingPoints).Bounded := by
+  have hbound := h.sets_bounded_for (Tier.security p) word claim hextended hpoints
+  refine ⟨fun round seen => ?_, hbound.2⟩
+  have heq : setSizeFor p (Tier.security p) round = round.setSize p := by
+    cases round with
+    | fold tier i part => exact partSize_eq tier i part
+    | _ => rfl
+  rw [← heq]
+  exact hbound.1 round seen
 
 /-! ## The states of an exchange -/
 
@@ -648,11 +686,11 @@ theorem word_secondEnd (second : Fin (Johnson.secondCode p).positions → List F
 /-! ## The sets, at what an exchange read -/
 
 /-- The set of a fold's challenge, at what an exchange read before it. -/
-theorem elements_fold (second : Fin (Johnson.secondCode p).positions → List F128)
+theorem elements_fold (sec : Tier → Security) (second : Fin (Johnson.secondCode p).positions → List F128)
     (m : Messages) (tier : Tier) (j : ℕ) (part : Part) :
-    (sets p word claim extended bindingPoints).elements (.fold tier j part)
+    (setsFor p word claim extended bindingPoints sec).elements (.fold tier j part)
         (seenAt p (.fold tier j part) second m)
-      = (setting p tier).partSet (interleavedOf p tier) (tier.samples p j)
+      = (setting p tier).partSet (interleavedOf p tier) (samplesFor p sec tier j)
         (startOf p word claim extended bindingPoints second m.folded tier)
         (foldsBefore j part (m.folds tier)) j part := by
   cases tier <;> rfl
@@ -673,6 +711,8 @@ end Policy
 
 section Accepted
 
+variable {sec : Tier → Security}
+
 variable {p : Policy} {word : Fin (Johnson.firstCode p).positions → List F128}
   {claim : PackedClaim} {extended bindingPoints : List F128}
   {second : Fin (Johnson.secondCode p).positions → List F128} {m : Messages}
@@ -681,14 +721,14 @@ variable {p : Policy} {word : Fin (Johnson.firstCode p).positions → List F128}
 set. -/
 theorem hit_of_mem {round : Round} (hround : round ∈ rounds p) {challenge : List F128}
     (hchallenge : m.challenge round = some challenge)
-    (hmem : challenge ∈ (sets p word claim extended bindingPoints).elements round
+    (hmem : challenge ∈ (setsFor p word claim extended bindingPoints sec).elements round
       (seenAt p round second m)) :
-    (sets p word claim extended bindingPoints).Hit second m :=
+    (setsFor p word claim extended bindingPoints sec).Hit second m :=
   Or.inl ⟨round, hround, challenge, hchallenge, hmem⟩
 
 /-- **A challenge of a fold that is in its set is a challenge of the exchange in its set.** -/
 theorem Ranges.hit_of_fold (h : Ranges p) (hextended : extended.length = 2 ^ p.packedLog)
-    (hshape : Shape p p.firstSecurity p.secondSecurity bindingPoints m) (tier : Tier) {j : ℕ}
+    (hshape : Shape p (sec .first) (sec .second) bindingPoints m) (tier : Tier) {j : ℕ}
     {fold : Fold} (hfold : (m.folds tier)[j]? = some fold)
     (hhit : fold.points ∈ (setting p tier).foldPoints (interleavedOf p tier) j
           ((setting p tier).stateAt (interleavedOf p tier)
@@ -702,7 +742,7 @@ theorem Ranges.hit_of_fold (h : Ranges p) (hextended : extended.length = 2 ^ p.p
           ((setting p tier).stateAt (interleavedOf p tier)
             (startOf p word claim extended bindingPoints second m.folded tier) (m.folds tier) j)
           fold) :
-    (sets p word claim extended bindingPoints).Hit second m := by
+    (setsFor p word claim extended bindingPoints sec).Hit second m := by
   have hlt : j < (m.folds tier).length := (List.getElem?_eq_some_iff.mp hfold).1
   have hlength : (m.folds tier).length = (setting p tier).code.lanesLog := by
     cases tier
@@ -711,7 +751,7 @@ theorem Ranges.hit_of_fold (h : Ranges p) (hextended : extended.length = 2 ^ p.p
   have hj : j < tier.folds p := by
     have hfolds : (setting p tier).code.lanesLog = tier.folds p := by cases tier <;> rfl
     omega
-  have hfoldShape : FoldShape (tier.samples p j) fold := by
+  have hfoldShape : FoldShape (samplesFor p sec tier j) fold := by
     cases tier
     · exact hshape.first j fold hfold
     · exact hshape.second j fold hfold
@@ -735,14 +775,14 @@ theorem Ranges.hit_of_fold (h : Ranges p) (hextended : extended.length = 2 ^ p.p
 alive, then *either* the state that the level starts with is alive, *or* a challenge of the
 exchange is in its set. -/
 theorem Ranges.start_alive_or_hit (h : Ranges p) (hextended : extended.length = 2 ^ p.packedLog)
-    (hshape : Shape p p.firstSecurity p.secondSecurity bindingPoints m) (tier : Tier)
+    (hshape : Shape p (sec .first) (sec .second) bindingPoints m) (tier : Tier)
     (halive : (setting p tier).AliveAt 1
       ((setting p tier).stateAt (interleavedOf p tier)
         (startOf p word claim extended bindingPoints second m.folded tier) (m.folds tier)
         (m.folds tier).length)) :
     (setting p tier).AliveAt (2 ^ tier.folds p)
         (startOf p word claim extended bindingPoints second m.folded tier)
-      ∨ (sets p word claim extended bindingPoints).Hit second m := by
+      ∨ (setsFor p word claim extended bindingPoints sec).Hit second m := by
   have hlength : (m.folds tier).length = (setting p tier).code.lanesLog := by
     cases tier
     · exact hshape.first_length
@@ -751,7 +791,7 @@ theorem Ranges.start_alive_or_hit (h : Ranges p) (hextended : extended.length = 
   have hbatches : ∀ (j : ℕ) (fold : Fold), (m.folds tier)[j]? = some fold →
       fold.batch.length = fold.points.length + 1 := by
     intro j fold hfold
-    have hfoldShape : FoldShape (tier.samples p j) fold := by
+    have hfoldShape : FoldShape (samplesFor p sec tier j) fold := by
       cases tier
       · exact hshape.first j fold hfold
       · exact hshape.second j fold hfold
@@ -778,31 +818,37 @@ element for each lane, a claim with weights for the whole committed message, and
 points: if the exchange accepts and the rows that it opened are rows of the word and of a
 second word, then *either* a message of the word's list has the claim's binding evaluations at
 the binding points and the packed claim holds of it, *or* a challenge is in its set. -/
-theorem Ranges.holds_or_hit (h : Ranges p)
+theorem Ranges.holds_or_hit_for (h : Ranges p)
     (hword : ∀ position, (word position).length = (Johnson.firstCode p).lanes)
     (hextended : extended.length = 2 ^ p.packedLog)
-    (hopened : Opened p claim extended bindingPoints word second m) :
+    (hshape : Shape p (sec .first) (sec .second) bindingPoints m)
+    (hfirstRows : OpensWord word m.folded.opening) (hsecondRows : OpensWord second m.opening)
+    (hfirstCount : m.folded.opening.rows.length = (sec .first).queries)
+    (hfinalCount : m.folded.final.length = 2 ^ p.finalLog)
+    (hfinal : HoldsOf (m.folded.weights (· * ·) p extended bindingPoints)
+      (m.folded.secondClaim (· * ·) claim.target claim.bindingValues) m.folded.final)
+    (hrowDot : ∀ row ∈ m.opening.rows,
+      dot (· * ·) row.row (Bitz.eqTable (· * ·) (foldPoint m.folded.second)).toList
+        = dot (· * ·) m.folded.final
+          ((NovelBasis.new (· * ·) p.packedLog).weights (· * ·) p.finalLog
+            (fieldOfNat row.position))) :
     (∃ message ∈ candidates p word bindingPoints (bindingClaims claim.bindingValues),
         HoldsOf extended claim.target message)
-      ∨ (sets p word claim extended bindingPoints).Hit second m := by
-  obtain ⟨O, attempts, e, last, hrun⟩ := hopened.run
-  have hread := (of_exchange hrun).1
-  have hshape := shape_of_exchange hrun
+      ∨ (setsFor p word claim extended bindingPoints sec).Hit second m := by
   have hfirstEnd := h.length_firstEnd word claim hextended bindingPoints m.folded.batch
     hshape.first_length
   -- The final message opens the last claim, and each queried row of the second level folds to
   -- its value: it is near the folded word, or the queries are in their set.
   have hrank : (setting p .second).rank = p.finalLog := Nat.sub_sub _ _ _
   have hfinalLength : m.folded.final.length = 2 ^ (setting p .second).rank := by
-    rw [hread.final_length, hrank]
-  have hfinal := holdsOf_final hread
+    rw [hfinalCount, hrank]
   rcases (setting p .second).queries_step
       (u := (secondEnd p word claim extended bindingPoints second m.folded).word)
       (candidates := {m.folded.final}) Set.subsingleton_singleton (Set.mem_singleton _)
       hfinalLength (positions := m.opening.rows.map (·.position)) (by
         intro x hx
         obtain ⟨opened, hmem, rfl⟩ := List.mem_map.mp hx
-        obtain ⟨hlt, hrow⟩ := hopened.second_rows opened hmem
+        obtain ⟨hlt, hrow⟩ := hsecondRows opened hmem
         refine ⟨hlt, ?_⟩
         calc (setting p .second).enc 1 m.folded.final ⟨opened.position, hlt⟩ 0
             = dot (· * ·) m.folded.final
@@ -816,7 +862,7 @@ theorem Ranges.holds_or_hit (h : Ranges p)
               rfl
           _ = dot (· * ·) opened.row
               (Bitz.eqTable (· * ·) (foldPoint m.folded.second)).toList :=
-              (hread.dot_row opened hmem).symm
+              (hrowDot opened hmem).symm
           _ = dot (· * ·) (second ⟨opened.position, hlt⟩)
               (Bitz.eqTable (· * ·) (foldPoint m.folded.second)).toList := by rw [hrow]
           _ = (secondEnd p word claim extended bindingPoints second m.folded).word
@@ -859,12 +905,12 @@ theorem Ranges.holds_or_hit (h : Ranges p)
     ⟨w, hw, hdot, hpin, hquery⟩ | hjoin
   swap
   · exact Or.inr (hit_of_mem (round := .join) (by simp [rounds]) (challenge := m.folded.join)
-      rfl (show m.folded.join ∈ joinSet p word claim extended bindingPoints second m.folded
-        from ⟨hfirstEnd, hshape.pinPoints, hshape.pinClaims, hread.first_queries, hjoin⟩))
+      rfl (show m.folded.join ∈ joinSetFor p word claim extended bindingPoints sec second m.folded
+        from ⟨hfirstEnd, hshape.pinPoints, hshape.pinClaims, hfirstCount, hjoin⟩))
   -- The points that bind the second level's message, and the queries of the first level.
   by_cases hpinSet : m.folded.pinPoints ∈ (setting p .second).pinSet (2 ^ p.second.lanesLog)
       (Setting.lanesOf second) ((setting p .second).basis.weights (· * ·) p.secondLog)
-      (pinSamples p)
+      ((sec .second).bindingSamples p.secondLog)
   · exact Or.inr (hit_of_mem (round := .pin) (by simp [rounds])
       (challenge := m.folded.pinPoints) rfl hpinSet)
   have hone : (pinned p second m.folded).Subsingleton :=
@@ -877,7 +923,7 @@ theorem Ranges.holds_or_hit (h : Ranges p)
       (positions := m.folded.opening.rows.map (·.position)) (by
         intro x hx
         obtain ⟨opened, hmem, rfl⟩ := List.mem_map.mp hx
-        obtain ⟨hlt, hrow⟩ := hopened.first_rows opened hmem
+        obtain ⟨hlt, hrow⟩ := hfirstRows opened hmem
         refine ⟨hlt, ?_⟩
         have hvalue : dot (· * ·)
             ((setting p .second).basis.weights (· * ·) p.secondLog
@@ -921,6 +967,21 @@ theorem Ranges.holds_or_hit (h : Ranges p)
   · exact Or.inl ⟨message, hcandidate.1, hcandidate.2⟩
   · exact Or.inr (hit_of_mem (round := .batch) (by simp [rounds])
       (challenge := m.folded.batch) rfl hbatch)
+
+/-- Specialize the shared argument to the original salted exchange. -/
+theorem Ranges.holds_or_hit (h : Ranges p)
+    (hword : ∀ position, (word position).length = (Johnson.firstCode p).lanes)
+    (hextended : extended.length = 2 ^ p.packedLog)
+    (hopened : Opened p claim extended bindingPoints word second m) :
+    (∃ message ∈ candidates p word bindingPoints (bindingClaims claim.bindingValues),
+        HoldsOf extended claim.target message)
+      ∨ (sets p word claim extended bindingPoints).Hit second m := by
+  obtain ⟨O, attempts, e, last, hrun⟩ := hopened.run
+  have hread := (of_exchange hrun).1
+  have hshape := shape_of_exchange hrun
+  exact h.holds_or_hit_for (sec := Tier.security p) hword hextended hshape
+    hopened.first_rows hopened.second_rows hread.first_queries hread.final_length
+    (holdsOf_final hread) hread.dot_row
 
 /-- **The opening is round-by-round sound**: `Beep.RoundByRound`, for a policy within the
 ranges. The zero evader's error is `evader_of_basis`. The sets are `sets`, which are no larger

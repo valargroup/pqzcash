@@ -36,7 +36,7 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Step (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
-variable {scales : ℕ}
+variable {M : StageModel}
 
 /-! ## The sets and the class -/
 
@@ -57,8 +57,8 @@ theorem ncard_ownSets (key : Key) (layout : BitzLayout) (j : ℕ) (bits : ℕ �
 variable {key : Key} {A : Adversary}
 
 /-- **The class of the challenge of the sacrifice of product `j`.** -/
-def ownWay (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) : Way :=
-  Way.ofPallasStates (fun log state => ownSets key P.layout j (bitsAt scales key P log state)) 1
+def ownWay (M : StageModel) (key : Key) (P : StageParts key) (j : ℕ) : Way :=
+  Way.ofPallasStates (fun log state => ownSets key P.layout j (bitsAt M key P log state)) 1
 
 /-! ## The ties -/
 
@@ -67,18 +67,18 @@ accepted run, if the challenge of a sacrifice that the gate sumcheck sampled is 
 the stage's lemma for the committed message of the run, then *either* the log of the game that
 asks for the binding points first is bad in the class of the product's sacrifice, *or* one of
 the eight events of two queries happened. -/
-theorem own_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
+theorem own_breaks (P : StageParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2)
-    (hwrong : ownWrongOf scales key A P O s) :
-    (∃ j < P.counts.ownSacrifices, (ownWay scales key P j).Bad (logOf scales key A O))
-      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
+    (hrun : s.Checked O key M A (A.runTables O).1 (A.runTables O).2)
+    (hwrong : ownWrongOf M key A P O s) :
+    (∃ j < P.counts.ownSacrifices, (ownWay M key P j).Bad (M.log key A O))
+      ∨ ∃ B ∈ pairEvents, B (M.log key A O) := by
   obtain ⟨n, hran, hbatched, j, hj, tau, ⟨t, hcontext, hfrom, hto, hasked, hx⟩, hmem⟩ := hwrong
   obtain ⟨hstartContext, hstartGrows⟩ := grows_startOf key O (A.runTables O).1 s.proof s.start
   obtain ⟨hmessageContext, hmessageGrows⟩ :=
     recorded_pallasMessage.grows O _ _ _ hran.message
   have hcount : j < P.counts.ownSacrifices := by
-    obtain ⟨hproducts, hsame⟩ := Counts.batched_of_ofKey? P.ofKey?_eq
+    obtain ⟨hproducts, hsame⟩ := P.batched
     unfold Counts.ownSacrifices
     rw [hsame, hbatched, hproducts]
     exact hj
@@ -91,9 +91,9 @@ theorem own_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
 
 /-- **The ties of the products' own sacrifices**: the `StageTies` of their class, for a key
 whose domain is shorter than `2 ^ 64` bytes. No event of two queries is added. -/
-def ownTies (P : KeyParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
-    StageTies scales key A (ownClasses P.counts) (ownWrongOf scales key A P) where
-  ways := (List.range P.counts.ownSacrifices).map (ownWay scales key P)
+def ownTies (P : StageParts key) (hdomain : key.header.domain.length < 2 ^ 64) :
+    StageWays M key A (ownClasses P.counts) (ownWrongOf M key A P) where
+  ways := (List.range P.counts.ownSacrifices).map (ownWay M key P)
   terms_eq := by
     rw [List.map_map]
     change (List.range P.counts.ownSacrifices).map (fun _ => Term.pallas 1) = _

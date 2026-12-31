@@ -246,27 +246,28 @@ theorem Later.ne_first {t t' : Transcript} {step : List Transcript.Entry} {x : b
 
 /-! ## The chance of the test -/
 
+/-- Answers that make the verifier try another candidate. -/
+def retry (earlier : List ℕ) : Set Block :=
+  {b | ¬ (!earlier.contains (candidateOfBlock b) && Bitz.isPrime (candidateOfBlock b)) = true}
+
 open Classical in
-/-- **The chance of one prime.** Suppose that `next` asks only queries after its state, and
-that for a candidate that is none of `earlier` it passes with probability at most `δ` if the
-candidate is in a set `S` of at most `n` integers of 64 bits, and never if it is not. Then
-against fresh answers the test of one prime passes with probability at most
-`attempts * (n / 2 ^ 62) * δ`: each of the candidates is in `S` with probability at most
-`n / 2 ^ 62`. -/
-theorem chance_primeTest_le {earlier : List ℕ} {next : ℕ → Transcript → Blake3Comp Bool}
+/-- Charge a retry only when the verifier takes that branch. The recurrence
+allows either a bound on the number of attempts or a constant derived from
+the probability of moving on to the next fingerprint. -/
+theorem chance_primeTest_cost {earlier : List ℕ} {next : ℕ → Transcript → Blake3Comp Bool}
+    (cost : ℕ → ℝ≥0∞)
+    (step : ∀ i, 1 + (uniform Block).toOuterMeasure (retry earlier) * cost i ≤ cost (i + 1))
     {S : Set (Fin (2 ^ 64))} {n : ℕ} {δ : ℝ≥0∞} (hS : S.ncard ≤ n)
     (hreach : ∀ c t' x, (next c t').Reaches x → Later t' x)
     (hnext : ∀ (b : Block) (t' : Transcript), candidateOfBlock b ∉ earlier → t'.Valid →
       chance (next (candidateOfBlock b) t') [] ≤ if candidateFin b ∈ S then δ else 0) :
     ∀ (attempts : ℕ) (t : Transcript), t.Valid →
       chance (primeTest earlier next attempts t) []
-        ≤ attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ)
+        ≤ cost attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ)
   | 0, t, _ => by
     rw [primeTest, chance_pure]
     simp
   | attempts + 1, t, ht => by
-    have hsum : ∑ block : Block, uniform Block block = 1 :=
-      (tsum_fintype fun block : Block => uniform Block block).symm.trans (PMF.tsum_coe _)
     -- What follows the first sample does not ask for it again.
     have hfresh : ∀ (block : Block) (C : Blake3Comp Bool) (t' : Transcript)
         (step : List Transcript.Entry), t'.history = t.history ++ step →
@@ -285,7 +286,8 @@ theorem chance_primeTest_le {earlier : List ℕ} {next : ℕ → Transcript → 
               [⟨⟨.transcript, t.sampleQuery 8⟩, block⟩] :=
           chance_query (spec := blake3) .transcript (t.sampleQuery 8) _ []
       _ ≤ ∑ block, ({b : Block | candidateFin b ∈ S}.indicator (uniform Block) block * δ
-            + uniform Block block * (attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ))) := by
+            + (retry earlier).indicator (uniform Block) block *
+              (cost attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ))) := by
           refine Finset.sum_le_sum fun block _ => ?_
           by_cases hc : (!earlier.contains (candidateOfBlock block)
               && Bitz.isPrime (candidateOfBlock block)) = true
@@ -309,18 +311,42 @@ theorem chance_primeTest_le {earlier : List ℕ} {next : ℕ → Transcript → 
             rw [ite_eq_right hc, hfresh block _ _ _ hhistory hstep (by simp)
               (later_of_reaches_primeTest hreach attempts _)]
             refine le_trans ?_ le_add_self
-            exact mul_le_mul_right (chance_primeTest_le hS hreach hnext attempts _
+            rw [Set.indicator_of_mem (show block ∈ retry earlier from hc)]
+            exact mul_le_mul_right (chance_primeTest_cost cost step hS hreach hnext attempts _
               (valid_of_steps ht hhistory hstep)) _
       _ = (uniform Block).toOuterMeasure {b | candidateFin b ∈ S} * δ
-            + attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ) := by
-          rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul, hsum, one_mul,
-            PMF.toOuterMeasure_apply_fintype]
-      _ ≤ (n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ + attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ) := by
-          gcongr
-          exact uniform_candidate_le hS
-      _ = ((attempts + 1 : ℕ) : ℝ≥0∞) * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ) := by
-          push_cast
-          ring
+            + (uniform Block).toOuterMeasure (retry earlier) *
+              (cost attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ)) := by
+          rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul,
+            PMF.toOuterMeasure_apply_fintype, PMF.toOuterMeasure_apply_fintype]
+      _ ≤ (1 + (uniform Block).toOuterMeasure (retry earlier) * cost attempts) *
+            ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ) := by
+          rw [add_mul, one_mul, mul_assoc]
+          exact add_le_add_left (mul_le_mul_left (uniform_candidate_le hS) _) _
+      _ ≤ _ := mul_le_mul_left (step attempts) _
+
+open Classical in
+/-- **The chance of one prime.** Suppose that `next` asks only queries after its state, and
+that for a candidate that is none of `earlier` it passes with probability at most `δ` if the
+candidate is in a set `S` of at most `n` integers of 64 bits, and never if it is not. Then
+against fresh answers the test of one prime passes with probability at most
+`attempts * (n / 2 ^ 62) * δ`: each of the candidates is in `S` with probability at most
+`n / 2 ^ 62`. -/
+theorem chance_primeTest_le {earlier : List ℕ} {next : ℕ → Transcript → Blake3Comp Bool}
+    {S : Set (Fin (2 ^ 64))} {n : ℕ} {δ : ℝ≥0∞} (hS : S.ncard ≤ n)
+    (hreach : ∀ c t' x, (next c t').Reaches x → Later t' x)
+    (hnext : ∀ (b : Block) (t' : Transcript), candidateOfBlock b ∉ earlier → t'.Valid →
+      chance (next (candidateOfBlock b) t') [] ≤ if candidateFin b ∈ S then δ else 0) :
+    ∀ (attempts : ℕ) (t : Transcript), t.Valid →
+      chance (primeTest earlier next attempts t) []
+        ≤ attempts * ((n : ℝ≥0∞) / (2 ^ 62 : ℕ) * δ) := by
+  refine chance_primeTest_cost (fun i => i) (fun i => ?_) hS hreach hnext
+  have h : (uniform Block).toOuterMeasure (retry earlier) ≤ 1 :=
+    (PMF.toOuterMeasure_mono _ (Set.subset_univ _)).trans
+      ((PMF.toOuterMeasure_apply_eq_one_iff _ _).mpr (Set.subset_univ _)).le
+  simp only [Nat.cast_add, Nat.cast_one]
+  rw [add_comm]
+  exact add_le_add_left ((mul_le_mul_left h _).trans_eq (one_mul _)) _
 
 /-- **The bound on the chance of the primes**: for each prime, the number of its candidates
 times `n / 2 ^ 62`, where `n` counts the accepted integers that are left, one fewer for each
@@ -426,15 +452,12 @@ theorem mem_primesStarts {log : blake3.Log} {x : blake3.Query} {t : Transcript} 
   · exact List.mem_singleton.mpr (by rw [← hchoose])
   · next h => exact absurd hex h
 
-/-- **The three primes in their set, as a charge for each query.** Suppose that, for each log
-and state, `accept` holds of at most four integers of 64 bits. Take a charge that is at least
-`primesBound attempts 3 4` for a query after a state for which some integer is accepted. Then
-the event that three primes are all accepted has that charge. -/
-theorem primesHit_charged {accept : blake3.Log → Transcript → ℕ → Bool} {attempts : ℕ}
-    (haccept : ∀ before t, {p : Fin (2 ^ 64) | accept before t p.val = true}.ncard ≤ 4)
-    {c : blake3.Log → blake3.Query → ℝ≥0∞}
-    (hc : ∀ before t x, Later t x → (∃ p, accept before t p = true) →
-      primesBound attempts 3 4 ≤ c before x) :
+/-- Turn any bound on three consecutive samples into a charge on the first
+query to touch their run. -/
+theorem primesHit_charged_of_chance {accept : blake3.Log → Transcript → ℕ → Bool}
+    {attempts : ℕ} {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before t x, t.Valid → Later t x →
+      chance (primesTest (accept before t) attempts 3 [] t) [] ≤ c before x) :
     Charged (PrimesHit accept attempts) c := by
   refine (tests_charged
     (fun p : blake3.Log × Transcript => primesTest (accept p.1 p.2) attempts 3 [] p.2)
@@ -451,18 +474,7 @@ theorem primesHit_charged {accept : blake3.Log → Transcript → ℕ → Bool} 
           huntouched e he (later_of_reaches_primesTest _ _ _ _ _ _ hreach)
       rw [List.nil_append] at hchance
       rw [List.map_singleton, List.sum_singleton, hchance]
-      by_cases hset : ∃ p, accept log (Classical.choose h) p = true
-      · refine (chance_primesTest_le _ attempts 3 [] 4 _ ht ?_).trans (hc log _ x hlater hset)
-        simpa using haccept log (Classical.choose h)
-      · -- No integer is accepted, so the test passes with probability 0.
-        have hnone : {p : Fin (2 ^ 64) | accept log (Classical.choose h) p.val = true
-            ∧ p.val ∉ ([] : List ℕ)}.ncard ≤ 0 := by
-          have hempty : {p : Fin (2 ^ 64) | accept log (Classical.choose h) p.val = true
-              ∧ p.val ∉ ([] : List ℕ)} = ∅ :=
-            Set.eq_empty_of_forall_notMem fun p hp => hset ⟨p.val, hp.1⟩
-          rw [hempty, Set.ncard_empty]
-        refine (chance_primesTest_le _ attempts 3 [] 0 _ ht hnone).trans ?_
-        simp [primesBound]
+      exact hc log _ x ht hlater
     · exact zero_le
   · rintro log ⟨t, O, after, e, before, ht, hstart, hlog, hx, hbefore, hagrees, hqueries, hacc⟩
     refine ⟨not_false, (before, t), ?_, ?_⟩
@@ -471,6 +483,30 @@ theorem primesHit_charged {accept : blake3.Log → Transcript → ℕ → Bool} 
     · change chance (primesTest (accept before t) attempts 3 [] t) log = 1
       rw [chance_of_agrees _ O hagrees hqueries, hacc]
       rfl
+
+/-- **The three primes in their set, as a charge for each query.** Suppose that, for each log
+and state, `accept` holds of at most four integers of 64 bits. Take a charge that is at least
+`primesBound attempts 3 4` for a query after a state for which some integer is accepted. Then
+the event that three primes are all accepted has that charge. -/
+theorem primesHit_charged {accept : blake3.Log → Transcript → ℕ → Bool} {attempts : ℕ}
+    (haccept : ∀ before t, {p : Fin (2 ^ 64) | accept before t p.val = true}.ncard ≤ 4)
+    {c : blake3.Log → blake3.Query → ℝ≥0∞}
+    (hc : ∀ before t x, Later t x → (∃ p, accept before t p = true) →
+      primesBound attempts 3 4 ≤ c before x) :
+    Charged (PrimesHit accept attempts) c := by
+  refine primesHit_charged_of_chance fun log t x ht hlater => ?_
+  by_cases hset : ∃ p, accept log t p = true
+  · refine (chance_primesTest_le _ attempts 3 [] 4 _ ht ?_).trans (hc log _ x hlater hset)
+    simpa using haccept log t
+  · -- No integer is accepted, so the test passes with probability 0.
+    have hnone : {p : Fin (2 ^ 64) | accept log t p.val = true
+        ∧ p.val ∉ ([] : List ℕ)}.ncard ≤ 0 := by
+      have hempty : {p : Fin (2 ^ 64) | accept log t p.val = true
+          ∧ p.val ∉ ([] : List ℕ)} = ∅ :=
+        Set.eq_empty_of_forall_notMem fun p hp => hset ⟨p.val, hp.1⟩
+      rw [hempty, Set.ncard_empty]
+    refine (chance_primesTest_le _ attempts 3 [] 0 _ ht hnone).trans ?_
+    simp [primesBound]
 
 /-! ## The class of the primes -/
 

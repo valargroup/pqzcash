@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Model
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.PrimesTie
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Queries
@@ -46,7 +47,7 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Bitz.ProductTree
 
-variable {scales : ℕ}
+variable {M : StageModel} {prover : Adversary}
 
 /-- **What the classes of the fifth stage take, for the stages of a run and a committed
 message**: the bits of the message, the words of the masks of the product tree, and the inputs
@@ -61,10 +62,10 @@ def readingOf (layout : BitzLayout) (s : Stages) (bit : ℕ → Bool) (masks : �
 /-- The queries of the fifth stage of an accepted verifier are queries of the verifier. -/
 theorem mem_queries_verify_of_bitz {O : blake3.Tables} {key : Key}
     {publicInputs : List (List PallasBaseField)} {bytes : List UInt8} {s : Stages}
-    (hrun : s.Run O key scales publicInputs bytes) {x : blake3.Query}
+    (hrun : s.Checked O key M prover publicInputs bytes) {x : blake3.Query}
     (hx : x ∈ (key.bitzReduction s.pallas.claim s.bits.terminal s.proof
       s.bits.transcript).queries O) :
-    x ∈ (key.verifyWithin (SamplingLimits.reading scales) publicInputs bytes).queries O := by
+    x ∈ (M.verify key publicInputs bytes).queries O := by
   rw [hrun.queries_verify]
   simp only [List.mem_append]
   exact Or.inl (Or.inl (Or.inr hx))
@@ -81,6 +82,42 @@ def ReadsPrimesAt {α : Type} (G : Blake3Comp α) (O : blake3.Tables)
     StartsPrimes t → (⟨.transcript, t.sampleQuery 8⟩ : blake3.Query) ∈ G.queries O →
     ∀ later x before, G.logFrom O [] = later ++ x :: before → Later t x.1 →
       (∀ e' ∈ before, ¬Later t e'.1) → reading before t = r
+
+/-- Locate the three samples of a reduction and their masked quotient.
+The predicate on moduli can count primes or all passing divisors. -/
+theorem samples_bad_of_bitzReduction {O : blake3.Tables} {key : Key} {layout : BitzLayout}
+    {pallas : Pallas.Claim} {terminal : BitSumcheck.Terminal} {proof : Proof}
+    {circuit : Transcript} {reduction : Bitz.Reduction} (hlayout : key.bitz? = some layout)
+    (h : (key.bitzReduction pallas terminal proof circuit).runTables O
+      = some (.ok reduction))
+    {α : Type} (G : Blake3Comp α)
+    (hqueries : ∀ x ∈ (key.bitzReduction pallas terminal proof circuit).queries O,
+      x ∈ G.queries O)
+    {reading : blake3.Log → Transcript → Reading} {r : Reading}
+    (hreading : ReadsPrimesAt G O reading
+      (startOf key layout proof reduction.exchange.context).transcript r)
+    {accept : blake3.Log → Transcript → ℕ → Bool}
+    (haccept : ∀ before (s : Transcript), s.context = .fp64Reduction → reading before s = r →
+      bridgeQuotientOf s = reduction.exchange.messages.bridgeQuotient →
+      ∀ p ∈ reduction.exchange.messages.primes, accept before s p = true) :
+    PrimesHit accept Bitz.primeAttempts (G.logFrom O []) := by
+  obtain ⟨last, hruns⟩ := runs_of_bitzReduction hlayout h
+  have hrows : layout.grid.logRows ≤ 25 := by
+    have hvalid := (Bitz.Bridge.keyLayout_of_bitz? hlayout).valid
+    unfold Grid.valid at hvalid
+    rw [Bool.and_eq_true] at hvalid
+    have h2 : layout.grid.logRows + layout.grid.logColumns ≤ 25 := of_decide_eq_true hvalid.2
+    omega
+  have hwidth : divCeil layout.foldBits 8 < 2 ^ 64 := by
+    unfold divCeil BitzLayout.foldBits
+    omega
+  obtain ⟨s2, s3, hrun, hvalid, hcontext, hprefix, hstarts, hquotient⟩ :=
+    primes_of_exchange hwidth (valid_startOf key layout proof reduction.exchange.context)
+      (hruns.mono hqueries)
+  refine primes_bad G O hvalid hstarts hrun fun later x before hlog hx hbefore p hp => ?_
+  have hread := hreading s2.transcript hcontext hprefix hstarts (first_query_of_primes hrun)
+    later x before hlog hx hbefore
+  exact haccept before s2.transcript hcontext hread hquotient p hp
 
 /-- **The three primes in their set make the log bad**, for the BitZ reduction of a key.
 Suppose that the reduction accepts for a key with a layout, that its queries are queries of
@@ -104,23 +141,10 @@ theorem primes_bad_of_bitzReduction {O : blake3.Tables} {key : Key} {layout : Bi
         (Bitz.pallasBridge layout (Bitz.Inputs.of layout.grid pallas terminal proof.bits))
         layout.quotientStart reduction.exchange.messages.bridgeQuotient)) :
     (primesClass layout reading).Bad (G.logFrom O []) := by
-  obtain ⟨last, hruns⟩ := runs_of_bitzReduction hlayout h
-  have hrows : layout.grid.logRows ≤ 25 := by
-    have hvalid := (Bitz.Bridge.keyLayout_of_bitz? hlayout).valid
-    unfold Grid.valid at hvalid
-    rw [Bool.and_eq_true] at hvalid
-    have h2 : layout.grid.logRows + layout.grid.logColumns ≤ 25 := of_decide_eq_true hvalid.2
-    omega
-  have hwidth : divCeil layout.foldBits 8 < 2 ^ 64 := by
-    unfold divCeil BitzLayout.foldBits
-    omega
-  obtain ⟨s2, s3, hrun, hvalid, hcontext, hprefix, hstarts, hquotient⟩ :=
-    primes_of_exchange hwidth (valid_startOf key layout proof reduction.exchange.context)
-      (hruns.mono hqueries)
-  refine primes_bad G O hvalid hstarts hrun fun later x before hlog hx hbefore p hp => ?_
-  have hread := hreading s2.transcript hcontext hprefix hstarts (first_query_of_primes hrun)
-    later x before hlog hx hbefore
-  have htargets : primeTargets layout reading before s2.transcript
+  refine samples_bad_of_bitzReduction hlayout h G hqueries hreading
+    (accept := primeAccept layout reading) ?_
+  intro before state hcontext hread hquotient p hp
+  have htargets : primeTargets layout reading before state
       = Bitz.Bridge.primeSet (Bitz.Bridge.residual bit
         (Bitz.pallasBridge layout (Bitz.Inputs.of layout.grid pallas terminal proof.bits))
         layout.quotientStart reduction.exchange.messages.bridgeQuotient) := by

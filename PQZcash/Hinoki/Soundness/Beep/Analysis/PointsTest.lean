@@ -165,8 +165,8 @@ theorem joinSetTest_iff (p : Policy) (word : Fin (Johnson.firstCode p).positions
     (second : Fin (Johnson.secondCode p).positions → List F128) (f : Folded) (z : List F128) :
     joinSetTest p word claim extended bindingPoints second f z = true
       ↔ z ∈ joinSet p word claim extended bindingPoints second f := by
-  unfold joinSetTest joinSet
+  unfold joinSetTest joinSet joinSetFor
   rw [Bool.and_eq_true, decide_eq_true_eq, Setting.listBatchTest_iff]
-  simp only [Set.mem_ofPred_eq, and_assoc]
+  simp only [Set.mem_ofPred_eq, and_assoc, pinSamples, Tier.queries, Tier.security]
 
 end PQZcash.Hinoki.Beep.Analysis

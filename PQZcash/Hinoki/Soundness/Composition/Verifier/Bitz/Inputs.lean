@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Model
 public import PQZcash.Hinoki.Soundness.BitSumcheck
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.BitStates
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Commitment
@@ -46,7 +47,7 @@ open CompElliptic.Fields.Pasta
 open PQZcash.Fields PQZcash.Fields.Fp64
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 
-variable {scales : ℕ}
+variable {M : StageModel} {prover : Adversary}
 
 /-! ## What a circuit transcript leaves -/
 
@@ -106,7 +107,7 @@ starts with that of the start, and it was left with the claim, the terminal and 
 columns of the run. -/
 theorem circuit_of_run {key : Key} {O : blake3.Tables} {publicInputs : List (List Fp)}
     {bytes : List UInt8} {s : Stages} (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales publicInputs bytes) :
+    (hrun : s.Checked O key M prover publicInputs bytes) :
     s.bits.transcript.Valid ∧ s.bits.transcript.context = .circuitProof
       ∧ s.start.history <+: s.bits.transcript.history
       ∧ Leaves key s.bits.transcript s.pallas.claim s.bits.terminal s.proof.bits := by

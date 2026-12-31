@@ -149,7 +149,7 @@ def bitzStageWaysFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)
     (hdomain : key.header.domain.length < 2 ^ 64) :
     Placed fun log => ∃ w ∈ (bitzStageTies (scales := scales) (A := A) P hdomain).ways,
       w.Bad log :=
-  bitzWaysPlaced key.relation.compactWork P.layout (bitzReading scales key P)
+  bitzWaysPlaced key.relation.compactWork P.layout (bitzReading (.original scales) key P.toStageParts)
 
 /-- **The finder of the events of the stage's ties**: its one event, `ContextGuess`. -/
 def bitzStageExtraFinder (scales : ℕ) (A : Adversary) (P : KeyParts key)

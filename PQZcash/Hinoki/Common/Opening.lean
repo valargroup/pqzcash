@@ -1,6 +1,8 @@
 module
 
 public import PQZcash.Hinoki.Common.Verifier
+public import PQZcash.Hinoki.Soundness.Beep.Analysis.Exchange
+public import PQZcash.Hinoki.Soundness.Join.Opening.Run
 
 @[expose] public section
 
@@ -53,12 +55,21 @@ theorem of_firstQueries {p : Policy} {s : Security} {root : Digest} {o : Merkle.
     · rw [hn.1, hok.1]
       simpa using good
 
+open Beep.Analysis
+
 structure Opened (O : blake3.Tables) (s : Schedule) (claim : RingSwitch.PackedClaim)
     (extended binding : List F128) (m : Messages) : Prop where
+  shape : Shape s.policy s.first s.second binding m
   first : FirstVerified O s.policy s.first claim.root m.folded.opening
   final : ∃ sent, sent.length = s.finalWords ∧
     m.folded.final = sent ++ List.replicate (2 ^ s.policy.finalLog - s.finalWords) 0
   equation : m.folded.opens (· * ·) s.policy claim extended binding = true
+  secondCount : m.opening.rows.length = s.second.queries
+  secondRows : ∀ row ∈ m.opening.rows, row.row.length = 2 ^ s.policy.second.lanesLog ∧
+    dot (· * ·) row.row (Bitz.eqTable (· * ·) (foldPoint m.folded.second)).toList
+      = dot (· * ·) m.folded.final
+        ((NovelBasis.new (· * ·) s.policy.packedLog).weights (· * ·) s.policy.finalLog
+          (fieldOfNat row.position))
   second : (m.opening.verify m.folded.root s.second.positions.log2).runTables O = true
 
 theorem of_exchange {s : Schedule} {claim : RingSwitch.PackedClaim} {extended binding : List F128}
@@ -66,15 +77,15 @@ theorem of_exchange {s : Schedule} {claim : RingSwitch.PackedClaim} {extended bi
     Opened O s claim extended binding m ∧ last.bytes = [] := by
   simp only [exchange] at h
   obtain ⟨_, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨batch, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨first, _, -, h⟩ := Step.of_result_bind h
+  obtain ⟨batch, _, hbatchRead, h⟩ := Step.of_result_bind h
+  obtain ⟨first, _, hfirstRead, h⟩ := Step.of_result_bind h
   obtain ⟨roots, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨pins, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨values, _, -, h⟩ := Step.of_result_bind h
+  obtain ⟨pins, _, hpinsRead, h⟩ := Step.of_result_bind h
+  obtain ⟨values, _, hvaluesRead, h⟩ := Step.of_result_bind h
   obtain ⟨opened, _, hfirst, h⟩ := Step.of_result_bind h
   obtain ⟨_, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨join, _, -, h⟩ := Step.of_result_bind h
-  obtain ⟨second, _, -, h⟩ := Step.of_result_bind h
+  obtain ⟨join, _, hjoinRead, h⟩ := Step.of_result_bind h
+  obtain ⟨second, _, hsecondRead, h⟩ := Step.of_result_bind h
   obtain ⟨sent, _, hsent, h⟩ := Step.of_result_bind h
   split at h
   · obtain ⟨_, _, fail, -⟩ := Step.of_result_bind h
@@ -91,9 +102,42 @@ theorem of_exchange {s : Schedule} {claim : RingSwitch.PackedClaim} {extended bi
   rename_i empty
   rw [Step.result_pure, Except.ok.injEq, Prod.mk.injEq] at h
   rw [← h.1, ← h.2, ← hget.2, hget.1]
-  exact ⟨⟨of_firstQueries hfirst, ⟨sent, of_fields hsent, rfl⟩,
-    by rw [← F128.mulFast_eq_mul]; simpa using equation, (of_queries hsecond).1⟩,
-    by simpa using empty⟩
+  have hfirstLen : first.length = s.policy.first.lanesLog := by
+    rw [(of_folds hfirstRead).1, length_foldSamples]
+  have hsecondLen : second.length = s.policy.second.lanesLog := by
+    rw [(of_folds hsecondRead).1, length_foldSamples]
+  obtain ⟨hauth, indices, rows, salts, _, _, hrows, heq, hi, hs⟩ := of_queries hsecond
+  rw [F128.mulFast_eq_mul] at hrows
+  obtain ⟨omitted, others, homit, hlen, hwidth, hrebuilt⟩ := of_finalRows hrows
+  rw [List.length_map] at hlen
+  have hr : rows.length = indices.length := by
+    rw [hrebuilt, List.length_zipWith, List.length_map, hlen, Nat.min_self]
+  refine ⟨⟨?_, of_firstQueries hfirst, ⟨sent, of_fields hsent, rfl⟩,
+    by rw [← F128.mulFast_eq_mul]; simpa using equation, ?_, ?_, hauth⟩, by simpa using empty⟩
+  · refine ⟨length_of_points hbatchRead, hfirstLen, ?_, length_of_points hpinsRead,
+      of_fields hvaluesRead, length_of_points hjoinRead, hsecondLen, ?_⟩
+    · intro i f hf
+      have hi : i < s.policy.first.lanesLog :=
+        (List.getElem?_eq_some_iff.mp hf).1.trans_eq hfirstLen
+      rw [← getD_foldSamples s.first s.policy.packedLog hi]
+      exact shape_of_folds hfirstRead i f hf
+    · intro i f hf
+      have hi : i < s.policy.second.lanesLog :=
+        (List.getElem?_eq_some_iff.mp hf).1.trans_eq hsecondLen
+      rw [← getD_foldSamples s.second s.policy.secondLog hi]
+      exact shape_of_folds hsecondRead i f hf
+  · dsimp only
+    rw [heq, length_openedRows hr hs, hi]
+  · intro row hrow
+    dsimp only at hrow ⊢
+    rw [heq, hrebuilt] at hrow
+    obtain ⟨lanes, hmem, heq'⟩ := of_mem_openedRows_zipWith hrow
+    have hw := hwidth lanes hmem
+    obtain ⟨hlt, hne⟩ := of_omittedLane homit
+    rw [heq']
+    refine ⟨?_, dot_reconstruct _ (by omega) hlt hne⟩
+    rw [Beep.Join.length_reconstruct _ _ (by omega), hw, Nat.sub_add_cancel (by omega),
+      Array.length_toList, RingSwitch.size_eqTable, foldPoint, List.length_map, hsecondLen]
 
 /-- The output of an accepted opening uses the binding points sampled from
 its own policy header, and the check consumed all the ring switch's bytes. -/

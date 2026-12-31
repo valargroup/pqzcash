@@ -1,9 +1,11 @@
 module
 
 public import PQZcash.Hinoki.Common.Key
+public import PQZcash.Hinoki.Common.Check
 public import PQZcash.Hinoki.Common.Verifier
 public import PQZcash.Hinoki.Soundness.KeyConditions.Checks
 meta import PQZcash.Hinoki.Common.Key
+meta import PQZcash.Hinoki.Common.Check
 meta import PQZcash.Hinoki.Common.Verifier
 meta import PQZcash.Hinoki.Soundness.KeyConditions.Checks
 
@@ -88,9 +90,16 @@ def describe : Failure → String
       | none => "unknown reason"
     s!"BEEP {why} with {remaining} bytes remaining"
 
-def compare (directory : System.FilePath) (name : String)
-    (inputs : List (List CompElliptic.Fields.Pasta.Fp)) : IO Unit := do
+def checkedKey (directory : System.FilePath) (name : String) (bits : ℕ) : IO Key := do
   let key ← load (directory / s!"{name}.key")
+  unless checkKey key bits do
+    throw <| IO.userError s!"{name} failed the soundness check for {bits} bits"
+  IO.println s!"{name} soundness bound 2^-{bits} at 2^64 total queries"
+  return key
+
+def compare (directory : System.FilePath) (name : String) (bits : ℕ)
+    (inputs : List (List CompElliptic.Fields.Pasta.Fp)) : IO Unit := do
+  let key ← checkedKey directory name bits
   let proof ← IO.FS.readBinFile (directory / s!"{name}.proof")
   match (Common.run key inputs proof.toList).runTables tables with
   | .ok _ => IO.println s!"{name} accepted ({proof.size} bytes)"
@@ -114,7 +123,7 @@ end CommonCheck
 
 def main (args : List String) : IO Unit := do
   let [directory] := args | throw <| IO.userError "expected the exported key and proof directory"
-  let _ ← CommonCheck.load (System.FilePath.mk directory / "product_gate.key")
+  let _ ← CommonCheck.checkedKey directory "product_gate" 48
   IO.println "product_gate digests matched"
-  CommonCheck.compare directory "binary_circuit" [[77]]
-  CommonCheck.compare directory "indexed_lookup" []
+  CommonCheck.compare directory "binary_circuit" 51 [[77]]
+  CommonCheck.compare directory "indexed_lookup" 48 []

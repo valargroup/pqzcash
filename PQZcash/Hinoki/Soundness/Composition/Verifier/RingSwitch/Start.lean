@@ -1,5 +1,6 @@
 module
 
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Model
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Bitz.Run
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Stages
 
@@ -29,7 +30,7 @@ open PQZcash.Fields
 open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.RingSwitch
 
-variable {scales : ℕ}
+variable {M : StageModel} {prover : Adversary}
 
 /-! ## The start of the stage -/
 
@@ -52,12 +53,11 @@ theorem valid_start (context : Vector UInt8 32) {proof : Proof} (grid : Grid)
 /-- **The transcript at the start of the stage is valid, for the stages of an accepted run.**
 The proof is one that the key's decoder returned, so its streams fit in four bytes. -/
 theorem valid_start_of_run {O : blake3.Tables} {key : Key} {publicInputs : List (List Fp)}
-    {bytes : List UInt8} {s : Stages} (hrun : s.Run O key scales publicInputs bytes)
+    {bytes : List UInt8} {s : Stages} (hrun : s.Checked O key M prover publicInputs bytes)
     (context : Vector UInt8 32) (grid : Grid) (frame : Vector UInt8 6) (compactWork : Bool) :
     (start context s.proof grid frame compactWork).transcript.Valid := by
-  obtain ⟨shape, -, -, -, hfits⟩ := Key.decodeProof?_eq_some_iff.mp hrun.decodes
   exact valid_start context grid frame compactWork
-    (lt_of_lt_of_le hfits.2.1 (by norm_num))
+    hrun.fits
 
 /-! ## The number of gates -/
 

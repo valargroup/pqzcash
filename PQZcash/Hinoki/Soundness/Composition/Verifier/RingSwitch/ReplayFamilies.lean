@@ -173,7 +173,7 @@ def weightsAcceptReplay (scales : ℕ) (key : Key) (setup : Setup) (c : Circuit)
 theorem weightsAcceptReplay_eq (scales : ℕ) (key : Key) (setup : Setup) (c : Circuit)
     (before : blake3.Log) (u : Transcript) (w : Array F128) :
     weightsAcceptReplay scales key setup c before u w
-      = weightsAccept scales key setup c before u w :=
+      = weightsAccept (.original scales) key setup c before u w :=
   weightsAcceptOf_eq _ (seedLead?_iff c) before u w
 
 end PQZcash.Hinoki.Composition.RingSwitchTie

@@ -56,7 +56,7 @@ def pointWayFinder (key : Key) (table : blake3.Log → Transcript → List (List
 /-- **The finder of the class of a round of the gate sumcheck** (`gateWay`): `gateFinder` with
 the datum of a state found by the replay of the exchange before the round's challenge. -/
 def gateWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) :
-    Finder (gateWay scales key P i).Bad :=
+    Finder (gateWay (.original scales) key P.toStageParts i).Bad :=
   gateFinder scales key P i (pallasAt? key (gatePrefix key.relation i) 2) fun _ _ _ =>
     pallasAt?_eq_some_iff (fun batch => pallasReplays_gatePrefix key.relation i batch)
       fun batch => readsAbsorbed_gatePrefix key.relation i batch
@@ -64,15 +64,15 @@ def gateWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) :
 /-- **The finder of the class of a product's own sacrifice** (`ownWay`): the entry of the log
 whose answer passes `ownSetsTest` at the state that its query samples from. -/
 def ownWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (j : ℕ) :
-    Finder (ownWay scales key P j).Bad :=
-  Finder.ofPallasStates (fun log s => ownSets key P.layout j (bitsAt scales key P log s)) 1
+    Finder (ownWay (.original scales) key P.toStageParts j).Bad :=
+  Finder.ofPallasStates (fun log s => ownSets key P.layout j (bitsAt (.original scales) key P.toStageParts log s)) 1
     (ownSetsTest scales key P j) fun log s c _ => ownSetsTest_iff scales key P j log s c
 
 /-- **The finder of the class of the challenge of the projection** (`projectionWay`):
 `projectionFinder` with the datum of a state found by the replay of the exchange before the
 challenge. -/
 def projectionWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) :
-    Finder (projectionWay scales key P).Bad :=
+    Finder (projectionWay (.original scales) key P.toStageParts).Bad :=
   projectionFinder scales key P (pallasAt? key (projectionPrefix key.relation) 2) fun _ _ _ =>
     pallasAt?_eq_some_iff (fun batch => pallasReplays_projectionPrefix key.relation batch)
       fun batch => readsAbsorbed_projectionPrefix key.relation batch
@@ -81,7 +81,7 @@ def projectionWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) :
 (`batchMixWay`): `batchMixFinder` with the datum of a state found by the replay of the exchange
 before the coordinate. -/
 def batchMixWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) :
-    Finder (batchMixWay scales key P i).Bad :=
+    Finder (batchMixWay (.original scales) key P.toStageParts i).Bad :=
   batchMixFinder scales key P i (pallasAt? key (batchPrefix key.relation (batchMix i)) 0)
     fun _ _ _ => pallasAt?_eq_some_iff
       (fun batch => pallasReplays_batchPrefix key.relation (pallasReplays_batchMix i) batch)
@@ -91,7 +91,7 @@ def batchMixWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) :
 (`batchRoundWay`): `batchRoundFinder` with the datum of a state found by the replay of the
 exchange before the round's challenge. -/
 def batchRoundWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) :
-    Finder (batchRoundWay scales key P i).Bad :=
+    Finder (batchRoundWay (.original scales) key P.toStageParts i).Bad :=
   batchRoundFinder scales key P i
     (pallasAt? key (batchPrefix key.relation (batchRoundPart key.relation.pallasLayout i)) 0)
     fun _ _ _ => pallasAt?_eq_some_iff
@@ -104,9 +104,9 @@ def batchRoundWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) (i : ℕ) 
 (`batchSacrificeWay`): the entry of the log whose answer passes `batchSacrificeSetsTest` at the
 state that its query samples from. -/
 def batchSacrificeWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) :
-    Finder (batchSacrificeWay scales key P).Bad :=
+    Finder (batchSacrificeWay (.original scales) key P.toStageParts).Bad :=
   Finder.ofPallasStates
-    (fun log s => batchSacrificeSets key P.layout (bitsAt scales key P log s)) 1
+    (fun log s => batchSacrificeSets key P.layout (bitsAt (.original scales) key P.toStageParts log s)) 1
     (batchSacrificeSetsTest scales key P)
     fun log s c _ => batchSacrificeSetsTest_iff scales key P log s c
 
@@ -114,7 +114,7 @@ def batchSacrificeWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) :
 `formsFinder` with the datum of a state found by the replay of the exchange before the
 challenge. -/
 def formsWayFinder (scales : ℕ) (key : Key) (P : KeyParts key) :
-    Finder (formsWay scales key P).Bad :=
+    Finder (formsWay (.original scales) key P.toStageParts).Bad :=
   formsFinder scales key P (pallasAt? key (formsPrefix key.relation) 2) fun _ _ _ =>
     pallasAt?_eq_some_iff (fun batch => pallasReplays_formsPrefix key.relation batch)
       fun batch => readsAbsorbed_formsPrefix key.relation batch
@@ -146,14 +146,14 @@ inductive PallasClass
 /-- The class that a name stands for. -/
 def PallasClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
     PallasClass → Way
-  | .point i => pointWay key (equationsAt scales key P) i
-  | .gate i => gateWay scales key P i
-  | .own j => ownWay scales key P j
-  | .projection => projectionWay scales key P
-  | .batchMix i => batchMixWay scales key P i
-  | .batchRound i => batchRoundWay scales key P i
-  | .batchSacrifice => batchSacrificeWay scales key P
-  | .forms => formsWay scales key P
+  | .point i => pointWay key (equationsAt (.original scales) key P.toStageParts) i
+  | .gate i => gateWay (.original scales) key P.toStageParts i
+  | .own j => ownWay (.original scales) key P.toStageParts j
+  | .projection => projectionWay (.original scales) key P.toStageParts
+  | .batchMix i => batchMixWay (.original scales) key P.toStageParts i
+  | .batchRound i => batchRoundWay (.original scales) key P.toStageParts i
+  | .batchSacrifice => batchSacrificeWay (.original scales) key P.toStageParts
+  | .forms => formsWay (.original scales) key P.toStageParts
 
 /-- **The names of the classes of the third stage**, in the order of the stage's ties: the
 coordinates of the point, the rounds of the gate sumcheck, the products' own sacrifices, the
@@ -194,7 +194,7 @@ theorem pallasStageTies_extra (P : KeyParts key) (hdomain : key.header.domain.le
 /-- **The finder of each class of the third stage.** -/
 def PallasClass.finder (scales : ℕ) (key : Key) (P : KeyParts key) :
     (c : PallasClass) → Finder (c.way scales key P).Bad
-  | .point i => pointWayFinder key (equationsAt scales key P) i
+  | .point i => pointWayFinder key (equationsAt (.original scales) key P.toStageParts) i
   | .gate i => gateWayFinder scales key P i
   | .own j => ownWayFinder scales key P j
   | .projection => projectionWayFinder scales key P

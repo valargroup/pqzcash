@@ -103,6 +103,34 @@ noncomputable def tailAccept {p : Policy} (read : Reading p)
     (u : Transcript) (block : List F128) : Bool :=
   roundAccept read round parse log (sampledWith u (block.take head)) (block.drop head)
 
+/-- Group a block by its first `head` samples. For each prefix the
+transcript determines a set of at most `size` suffixes. -/
+theorem ncard_suffix_le (accept : blake3.Log → Transcript → List F128 → Bool)
+    (head count size : ℕ) (log : blake3.Log) (u : Transcript)
+    (hcard : ∀ t, {q : Fin count → F128 | accept log t (List.ofFn q) = true}.ncard ≤ size) :
+    {q : Fin (head + count) → F128 |
+      accept log (sampledWith u ((List.ofFn q).take head)) ((List.ofFn q).drop head) = true}.ncard
+        ≤ (2 ^ 128) ^ head * size := by
+  classical
+  rw [ncard_setOf_eq_sum]
+  rw [← Fintype.sum_equiv (Fin.appendEquiv head count)
+    (fun x : (Fin head → F128) × (Fin count → F128) =>
+      if accept log (sampledWith u (List.ofFn x.1)) (List.ofFn x.2)
+        = true then 1 else 0) _ fun x => by
+      have hlength : (List.ofFn x.1).length = head := List.length_ofFn
+      rw [show Fin.appendEquiv head count x = Fin.append x.1 x.2 from rfl,
+        List.ofFn_fin_append, List.take_left' hlength, List.drop_left' hlength]]
+  rw [Fintype.sum_prod_type]
+  calc ∑ a : Fin head → F128, ∑ b : Fin count → F128,
+          (if accept log (sampledWith u (List.ofFn a)) (List.ofFn b)
+            = true then 1 else 0)
+      ≤ ∑ _a : Fin head → F128, size := Finset.sum_le_sum fun a _ => by
+        rw [← ncard_setOf_eq_sum]
+        exact hcard _
+    _ = (2 ^ 128) ^ head * size := by
+        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, F128.card,
+          smul_eq_mul]
+
 /-- **A state has at most `(2 ^ 128) ^ head * Round.setSize` accepted blocks**: each head has
 `Round.setSize` tails at most. -/
 theorem ncard_tailAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : Reading p)
@@ -111,25 +139,8 @@ theorem ncard_tailAccept_le {p : Policy} (hr : Beep.Analysis.Ranges p) (read : R
     {q : Fin (head + count) → F128 |
         tailAccept read round parse head log u (List.ofFn q) = true}.ncard
       ≤ (2 ^ 128) ^ head * round.setSize p := by
-  classical
-  rw [ncard_setOf_eq_sum]
-  rw [← Fintype.sum_equiv (Fin.appendEquiv head count)
-    (fun x : (Fin head → F128) × (Fin count → F128) =>
-      if roundAccept read round parse log (sampledWith u (List.ofFn x.1)) (List.ofFn x.2)
-        = true then 1 else 0) _ fun x => by
-      have hlength : (List.ofFn x.1).length = head := List.length_ofFn
-      rw [tailAccept, show Fin.appendEquiv head count x = Fin.append x.1 x.2 from rfl,
-        List.ofFn_fin_append, List.take_left' hlength, List.drop_left' hlength]]
-  rw [Fintype.sum_prod_type]
-  calc ∑ a : Fin head → F128, ∑ b : Fin count → F128,
-          (if roundAccept read round parse log (sampledWith u (List.ofFn a)) (List.ofFn b)
-            = true then 1 else 0)
-      ≤ ∑ _a : Fin head → F128, round.setSize p := Finset.sum_le_sum fun a _ => by
-        rw [← ncard_setOf_eq_sum]
-        exact ncard_roundAccept_le hr read round parse count log _
-    _ = (2 ^ 128) ^ head * round.setSize p := by
-        rw [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_fin, F128.card,
-          smul_eq_mul]
+  exact ncard_suffix_le (roundAccept read round parse) head count _ log u
+    (ncard_roundAccept_le hr read round parse count log)
 
 /-- **The class of a round whose block is the tail of a block.** The run goes wrong when the
 tail of a block of `head + Round.length` elements, from a state that ends with a message, is

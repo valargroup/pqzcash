@@ -3,7 +3,7 @@ module
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Extract
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Pairs
 public import PQZcash.Hinoki.Soundness.Composition.Verifier.Steps
-public import PQZcash.Hinoki.Soundness.Composition.Verifier.Terms
+public import PQZcash.Hinoki.Soundness.Composition.Verifier.Parts
 public import PQZcash.Hinoki.Soundness.KeyConditions
 public import PQZcash.Oracle.Logged
 
@@ -94,47 +94,20 @@ variable {scales : ℕ}
 
 /-! ## What the stages take from a key -/
 
-/-- **What the stages take from a key**: the layout of the BitZ reduction, the setup of the
-binary circuit and the ring switch, and the policy of the opening. A key without one of them
-accepts nothing. -/
-structure KeyParts (key : Key) where
-  /-- The layout of the BitZ reduction. -/
-  layout : BitzLayout
-  /-- The setup of the binary circuit and the ring switch. -/
-  setup : RingSwitch.Setup
-  /-- The policy of the opening. -/
-  policy : Beep.Policy
-  /-- The layout is the key's. -/
-  layout_eq : key.bitz? = some layout
-  /-- The setup is the key's. -/
-  setup_eq : key.ringSwitchSetup? = some setup
+/-- The original verifier also obtains the policy from the original frame decoder. -/
+structure KeyParts (key : Key) extends StageParts key where
   /-- The policy is the key's. -/
   policy_eq : key.policy? = some policy
 
 variable {key : Key} {A : Adversary}
 
-/-- The counts of the terms, for what the stages take from the key. -/
-def KeyParts.counts (P : KeyParts key) : Counts where
-  equations := key.relation.equations.size
-  gateRounds := key.relation.gateRounds
-  gateDegree := key.relation.gateDegree
-  products := key.relation.pallasLayout.products
-  factors := key.relation.gateDegrees.sum
-  grid := P.setup.grid
-  binary := P.setup.circuit.map fun c =>
-    { gates := c.gates, products := c.products, placed := c.placement.isSome }
-  policy := P.policy
+abbrev KeyParts.counts (P : KeyParts key) := P.toStageParts.counts
 
 /-- The counts of the key are those of its parts. -/
 theorem KeyParts.ofKey?_eq (P : KeyParts key) : Counts.ofKey? key = some P.counts := by
   unfold Counts.ofKey?
   rw [P.setup_eq, P.policy_eq]
   rfl
-
-/-- The classes of the sixth stage: those of the binary circuit, for a key that has one, and
-those of the ring switch. -/
-def sixthClasses (c : Counts) : List Class :=
-  (c.binary.map BinaryCounts.classes).getD [] ++ c.ringSwitch
 
 /-! ## The message, the statement and the claims -/
 
@@ -313,33 +286,42 @@ To fill it for a stage, supply:
   for its digest: the reading is that of the committed message, or the extraction is unstable, which
   is one of the events of `pairEvents` (`events_of_unstable_entry`). The binding points are before
   such an entry (`bindingPoints_before_entry`). -/
-structure StageTies (scales : ℕ) (key : Key) (A : Adversary) (classes : List Class)
+structure StageProof (G : Blake3Comp (Outcome (List (List Fp)) (List UInt8)))
+    (run : blake3.Tables → Stages → Prop) (classes : List Class)
     (Wrong : blake3.Tables → Stages → Prop) where
   /-- The ways of going wrong, one for each term of the stage's classes. -/
   ways : List Way
   /-- The terms of the ways are the terms of the stage's classes. -/
   terms_eq : ways.map Way.term = Class.terms classes
   /-- The chance of a way is at most the number of queries times its term. -/
-  le : ∀ w ∈ ways, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
-    ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | w.Bad y.2}
+  le : ∀ w ∈ ways, ∀ {q : Blake3Oracle → ℕ}, G.QueryBound q →
+    (G.runRandom []).toOuterMeasure {y | w.Bad y.2}
       ≤ bound ((∑ i, q i : ℕ) * w.term.error)
   /-- The events of two queries that the stage adds to the eight of `pairEvents`. -/
   extra : List (blake3.Log → Prop)
   /-- The chance of an added event is at most that of two answers that agree. -/
-  extra_le : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, (pointsFirst scales key A).QueryBound q →
-    ((pointsFirst scales key A).runRandom []).toOuterMeasure {y | B y.2}
+  extra_le : ∀ B ∈ extra, ∀ {q : Blake3Oracle → ℕ}, G.QueryBound q →
+    (G.runRandom []).toOuterMeasure {y | B y.2}
       ≤ bound (pairError (∑ i, q i))
   /-- A challenge of the stage in its set makes the run go wrong. -/
-  bad : ∀ (O : blake3.Tables) (s : Stages), s.Run O key scales (A.runTables O).1 (A.runTables O).2 →
-    Wrong O s → Breaks ways (pairEvents ++ extra) (logOf scales key A O)
+  bad : ∀ (O : blake3.Tables) (s : Stages), run O s →
+    Wrong O s → Breaks ways (pairEvents ++ extra) (G.logFrom O [])
+
+abbrev StageTies (scales : ℕ) (key : Key) (A : Adversary) :=
+  StageProof (pointsFirst scales key A)
+    (fun O s => s.Run O key scales (A.runTables O).1 (A.runTables O).2)
+
+section
+variable {G : Blake3Comp (Outcome (List (List Fp)) (List UInt8))}
+  {run : blake3.Tables → Stages → Prop}
 
 /-- **The ties of two lists of classes, one after the other.** The ways and the added events
 of the first come first, and a challenge of either in its set makes the run go wrong. A stage
 whose classes are tied apart is put together with it. -/
-def StageTies.append {classes classes' : List Class}
-    {Wrong Wrong' : blake3.Tables → Stages → Prop} (T : StageTies scales key A classes Wrong)
-    (T' : StageTies scales key A classes' Wrong') :
-    StageTies scales key A (classes ++ classes') (fun O s => Wrong O s ∨ Wrong' O s) where
+def StageProof.append {classes classes' : List Class}
+    {Wrong Wrong' : blake3.Tables → Stages → Prop} (T : StageProof G run classes Wrong)
+    (T' : StageProof G run classes' Wrong') :
+    StageProof G run (classes ++ classes') (fun O s => Wrong O s ∨ Wrong' O s) where
   ways := T.ways ++ T'.ways
   terms_eq := by rw [List.map_append, T.terms_eq, T'.terms_eq, Class.terms_append]
   le w hw q hq := by
@@ -365,10 +347,10 @@ def StageTies.append {classes classes' : List Class}
 
 /-- The ties of a stage are ties for the same classes written another way, and for a `Wrong`
 that says no more. -/
-def StageTies.ofImp {classes classes' : List Class}
-    {Wrong Wrong' : blake3.Tables → Stages → Prop} (T : StageTies scales key A classes Wrong)
+def StageProof.ofImp {classes classes' : List Class}
+    {Wrong Wrong' : blake3.Tables → Stages → Prop} (T : StageProof G run classes Wrong)
     (hclasses : classes' = classes) (himp : ∀ O s, Wrong' O s → Wrong O s) :
-    StageTies scales key A classes' Wrong' where
+    StageProof G run classes' Wrong' where
   ways := T.ways
   terms_eq := by rw [T.terms_eq, hclasses]
   le := T.le
@@ -379,17 +361,19 @@ def StageTies.ofImp {classes classes' : List Class}
 /-- **The ways of a stage charge only the queries of the stage**, whose transcript has the
 context `k`: each way charges such a query its term, and any other query nothing
 (`Way.OfStage`). -/
-def StageTies.OfStage {classes : List Class} {Wrong : blake3.Tables → Stages → Prop}
-    (T : StageTies scales key A classes Wrong) (k : Context) : Prop :=
+def StageProof.OfStage {classes : List Class} {Wrong : blake3.Tables → Stages → Prop}
+    (T : StageProof G run classes Wrong) (k : Context) : Prop :=
   ∀ w ∈ T.ways, w.OfStage k
 
 /-- **The ways of a stage together charge a query of the stage `δ`**, and any other query
 nothing, for the stage whose transcript has the context `k`. The sum of the terms is such a
 `δ` for ways that charge only the queries of the stage (`Way.charged_of_ofStage`), and a
 smaller one serves when the ways have sets for different queries of the stage. -/
-def StageTies.ChargedBy {classes : List Class} {Wrong : blake3.Tables → Stages → Prop}
-    (T : StageTies scales key A classes Wrong) (k : Context) (δ : ℚ≥0) : Prop :=
+def StageProof.ChargedBy {classes : List Class} {Wrong : blake3.Tables → Stages → Prop}
+    (T : StageProof G run classes Wrong) (k : Context) (δ : ℚ≥0) : Prop :=
   Charged (fun log => ∃ w ∈ T.ways, w.Bad log) (stageCharge k (bound δ))
+
+end
 
 /-- The bounds of a list of ways for one count add up to the count times the sum of their
 terms. -/

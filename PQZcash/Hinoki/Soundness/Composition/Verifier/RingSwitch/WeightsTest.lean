@@ -43,7 +43,7 @@ theorem weightsAcceptOf_eq {scales : ℕ} {key : Key} {setup : Setup} {c : Circu
       ↔ ∃ i : Lead (seedLead c), i.exchange.transcript = s ∧ i.data = d)
     (before : blake3.Log) (u : Transcript) (w : Array F128) :
     weightsAcceptOf lead? scales key setup c before u w
-      = weightsAccept scales key setup c before u w := by
+      = weightsAccept (.original scales) key setup c before u w := by
   apply Bool.eq_iff_iff.mpr
   rw [weightsAccept_iff]
   unfold weightsAcceptOf

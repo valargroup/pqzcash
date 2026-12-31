@@ -123,17 +123,14 @@ of the binding evaluation: two different messages of a word's list have the same
 evaluations at no more than `L₁ ^ 2 * (2 ^ packedLog - 1) ^ 2 / 2` pairs of points, with `L₁`
 the list bound of the first level. That is `Round.setSize` of the round `binding`, the paper's
 `κ'₁`, of the `(2 ^ 128) ^ 2` pairs of points. -/
-theorem encard_bindingSet_le {logWords dataWords : ℕ} {frame : Vector UInt8 6} {p : Policy}
-    (h : Policy.ofFrame? logWords dataWords frame = some p)
+theorem encard_bindingSet_le_of_list {p : Policy}
     (hevader : ZeroEvader
       (interleavedWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
         p.first.lanesLog) p.packedLog)
-    (word : Fin (Johnson.firstCode p).positions → List F128) :
+    (word : Fin (Johnson.firstCode p).positions → List F128)
+    (hlist : (listOf p word).encard ≤ Tier.first.list p) :
     (bindingSet p word).encard ≤ (Round.setSize p .binding : ℕ) := by
   classical
-  have hlist : (listOf p word).encard
-      ≤ (Johnson.threshold (Johnson.firstCode p) (Johnson.firstSlack p)).list :=
-    Johnson.encard_messages_first_le h word
   have hfinite : (listOf p word).Finite := Set.finite_of_encard_le_coe hlist
   have hcard : hfinite.toFinset.card
       ≤ (Johnson.threshold (Johnson.firstCode p) (Johnson.firstSlack p)).list := by
@@ -200,6 +197,16 @@ theorem encard_bindingSet_le {logWords dataWords : ℕ} {frame : Vector UInt8 6}
     _ = ((pairs.card * (2 ^ p.packedLog - 1) ^ 2 : ℕ) : ℕ∞) := by
         rw [nsmul_eq_mul, Nat.cast_mul]
     _ ≤ (Round.setSize p .binding : ℕ) := Nat.cast_le.mpr hcount
+
+/-- Specialization to the original frame. -/
+theorem encard_bindingSet_le {logWords dataWords : ℕ} {frame : Vector UInt8 6} {p : Policy}
+    (h : Policy.ofFrame? logWords dataWords frame = some p)
+    (hevader : ZeroEvader
+      (interleavedWeights (· * ·) (NovelBasis.new (· * ·) p.packedLog) p.packedLog
+        p.first.lanesLog) p.packedLog)
+    (word : Fin (Johnson.firstCode p).positions → List F128) :
+    (bindingSet p word).encard ≤ (Round.setSize p .binding : ℕ) :=
+  encard_bindingSet_le_of_list hevader word (Johnson.encard_messages_first_le h word)
 
 /-- **The set of the binding points is small, under the hypothesis**, for a key's policy. -/
 theorem RoundByRound.encard_bindingSet_le {logWords dataWords : ℕ} {frame : Vector UInt8 6}

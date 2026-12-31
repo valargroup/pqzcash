@@ -47,7 +47,7 @@ open PQZcash.Oracle PQZcash.Oracle.MultiOracleComp
 open PQZcash.Hinoki.Step (asked mem_asked_bind_left mem_asked_bind_right)
 open Pallas (Exchange)
 
-variable {scales : ℕ}
+variable {M : StageModel} {prover : Adversary}
 
 /-! ## The queries of the exchange -/
 
@@ -66,13 +66,13 @@ theorem mem_queries_pallasReduction_of_asked {key : Key} {O : blake3.Tables}
 
 /-- **A query of the exchange of an accepted run is a query of the game.** -/
 theorem mem_queries_game_of_reduce {key : Key} {A : Adversary} {O : blake3.Tables}
-    {s : Stages} (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2) {x : blake3.Query}
+    {s : Stages} (hrun : s.Checked O key M A (A.runTables O).1 (A.runTables O).2) {x : blake3.Query}
     (hx : x ∈ asked (Pallas.reduce key.relation
         ((key.relation.batch (A.runTables O).1 s.start).runTables O).1) O
       (Pallas.startOf key s.proof
         ((key.relation.batch (A.runTables O).1 s.start).runTables O).2)) :
-    x ∈ (game scales key A).queries O := by
-  refine mem_queries_game key A O ?_
+    x ∈ (M.game key A).queries O := by
+  refine M.mem_game key A O ?_
   rw [hrun.queries_verify]
   simp only [List.mem_append]
   exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (mem_queries_pallasReduction_of_asked hx)))))
@@ -247,7 +247,7 @@ context of the verifier's start, whose history starts with that one's and is a s
 history that the third stage leaves. -/
 theorem state_of_pallas {key : Key} {O : blake3.Tables} {publicInputs : List (List Fp)}
     {bytes : List UInt8} {s : Stages} (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales publicInputs bytes) {t : Transcript}
+    (hrun : s.Checked O key M prover publicInputs bytes) {t : Transcript}
     (hcontext : t.context = s.start.context) (hfrom : s.start.history <+: t.history)
     (hto : t.history <+: s.pallas.transcript.history) : t.Valid ∧ HoldsProof s.proof t := by
   constructor
@@ -268,9 +268,9 @@ exchange samples. If the challenge that the answer gives is in the set of what t
 returned, for the bits of the committed message of the run, then *either* the log of the game
 that asks for the binding points first is bad in the class, *or* one of the eight events of
 two queries happened. -/
-theorem pallas_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
+theorem pallas_breaks (P : StageParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2) {α : Type}
+    (hrun : s.Checked O key M A (A.runTables O).1 (A.runTables O).2) {α : Type}
     {step : Pallas.Batch → Pallas.Step α} (hstep : ∀ batch, pallasFrame.Recorded (step batch))
     {a : α} {mid : Exchange}
     (hprefix : (step ((key.relation.batch (A.runTables O).1 s.start).runTables O).1).result O
@@ -287,10 +287,10 @@ theorem pallas_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
           ((key.relation.batch (A.runTables O).1 s.start).runTables O).2))
     {S : (ℕ → Bool) → PallasData α → Set Fp} (n : ℕ)
     (hmem : pallasOfBlock (O .transcript (t.sampleQuery 64))
-      ∈ S (bitsOfMessage P (messageOfRun scales key A O))
+      ∈ S (P.bits (M.message key A O))
         ⟨((key.relation.batch (A.runTables O).1 s.start).runTables O).1, a, mid.checks⟩) :
-    (pallasWay key step entries.length S (bitsAt scales key P) n).Bad (logOf scales key A O)
-      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
+    (pallasWay key step entries.length S (bitsAt M key P) n).Bad (M.log key A O)
+      ∨ ∃ B ∈ pairEvents, B (M.log key A O) := by
   obtain ⟨hcontext, hgrows⟩ := (hstep _).grows O _ _ mid hprefix
   obtain ⟨hstartContext, hstartGrows⟩ := grows_startOf key O (A.runTables O).1 s.proof s.start
   have hfrom : s.start.history <+: t.history := by
@@ -299,14 +299,14 @@ theorem pallas_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
   obtain ⟨hvalid, hholds⟩ := state_of_pallas hdomain hrun
     (by rw [ht]; exact hcontext.trans hstartContext) hfrom hto
   have hquery := mem_queries_game_of_reduce hrun hasked
-  rcases reading_or_pair P.policy_eq hrun.decodes hvalid (len := 64) (by norm_num) hholds
+  rcases StageModel.Stable.sample hrun.stable hvalid (len := 64) (by norm_num) hholds
     hquery with hread | hpair
-  · refine .inl (Way.ofStates_bad (pointsFirst scales key A) O hvalid
-      (mem_queries_pointsFirst key A O hquery) fun after before hlog => ?_)
+  · refine .inl (Way.ofStates_bad (M.ordered key A) O hvalid
+      (M.mem_ordered key A O hquery) fun after before hlog => ?_)
     refine ⟨⟨((key.relation.batch (A.runTables O).1 s.start).runTables O).1, a, mid.checks⟩,
       ⟨O, (A.runTables O).1, s.proof, s.start, mid, entries, hrun.starts, hprefix, rfl, ht,
         rfl, rfl⟩, ?_⟩
-    change _ ∈ S (bitsOfMessage P (messageAt scales key before t)) _
+    change _ ∈ S (P.bits (M.read key before t)) _
     rw [hread after before hlog]
     exact hmem
   · exact .inr hpair
@@ -318,9 +318,9 @@ which the exchange samples. If the challenge that the answer gives is in a set t
 of the committed message of the run give, then *either* the log of the game that asks for the
 binding points first is bad in the class of those sets, *or* one of the eight events of two
 queries happened. -/
-theorem pallasState_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
+theorem pallasState_breaks (P : StageParts key) {O : blake3.Tables} {s : Stages}
     (hdomain : key.header.domain.length < 2 ^ 64)
-    (hrun : s.Run O key scales (A.runTables O).1 (A.runTables O).2) {t : Transcript}
+    (hrun : s.Checked O key M A (A.runTables O).1 (A.runTables O).2) {t : Transcript}
     (hcontext : t.context = s.start.context) (hfrom : s.start.history <+: t.history)
     (hto : t.history <+: s.pallas.transcript.history)
     (hasked : (⟨.transcript, t.sampleQuery 64⟩ : blake3.Query)
@@ -330,17 +330,17 @@ theorem pallasState_breaks (P : KeyParts key) {O : blake3.Tables} {s : Stages}
           ((key.relation.batch (A.runTables O).1 s.start).runTables O).2))
     {S : (ℕ → Bool) → Set Fp} (n : ℕ)
     (hmem : pallasOfBlock (O .transcript (t.sampleQuery 64))
-      ∈ S (bitsOfMessage P (messageOfRun scales key A O))) :
-    (Way.ofPallasStates (fun log state => S (bitsAt scales key P log state)) n).Bad (logOf scales
+      ∈ S (P.bits (M.message key A O))) :
+    (Way.ofPallasStates (fun log state => S (bitsAt M key P log state)) n).Bad (M.log
         key A O)
-      ∨ ∃ B ∈ pairEvents, B (logOf scales key A O) := by
+      ∨ ∃ B ∈ pairEvents, B (M.log key A O) := by
   obtain ⟨hvalid, hholds⟩ := state_of_pallas hdomain hrun hcontext hfrom hto
   have hquery := mem_queries_game_of_reduce hrun hasked
-  rcases reading_or_pair P.policy_eq hrun.decodes hvalid (len := 64) (by norm_num) hholds
+  rcases StageModel.Stable.sample hrun.stable hvalid (len := 64) (by norm_num) hholds
     hquery with hread | hpair
-  · refine .inl (Way.ofStates_bad (pointsFirst scales key A) O hvalid
-      (mem_queries_pointsFirst key A O hquery) fun after before hlog => ?_)
-    change _ ∈ S (bitsOfMessage P (messageAt scales key before t))
+  · refine .inl (Way.ofStates_bad (M.ordered key A) O hvalid
+      (M.mem_ordered key A O hquery) fun after before hlog => ?_)
+    change _ ∈ S (P.bits (M.read key before t))
     rw [hread after before hlog]
     exact hmem
   · exact .inr hpair

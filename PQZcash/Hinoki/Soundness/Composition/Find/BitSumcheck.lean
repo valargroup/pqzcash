@@ -63,8 +63,8 @@ inductive BitSumcheckClass
 /-- The class that a name stands for. -/
 def BitSumcheckClass.way (scales : ℕ) (key : Key) (P : KeyParts key) :
     BitSumcheckClass → Way
-  | .mix j => mixWay key P.layout (bitsAt scales key P) j
-  | .round i => roundWay key P.layout (bitsAt scales key P) i
+  | .mix j => mixWay key P.layout (bitsAt (.original scales) key P.toStageParts) j
+  | .round i => roundWay key P.layout (bitsAt (.original scales) key P.toStageParts) i
 
 /-- **The names of the classes of the fourth stage**, in the order of the stage's ties: the 25
 mixes of the columns, then a round for each bit of the grid. -/
@@ -97,8 +97,8 @@ theorem bitSumcheckTies_extra (P : KeyParts key) (hdomain : key.header.domain.le
 /-- **The finder of each class of the fourth stage.** -/
 def BitSumcheckClass.finder (scales : ℕ) (key : Key) (P : KeyParts key) :
     (c : BitSumcheckClass) → Finder (c.way scales key P).Bad
-  | .mix j => mixWayFinder key P.layout (bitsAt scales key P) j
-  | .round i => roundWayFinder key P.layout (bitsAt scales key P) i
+  | .mix j => mixWayFinder key P.layout (bitsAt (.original scales) key P.toStageParts) j
+  | .round i => roundWayFinder key P.layout (bitsAt (.original scales) key P.toStageParts) i
 
 /-! ## The stage's two finders -/
 
