@@ -32,7 +32,7 @@ The reductions explain how to check both kinds of equations with one opening.
 [commits to the masked message](../Spec/Prover/BeepCommitment.lean).
 Both pinned circuits use
 [fixed placement](../Spec/Keygen/FixedMask.lean) with an eight-lane second fold,
-as implemented in [Rust](https://github.com/zakura-core/common/blob/55cbc29766f3b22b97ccfffd1414e7d7a8225ef2/crates/hinoki/src/pcs/beep/fixed_mask.rs).
+as implemented in [Rust](https://github.com/zakura-core/common/blob/bd7955017a85abb9cc8d06a4b59f7f342cb43128/crates/hinoki/src/pcs/beep/fixed_mask.rs).
 
 **Steps 2–4** start with the [Pallas sumcheck](../Spec/Prover/PallasSumcheck.lean).
 Its output is linear in slots. The [limb bridge](../Spec/Prover/LimbBridge.lean)
@@ -59,7 +59,7 @@ omits one recoverable lane from each terminal row.
 
 ## Reproduce
 
-In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `55cbc29766f3b22b97ccfffd1414e7d7a8225ef2`,
+In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `bd7955017a85abb9cc8d06a4b59f7f342cb43128`,
 run `cargo build --locked --release -p hinoki-trace --features capture`. From the pqzcash root,
 set `COMMON` to that checkout and run the following.
 

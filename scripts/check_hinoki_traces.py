@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 UPSTREAM = "a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6"
-ADAPTER = "55cbc29766f3b22b97ccfffd1414e7d7a8225ef2"
+ADAPTER = "bd7955017a85abb9cc8d06a4b59f7f342cb43128"
 CIRCUITS = ("js2", "ks-auth")
 # The serialized proof length depends on the Merkle paths drawn from this tape.
 CASE_1_TAPE_1_PROOF_BYTES = {"js2": 58_932, "ks-auth": 55_574}

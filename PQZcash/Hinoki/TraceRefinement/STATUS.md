@@ -8,7 +8,7 @@ own provenance and synthetic inputs.
 ## Identities and geometry
 
 The merged common #1431 commit is `a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6`.
-The signed adapter ends at `55cbc29766f3b22b97ccfffd1414e7d7a8225ef2`.
+The signed adapter ends at `bd7955017a85abb9cc8d06a4b59f7f342cb43128`.
 The earlier verifier reader at `7dc1a629` uses different hashing. The new
 [section derivation](../Spec/Keygen/Preprocess.lean) reconstructs the personalized
 64 KiB chunks, section order, placement, instance shape, relation digest,

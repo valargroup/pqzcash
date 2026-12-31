@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 env:
-  ADAPTER_REV: 55cbc29766f3b22b97ccfffd1414e7d7a8225ef2
+  ADAPTER_REV: bd7955017a85abb9cc8d06a4b59f7f342cb43128
   UPSTREAM_REV: a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6
 
 jobs:
