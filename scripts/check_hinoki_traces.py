@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 UPSTREAM = "c30370ef207b6ea90dc28b92373c050d792b5705"
-ADAPTER = "cb71a5d3591a768b166f60ae677cdea488161627"
+ADAPTER = "04d93c1a0998392818404368bb2aea0975f9e973"
 CIRCUITS = ("js2", "ks-auth")
 
 

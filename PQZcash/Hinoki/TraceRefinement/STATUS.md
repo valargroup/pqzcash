@@ -8,7 +8,7 @@ own provenance and synthetic inputs.
 ## Identities and geometry
 
 The upstream PR head was resolved to `c30370ef207b6ea90dc28b92373c050d792b5705`.
-The signed adapter ends at `cb71a5d3591a768b166f60ae677cdea488161627`.
+The signed adapter ends at `04d93c1a0998392818404368bb2aea0975f9e973`.
 The earlier verifier reader at `7dc1a629` uses different hashing. The new
 [section derivation](../Spec/Keygen/Preprocess.lean) reconstructs the personalized
 64 KiB chunks, section order, placement, instance shape, relation digest,

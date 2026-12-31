@@ -45,15 +45,15 @@ jobs:
         if: env.RUN_RECORDER == 'true'
         with:
           repository: zakura-core/common
-          ref: cb71a5d3591a768b166f60ae677cdea488161627
+          ref: 04d93c1a0998392818404368bb2aea0975f9e973
           path: common
-          fetch-depth: 9
+          fetch-depth: 7
           persist-credentials: false
       - name: Verify upstream ancestry and build the recorder
         if: env.RUN_RECORDER == 'true'
         working-directory: common
         run: |
-          test "$(git rev-parse HEAD~8)" = c30370ef207b6ea90dc28b92373c050d792b5705
+          test "$(git rev-parse HEAD~6)" = c30370ef207b6ea90dc28b92373c050d792b5705
           cargo build --locked --release -p hinoki-trace --features capture
       - name: Check both pinned recipes and mutations
         if: env.RUN_RECORDER == 'true'

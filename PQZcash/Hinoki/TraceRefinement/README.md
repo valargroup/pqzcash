@@ -24,14 +24,15 @@ measured key geometry and the checks performed at each stage.
 ## Following the seven steps in Lean
 
 The step numbers follow “The protocol” in the
-[Hinoki writeup](https://github.com/zakura-core/common/blob/cb71a5d3591a768b166f60ae677cdea488161627/crates/hinoki/docs/writeup.pdf). Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
+[Hinoki writeup](https://github.com/zakura-core/common/blob/133038b99bdd1e8e1d7c8b1d58615dae3b6a7247/crates/hinoki/docs/writeup.pdf). Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
 The equations read slots and bits from it, while the commitment sees packed words.
 The reductions explain how to check both kinds of equations with one opening.
 
 **Step 1** [packs the witness](../Spec/Prover/WitnessPacking.lean) and
 [commits to the masked message](../Spec/Prover/BeepCommitment.lean).
-Section 4.3 shows how [fixed placement](../Spec/Keygen/FixedMask.lean)
-works for both fold widths. The pinned circuits use the eight-lane second fold.
+The writeup describes an older seeded layout. Both pinned circuits use
+[fixed placement](../Spec/Keygen/FixedMask.lean) with an eight-lane second fold,
+as implemented in [Rust](https://github.com/zakura-core/common/blob/04d93c1a0998392818404368bb2aea0975f9e973/crates/hinoki/src/pcs/beep/fixed_mask.rs).
 
 **Steps 2–4** start with the [Pallas sumcheck](../Spec/Prover/PallasSumcheck.lean).
 Its output is linear in slots. The [limb bridge](../Spec/Prover/LimbBridge.lean)
@@ -56,7 +57,7 @@ of those labels. Switching requires updating the recorder and checker together.
 
 ## Reproduce
 
-In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `cb71a5d3591a768b166f60ae677cdea488161627`,
+In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `04d93c1a0998392818404368bb2aea0975f9e973`,
 run `cargo build --locked --release -p hinoki-trace --features capture`. From the pqzcash root,
 set `COMMON` to that checkout and run the following.
 
