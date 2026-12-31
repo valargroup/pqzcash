@@ -115,6 +115,8 @@ public import PQZcash.Hinoki.ZK.PallasOrder
 public import PQZcash.Hinoki.ZK.KeyOpeningRomOrder
 public import PQZcash.Hinoki.ZK.KeyProfilesOrder
 public import PQZcash.Hinoki.ZK.KeyProfilesSwitchDegree
+public import PQZcash.Hinoki.ZK.Release
+public import PQZcash.Hinoki.ZK.SharedOracle
 public import PQZcash.Hinoki.ZK.KeyOpeningSwitchDegree
 public import PQZcash.Hinoki.ZK.DegreeCount
 public import PQZcash.Hinoki.ZK.CoinFreeDegreeStep

@@ -4,6 +4,7 @@ public import PQZcash.Hinoki.TraceRefinement.Release
 public import PQZcash.Hinoki.TraceRefinement.Internal.Policy
 public import PQZcash.Hinoki.TraceRefinement.Internal.Packed
 public import PQZcash.Hinoki.TraceRefinement.Internal.Seeded
+public import PQZcash.Hinoki.TraceRefinement.Internal.Publication
 public import CompElliptic.Fields.Pasta
 public import PQZcash.Fields.Binary128
 public import PQZcash.Fields.Fp64
@@ -126,6 +127,8 @@ public import PQZcash.Hinoki.ZK.PallasOrder
 public import PQZcash.Hinoki.ZK.KeyOpeningRomOrder
 public import PQZcash.Hinoki.ZK.KeyProfilesOrder
 public import PQZcash.Hinoki.ZK.KeyProfilesSwitchDegree
+public import PQZcash.Hinoki.ZK.Release
+public import PQZcash.Hinoki.ZK.SharedOracle
 public import PQZcash.Hinoki.ZK.KeyOpeningSwitchDegree
 public import PQZcash.Hinoki.ZK.DegreeCount
 public import PQZcash.Hinoki.ZK.CoinFreeDegreeStep
@@ -259,6 +262,24 @@ assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.exhausted
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.stream_history
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.observe_history
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.key_observation
+
+-- A single seeded attempt uses the exact law of the programmed game. A
+-- byte prover on the same state and seed distribution still needs a matching
+-- byte result on every checked success, for every fixed oracle table.
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.observe_law
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.MatchesPublication
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.capture_bytes
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.agrees_of_publications
+
+-- The public check can live in the comparison game. Each one-attempt
+-- bound includes its full rejection probability in addition to ROM error.
+-- Neither bound establishes the required agreement for the Rust binary.
+assert_axioms PQZcash.Hinoki.ZK.Release.Agrees
+assert_axioms PQZcash.Hinoki.ZK.Release.agrees_of_shared_draw
+assert_axioms PQZcash.Hinoki.ZK.Release.agrees_of_tables
+assert_axioms PQZcash.Hinoki.ZK.Release.simulation
+assert_axioms PQZcash.Hinoki.ZK.Release.joinSplit2_release_finite_security
+assert_axioms PQZcash.Hinoki.ZK.Release.keySwitchKey_release_finite_security
 
 /-! ## Fields (`PQZcash/Fields/`) -/
 
