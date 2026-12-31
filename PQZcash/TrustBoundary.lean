@@ -2,6 +2,8 @@ module
 
 public import PQZcash.Hinoki.TraceRefinement.Release
 public import PQZcash.Hinoki.TraceRefinement.Internal.Policy
+public import PQZcash.Hinoki.TraceRefinement.Internal.Packed
+public import PQZcash.Hinoki.TraceRefinement.Internal.Seeded
 public import CompElliptic.Fields.Pasta
 public import PQZcash.Fields.Binary128
 public import PQZcash.Fields.Fp64
@@ -236,6 +238,25 @@ assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.key_trace_refines
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.witness_trace_refines
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.prover_trace_refines
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_capacity
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_profile
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_policy
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.accepted_geometry
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.draw_image
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.uniform_pads
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.masked_all
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.masked_suffix
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.extended_weight
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.accepted_words
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.observed_publication
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.fixed_publication
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.Chain.queries
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.Chain.unique
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.attempt_iff
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.loop_history
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.exhausted
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.stream_history
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.observe_history
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Fixed.key_observation
 
 /-! ## Fields (`PQZcash/Fields/`) -/
 
