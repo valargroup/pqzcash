@@ -6,14 +6,14 @@ namespace PQZcash.Hinoki.TraceRefinement.Internal.Measured
 open Spec ZK ZK.Disclosures ZK.LayoutS
 
 /-! The placement, payload and pad laws share one family per accepted key.
-KS uses the very same placement as the model retry and hiding theorems. -/
+Each profile uses the very same placement as the model retry and hiding theorems. -/
 
 def geom : Circuit → Geometry
-  | .js2 => js2Dkt
+  | .js2 => Geometry.joinSplit2
   | .ks => Geometry.keySwitch
 
 def family : (c : Circuit) → Family (geom c)
-  | .js2 => js2Family
+  | .js2 => Family.joinSplit2
   | .ks => Family.keySwitch
 
 def size : Circuit → Nat
@@ -26,8 +26,7 @@ def payload : (c : Circuit) → DataLayout (family c).placement (Fin (size c))
   | .js2 => js2Payload
   | .ks => Family.keySwitch.data 3092 (by decide +kernel) (by decide +kernel)
 
-/-- Key acceptance fixes geometry for the measured placements, even when
-the historical opening uses another geometry. -/
+/-- Key acceptance fixes geometry for both model openings. -/
 theorem accepted_geometry (t : KeyTrace) (h : checkKey t = .ok ()) :
     t.key.policy = numbers (fixedPolicy t.circuit) ∧
       traceGeometry (fixedPolicy t.circuit) = openingGeometry (family t.circuit).opening := by

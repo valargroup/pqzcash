@@ -42,9 +42,9 @@ identifies the recorded geometry, work widths and tree sizes. The
 [degree and retry results](KeyOpeningSwitchDegree.lean) apply to the checked
 model under its stated assumptions. They do not describe a retry loop in Rust.
 
-For JS2 the measured placement matches the earlier Recovery model, while the
-DKT26 schedule discloses 1,009 words instead of 1,047. Its work widths and
-sample counts need a separate Recovery proof update.
+For JS2 the checked policy now uses the same 1,009 disclosures, tree sizes and
+18 work widths as the real and simulated games. The final rounds use 46 of 80
+and 63 of 88 dimensions. The updated proof keeps the existing ROM bound.
 [Geometry and premise ledger](../TraceRefinement/STATUS.md)
 
 ## Remaining obligations

@@ -11,9 +11,8 @@ public import PQZcash.Hinoki.ZK.RecoveryPolicyBits
 # Trace policy and placement in the ZK key model
 
 The projections below read the 23-field Rust trace record and compare it with the
-occupied-prefix geometry used by `KeyOpening`. The key-switch proofs use exactly this
-53-block instance. For JS2 the measured family shares the earlier placement, but
-uses the shorter DKT26 fold schedule.
+occupied-prefix geometry used by `KeyOpening`. Both measured schedules use the very same
+families and work widths as the conditional security proofs.
 -/
 
 namespace PQZcash.Hinoki.TraceRefinement.Internal
@@ -38,34 +37,17 @@ def traceWorkWidths (p : List Nat) (queryWork : Nat) : List Nat :=
   [p.getD 9 0] ++ (List.replicate 4 [p.getD 8 0, p.getD 9 0]).flatten ++
     [queryWork, p.getD 18 0] ++ (List.replicate 3 [p.getD 17 0, p.getD 18 0]).flatten ++ [queryWork]
 
-/-- Only the fold schedule changed at JS2. Keep the earlier Recovery
-theorems scoped to their original schedule. -/
-def js2Dkt : Geometry :=
-  { Geometry.joinSplit2 with deep₀ := ![3, 3, 3, 3], deep₁ := ![3, 2, 2] }
-
-def js2Family : Family js2Dkt where
-  lanes₀ := rfl
-  lanes₁ := rfl
-  cube := 10
-  home := 14
-  laneEnd := 88
-  cube_home_le := by decide
-  laneEnd_le := by decide
-  slots := by decide
-
-def js2Widths := [13, 15, 13, 15, 13, 15, 13, 15, 13, 18, 9, 15, 9, 15, 9, 15, 9, 18]
-
 theorem js2_geometry :
-    traceGeometry (policy 30916 16 6 8 14 10 18) = openingGeometry js2Family.opening := by
+    traceGeometry (policy 30916 16 6 8 14 10 18) = openingGeometry KeyOpening.joinSplit2 := by
   rw [policy_js2]
   decide +kernel
 
-theorem js2_pad_count : pads 30916 128 = Fintype.card js2Family.placement.PadIdx := by
+theorem js2_pad_count : pads 30916 128 = Fintype.card Family.joinSplit2.placement.PadIdx := by
   rw [Family.card_padIdx]
   decide +kernel
 
 theorem js2_work_widths :
-    traceWorkWidths (policy 30916 16 6 8 14 10 18) 18 = js2Widths := by
+    traceWorkWidths (policy 30916 16 6 8 14 10 18) 18 = Recovery.joinSplit2BitsList := by
   rw [policy_js2]
   decide +kernel
 
@@ -125,10 +107,10 @@ theorem model_copy {G : Geometry} (A : Family G) (active w : Nat)
     simp only [dite_eq_right hm, Family.padNum, lanePads]
     exact congrArg some (by omega)
 
-theorem js2_copy (w : Nat) (hw : w < 128 * js2Dkt.finalWords)
-    (hlo : 128 * (js2Family.cube + js2Family.home) ≤ w) :
-    copyIndex 30916 128 w = some (js2Family.padNum (js2Family.copy w hw hlo)) :=
-  model_copy js2Family 30916 w rfl (by decide +kernel) (by decide +kernel) hw hlo
+theorem js2_copy (w : Nat) (hw : w < 128 * Geometry.joinSplit2.finalWords)
+    (hlo : 128 * (Family.joinSplit2.cube + Family.joinSplit2.home) ≤ w) :
+    copyIndex 30916 128 w = some (Family.joinSplit2.padNum (Family.joinSplit2.copy w hw hlo)) :=
+  model_copy Family.joinSplit2 30916 w rfl (by decide +kernel) (by decide +kernel) hw hlo
 
 /-- Which of the implementation's 3,072 independent draws supplies each model pad. -/
 def modelDrawIndex {G : Geometry} (A : Family G) : A.placement.PadIdx → Nat
@@ -137,8 +119,8 @@ def modelDrawIndex {G : Geometry} (A : Family G) : A.placement.PadIdx → Nat
   | .inr (.inr σ) => flatWord A (A.placement.homePos σ)
 
 /-- The right-aligned 30,916 logical payload words of the JS2 model. -/
-def js2Payload : DataLayout js2Family.placement (Fin 30916) :=
-  js2Family.data 3132 (by decide +kernel) (by decide +kernel)
+def js2Payload : DataLayout Family.joinSplit2.placement (Fin 30916) :=
+  Family.joinSplit2.data 3132 (by decide +kernel) (by decide +kernel)
 
 /-- At each logical data position the executable Rust-style mask reads the same word as
 the model's sum of the embedded data and the pad matrix, for arbitrary data and raw draws. -/
@@ -146,20 +128,20 @@ theorem js2_masked_payload {B : Type} [Field B] (raw logical : Nat → B) (d : F
     maskedWord 0 (· + ·) raw logical 30916 128 (3132 + d) =
       (wordAt (js2Payload.pos d))
         (js2Payload.E (fun k => logical k.val) +
-          LayoutS.P js2Family.placement (fun pad => raw (modelDrawIndex js2Family pad))) := by
+          LayoutS.P Family.joinSplit2.placement (fun pad => raw (modelDrawIndex Family.joinSplit2 pad))) := by
   let w : Nat := 3132 + d
   have hd := d.isLt
-  have hlo : 128 * (js2Family.cube + js2Family.home) ≤ w := by
+  have hlo : 128 * (Family.joinSplit2.cube + Family.joinSplit2.home) ≤ w := by
     change 3072 ≤ 3132 + d.val
     omega
-  have hw : w < 128 * js2Dkt.finalWords := by
+  have hw : w < 128 * Geometry.joinSplit2.finalWords := by
     change 3132 + d.val < 34048
     omega
   have hge : ¬w < 3072 := Nat.not_lt.mpr hlo
   rw [map_add, js2Payload.wordAt_E_pos, wordAt_P_of_pad _ (js2Payload.pad_pos d)]
   change maskedWord 0 (· + ·) raw logical 30916 128 w =
-    logical d.val + raw (flatWord js2Family
-      (js2Family.placement.homePos (js2Family.copy w hw hlo)))
+    logical d.val + raw (flatWord Family.joinSplit2
+      (Family.joinSplit2.placement.homePos (Family.joinSplit2.copy w hw hlo)))
   rw [model_home _ rfl, maskedWord, ite_eq_right hge, js2_copy w hw hlo]
   dsimp only
   congr 1
@@ -167,12 +149,12 @@ theorem js2_masked_payload {B : Type} [Field B] (raw logical : Nat → B) (d : F
     logical (3132 + d.val - 3132) else 0) = logical d.val
   simp [show 3132 + d.val < 34048 by omega]
 
-private theorem js2_padNum_lt (σ : js2Family.placement.HPad) :
-    js2Family.padNum σ < copiedPads 30916 128 := by
+private theorem js2_padNum_lt (σ : Family.joinSplit2.placement.HPad) :
+    Family.joinSplit2.padNum σ < copiedPads 30916 128 := by
   rcases σ with ⟨j, i⟩ | i
-  · have hj := (js2Family.lane₁ j).isLt
+  · have hj := (Family.joinSplit2.lane₁ j).isLt
     have hi : i.val < 64 := i.isLt
-    change (js2Family.lane₁ j).val + 8 * i.val < 690
+    change (Family.joinSplit2.lane₁ j).val + 8 * i.val < 690
     omega
   · have hi : i.val < 178 := i.isLt
     change 512 + i.val < 690
@@ -180,18 +162,18 @@ private theorem js2_padNum_lt (σ : js2Family.placement.HPad) :
 
 /-- The physical home word in the executable mask and in the model carries exactly the
 same raw draw, for each of the 690 copied JS2 pads. -/
-theorem js2_masked_home {B : Type} [Field B] (raw logical : Nat → B) (σ : js2Family.placement.HPad) :
-    maskedWord 0 (· + ·) raw logical 30916 128 (home (js2Family.padNum σ)) =
-      (wordAt (js2Family.placement.homePos σ))
+theorem js2_masked_home {B : Type} [Field B] (raw logical : Nat → B) (σ : Family.joinSplit2.placement.HPad) :
+    maskedWord 0 (· + ·) raw logical 30916 128 (home (Family.joinSplit2.padNum σ)) =
+      (wordAt (Family.joinSplit2.placement.homePos σ))
         (js2Payload.E (fun k => logical k.val) +
-          LayoutS.P js2Family.placement (fun pad => raw (modelDrawIndex js2Family pad))) := by
+          LayoutS.P Family.joinSplit2.placement (fun pad => raw (modelDrawIndex Family.joinSplit2 pad))) := by
   have hcap : copiedPads 30916 128 ≤ 1680 := by decide +kernel
   have hi := js2_padNum_lt σ
   have hw := (home_bounds (Nat.lt_of_lt_of_le hi hcap)).2.1
   rw [map_add, js2Payload.wordAt_E_homePos, wordAt_P_homePos, zero_add]
-  change maskedWord 0 (· + ·) raw logical 30916 128 (home (js2Family.padNum σ)) =
-    raw (flatWord js2Family (js2Family.placement.homePos σ))
-  rw [model_home js2Family rfl σ]
+  change maskedWord 0 (· + ·) raw logical 30916 128 (home (Family.joinSplit2.padNum σ)) =
+    raw (flatWord Family.joinSplit2 (Family.joinSplit2.placement.homePos σ))
+  rw [model_home Family.joinSplit2 rfl σ]
   simp [maskedWord, hw, entropyIndex_home hcap hi]
 
 /-- The copy numbers agree on the whole KS payload, including its filler. -/
@@ -252,8 +234,8 @@ theorem accepted_profile (t : KeyTrace) (h : checkKey t = .ok ()) (slack : Nat) 
 
 def OpeningComparison (c : Circuit) (v : List Nat) : Prop :=
   match c with
-  | .js2 => traceGeometry v = openingGeometry js2Family.opening ∧
-      traceWorkWidths v 18 = js2Widths
+  | .js2 => traceGeometry v = openingGeometry KeyOpening.joinSplit2 ∧
+      traceWorkWidths v 18 = Recovery.joinSplit2BitsList
   | .ks => traceGeometry v = openingGeometry KeyOpening.keySwitch ∧
       traceWorkWidths v 13 = Recovery.keySwitchBitsList
 
@@ -272,6 +254,20 @@ theorem accepted_policy (t : KeyTrace) (h : checkKey t = .ok ()) :
   have hp := key_trace_refines t h
   refine ⟨?_, compare_fixed t.circuit⟩
   rw [hp.1.2.1, derived_policy, fixed_policy t.circuit t.sections hp.1.1.2.1]
+
+/-- An accepted JS2 key supplies the DKT26 parameters of the Recovery proof,
+including the tree sizes used in the room inequalities. -/
+theorem accepted_js2_room (t : KeyTrace) (h : checkKey t = .ok ()) (hc : t.circuit = .js2) :
+    let v := fixedPolicy .js2
+    t.key.policy = numbers v ∧
+    traceGeometry v = openingGeometry KeyOpening.joinSplit2 ∧
+    traceWorkWidths v 18 = Recovery.joinSplit2BitsList ∧
+    GoodProb.CheckRoom Geometry.joinSplit2 joinSplit2S (v.getD 6 0) (v.getD 15 0) 88 := by
+  have ha := accepted_policy t h
+  rw [hc] at ha
+  refine ⟨ha.1, ha.2.1, ha.2.2, ?_⟩
+  rw [fixedPolicy, policy_js2]
+  exact GoodProb.joinSplit2_checkRoom
 
 /-- The two tree sizes in an accepted KS key are exactly the sizes used
 by the grouped completeness proof. Its hypotheses on the opening geometry,

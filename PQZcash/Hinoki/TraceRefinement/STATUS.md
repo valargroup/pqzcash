@@ -47,10 +47,10 @@ sizes. The right-aligned payload starts at 3,092, with 20 filler words after
 the reserve. [Measured](Internal/Measured.lean) uses that same family for
 [packed words](Internal/Packed.lean), where XOR implements F128 addition.
 
-For JS2, DKT26 changed the DEEP counts and work widths. The measured family
-keeps the same placement. The earlier Recovery ROM theorem still uses 1,047
-disclosures and its earlier work schedule. It does not cover this 1,009-word
-opening.
+[Accepted JS2 room](Internal/ZK.lean) connects the same quantities for JS2.
+The real and simulated games use 1,009 disclosures, including the two pins.
+The three stages use 35, 66 and 119 squeezes. The 18 work widths give an
+upper bound of 130,811,017 blocks at the full prefix budget.
 
 ## Premise ledger
 
@@ -67,10 +67,10 @@ discharged by collecting more successful traces.
 | Src and compiled functions | Derived Pallas and binary projections, GKR factors, trace basis and ring weights checked. Agreement with arbitrary model challenges open | Same, with listed binary gates |
 | Sat | Satisfying witness from input program checked. Orchard synthesis assumed | Same boundary |
 | TableFacts | Open for all satisfying assignments | Open for all satisfying assignments |
-| Profile and ordered sites | Profile and DKT26 widths proved for the measured instance. Earlier Recovery schedule differs | Profile, tree sizes, opening geometry and BEEP widths agree with the KS model |
+| Profile and ordered sites | Profile, tree sizes, opening geometry and BEEP widths agree with the JS2 model | Profile, tree sizes, opening geometry and BEEP widths agree with the KS model |
 | Header and serializers | Concrete initialization and wire checked. [Normalized observation](Internal/Public.lean) proved. Model message grouping open | Same, with full-width reduction nonces |
 | Oracle and randomness | Concrete BLAKE2s, seed expansion and successful searches checked. Uniform raw-tape restriction proved. Joint laws open | Same restriction proved at 53 blocks. Joint laws open |
-| Good events and caps | No proof of the games' good events or caps. Recovery completeness transfer open | Grouped room and degree bounds proved at 53 blocks. Production has no public rank check or retry loop |
+| Good events and caps | Room and model retry bounds proved. Production control flow and search caps differ | Grouped room and degree bounds proved at 53 blocks. Production has no public rank check or retry loop |
 | Rust execution | Trusted recorder, native input and verifier report. Rust refinement open | Same |
 
 The v3 key binds the upper-limb Pallas challenge format. The grouped BitZ

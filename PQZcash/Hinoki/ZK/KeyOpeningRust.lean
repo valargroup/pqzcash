@@ -33,13 +33,12 @@ and at the key switch.
 
 | Opening | Stages | Queries | Trees |
 | --- | --- | --- | --- |
-| `joinSplit2` | `57`, `66`, `135` | `32`, `25` | `2 ^ 18`, `2 ^ 17` |
+| `joinSplit2` | `35`, `66`, `119` | `32`, `25` | `2 ^ 18`, `2 ^ 17` |
 | `orchardRecovery` | `57`, `66`, `136` | `33`, `26` | `2 ^ 18`, `2 ^ 17` |
 | `saplingRecovery` | `57`, `66`, `139` | `36`, `28` | `2 ^ 18`, `2 ^ 17` |
 | `joinSplit5` | `59`, `66`, `138` | `33`, `26` | `2 ^ 19`, `2 ^ 18` |
 
-Only the third stage, which holds the loops of the positions, differs between the three keys of
-`2 ^ 16` words.
+At JS2 the DKT26 fold samples determine the first and third stage widths.
 
 ## Scope
 
@@ -80,12 +79,12 @@ theorem stage₁_sum (G : Geometry) (K₀ K₁ n : ℕ) :
   rw [stage₁, List.sum_append, List.sum_replicate, smul_eq_mul, mul_one]
 
 /-- **The squeezes of the opening of IronwoodJoinSplit with two inputs.** With the caps `64`, the
-groups of the opening have `57` squeezes in the first stage, `66` in the second and `135` in the
+groups of the opening have `35` squeezes in the first stage, `66` in the second and `119` in the
 third, and no group has more than `64`. -/
 theorem joinSplit2_squeezes (n : ℕ) :
-    (stage₁ Geometry.joinSplit2 64 64 n).sum = n + 57 ∧
+    (stage₁ Geometry.joinSplit2 64 64 n).sum = n + 35 ∧
       (stage₂ Geometry.joinSplit2 64).sum = 66 ∧
-      (stage₃ Geometry.joinSplit2 64 64).sum = 135 ∧
+      (stage₃ Geometry.joinSplit2 64 64).sum = 119 ∧
       ∀ g, groupWidth Geometry.joinSplit2 64 64 g ≤ 64 := by
   refine ⟨?_, by decide, by decide, groupWidth_le_of le_rfl (by decide)⟩
   rw [stage₁_sum]

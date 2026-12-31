@@ -64,7 +64,7 @@ blocks are lane-pad blocks.
 | Opening | Words `E` | Final | Queries | DEEP counts | `C, H, m₁` | Region | Pads | Later |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `recovery15` | 32768 | 256 | 37, 28 | `6,6,5,5`; `5,5,5` | 8, 8, 80 | 2048 | | |
-| `joinSplit2` | 34048 | 266 | 32, 25 | `6,6,6,5`; `5,5,5` | 10, 14, 88 | 3072 | 2082 | 1045 |
+| `joinSplit2` | 34048 | 266 | 32, 25 | `3,3,3,3`; `3,2,2` | 10, 14, 88 | 3072 | 2082 | 1007 |
 | `orchardRecovery` | 37632 | 294 | 33, 26 | `6,6,6,5`; `5,5,5` | 10, 14, 88 | 3072 | 2110 | 1096 |
 | `saplingRecovery` | 55040 | 430 | 36, 28 | `6,6,6,5`; `5,5,5` | 10, 14, 88 | 3072 | 2246 | 1294 |
 | `joinSplit5` | 72448 | 566 | 33, 26 | `6,6,6,6`; `6,5,5` | 10, 14, 88 | 3072 | 2382 | 1372 |
@@ -88,9 +88,9 @@ and 51932 at upstream `18b3a519` (one more witness word, from the public withdra
 upstream `dfe5dda7`); its blocks are the same.
 
 * At the four Recovery keys `E` is the Rust's `message_end` with 3072 pad words, as at
-  `9193b6fe`. Their final words, queries, DEEP counts and disclosures (`view_count - 2`) are
-  those that the probe of `notes/key-profiles-3072.md` measured there, with the seeded mask.
-  The fixed placement changes where the pads sit, not these numbers.
+  `9193b6fe`. Their final words and queries match the probe of `notes/key-profiles-3072.md`.
+  OrchardRecovery, SaplingRecovery and JoinSplit5 also use its DEEP counts. JoinSplit2
+  uses the DKT26 schedule at common `a71b2fe4` and discloses 1007 values after the pins.
 * The key switch uses the fixed layout at common `a71b2fe4`. The 3692 data words fill
   29 blocks after the 24 reserved blocks. The DKT26 schedule leaves room for all three
   grouped checks at this size (`KeyOpeningSwitch.lean`). The accepted trace comparison
@@ -113,13 +113,13 @@ open Disclosures
 namespace Disclosures.Geometry
 
 /-- The geometry of IronwoodJoinSplit with two inputs, `2 ^ 16` words: 16 and 8 lanes, 266
-final words (the occupied blocks), DEEP counts `6, 6, 6, 5` and `5, 5, 5`, 32 and 25 queries. -/
+final words (the occupied blocks), DEEP counts `3, 3, 3, 3` and `3, 2, 2`, 32 and 25 queries. -/
 def joinSplit2 : Geometry where
   lanes₀ := 4
   lanes₁ := 3
   finalWords := 266
-  deep₀ := ![6, 6, 6, 5]
-  deep₁ := ![5, 5, 5]
+  deep₀ := ![3, 3, 3, 3]
+  deep₁ := ![3, 2, 2]
   queries₀ := 32
   queries₁ := 25
   pins := 2
@@ -177,9 +177,9 @@ def keySwitch : Geometry where
   pins := 2
   switchPins := 2
 
-/-- An opening of IronwoodJoinSplit with two inputs discloses `1045` values after the two pins:
-the Rust's `view_count` 1047 less the two binding evaluations. -/
-theorem joinSplit2_laterCount : joinSplit2.laterCount = 1045 := by decide
+/-- An opening of IronwoodJoinSplit with two inputs discloses `1007` values after the two pins:
+the Rust's `view_count` 1009 less the two binding evaluations. -/
+theorem joinSplit2_laterCount : joinSplit2.laterCount = 1007 := by decide
 
 /-- An opening of OrchardRecovery discloses `1096` values after the two pins (`view_count`
 1098). -/

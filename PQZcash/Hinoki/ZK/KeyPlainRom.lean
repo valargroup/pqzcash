@@ -280,7 +280,7 @@ are left.**
 `key_plain_rom_close_of_columnGuess` at the parameters of
 `joinSplit2_rom_successOnly_finite_security`: `Geometry.joinSplit2`, the layout `joinSplit2Layout`,
 the pivots `joinSplit2Piv`, trees of `2 ^ 18` and `2 ^ 17` columns, caps `64`, wide challenges of
-`64` blocks, the cap `128` of the searches that have none in the Rust and the bits `recovery16Bits`.
+`64` blocks, the cap `128` of the searches that have none in the Rust and the bits `joinSplit2Bits`.
 The games are `keyPlainRealGame` and `keyPlainSimGame` at these parameters, within `keyPlainBound`,
 given `KeyPlainLeafLaw` and `KeyPlainColumnGuess` at these parameters. An intermediate statement:
 `joinSplit2_plain_rom_close` (`PlainColumnKeys.lean`) discharges the two inputs, and
@@ -305,36 +305,36 @@ theorem joinSplit2_plain_rom_close_of_columnGuess
     (hhdrO₁ : ∀ ms bs, ∀ a ∈ hdrO₁ ms bs, a.length < 2 ^ 64)
     (hhdrO₂ : ∀ ms bs, ∀ a ∈ hdrO₂ ms bs, a.length < 2 ^ 64)
     (hframe : ∀ a, a.length < 2 ^ 64 → ∀ b ∈ frame a, b.length < 2 ^ 64) {Tt : ℕ}
-    (hTt : keyBlocks cbits.length nc 18 128 recovery16Bits
-      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260) ≤ Tt)
+    (hTt : keyBlocks cbits.length nc 18 128 joinSplit2Bits
+      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222) ≤ Tt)
     (hsize : Tt ≤ 2 ^ 64) {x : Stmt} {w : Wit} (hw : Sat x w) (c : ℕ)
     {q₁ q₃ : Blake2sOracle → ℕ} {δv δp εg : ℝ≥0∞}
     (hleaf : KeyPlainLeafLaw R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w δv δp)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w δv δp)
     (hrow : KeyPlainColumnGuess R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
         joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w q₁ q₃ εg)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w q₁ q₃ εg)
     {pre : Blake2sComp Aux} {post : Option Blake2sPlainProof₃ → Aux → Blake2sComp γ}
     (hpre : pre.QueryBound q₁) (hpost : ∀ o aux, (post o aux).QueryBound q₃) :
     EventClose
       (keyPlainRealGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post)
       (keyPlainSimGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post)
       (keyPlainBound R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le T 128
-        recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame (Fp := Fp) (p := p) c q₁ q₃ δv δp εg) := by
-  have e : R₀.nh + Geometry.joinSplit2.pins + nRounds (kind p) rustCnt (schedule p) + 57 + 66 +
-      135 = R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260 := by
+        joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame (Fp := Fp) (p := p) c q₁ q₃ δv δp εg) := by
+  have e : R₀.nh + Geometry.joinSplit2.pins + nRounds (kind p) rustCnt (schedule p) + 35 + 66 +
+      119 = R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222 := by
     have h2 : Geometry.joinSplit2.pins = 2 := rfl
     omega
   exact key_plain_rom_close_of_columnGuess R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
-    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 recovery16Bits stmt head hdr
+    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 joinSplit2Bits stmt head hdr
     hdrO₁ hdrO₂ frame Cm M₀ Sat TF hall₀ (by decide) hser hserO joinSplit2_openSized hT
-    (fun i => (recovery16Bits_le i).trans_lt (by norm_num)) hstmt hhead hhdr hhdrO₁ hhdrO₂ hframe
+    (fun i => (joinSplit2Bits_le i).trans_lt (by norm_num)) hstmt hhead hhdr hhdrO₁ hhdrO₂ hframe
     (by rw [e]; exact hTt) hsize hw c hleaf hrow hpre hpost
 
 end JoinSplit2

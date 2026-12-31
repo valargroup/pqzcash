@@ -77,8 +77,7 @@ separate provenance. [Release theorem](../TraceRefinement/Release.lean) ·
 
 | Opening | Active words | Occupied 128-word blocks | Queries at levels 0 / 1 | Disclosed words including both pins |
 | --- | ---: | ---: | ---: | ---: |
-| IronwoodJoinSplit 2×2, checked DKT26 policy | 30,916 | 266 | 32 / 25 | 1,009 |
-| IronwoodJoinSplit 2×2, earlier ROM theorem | 30,916 | 266 | 32 / 25 | 1,047 |
+| IronwoodJoinSplit 2×2, checked and modeled | 30,916 | 266 | 32 / 25 | 1,009 |
 | Key switch authorization, checked and modeled | 3,692 | 53 | 54 / 32 | 1,195 |
 
 The profile hypotheses have example instances on empty circuits. Establishing
@@ -87,7 +86,10 @@ them for the intended Orchard circuits is a separate obligation.
 For KS the DKT26 schedule reduces the last grouped round from 57 functionals
 to 51. The proof now fits the 53 blocks that Rust actually uses. The model
 uses this geometry for the degree count, retry bound and conditional ROM
-theorem. The four Recovery ROM theorems retain their earlier schedules.
+theorem. JS2 uses its DKT26 schedule throughout. Its 1,007 later disclosures
+and two pins fit the 266-block placement. The 18 work widths cap the modeled
+attempt at 130,811,017 blocks with the full prefix budget. The other three
+profiles retain their earlier schedules.
 [Grouped proof](KeyOpeningSwitch.lean) · [Accepted policy](../TraceRefinement/Internal/ZK.lean)
 
 Even where geometry agrees, the application still needs circuit and table

@@ -23,7 +23,7 @@ fixed placement and `d = 88`. It has no probability.
 | Opening | Trees | `h2Count deep₀ 0` | `scalarCount` | Level 1 | `h0Count`, extra | Last round |
 | --- | --- | --- | --- | --- | --- | --- |
 | `recovery15` | `2 ^ 17`, `2 ^ 16` | 57 | 74 | 155822 | 94, 85 | 61 of 64 |
-| `joinSplit2` | `2 ^ 18`, `2 ^ 17` | 59 | 75 | 161887 | 90, 81 | 57 of 80 |
+| `joinSplit2` | `2 ^ 18`, `2 ^ 17` | 30 | 57 | 98040 | 71, 62 | 46 of 80 |
 | `orchardRecovery` | `2 ^ 18`, `2 ^ 17` | 59 | 75 | 178914 | 91, 82 | 58 of 80 |
 | `saplingRecovery` | `2 ^ 18`, `2 ^ 17` | 59 | 75 | 261611 | 94, 85 | 61 of 80 |
 | `joinSplit5` | `2 ^ 19`, `2 ^ 18` | 60 | 75 | 371460 | 93, 84 | 59 of 80 |
@@ -183,13 +183,13 @@ theorem recovery15_checkRoom :
 
 /-! ## IronwoodJoinSplit with two inputs -/
 
-/-- At IronwoodJoinSplit with two inputs the rounds of level 0 have `6 + 12 + 18 + 23 = 59`
+/-- At IronwoodJoinSplit with two inputs the rounds of level 0 have `3 + 6 + 9 + 12 = 30`
 functionals with a coin, when the binding points are given. -/
-theorem joinSplit2_h2Count_zero : h2Count Geometry.joinSplit2.deep₀ 0 = 59 := by
+theorem joinSplit2_h2Count_zero : h2Count Geometry.joinSplit2.deep₀ 0 = 30 := by
   decide
 
 /-- At IronwoodJoinSplit with two inputs the cube of 80 coefficients holds the opened lanes, the
-binding points and the DEEP points of every round of level 0. At the last round they are `57` of
+binding points and the DEEP points of every round of level 0. At the last round they are `46` of
 `80`. -/
 theorem joinSplit2_room_pins :
     Room Geometry.joinSplit2.queries₀ 80 Geometry.joinSplit2.deep₀
@@ -211,29 +211,29 @@ theorem joinSplit2_lowFinal_of_low (u : Final F128 Geometry.joinSplit2)
 
 /-- At IronwoodJoinSplit with two inputs the blocks before the block pads hold the opened lanes of
 level 1, the singles of level 0 and the points of every round of level 1. At the last round they are
-`69` of `88`. -/
+`63` of `88`. -/
 theorem joinSplit2_roomL :
     RoomL Geometry.joinSplit2.queries₁ 88 Geometry.joinSplit2.queries₀
       Geometry.joinSplit2.deep₁
       (Geometry.joinSplit2.switchPins + Geometry.joinSplit2.deep₀ ⟨3, by decide⟩) :=
   ⟨by decide, by decide, by decide, trivial⟩
 
-/-- At IronwoodJoinSplit with two inputs the count of the scalar conditions is `75`. -/
-theorem joinSplit2_scalarCount : scalarCount Geometry.joinSplit2 = 75 := by decide
+/-- At IronwoodJoinSplit with two inputs the count of the scalar conditions is `57`. -/
+theorem joinSplit2_scalarCount : scalarCount Geometry.joinSplit2 = 57 := by decide
 
-/-- At IronwoodJoinSplit with two inputs the count of the test of level 1 is `161887`. -/
+/-- At IronwoodJoinSplit with two inputs the count of the test of level 1 is `98040`. -/
 theorem joinSplit2_goodCount :
     4 + goodCount (2 ^ (Geometry.joinSplit2.lanes₁ + 1) * Geometry.joinSplit2.finalWords)
       (2 ^ Geometry.joinSplit2.lanes₁) Geometry.joinSplit2.queries₀
       Geometry.joinSplit2.deep₁ (Geometry.joinSplit2.switchPins +
-        Geometry.joinSplit2.deep₀ ⟨3, by decide⟩) = 161887 := by
+        Geometry.joinSplit2.deep₀ ⟨3, by decide⟩) = 98040 := by
   decide
 
-/-- `H0` tests `90` coins at IronwoodJoinSplit with two inputs. -/
-theorem joinSplit2_h0Count : h0Count Geometry.joinSplit2 = 90 := by decide
+/-- `H0` tests `71` coins at IronwoodJoinSplit with two inputs. -/
+theorem joinSplit2_h0Count : h0Count Geometry.joinSplit2 = 71 := by decide
 
-/-- `81` of the `90` coins of `H0` at IronwoodJoinSplit with two inputs are not tested by `H0'`. -/
-theorem joinSplit2_h0ExtraCount : h0ExtraCount Geometry.joinSplit2 = 81 := by decide
+/-- `62` of the `71` coins of `H0` at IronwoodJoinSplit with two inputs are not tested by `H0'`. -/
+theorem joinSplit2_h0ExtraCount : h0ExtraCount Geometry.joinSplit2 = 62 := by decide
 
 /-- The count of the binding points that the bounds exclude at IronwoodJoinSplit with two inputs,
 for a tree of `2 ^ 18` positions: `2 · 2 + 1 + 2 · 2 ^ 18`. -/

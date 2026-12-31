@@ -22,7 +22,7 @@ nothing about hiding (`KeyOpeningHiding.lean`) and nothing about the hashed prov
 `{raw | goodCheckPruned … = false}`. The designed prover also rejects an attempt in which a
 fold challenge or a batching scalar is zero (`CompactS.zeroBad`); that adds
 `h0ExtraCount G / 2 ^ 128` (`Prune.goodCheckPruned_h0_fail_pins_prob_le`, `GoodProbRom.lean`):
-`81`, `82`, `85` and `84` over `2 ^ 128` at the four keys (`KeyOpeningRoom.lean`).
+`62`, `82`, `85` and `84` over `2 ^ 128` at the four keys (`KeyOpeningRoom.lean`).
 
 ## For every geometry and placement with `CheckRoom`
 
@@ -43,15 +43,15 @@ For binding points `z` outside `HeaderBad`, under `coinLawPins`:
 | | `joinSplit2` | `orchardRecovery` | `saplingRecovery` | `joinSplit5` |
 | --- | --- | --- | --- | --- |
 | trees | `2 ^ 18`, `2 ^ 17` | `2 ^ 18`, `2 ^ 17` | `2 ^ 18`, `2 ^ 17` | `2 ^ 19`, `2 ^ 18` |
-| level 0, over `2 ^ 128` | `59 · 34048` | `59 · 37632` | `59 · 55040` | `60 · 72448` |
-| level 1, over `2 ^ 128` | `161887` | `178914` | `261611` | `371460` |
+| level 0, over `2 ^ 128` | `30 · 34048` | `59 · 37632` | `59 · 55040` | `60 · 72448` |
+| level 1, over `2 ^ 128` | `98040` | `178914` | `261611` | `371460` |
 | first bound | `800 / 131048` | `858 / 131047` | `1008 / 131045` | `858 / 262119` |
 | second bound | `100 / 10 ^ 6` | `114 / 10 ^ 6` | `159 / 10 ^ 6` | `29 / 10 ^ 6` |
 | `extraWide` | `72 / 10 ^ 12` | `80 / 10 ^ 12` | `101 / 10 ^ 12` | `10 / 10 ^ 12` |
 
-The scalar term is `75 / 2 ^ 128` at every key. The level-0 term reads the words of the model,
-`128 * finalWords`, which is the occupied prefix; the level-1 term reads `finalWords` through
-the table of level 1. The first and second bounds are on `coinFreeBadPruned`, the positions at
+The scalar term is `57 / 2 ^ 128` at JoinSplit2 and `75 / 2 ^ 128` at the other three keys.
+The level-0 term uses the `128 * finalWords` words of the occupied prefix. The level-1 term
+uses `finalWords` through the table of level 1. The first and second bounds are on `coinFreeBadPruned`, the positions at
 which the part of level 1 without a coin fails. `extraWide` is the family of patterns that
 `CoinFreeIndepPruned` would leave; its bound is the number the conditional bounds of
 `KeyOpeningRomComplete.lean` would use.
@@ -213,7 +213,7 @@ section JoinSplit2
 /-- **Completeness of the pruned check at IronwoodJoinSplit with two inputs for one header.** For
 binding points `z` outside `HeaderBad` and a set `Struct` of positions that contains
 `coinFreeBadPruned`, under `coinLawPins` the pruned check fails with probability at most
-`Pr[Struct] + 75 / 2 ^ 128 + 59 · 34048 / 2 ^ 128 + 161887 / 2 ^ 128`. The trees have `2 ^ 18` and
+`Pr[Struct] + 57 / 2 ^ 128 + 30 · 34048 / 2 ^ 128 + 98040 / 2 ^ 128`. The trees have `2 ^ 18` and
 `2 ^ 17` positions, and `34048` is the number of words of the model, the occupied prefix. -/
 theorem joinSplit2_goodCheckPruned_fail_pins_struct_prob_le
     (ℓ' : Dual F128 (Words F128 Geometry.joinSplit2))
@@ -226,12 +226,12 @@ theorem joinSplit2_goodCheckPruned_fail_pins_struct_prob_le
     (coinLawPins beta128 (2 ^ 18) (2 ^ 17) (by decide) (by decide) z).toOuterMeasure
         {raw | goodCheckPruned joinSplit2S (novelCoins beta128 raw) ℓ' = false} ≤
       (patternLaw (2 ^ 18) (2 ^ 17) (by decide) (by decide)).toOuterMeasure Struct +
-        (75 / 2 ^ 128 + (59 * 34048 / 2 ^ 128 + 161887 / 2 ^ 128)) := by
+        (57 / 2 ^ 128 + (30 * 34048 / 2 ^ 128 + 98040 / 2 ^ 128)) := by
   have h := checkRoom_goodCheckPruned_fail_pins_struct_prob_le joinSplit2_checkRoom
     ⟨3, by decide⟩ rfl ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) ℓ' z hz Struct hcf
   have e₃ : h2Count Geometry.joinSplit2.deep₀ 0 *
       (2 ^ Geometry.joinSplit2.lanes₀ * (2 ^ Geometry.joinSplit2.lanes₁ *
-        Geometry.joinSplit2.finalWords)) = 59 * 34048 := by
+        Geometry.joinSplit2.finalWords)) = 30 * 34048 := by
     rw [joinSplit2_h2Count_zero]
     rfl
   rw [joinSplit2_scalarCount, e₃, joinSplit2_goodCount] at h
@@ -297,7 +297,7 @@ theorem joinSplit2_coinFreeBadPruned_tier2_prob_le :
   norm_num
 
 /-- **The pruned check at IronwoodJoinSplit with two inputs fails with probability at most
-`800 / 131048 + 75 / 2 ^ 128 + 59 · 34048 / 2 ^ 128 + 161887 / 2 ^ 128` for one header**, for
+`800 / 131048 + 57 / 2 ^ 128 + 30 · 34048 / 2 ^ 128 + 98040 / 2 ^ 128` for one header**, for
 binding points `z` outside `HeaderBad`, under `coinLawPins`. No hypothesis on the positions. This is
 a proved upper bound, not the rate of the check. -/
 theorem joinSplit2_goodCheckPruned_fail_pins_free_prob_le
@@ -307,12 +307,12 @@ theorem joinSplit2_goodCheckPruned_fail_pins_free_prob_le
       ⟨1, by decide⟩ z) :
     (coinLawPins beta128 (2 ^ 18) (2 ^ 17) (by decide) (by decide) z).toOuterMeasure
         {raw | goodCheckPruned joinSplit2S (novelCoins beta128 raw) ℓ' = false} ≤
-      800 / 131048 + (75 / 2 ^ 128 + (59 * 34048 / 2 ^ 128 + 161887 / 2 ^ 128)) :=
+      800 / 131048 + (57 / 2 ^ 128 + (30 * 34048 / 2 ^ 128 + 98040 / 2 ^ 128)) :=
   (joinSplit2_goodCheckPruned_fail_pins_struct_prob_le ℓ' z hz _ subset_rfl).trans
     (add_le_add_left joinSplit2_coinFreeBadPruned_prob_le _)
 
 /-- **The pruned check at IronwoodJoinSplit with two inputs fails with probability at most
-`100 / 10 ^ 6 + 75 / 2 ^ 128 + 59 · 34048 / 2 ^ 128 + 161887 / 2 ^ 128` for one header**, for
+`100 / 10 ^ 6 + 57 / 2 ^ 128 + 30 · 34048 / 2 ^ 128 + 98040 / 2 ^ 128` for one header**, for
 binding points `z` outside `HeaderBad`, under `coinLawPins`. No hypothesis on the positions. This is
 a proved upper bound, not the rate of the check; no measurement and no conditional bound is carried
 over from `2 ^ 15` words. -/
@@ -323,7 +323,7 @@ theorem joinSplit2_goodCheckPruned_fail_pins_tier2_prob_le
       ⟨1, by decide⟩ z) :
     (coinLawPins beta128 (2 ^ 18) (2 ^ 17) (by decide) (by decide) z).toOuterMeasure
         {raw | goodCheckPruned joinSplit2S (novelCoins beta128 raw) ℓ' = false} ≤
-      100 / 10 ^ 6 + (75 / 2 ^ 128 + (59 * 34048 / 2 ^ 128 + 161887 / 2 ^ 128)) :=
+      100 / 10 ^ 6 + (57 / 2 ^ 128 + (30 * 34048 / 2 ^ 128 + 98040 / 2 ^ 128)) :=
   (joinSplit2_goodCheckPruned_fail_pins_struct_prob_le ℓ' z hz _ subset_rfl).trans
     (add_le_add_left joinSplit2_coinFreeBadPruned_tier2_prob_le _)
 

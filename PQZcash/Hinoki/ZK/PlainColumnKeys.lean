@@ -243,15 +243,15 @@ theorem joinSplit2_plainLeafLaw
       (Data p P.witnessWords)) (Sat : Stmt → Wit → Prop) (x : Stmt) (w : Wit) :
     KeyPlainLeafLaw R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
       (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-      recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w (𝔠 ^ 16) (𝔠 ^ 16) :=
+      joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w (𝔠 ^ 16) (𝔠 ^ 16) :=
   key_plainLeafLaw R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
     (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-    recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame joinSplit2_leafRoom (by norm_num) Cm M₀ Sat x w
+    joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame joinSplit2_leafRoom (by norm_num) Cm M₀ Sat x w
 
 /-- **A closed plain column is hard to guess at IronwoodJoinSplit with two inputs**:
-`KeyPlainColumnGuess` with `εg = (q₁ ℓ + 2 ^ 18 + 2 · 2 ^ 17 + q₃ ℓ) · 2 ^ 26 · |F128| ^ -8` at the
+`KeyPlainColumnGuess` with `εg = (q₁ ℓ + 2 ^ 18 + 2 · 2 ^ 17 + q₃ ℓ) · 2 ^ 23 · |F128| ^ -8` at the
 leaf oracle `ℓ`. `key_plainColumnGuess_holds` at the parameters of
-`joinSplit2_plain_rom_close_of_columnGuess`: `2 ^ 18` closed columns at most, `2 ^ 8` for the pins
+`joinSplit2_plain_rom_close_of_columnGuess`: `2 ^ 18` closed columns at most, `2 ^ 5` for the pins
 and the DEEP points of the first lane, and `8` field coins outside them, with the room
 `joinSplit2_leafRoom` and the widths of `joinSplit2_squeezes`. -/
 theorem joinSplit2_plainColumnGuess
@@ -263,18 +263,18 @@ theorem joinSplit2_plainColumnGuess
     (q₁ q₃ : Blake2sOracle → ℕ) :
     KeyPlainColumnGuess R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
       (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-      recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w q₁ q₃ ((q₁ .merkleLeaf + (2 ^ 18
-      + 2 * 2 ^ 17) + q₃ .merkleLeaf : ℕ) * (2 ^ 26 * 𝔠 ^ 8)) := by
+      joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w q₁ q₃ ((q₁ .merkleLeaf + (2 ^ 18
+      + 2 * 2 ^ 17) + q₃ .merkleLeaf : ℕ) * (2 ^ 23 * 𝔠 ^ 8)) := by
   have h0 : 0 < Geometry.joinSplit2.lanes₀ := by decide
   have h := key_plainColumnGuess_holds R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
     joinSplit2_queries₁_le Why (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁
-    paths₂ ser serO Src T 128 recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame joinSplit2_leafRoom (by
+    paths₂ ser serO Src T 128 joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame joinSplit2_leafRoom (by
     norm_num) ⟨0, h0⟩ rfl (joinSplit2_squeezes 0).2.2.2 (by decide) Cm M₀ Sat x w q₁ q₃
   have e : ((2 ^ 18 : ℕ) : ℝ≥0∞) *
       (2 ^ (Geometry.joinSplit2.pins + Geometry.joinSplit2.deep₀ ⟨0, h0⟩) *
         𝔠 ^ 2 ^ (Geometry.joinSplit2.lanes₀ - 1)) =
-      2 ^ 26 * 𝔠 ^ 8 := by
-    rw [show Geometry.joinSplit2.pins + Geometry.joinSplit2.deep₀ ⟨0, h0⟩ = 8 from rfl,
+      2 ^ 23 * 𝔠 ^ 8 := by
+    rw [show Geometry.joinSplit2.pins + Geometry.joinSplit2.deep₀ ⟨0, h0⟩ = 5 from rfl,
       show 2 ^ (Geometry.joinSplit2.lanes₀ - 1) = 8 from rfl]
     push_cast
     ring
@@ -283,7 +283,7 @@ theorem joinSplit2_plainColumnGuess
 /-- **IronwoodJoinSplit with two inputs with the first tree without salts.** The games
 `keyPlainRealGame` and `keyPlainSimGame` at the parameters of
 `joinSplit2_plain_rom_close_of_columnGuess` are within `keyPlainBound` at `δv = δp = |F128| ^ -16`
-and `εg = (q₁ ℓ + 2 ^ 18 + 2 · 2 ^ 17 + q₃ ℓ) · 2 ^ 26 · |F128| ^ -8`:
+and `εg = (q₁ ℓ + 2 ^ 18 + 2 · 2 ^ 17 + q₃ ℓ) · 2 ^ 23 · |F128| ^ -8`:
 `joinSplit2_plain_rom_close_of_columnGuess` with its two inputs `joinSplit2_plainLeafLaw` and
 `joinSplit2_plainColumnGuess`. The hypotheses are those of
 `joinSplit2_plain_rom_close_of_columnGuess` without the two inputs. -/
@@ -306,8 +306,8 @@ theorem joinSplit2_plain_rom_close
     (hhdrO₁ : ∀ ms bs, ∀ a ∈ hdrO₁ ms bs, a.length < 2 ^ 64)
     (hhdrO₂ : ∀ ms bs, ∀ a ∈ hdrO₂ ms bs, a.length < 2 ^ 64)
     (hframe : ∀ a, a.length < 2 ^ 64 → ∀ b ∈ frame a, b.length < 2 ^ 64) {Tt : ℕ}
-    (hTt : keyBlocks cbits.length nc 18 128 recovery16Bits
-      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260) ≤ Tt)
+    (hTt : keyBlocks cbits.length nc 18 128 joinSplit2Bits
+      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222) ≤ Tt)
     (hsize : Tt ≤ 2 ^ 64) {x : Stmt} {w : Wit} (hw : Sat x w) (c : ℕ)
     {q₁ q₃ : Blake2sOracle → ℕ}
     {pre : Blake2sComp Aux} {post : Option Blake2sPlainProof₃ → Aux → Blake2sComp γ}
@@ -315,14 +315,14 @@ theorem joinSplit2_plain_rom_close
     EventClose
       (keyPlainRealGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post)
       (keyPlainSimGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
         (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO T 128
-            recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post)
+            joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post)
       (keyPlainBound R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le T 128
-        recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame (Fp := Fp) (p := p) c q₁ q₃ (𝔠 ^ 16)
+        joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame (Fp := Fp) (p := p) c q₁ q₃ (𝔠 ^ 16)
         (𝔠 ^ 16)
-        ((q₁ .merkleLeaf + (2 ^ 18 + 2 * 2 ^ 17) + q₃ .merkleLeaf : ℕ) * (2 ^ 26 * 𝔠 ^ 8))) :=
+        ((q₁ .merkleLeaf + (2 ^ 18 + 2 * 2 ^ 17) + q₃ .merkleLeaf : ℕ) * (2 ^ 23 * 𝔠 ^ 8))) :=
   joinSplit2_plain_rom_close_of_columnGuess fq2 Why T stmt head hdr hdrO₁ hdrO₂ frame R₀ paths₁
     paths₂ ser serO Src hblocks Cm M₀ Sat TF hall₀ hser hserO hT hstmt hhead hhdr hhdrO₁ hhdrO₂
     hframe hTt hsize hw c

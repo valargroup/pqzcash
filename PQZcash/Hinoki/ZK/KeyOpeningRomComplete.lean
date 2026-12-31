@@ -25,7 +25,7 @@ hiding given the check (`KeyOpeningHiding.lean`), and the zero-knowledge stateme
 `KeyOpeningComplete.lean` bounds the failure of the pruned check `Prune.goodCheckPruned`
 alone. An attempt of the designed prover also rejects a zero fold challenge or batching
 scalar (`CompactS.zeroBad`). The bounds of this file are for `Decoder.good`, which is both:
-they have the term `h0ExtraCount G / 2 ^ 128`: `81`, `82`, `85` and `84` over `2 ^ 128` at
+they have the term `h0ExtraCount G / 2 ^ 128`: `62`, `82`, `85` and `84` over `2 ^ 128` at
 IronwoodJoinSplit with two inputs, OrchardRecovery, SaplingRecovery and IronwoodJoinSplit with
 five inputs (`Prune.goodCheckPruned_h0_fail_pins_prob_le`).
 
@@ -362,13 +362,13 @@ theorem joinSplit2_pairCount : pairCount Geometry.joinSplit2.pins = 1 := by deci
 
 /-- **The terms of the failure of one attempt at IronwoodJoinSplit with two inputs that do not
 depend on the positions.** `1 / 2 ^ 128` for the pin solve; `(5 + 2 ^ 19) / 2 ^ 128` for the headers
-with binding points in `HeaderBad`; `75 / 2 ^ 128`, `59 * 34048 / 2 ^ 128` and `161887 / 2 ^ 128`
-for the field coins of the pruned check; `81 / 2 ^ 128` for a zero among the coins that only the
+with binding points in `HeaderBad`; `57 / 2 ^ 128`, `30 * 34048 / 2 ^ 128` and `98040 / 2 ^ 128`
+for the field coins of the pruned check; `62 / 2 ^ 128` for a zero among the coins that only the
 zero-coin rule of the designed prover tests; `2 ^ -280 + 2 ^ -380` for the caps `64` of the two
 loops of the positions; and `stepStopBound p` for the stops of the step list. -/
 noncomputable def joinSplit2AttemptRest (p : Profile) : ℝ≥0∞ :=
   1 / 2 ^ 128 + ((5 + 2 ^ 19) / 2 ^ 128 +
-    ((75 / 2 ^ 128 + (59 * 34048 / 2 ^ 128 + 161887 / 2 ^ 128)) + 81 / 2 ^ 128) +
+    ((57 / 2 ^ 128 + (30 * 34048 / 2 ^ 128 + 98040 / 2 ^ 128)) + 62 / 2 ^ 128) +
       (((2 : ℝ≥0∞) ^ 280)⁻¹ + ((2 : ℝ≥0∞) ^ 380)⁻¹)) + stepStopBound p
 
 set_option exponentiation.threshold 512 in
@@ -400,7 +400,7 @@ variable {Fp Fq2 : Type} [Field Fp] [Fintype Fp] [DecidableEq Fp] [Field Fq2] [F
 /-- **One attempt of the designed prover at IronwoodJoinSplit with two inputs fails with probability
 at most `pS + joinSplit2AttemptRest p`**, for a set `Struct` of positions of probability at most
 `pS` that contains `coinFreeBadPruned`. The check is that of the designed prover: the pruned check
-**and the reject of a zero coin** (the term `81 / 2 ^ 128` of `joinSplit2AttemptRest`). It is
+**and the reject of a zero coin** (the term `62 / 2 ^ 128` of `joinSplit2AttemptRest`). It is
 `key_attempt_fail_prob_le` with `hpins` proved
 (`Prune.joinSplit2_goodCheckPruned_fail_pins_struct_prob_le`) and the caps bounded
 (`capBound_joinSplit2₀`, `capBound_joinSplit2₁`). Any profile, compiled relation and data layout;
@@ -427,7 +427,7 @@ theorem joinSplit2_attempt_fail_struct_prob_le (x : Stmt)
     joinSplit2_queries₁_le D (⟨0, by decide⟩ : Fin joinSplit2S.cubeBlocks) rfl (by decide)
     ⟨0, by decide⟩ ⟨1, by decide⟩ (by decide) x hz (joinSplit2_squeezes 0).2.2.2 (by norm_num)
     (by norm_num) capBound_joinSplit2₀ capBound_joinSplit2₁
-    (ε := pS + (75 / 2 ^ 128 + (59 * 34048 / 2 ^ 128 + 161887 / 2 ^ 128)))
+    (ε := pS + (57 / 2 ^ 128 + (30 * 34048 / 2 ^ 128 + 98040 / 2 ^ 128)))
     (fun hd pub hbad =>
       (Prune.joinSplit2_goodCheckPruned_fail_pins_struct_prob_le _ (R.z hd) hbad Struct hcf).trans
         (add_le_add hstruct le_rfl)) q hK hlo hhi
@@ -565,10 +565,10 @@ theorem joinSplit2_rom_exhaustion_prob_le_of
     hQ₁ (fun _ => Nat.zero_le _)
   have hsim := key_sim_attempt_fail_prob_le R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
     joinSplit2_queries₁_le Why (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv ser serO
-    T 128 recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame x joinSplit2_openSized hT hcbits
-    (fun i => (recovery16Bits_le i).trans (by norm_num)) hatt
+    T 128 joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame x joinSplit2_openSized hT hcbits
+    (fun i => (joinSplit2Bits_le i).trans (by norm_num)) hatt
   refine (key_rom_exhaustion_prob_le R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
-    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 recovery16Bits stmt head hdr
+    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 joinSplit2Bits stmt head hdr
     hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre hzk hsim).trans
     (add_le_add (pow_le_pow_left' ?_ c) le_rfl)
   rw [add_assoc]

@@ -240,6 +240,7 @@ assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.prover_trace_refines
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_capacity
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_profile
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_policy
+assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_js2_room
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.accepted_ks_room
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.accepted_geometry
 assert_axioms PQZcash.Hinoki.TraceRefinement.Internal.Measured.draw_image
@@ -4243,7 +4244,7 @@ assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_extraWide_prob_le
 -- fixed placement and committed words that fill its blocks (`hblocks`: 242, 270, 406, 542 blocks of
 -- 128 words, which fixes the data length to one window of 128 words per key), the closed form
 -- `_rom_successOnly_finite_security`, the number `_rom_numeric_successOnly_finite_security_of_le`
--- (`1/2^149`, at most 357/40, 369/41, 370/43, 394/44 searches; at most 286000379, 286917901,
+-- (`1/2^149`, at most 357/40, 369/41, 370/43, 394/44 searches; at most 130811017, 286917901,
 -- 287245597, 473498939 blocks in an attempt) and the number at the sizes of the key,
 -- `_rom_numeric_successOnly_finite_security` (`hdata`: 30916, 34525, 51932, 69332 data words); at
 -- the key switch `keySwitch_rom_numeric_successOnly_finite_security` (`1/2^152`, at most 3712
@@ -4282,8 +4283,8 @@ assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_extraWide_prob_le
 -- Revisions: the tree heights, data lengths and search counts of the four Recovery keys are read
 -- at zakura-core `9e958c4c`, and those of the key switch at `8fd5d966`. The geometries are those of
 -- the fixed placement with 3072 pad words (`notes/fixed-placement.md`): the occupied blocks
--- follow from the data lengths. KS uses the DKT26 schedule at common a71b2fe4
--- (`policyBits_keySwitch`). Recovery retains its earlier schedule at 9e958c4c.
+-- follow from the data lengths. JS2 and KS use DKT26 at common a71b2fe4
+-- (`policyBits_joinSplit2`, `policyBits_keySwitch`). The other profiles retain the earlier schedule.
 -- The opening sites, step list and decoder reflect aebabca8. The model's public check
 -- and retries remain assumptions about the designed prover. Common a71b2fe4 uses
 -- fixed placement and a single attempt.
@@ -4461,6 +4462,9 @@ assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_recovery
 assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_recovery_occupied
 assert_axioms PQZcash.Hinoki.ZK.Recovery.getD_le_of_forall
 assert_computable PQZcash.Hinoki.ZK.Recovery.recovery16BitsList
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit2BitsList
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit2Bits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2Bits_le
 assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_joinSplit2
 assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_orchardRecovery
 assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_saplingRecovery

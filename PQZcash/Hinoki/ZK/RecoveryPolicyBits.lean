@@ -33,7 +33,8 @@ Paths are under `zakura-core/common/crates`, at `9e958c4c` unless another revisi
   `fold_work = ceil_log2(bad_positions + 1 + 2 * list)` (`:361`) and
   `batch_work = ceil_log2(list)` (`:362`), where `bad_positions` and `list` are the two values
   of `johnson(positions, code_dimension, slack)` (`:333`, `:430-443`) when the policy has
-  slacks, as all five keys do.
+  slacks. For JS2 and KS this file uses the DKT26 levels from `Spec.KeyPolicy.level` at
+  `a71b2fe4`. The other profiles use the earlier formula above.
 * `prove_or_verify` passes these to its 18 searches in this order: the batch work of level 0
   (`:851`); for each of the 4 folds of level 0 its fold work (`:941`) and its batch work
   (`:960`); the query work (`:1030`); the batch work of level 1 (`:1075`); for each of the 3
@@ -48,10 +49,10 @@ Paths are under `zakura-core/common/crates`, at `9e958c4c` unless another revisi
   4581 and 430 and the fold and batch works `(17, 16)` and `(13, 9)` that the test pins.
 * `policyBits_recovery`: the `2 ^ 15` design of `Geometry.recovery`, whose final message is the
   whole message, gets `recoveryBitsList`; `recoveryBits` is its function of the index.
-* `policyBits_joinSplit2`, `policyBits_orchardRecovery`, `policyBits_saplingRecovery`,
-  `policyBits_joinSplit5`: at the occupied words of each Recovery key, with 3072 pad words, the
-  formulas give `recovery16BitsList` and `recovery17BitsList`. These are the widths of one honest
-  proof of the Rust at `9193b6fe` at each key (`notes/key-profiles-3072.md`, section 2).
+* `policyBits_joinSplit2`: the DKT26 levels at 30916 data words give `joinSplit2BitsList`.
+* `policyBits_orchardRecovery`, `policyBits_saplingRecovery`, `policyBits_joinSplit5`: with 3072
+  pad words, the formulas give `recovery16BitsList` and `recovery17BitsList`. These are the widths
+  of one honest proof at `9193b6fe` for each key (`notes/key-profiles-3072.md`, section 2).
 * `policyBits_keySwitch`: at the occupied words of the key switch, 3072 pad words and 3692 data
   words rounded to 29 blocks (`KeyOpening.keySwitch_occupied`), and the ladder
   `4-7~12-10`, the formulas give `keySwitchBitsList`.
@@ -175,19 +176,31 @@ theorem getD_le_of_forall {l : List ℕ} {B : ℕ} (h : ∀ b ∈ l, b ≤ B) (i
   · rw [List.getD_eq_default _ _ hi]
     exact Nat.zero_le _
 
-/-- The bits of the 18 searches of the opening of the three keys of `2 ^ 16` words, as a list:
-the values of the formulas of the policy at each of them (`policyBits_joinSplit2`,
-`policyBits_orchardRecovery`, `policyBits_saplingRecovery`), and the widths of one honest proof
-of the Rust at `9193b6fe` at each (`notes/key-profiles-3072.md`, section 2). -/
+/-- The DKT26 widths of IronwoodJoinSplit with two inputs, in transcript order.
+Both levels use 15 bits of fold work, and the two position searches use 18 bits. -/
+def joinSplit2BitsList : List ℕ :=
+  [13, 15, 13, 15, 13, 15, 13, 15, 13, 18, 9, 15, 9, 15, 9, 15, 9, 18]
+
+/-- At 30916 data words the two levels of the checked JS2 policy give these 18 widths. -/
+theorem policyBits_joinSplit2 :
+    let stop := occupiedWords 3072 30916
+    let a := Spec.KeyPolicy.level 16 4 6 14 (stop / 16) 18
+    let b := Spec.KeyPolicy.level 12 3 8 10 (stop / 128) 18
+    [a.batchWork] ++ (List.replicate 4 [a.foldWork, a.batchWork]).flatten ++
+      [18, b.batchWork] ++ (List.replicate 3 [b.foldWork, b.batchWork]).flatten ++ [18] =
+      joinSplit2BitsList := by decide +kernel
+
+/-- The width of opening search `i` of JS2, with zero after the last search. -/
+def joinSplit2Bits (i : ℕ) : ℕ := joinSplit2BitsList.getD i 0
+
+/-- Each JS2 opening search uses at most 18 bits. -/
+theorem joinSplit2Bits_le (i : ℕ) : joinSplit2Bits i ≤ 18 :=
+  getD_le_of_forall (by decide) i
+
+/-- The opening widths of OrchardRecovery and SaplingRecovery at `2 ^ 16` words.
+They agree with the measured Rust traces at `9193b6fe` (`notes/key-profiles-3072.md`, section 2). -/
 def recovery16BitsList : List ℕ :=
   [13, 18, 13, 18, 13, 18, 13, 18, 13, 18, 9, 17, 9, 17, 9, 17, 9, 18]
-
-/-- **IronwoodJoinSplit with two inputs gives the bits `recovery16BitsList`.** Its 30916 data
-words occupy 34048 of the `2 ^ 16` words: code dimensions 2128 and 266, lists 5458 and 454,
-13 bits for the batch work and 18 for the fold work of level 0, 9 and 17 at level 1. -/
-theorem policyBits_joinSplit2 :
-    policyBits 16 (occupiedWords 3072 30916) 4 6 14 3 8 10 18 = recovery16BitsList := by
-  decide +kernel
 
 /-- **OrchardRecovery gives the bits `recovery16BitsList`.** Its 34525 data words occupy 37632
 of the `2 ^ 16` words: code dimensions 2352 and 294, lists 5496 and 455. -/
@@ -201,11 +214,11 @@ theorem policyBits_saplingRecovery :
     policyBits 16 (occupiedWords 3072 51932) 4 6 14 3 8 10 18 = recovery16BitsList := by
   decide +kernel
 
-/-- The number of bits of search `i` of the opening at `2 ^ 16` words, and `0` from index 18
-on. -/
+/-- The width of opening search `i` for OrchardRecovery and SaplingRecovery, and `0` from
+index 18 on. -/
 def recovery16Bits (i : ℕ) : ℕ := recovery16BitsList.getD i 0
 
-/-- A search of the opening at `2 ^ 16` words has at most 18 bits. -/
+/-- A search of the OrchardRecovery or SaplingRecovery opening has at most 18 bits. -/
 theorem recovery16Bits_le (i : ℕ) : recovery16Bits i ≤ 18 :=
   getD_le_of_forall (by decide) i
 

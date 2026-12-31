@@ -82,7 +82,7 @@ data words of SaplingRecovery, at `18b3a519`; not a profile).
 
 | Prefix | `hblocks` | trees | squeezes | blocks of an attempt | `KeySizes` |
 | --- | --- | --- | --- | --- | --- |
-| `joinSplit2_` | 242 of 266 | `2 ^ 18`, `2 ^ 17` | 260 | 286000379 | 30916, 357 + 18 + 40 |
+| `joinSplit2_` | 242 of 266 | `2 ^ 18`, `2 ^ 17` | 222 | 130811017 | 30916, 357 + 18 + 40 |
 | `orchardRecovery_` | 270 of 294 | `2 ^ 18`, `2 ^ 17` | 261 | 286917901 | 34525, 369 + 18 + 41 |
 | `saplingRecovery_` | 406 of 430 | `2 ^ 18`, `2 ^ 17` | 264 | 287245597 | 51932, 370 + 18 + 43 |
 | `joinSplit5_` | 542 of 566 | `2 ^ 19`, `2 ^ 18` | 265 | 473498939 | 69332, 394 + 18 + 44 |
@@ -479,7 +479,7 @@ variable (R₀ : HeaderReading Stmt HC Hd header Geometry.joinSplit2)
 `Geometry.joinSplit2`, the placement `joinSplit2S`, the layout `joinSplit2Layout` and the pivots
 `joinSplit2Piv`, with trees of `2 ^ 18` and `2 ^ 17` columns, the caps `64` of the two loops of the
 positions and wide challenges of `64` blocks, the cap `128` of the searches that have none in the
-Rust, and the bits `recovery16Bits` of the 18 searches of the opening. The sites `T` of the step
+Rust, and the bits `joinSplit2Bits` of the 18 searches of the opening. The sites `T` of the step
 list are a parameter. -/
 noncomputable def joinSplit2RealGame
     (hblocks : (dataWords p P.witnessWords + 127) / 128 = 242)
@@ -491,7 +491,7 @@ noncomputable def joinSplit2RealGame
     (post : Option Blake2sPlainProof₃ → Aux → Blake2sComp γ) : PMF (Option γ) :=
   keyPlainRealGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
     (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO Src T
-    128 recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post
+    128 joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame Cm M₀ Sat x w c pre post
 
 /-- **The simulated game at IronwoodJoinSplit with two inputs.** `keyPlainSimGame` at the parameters
 of `joinSplit2RealGame`. Neither a witness nor a relation is an argument. -/
@@ -501,7 +501,7 @@ noncomputable def joinSplit2SimGame
     PMF (Option γ) :=
   keyPlainSimGame R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
     (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv paths₁ paths₂ ser serO T 128
-    recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post
+    joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame x c pre post
 
 /-- **Zero knowledge of the designed prover in the random-oracle model at IronwoodJoinSplit with two
 inputs, for a step list with given sizes.** For every profile `p` and compiled relation whose
@@ -510,7 +510,7 @@ committed words fill `242` blocks of 128 words (`hblocks`), every pair `x`, `w` 
 searches of the circuit transcript: `joinSplit2RealGame` and `joinSplit2SimGame` give every event
 probabilities that differ by at most `c * X * (2 ^ 22 + 8 * Tt) / 2 ^ 256`, with
 `X = Q₁ + Q₃ + c * (Tt + 2 ^ 20)`. `Tt` is any bound on the blocks of one attempt (`hTt`): `R₀.nh`
-header samples and the samples of the step list of `p`, `260` squeezes of the binding points and the
+header samples and the samples of the step list of `p`, `222` squeezes of the binding points and the
 opening, the digests and the roots of the streams, and the blocks of the searches.
 
 This is statement 3 of three, `key_rom_successOnly_finite_security` at this opening, with the sizes
@@ -524,11 +524,10 @@ which are not a site-by-site reading of the Rust. The others: `hall₀`; the len
 Where each number is read from.
 
 * The geometry `Geometry.joinSplit2` (`32` and `25` positions, the DEEP counts, `266` final words)
-  and the trees of `2 ^ 18` and `2 ^ 17` columns: the key at the revision `9e958c4c` of the Rust,
-  on the occupied prefix of `34048` words with 3072 pad words, as at `9193b6fe`
-  (`KeyOpening.lean`).
-* The bits `recovery16Bits`: the formulas of the policy at the occupied words of the key
-  (`policyBits_joinSplit2`), which give the bits measured at `9e958c4c`.
+  and the trees of `2 ^ 18` and `2 ^ 17` columns follow the DKT26 policy on the occupied
+  prefix of `34048` words (`Spec.policy_js2`, `KeyOpening.lean`).
+* The bits `joinSplit2Bits`: the formulas of the policy at the occupied words of the key
+  (`policyBits_joinSplit2`), with 15 bits per fold at both levels.
 * The placement `joinSplit2S`, the fixed placement with its region of 3072 words, the reject of a
   zero coin and the public check: the design (`notes/fixed-placement.md`), not the Rust at
   `9e958c4c`.
@@ -559,8 +558,8 @@ theorem joinSplit2_rom_successOnly_finite_security
     (hhdrO₁ : ∀ ms bs, ∀ a ∈ hdrO₁ ms bs, a.length < 2 ^ 64)
     (hhdrO₂ : ∀ ms bs, ∀ a ∈ hdrO₂ ms bs, a.length < 2 ^ 64)
     (hframe : ∀ a, a.length < 2 ^ 64 → ∀ b ∈ frame a, b.length < 2 ^ 64) {Tt : ℕ}
-    (hTt : keyBlocks cbits.length nc 18 128 recovery16Bits
-      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260) ≤ Tt)
+    (hTt : keyBlocks cbits.length nc 18 128 joinSplit2Bits
+      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222) ≤ Tt)
     (hsize : Tt ≤ 2 ^ 64) {x : Stmt} {w : Wit} (hw : Sat x w) (c Q₁ Q₃ : ℕ)
     {q₁ q₃ : Blake2sOracle → ℕ} {pre : Blake2sComp Aux}
     {post : Option Blake2sPlainProof₃ → Aux → Blake2sComp γ}
@@ -573,16 +572,16 @@ theorem joinSplit2_rom_successOnly_finite_security
       (joinSplit2SimGame fq2 Why T stmt head hdr hdrO₁ hdrO₂ frame R₀ paths₁ paths₂ ser serO
         hblocks x c pre post)
       (((c * (Q₁ + Q₃ + c * (Tt + 2 ^ 20)) * (2 ^ 22 + 8 * Tt) : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  have e : R₀.nh + Geometry.joinSplit2.pins + nRounds (kind p) rustCnt (schedule p) + 57 + 66 +
-      135 = R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260 := by
+  have e : R₀.nh + Geometry.joinSplit2.pins + nRounds (kind p) rustCnt (schedule p) + 35 + 66 +
+      119 = R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222 := by
     have h2 : Geometry.joinSplit2.pins = 2 := rfl
     omega
   exact key_rom_successOnly_finite_security R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
-    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 recovery16Bits stmt head hdr
+    joinSplit2_queries₁_le Why _ _ paths₁ paths₂ ser serO Src T 128 joinSplit2Bits stmt head hdr
     hdrO₁ hdrO₂ frame joinSplit2_leafRoom (by norm_num) ⟨0, by decide⟩ rfl
     (joinSplit2_squeezes 0).2.2.2 (columnGuess_small (by decide)) Cm M₀ Sat TF hall₀ (by decide)
     hser hserO joinSplit2_openSized hT
-    (fun i => (recovery16Bits_le i).trans_lt (by norm_num)) hstmt hhead hhdr hhdrO₁ hhdrO₂ hframe
+    (fun i => (joinSplit2Bits_le i).trans_lt (by norm_num)) hstmt hhead hhdr hhdrO₁ hhdrO₂ hframe
     (by rw [e]; exact hTt) hsize (H := 18) (M := 2 ^ 20) (A := 2 ^ 22) (by norm_num)
     (by norm_num) (by norm_num) (by norm_num) hw c Q₁ Q₃ hpre hpost hQ₁ hQ₃
     ((Nat.mul_le_mul_left _ (Nat.mul_le_mul_left 2 hX)).trans (by norm_num))
@@ -593,7 +592,7 @@ attempts and an observer that asks each oracle at most `2 ^ 64` times before the
 times after it.** `joinSplit2_rom_successOnly_finite_security` with its distance evaluated, for a
 step list with at most `357` searches of the compact proof and at most `40` of the circuit
 transcript (`hcb`, `hnc`) and at most `2 ^ 16` samples of the header reading and the step list
-together (`hn`). Then an attempt reads at most `286000379` blocks (`joinSplit2_keyBlocks`), and
+together (`hn`). Then an attempt reads at most `130811017` blocks (`joinSplit2_keyBlocks`), and
 `c * X * (2 ^ 22 + 8 * Tt)` is at most `2 ^ 107`. The number is a bound that is proved, not the
 distance of the two games.
 
@@ -634,9 +633,9 @@ theorem joinSplit2_rom_numeric_successOnly_finite_security_of_le
         hblocks x c pre post)
       (1 / 2 ^ 149) := by
   have h16 : (2 : ℕ) ^ 16 = 65536 := by norm_num
-  have hTt : keyBlocks cbits.length nc 18 128 recovery16Bits
-      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 260) ≤ 286000379 := by
-    refine ((keyBlocks_mono 18 128 recovery16Bits hcb hnc le_rfl).trans_eq
+  have hTt : keyBlocks cbits.length nc 18 128 joinSplit2Bits
+      (R₀.nh + nRounds (kind p) rustCnt (schedule p) + 222) ≤ 130811017 := by
+    refine ((keyBlocks_mono 18 128 joinSplit2Bits hcb hnc le_rfl).trans_eq
       (joinSplit2_keyBlocks _)).trans ?_
     omega
   exact (joinSplit2_rom_successOnly_finite_security fq2 Why T stmt head hdr hdrO₁ hdrO₂ frame R₀

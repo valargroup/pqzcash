@@ -52,13 +52,13 @@ not by a theorem (`KeyProfilesRom.lean`, "What is fixed, and where it comes from
 
 | Key | Squeezes of the opening | Searches | `keyBlocks` at `n + s` |
 | --- | --- | --- | --- |
-| IronwoodJoinSplit, two inputs | `57 + 66 + 135` | `357 + 18 + 40` | `3 * n + 285803771` |
+| IronwoodJoinSplit, two inputs | `35 + 66 + 119` | `357 + 18 + 40` | `3 * n + 130614409` |
 | OrchardRecovery | `57 + 66 + 136` | `369 + 18 + 41` | `3 * n + 286721293` |
 | SaplingRecovery | `57 + 66 + 139` | `370 + 18 + 43` | `3 * n + 287048989` |
 | IronwoodJoinSplit, five inputs | `59 + 66 + 138` | `394 + 18 + 44` | `3 * n + 473302331` |
 | key switch | `35 + 130 + 203` | `300 + 18 + 34` | `3 * n + 32900602` |
 
-`s` is the squeezes of the opening and the two binding points: `260`, `261`, `264`, `265` and
+`s` is the squeezes of the opening and the two binding points: `222`, `261`, `264`, `265` and
 `370`.
 -/
 
@@ -71,8 +71,8 @@ open PQZcash.Fields Schedule LayoutS Disclosures RustDecoder
 /-! ## The sizes of the opening -/
 
 /-- **The sizes of the opening of IronwoodJoinSplit with two inputs**, with the caps `64` and a wide
-challenge of `64` blocks: `57`, `66` and `135` squeezes in the three stages, and 18 searches. -/
-theorem joinSplit2_openSized : OpenSized Geometry.joinSplit2 64 64 64 57 66 135 where
+challenge of `64` blocks: `35`, `66` and `119` squeezes in the three stages, and 18 searches. -/
+theorem joinSplit2_openSized : OpenSized Geometry.joinSplit2 64 64 64 35 66 119 where
   good := by decide +kernel
   samples₁ := by decide +kernel
   samples₂ := by decide +kernel
@@ -210,8 +210,13 @@ theorem keyBlocks_mono {ncb ncb' nc nc' n n' : ℕ} (nb m : ℕ) (bb : ℕ → �
   unfold keyBlocks keySearchBlocks
   omega
 
-/-- The 18 searches of the opening at `2 ^ 16` words consume `257163282` blocks at the cap
-`128` and the bits `recovery16Bits`. -/
+/-- The 18 JS2 opening searches consume 101974034 blocks at cap 128. -/
+theorem joinSplit2_beepBlocks :
+    ((List.range 18).map fun i => 1 + 2 ^ joinSplit2Bits i * 128).sum = 101974034 := by
+  decide +kernel
+
+/-- At cap 128, the 18 searches of the OrchardRecovery and SaplingRecovery openings consume
+`257163282` blocks with the widths `recovery16Bits`. -/
 theorem recovery16_beepBlocks :
     ((List.range 18).map fun i => 1 + 2 ^ recovery16Bits i * 128).sum = 257163282 := by
   decide +kernel
@@ -228,15 +233,15 @@ theorem keySwitch_beepBlocks :
     ((List.range 18).map fun i => 1 + 2 ^ keySwitchBits i * 128).sum = 8781842 := by
   decide +kernel
 
-/-- **An attempt at the sizes of IronwoodJoinSplit with two inputs reads at most `3 * n + 285803771`
+/-- **An attempt at the sizes of IronwoodJoinSplit with two inputs reads at most `3 * n + 130614409`
 blocks**, for `n` squeezes of the header reading and the step list (the two binding points and the
-`258` squeezes of the opening are the `260`); `285802911` are blocks of the 415 searches at the cap
+`220` squeezes of the opening are the `222`); `130613663` are blocks of the 415 searches at the cap
 `128`. -/
 theorem joinSplit2_keyBlocks (n : ℕ) :
-    keyBlocks 357 40 18 128 recovery16Bits (n + 260) = 3 * n + 285803771 := by
-  have h := recovery16_beepBlocks
+    keyBlocks 357 40 18 128 joinSplit2Bits (n + 222) = 3 * n + 130614409 := by
+  have h := joinSplit2_beepBlocks
   unfold keyBlocks keySearchBlocks
-  generalize ((List.range 18).map fun i => 1 + 2 ^ recovery16Bits i * 128).sum = S at h ⊢
+  generalize ((List.range 18).map fun i => 1 + 2 ^ joinSplit2Bits i * 128).sum = S at h ⊢
   subst h
   ring
 

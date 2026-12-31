@@ -177,7 +177,7 @@ parameters of `joinSplit2SimGame`. -/
 noncomputable def joinSplit2SimView (hblocks : (dataWords p P.witnessWords + 127) / 128 = 242) (x :
     Stmt) :=
   keySimView R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le joinSplit2_queries₁_le Why
-    (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv ser serO T 128 recovery16Bits stmt
+    (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv ser serO T 128 joinSplit2Bits stmt
     head hdr hdrO₁ hdrO₂ frame x
 
 /-- **One attempt of the simulator at IronwoodJoinSplit with two inputs returns no view with
@@ -207,8 +207,8 @@ theorem joinSplit2_sim_attempt_fail_tier2_prob_le
     (joinSplit2Layout p P.witnessWords hblocks) x (withPoints_hz R₀ x) q hK hlo hhi
   have hsim := key_sim_attempt_fail_prob_le R₀ fq2 64 18 17 64 64 joinSplit2_queries₀_le
     joinSplit2_queries₁_le Why (joinSplit2Layout p P.witnessWords hblocks) joinSplit2Piv ser serO T
-    128 recovery16Bits stmt head hdr hdrO₁ hdrO₂ frame x joinSplit2_openSized hT hcbits (fun i =>
-    (recovery16Bits_le i).trans (by norm_num)) hatt
+    128 joinSplit2Bits stmt head hdr hdrO₁ hdrO₂ frame x joinSplit2_openSized hT hcbits (fun i =>
+    (joinSplit2Bits_le i).trans (by norm_num)) hatt
   have hsearch : (cbits.length : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 184)⁻¹ +
       ((2 * Geometry.joinSplit2.lanes₀ + 2 * Geometry.joinSplit2.lanes₁ + 4 + nc : ℕ) : ℝ≥0∞) *
         ((2 : ℝ≥0∞) ^ 128)⁻¹ ≤ 1 / 10 ^ 30 :=
@@ -644,7 +644,7 @@ theorem joinSplit2InstanceSim_eq_run (c : ℕ) (pre : Blake2sComp Aux)
     joinSplit2InstanceSim basis dual rho c pre post =
       fsPlainSimGame
         (blake2sPlainLayoutFormat₃
-          ((keyWorkChains Geometry.joinSplit2 64 64 recoverySteps 128 recovery16Bits
+          ((keyWorkChains Geometry.joinSplit2 64 64 recoverySteps 128 joinSplit2Bits
             (pointsReading (Stmt := Unit) Geometry.joinSplit2).nh [] []
             (fun _ _ _ => []) (fun _ _ => []) (fun _ _ => []) (fun _ => [])).plainRules.layout
               18 17)
@@ -658,7 +658,7 @@ choices below, are within `1 / 2 ^ 149`, for the cap `c` and the observer `pre`,
 
 What is of the opening at IronwoodJoinSplit with two inputs: the geometry `Geometry.joinSplit2`, the
 placement `joinSplit2S`, the data layout `joinSplit2Layout`, the pivots, trees of `2 ^ 18` and
-`2 ^ 17` columns, the bits `recovery16Bits` of the 18 searches of the opening, and the caps of the
+`2 ^ 17` columns, the bits `joinSplit2Bits` of the 18 searches of the opening, and the caps of the
 model.
 
 What is of the old key of `2 ^ 15` words, **and not of a production relation**: the profile

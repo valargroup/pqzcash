@@ -58,19 +58,19 @@ separate measurements for JS2 and key switch authorization at the recorder pin. 
 
 | Key | `a` | `E` | `F′` | `(C, H, m₁)` | queries | DEEP L0 / L1 | pads | later disclosures | Lean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| IronwoodJoinSplit, N=2 | 30,916 | 34,048 | 266 | 10, 14, 88 | 32 / 25 | 6,6,6,5 / 5,5,5 | 2,082 | 1,045 | `KeyOpening.joinSplit2` |
+| IronwoodJoinSplit, N=2 | 30,916 | 34,048 | 266 | 10, 14, 88 | 32 / 25 | 3,3,3,3 / 3,2,2 | 2,082 | 1,007 | `KeyOpening.joinSplit2` |
 | OrchardRecovery | 34,525 | 37,632 | 294 | 10, 14, 88 | 33 / 26 | 6,6,6,5 / 5,5,5 | 2,110 | 1,096 | `KeyOpening.orchardRecovery` |
 | SaplingRecovery | 51,932 | 55,040 | 430 | 10, 14, 88 | 36 / 28 | 6,6,6,5 / 5,5,5 | 2,246 | 1,294 | `KeyOpening.saplingRecovery` |
 | IronwoodJoinSplit, N=5 | 69,332 | 72,448 | 566 | 10, 14, 88 | 33 / 26 | 6,6,6,6 / 6,5,5 | 2,382 | 1,372 | `KeyOpening.joinSplit5` |
 | key switch authorization | 3,692 | 6,784 | 53 | 10, 14, 53 | 54 / 32 | 3,3,3,3 / 2,2,2 | 1,624 | 1,193 | `KeyOpening.keySwitch` |
 
 * At the four Recovery keys `E` is upstream's `message_end` with 3,072 pads, and the final words,
-  queries, DEEP counts and disclosed values (`2 +` later disclosures) are the seeded key's at
+  queries and, except for JS2, DEEP counts and disclosed values (`2 +` later disclosures) are the seeded key's at
   `9193b6fe` [read: measured by the probe of `notes/key-profiles-3072.md`]. The fixed placement
   moves the pads, not these numbers. The final words 266 and 566 are those of the key table of
   "How Hinoki Works" for the signed Recovery 2×2 and 5×5 keys [read].
-* The Recovery rows use the earlier schedule. DKT26 changes JS2 to 1,007 later disclosures.
-  KS uses the DKT26 schedule proved in `RecoveryPolicyBits.lean`.
+* JS2 and KS use the DKT26 schedules proved in `RecoveryPolicyBits.lean`. The other
+  three profiles retain the earlier schedules.
 * The occupancy theorems (`joinSplit2_occupied` and its siblings) give the data lengths each opening
   serves: 30,849–30,976, 34,433–34,560, 51,841–51,968, 69,249–69,376, and at the key switch every
   `3,585 ≤ a ≤ 3,712` (`keySwitch_occupied`).
@@ -79,7 +79,7 @@ separate measurements for JS2 and key switch authorization at the recorder pin. 
 
 | Key | R0, last round | `RoomL`, last round | `q₀ + q₁ ≤ m₁` | Lean |
 | --- | --- | --- | --- | --- |
-| N=2 | 57 / 80 | 69 / 88 | 57 / 88 | `joinSplit2_checkRoom` |
+| N=2 | 46 / 80 | 63 / 88 | 57 / 88 | `joinSplit2_checkRoom` |
 | Orchard | 58 / 80 | 71 / 88 | 59 / 88 | `orchardRecovery_checkRoom` |
 | Sapling | 61 / 80 | 76 / 88 | 64 / 88 | `saplingRecovery_checkRoom` |
 | N=5 | 59 / 80 | 71 / 88 | 59 / 88 | `joinSplit5_checkRoom` |
