@@ -1,5 +1,8 @@
 # Rust drift: `aebabca8` → `8fd5d966` (branch point of `hinoki-zk-placement-s`)
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Written 2026-12-25. Repository `zakura-core/common`, crates `crates/hinoki` and
 `crates/orchard`. Old revision: `aebabca8` (2026-12-22), the one the Lean model and
 `placement-s-impact.md` were written against. New revision: `8fd5d966` (`main`, 225 commits later;

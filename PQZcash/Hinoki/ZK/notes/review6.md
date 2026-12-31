@@ -1,5 +1,8 @@
 # Sixth independent review of `PQZcash/Hinoki/ZK`
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 FINAL (review complete, 2026-12-25).
 
 Reviewed: branch `fv-zk`, working tree of 2026-12-25 (Rust read-only at

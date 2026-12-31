@@ -19,7 +19,8 @@ The theorem starts at decoded records. File I/O, recorder fidelity, native Lean
 execution and the reported production verifier outcome remain trusted. Lean
 implements the underlying hashes and arithmetic. Acceptance gives no compiler
 equivalence, failure or distributional guarantee. See [coverage and limits](STATUS.md) for the
-measured key geometry and the checks performed at each stage.
+measured key geometry and the checks performed at each stage. For the separate
+zero-knowledge results, start with the [model guide](../ZK/PLAN.md).
 
 ## Following the seven steps in Lean
 

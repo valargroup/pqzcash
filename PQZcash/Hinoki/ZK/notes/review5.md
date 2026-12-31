@@ -1,5 +1,8 @@
 # Fifth independent review of `PQZcash/Hinoki/ZK`
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Reviewed: branch `fv-zk`, working tree of 2026-12-25 (Rust read-only at
 `zakura-core`). The reviewer wrote none of the Lean and changed no file but this
 one. Scratch files: not in this PR. Marks: **[ran]** = Lean

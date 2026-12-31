@@ -16,9 +16,10 @@ Marks:
 
 ## 1. The rule [read]
 
-It is the `FixedLayout` of zakura-core/common#1431 (`crates/hinoki/src/pcs/beep/fixed_mask.rs`),
-with its block of 256 words replaced by the block of the key's final fold, 128 words at the five
-keys here, and with a floor on the occupied blocks.
+The [fixed layout in common #1431](https://github.com/zakura-core/common/blob/c30370ef207b6ea90dc28b92373c050d792b5705/crates/hinoki/src/pcs/beep/fixed_mask.rs)
+uses the key’s final fold to determine the block width. Each of the five Lean profiles here
+uses 128 words per block. The model adds a floor for key switch authorization.
+The [measured instance](../../TraceRefinement/Internal/Measured.lean) has no such floor.
 
 Constants: `PAD_WORDS = 3072`, `RESERVED = 1280`, groups of 16 words, `FIRST_BLOCK_PAD = 88`, block
 `B = 128`. For a key with `a` data words the occupied prefix is
@@ -52,7 +53,9 @@ region `128 · 24 = 3072 ≤ E − a`.
 
 The data words are those of the key probe (`notes/key-profiles-tz.md` at `9e958c4c`,
 `notes/key-profiles-3072.md` at `9193b6fe`; SaplingRecovery's 51,932 is from `18b3a519`) [read].
-They were not re-probed at the current `main`.
+The [capture ledger](../../TraceRefinement/STATUS.md#identities-and-geometry) gives the
+separate measurements for JS2 and key switch authorization at the recorder pin. The
+“later disclosures” column below excludes the two initial pins included in that ledger.
 
 | Key | `a` | `E` | `F′` | `(C, H, m₁)` | queries | DEEP L0 / L1 | pads | later disclosures | Lean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -73,7 +76,7 @@ They were not re-probed at the current `main`.
   serves: 30,849–30,976, 34,433–34,560, 51,841–51,968, 69,249–69,376, and at the key switch every
   `a ≤ 4,480` (`keySwitch_occupied`).
 
-### 3.1 Layout conditions, used of available
+### 3.1 Layout conditions and available capacity
 
 | Key | R0, last round | `RoomL`, last round | `q₀ + q₁ ≤ m₁` | Lean |
 | --- | --- | --- | --- | --- |
@@ -98,7 +101,7 @@ depend only on the queries and the tree sizes, which are unchanged.
 
 ## 4. The key switch: a floor of 59 blocks [computed]
 
-The key's 3,692 data words occupy 53 blocks after the region. At 53 blocks the grouped-positions
+The key’s 3,692 data words occupy 29 blocks. Including the 24 pad blocks gives 53 occupied blocks. At 53 blocks the grouped-positions
 margin of level 1 (R1c) fails at the last round, 57 > 53, so `CheckRoomHalf` does not hold and no
 Lean bound on the check's failure applies. The least prefix at which it holds is 59 blocks, 7,552
 words: R1c is then 59 ≤ 59. The member is `(10, 14, 59)`, with no block-pad blocks, 280 copied
@@ -109,5 +112,5 @@ pads and 1,672 pads. Against 53 blocks it costs 6 blocks, queries 56 / 33 agains
 * The degree count holds for `d` from 14 to 26 (`2 q₀ ≤ 8 d`, `d + 33 ≤ 59`); `d = 14` gives
   `13 / 50` (`Prune.keySwitch_coinFreeBadPruned_degree_prob_le`).
 * Hiding given the check needs no floor [inferred]; only the completeness bound does. The queries at 59 blocks are computed, not
-  measured, and the Rust has no floor yet. The rejection rate measured at the full-message geometry
+  measured, and the pinned Rust policy has no floor. The rejection rate measured at the full-message geometry
   of 64 final words (`keyswitch-completeness.md`) was not measured at 59 blocks.

@@ -1,0 +1,110 @@
+# Zero knowledge for Hinoki
+
+The Lean model proves that an observer sees nearly the same distribution when
+the modeled prover uses a satisfying witness as when a simulator uses only the
+public input. The comparison covers one publication, including exhaustion of
+the prover's attempts, in a programmable classical random-oracle model (ROM).
+The theorems apply to five fixed profiles under explicit circuit and encoding
+hypotheses. Transferring them to an execution of the pinned Rust prover remains
+open. [Profile theorems](KeyProfilesRom.lean) · [Trace premises](../TraceRefinement/STATUS.md)
+
+[PR #100](https://github.com/zcash/pqzcash/pull/100) (`fv-hinoki-zk`) builds on
+[the checker in #140](https://github.com/zcash/pqzcash/pull/140) (`hinoki-refinement`).
+The [Rust recorder](https://github.com/zakura-core/common/pull/1483) at `04d93c1a`
+uses [fixed pad placement](https://github.com/zakura-core/common/pull/1431) at `c30370ef`.
+
+## How the simulation works
+
+1. **Replay the masked reductions.** The Pallas and binary reductions end
+   after trace packing in a single linear claim about the committed data.
+   The early opening discloses two binding values (the pins). The public
+   transcript then determines the opening query and its target. The ideal
+   prefix game makes the pins uniform and supplies an opaque commitment handle.
+   Under its honest-step and header hypotheses, `Schedule.simulated` proves
+   equality of prefix distributions and validity of the final claim.
+   [Ideal game](Ideal.lean) · [Schedule proof](Schedule.lean)
+2. **Account for the pins and opened rows together.** The same pads mask both.
+   Coverage means that for every change in data that preserves the public
+   claim, a change in pads can cancel its effect on *all* disclosed values.
+   The fixed placement and the public test `goodCheckPruned` provide this
+   coverage when the check passes. With ideal private coins,
+   `joinSplit2_successOnly_checked_hvzk_capstone` proves exact equality for
+   the algebraic publication game. Its result is the first successful view
+   or exhaustion. [Coverage](Covers.lean) · [Per-key hiding](KeyOpeningHiding.lean)
+3. **Include the hash queries.** `keyPlainRealGame` and `keyPlainSimGame`
+   give the observer oracle access before and after publication. The first
+   Merkle tree hashes columns without salts. Each attempt draws one seed for
+   the second tree's salts. The fixed placement leaves enough randomness in
+   closed first-tree columns to prove the leaf hypotheses used by
+   `joinSplit2_plain_rom_close` and its four siblings. The real game takes
+   the witness and the simulator has no witness argument.
+   [Games](KeyPlainRom.lean) · [Per-key proofs](PlainColumnKeys.lean) · [ROM bound](KeyOpeningRomPlain.lean)
+
+## Reading the numerical results
+
+For a satisfying witness, the profile theorems bound the difference in the
+probability of **every observer event** by ε. Each observer phase may make up
+to 2⁶⁴ queries to each oracle, and the prover may make `c ≤ 2¹⁰` attempts.
+The separate exhaustion theorem bounds the probability that the real game
+publishes no proof. Both results retain the hypotheses on the model inputs.
+[EventClose](Game.lean) · [Profile statements](KeyProfilesRom.lean) · [Key switch exhaustion](KeyProfilesSwitchDegree.lean)
+
+| Modeled profile | ε | Probability of exhaustion, at most |
+| --- | ---: | --- |
+| IronwoodJoinSplit 2×2 | 2⁻¹⁴⁹ | (101 / 10⁶)ᶜ + ε |
+| IronwoodJoinSplit 5×5 | 2⁻¹⁴⁹ | (30 / 10⁶)ᶜ + ε |
+| OrchardRecovery | 2⁻¹⁴⁹ | (115 / 10⁶)ᶜ + ε |
+| SaplingRecovery | 2⁻¹⁴⁹ | (160 / 10⁶)ᶜ + ε |
+| Key switch authorization, 59 blocks | 2⁻¹⁵² | (2601 / 10⁴)ᶜ + ε |
+
+For one key, read `joinSplit2_profile_rom_finite_security` alongside
+`joinSplit2_profile_exhaustion_prob_le`. The latter accounts for the public
+check, zero challenges and capped searches. The bounds above use the proved
+position estimates. Sharper retry estimates assume `CoinFreeIndepPruned`,
+which remains open. The model also has variants for Pallas pad order and for
+wider search caps. [Recovery retry](KeyOpeningRomComplete.lean) ·
+[Pad order](KeyProfilesOrder.lean) · [Wider caps](KeyProfilesUncapped.lean)
+
+## What connects to the Rust prover
+
+The trace checker covers successful decoded captures for IronwoodJoinSplit 2×2
+and key switch authorization. `capture_refines` connects acceptance to the
+supplied compiled sections, key preprocessing, a satisfying encoded witness,
+an honest success under the Lean specification and the serialized public
+result. The recorder, its inputs and the reported Rust verifier outcome have
+separate provenance. [Release theorem](../TraceRefinement/Release.lean) ·
+[Prover refinement](PROVER-REFINEMENT.md)
+
+| Opening | Active words | Occupied 128-word blocks | Queries at levels 0 / 1 | Disclosed words including both pins |
+| --- | ---: | ---: | ---: | ---: |
+| IronwoodJoinSplit 2×2, checked and modeled | 30,916 | 266 | 32 / 25 | 1,047 |
+| Key switch authorization, checked Rust policy | 3,692 | 53 | 54 / 32 | 1,229 |
+| Key switch authorization, ROM theorem | 3,692 | 59 | 56 / 33 | 1,274 |
+
+The profile hypotheses have example instances on empty circuits. Establishing
+them for the intended Orchard circuits is a separate obligation.
+
+The 59-block floor supplies the dimension used by the key switch retry proof.
+The pinned policy occupies 53 blocks. The trace work proves geometry, data
+embedding and pad placement for that separate instance. Applying the 59-block
+privacy or retry bounds to the pinned key would require a new argument.
+[Key switch floor](KeyOpeningSwitch.lean) · [Measured geometry](../TraceRefinement/Internal/Measured.lean)
+
+Even where geometry agrees, the application still needs circuit and table
+facts for all satisfying assignments, correspondence between the compiler and
+the intended circuit, agreement of model and wire observations, and a joint
+law for randomness and oracle effects. The pinned production recipes make
+one attempt and guard the initial fold against zero. The model's public check,
+additional zero rejections and retry and search caps are further differences.
+The ROM theorem bounds games with ideal oracles. A claim about concrete
+BLAKE2s or end-to-end Orchard privacy would require additional results.
+[Premise ledger](../TraceRefinement/STATUS.md)
+
+## Earlier designs
+
+The original tutorial developed the ideal-prefix and two-call opening
+argument on an earlier Recovery geometry. The 2¹⁵-word, two-salted-tree
+theorem preserves that stage. The five profile statements use a fixed
+placement without a public seed, a 3,072-word pad region, a zero suffix and
+an unsalted first tree. The tutorial and design notes explain how the
+construction evolved. [Tutorial](simulator.typ) · [Earlier Recovery theorem](RecoveryFinal.lean) · [Design notes](notes/README.md)

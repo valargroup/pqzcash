@@ -1,5 +1,8 @@
 # Impact of placement S, H0 and `good_S` on code, transcript, keys and fixtures
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Status: impact analysis for the decisions of 2026-12-23 (the working plan, "Decisions on package 4").
 No code was changed. The design is `notes/coverage.md` §4.3–§5.2.
 The Gate 1 results (`RESULTS-S.md` of the Gate 0 harness, not in this PR) did not exist when this note was written, so no Gate 1 number is

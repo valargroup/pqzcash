@@ -1,5 +1,8 @@
 # The profiles of the five production keys
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Written 2026-12-26 (stream S87), final state after parts 2a, 2b and 2c; section 7 rewritten
 the same day in stream S91 (the order of the pad words). Rust: `zakura-core/common` at
 `8fd5d966`, paths under `crates/hinoki/src` unless a crate is named. Lean: `KeyProfiles.lean`

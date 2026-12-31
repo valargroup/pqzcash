@@ -1,5 +1,8 @@
 # Dropping the leaf salts of level 0: what the Lean has
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 This note goes with the proposal to drop the Merkle leaf salts (`ideas.md`, §A). It lists the
 Lean statements for the algebraic part at level 0 (Lemma A of the proposal), the corrections that
 reading the paper proof against the Lean gave, the view of the designed prover and the average
