@@ -7,8 +7,8 @@ own provenance and synthetic inputs.
 
 ## Identities and geometry
 
-The upstream PR head was resolved to `c30370ef207b6ea90dc28b92373c050d792b5705`.
-The signed adapter ends at `04d93c1a0998392818404368bb2aea0975f9e973`.
+The merged common #1431 commit is `a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6`.
+The signed adapter ends at `55cbc29766f3b22b97ccfffd1414e7d7a8225ef2`.
 The earlier verifier reader at `7dc1a629` uses different hashing. The new
 [section derivation](../Spec/Keygen/Preprocess.lean) reconstructs the personalized
 64 KiB chunks, section order, placement, instance shape, relation digest,
@@ -29,9 +29,9 @@ key digest and independent Orchard pin. It checks the six-byte frame separately.
 | Frame in decimal | 240 18 4 118 3 56 | 237 13 4 84 3 55 |
 | Positions, queries, binding samples at level 0 | 262,144 / 32 / 2 | 8,192 / 54 / 2 |
 | Positions, queries, binding samples at level 1 | 131,072 / 25 / 2 | 8,192 / 32 / 2 |
-| DEEP counts by fold | 6 6 6 5 / 5 5 5 | 5 5 5 5 / 5 5 5 |
-| Fold, batch, query bits | 18 13 18 / 17 9 18 | 13 10 13 / 13 9 13 |
-| Disclosed words | 1,047 | 1,229 |
+| DEEP counts by fold | 3 3 3 3 / 3 2 2 | 3 3 3 3 / 2 2 2 |
+| Fold, batch, query bits | 15 13 18 / 15 9 18 | 13 10 13 / 12 9 13 |
+| Disclosed words | 1,009 | 1,195 |
 
 ## What acceptance checks
 
@@ -44,7 +44,7 @@ theorem applies to any accepted decoded capture for either circuit.
 | Key | Compiled sections, binary expansion, dimensions, [fixed placement](../Spec/Keygen/FixedMask.lean), [capacity](Internal/Policy.lean) and Orchard pin |
 | Witness | Assignment from selected advice, public instance, binary inputs and slot program, followed by field and binary constraints |
 | Prover | Seed expansion, packed words, masked messages, private table reductions, BEEP commitments, openings and transcript replay |
-| Publication | Full absorbed rows, omitted lane on the wire, exact proof bytes and reported verifier status |
+| Publication | Full recorded rows, omitted lane on the wire, exact proof bytes and reported verifier status |
 
 ## Exact limits
 
@@ -61,8 +61,8 @@ theorem applies to any accepted decoded capture for either circuit.
 * The success predicate checks one attempt. It rejects malformed records and
   unsupported paths. It does not classify failed witness construction, fatal
   errors or exhausted callers. The production recipes do not retry. [Capacity](Internal/Policy.lean)
-  reserves 16 words at key construction. This check is distinct from the initial zero fold
-  rejection. Later BEEP folds have no such guard. Circuit work uses u64 nonces.
+  reserves 16 words at key construction. Each first-level BEEP fold rejects a
+  zero challenge. The second level has no such guard. Circuit work uses u64 nonces.
   Only JS2 encodes the BitZ and ring-switch work nonces in two bytes. Concrete prime
   rejection and fp64 rejection sampling are checked. Controlled tests exercise
   coordinate redraws, exhaustion, the zero guard, omitted lanes and the first

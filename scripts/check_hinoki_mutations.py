@@ -20,7 +20,7 @@ U32 = struct.Struct("<I")
 FIELD_BYTES = 16
 DIGEST_BYTES = 32
 CHUNK_BYTES = 1 << 16
-ABSORB, SAMPLE, DOMAIN = range(3)
+ABSORB, SAMPLE, DOMAIN, CAPTURE = range(4)
 BINDING_DOMAIN = b"Halo2 BEEP witness binding v2"
 
 
@@ -70,7 +70,7 @@ def events(raw):
         tag, count = EVENT.unpack_from(raw, offset)
         payload = offset + EVENT.size
         end = payload + count
-        need(tag <= DOMAIN and end <= len(raw), f"fixture event payload at byte {offset}")
+        need(tag <= CAPTURE and end <= len(raw), f"fixture event payload at byte {offset}")
         yield Event(tag, offset, payload, end)
         offset = end
 
@@ -177,23 +177,22 @@ def omitted_lane(capture, binding, body, frames):
     row_start = 1 + max(i for i, frame in enumerate(opening) if frame.tag == SAMPLE)
     policy = (capture / "key/policy").read_bytes()
     final_queries = U64.unpack_from(policy, (7 + 5 + key_frame[2]) * U64.size)[0]
-    row_stop = row_start + final_queries * width
-    need(row_stop <= len(opening), "fixture final opening rows")
-    need(all((f.tag, f.size) == (ABSORB, FIELD_BYTES) for f in opening[row_start:row_stop]),
-         "fixture final opening rows are not field messages")
-    insertion = None
-    omitted = b""
-    suffix = bytearray()
-    for i, event in enumerate(opening):
-        if event.tag != ABSORB:
-            continue
-        if row_start <= i < row_stop and (i - row_start) % width == lane:
-            if insertion is None:
-                insertion = len(suffix)
-                omitted = event.data(body)
-        else:
-            suffix.extend(event.data(body))
-    need(insertion is not None and len(omitted) == FIELD_BYTES, "fixture omitted lane")
+    terminal = opening[row_start:]
+    need(len(terminal) == 3 and all(f.tag == CAPTURE for f in terminal),
+         "fixture final rows, siblings and salts")
+    rows, siblings, salts = terminal
+    row_bytes = width * FIELD_BYTES
+    need(rows.size == final_queries * row_bytes and salts.size == final_queries * DIGEST_BYTES,
+         "fixture final opening dimensions")
+    start = lane * FIELD_BYTES
+    suffix = bytearray(b"".join(f.data(body) for f in opening[:row_start] if f.tag == ABSORB))
+    insertion = len(suffix) + start
+    omitted = body[rows.payload + start:rows.payload + start + FIELD_BYTES]
+    for offset in range(rows.payload, rows.end, row_bytes):
+        suffix.extend(body[offset:offset + start])
+        suffix.extend(body[offset + start + FIELD_BYTES:offset + row_bytes])
+    suffix.extend(siblings.data(body))
+    suffix.extend(salts.data(body))
     parts = wire_parts((capture / "run/wire").read_bytes())
     need(parts[-1].endswith(suffix), "fixture recorded opening suffix")
     need(publish(parts) == (capture / "run/result").read_bytes(), "fixture published wire bytes")
@@ -236,6 +235,13 @@ def run_mutations(capture):
     yield mirrored(f"message order at event byte {len(binding) + first.offset}", swapped,
                    "transcript sample mismatch at byte")
     yield omitted_lane(capture, binding, body, frames)
+
+    rows, siblings, salts = frames[-3:]
+    need(all(f.tag == CAPTURE for f in (rows, siblings, salts)), "fixture final capture-only frames")
+    reclassified = body[:rows.offset] + bytes([ABSORB]) + body[rows.offset + 1:]
+    yield mirrored("terminal rows marked as a transcript absorb", reclassified,
+                   f"unexpected opening frame at byte {len(binding) + rows.offset}, expected tag {CAPTURE}")
+    yield mirrored("terminal Merkle salt", flip(body, salts.payload), "BEEP second Merkle root mismatch")
 
     result = (capture / "run/result").read_bytes()
     yield single("proof byte", "bundle", "run/result", result, 0, "published proof at byte 0")

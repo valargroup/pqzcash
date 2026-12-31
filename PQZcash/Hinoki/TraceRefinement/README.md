@@ -24,15 +24,15 @@ measured key geometry and the checks performed at each stage.
 ## Following the seven steps in Lean
 
 The step numbers follow “The protocol” in the
-[Hinoki writeup](https://github.com/zakura-core/common/blob/133038b99bdd1e8e1d7c8b1d58615dae3b6a7247/crates/hinoki/docs/writeup.pdf). Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
+[Hinoki writeup](https://github.com/zakura-core/common/blob/a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6/crates/hinoki/docs/writeup.pdf). Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
 The equations read slots and bits from it, while the commitment sees packed words.
 The reductions explain how to check both kinds of equations with one opening.
 
 **Step 1** [packs the witness](../Spec/Prover/WitnessPacking.lean) and
 [commits to the masked message](../Spec/Prover/BeepCommitment.lean).
-The writeup describes an older seeded layout. Both pinned circuits use
+Both pinned circuits use
 [fixed placement](../Spec/Keygen/FixedMask.lean) with an eight-lane second fold,
-as implemented in [Rust](https://github.com/zakura-core/common/blob/04d93c1a0998392818404368bb2aea0975f9e973/crates/hinoki/src/pcs/beep/fixed_mask.rs).
+as implemented in [Rust](https://github.com/zakura-core/common/blob/55cbc29766f3b22b97ccfffd1414e7d7a8225ef2/crates/hinoki/src/pcs/beep/fixed_mask.rs).
 
 **Steps 2–4** start with the [Pallas sumcheck](../Spec/Prover/PallasSumcheck.lean).
 Its output is linear in slots. The [limb bridge](../Spec/Prover/LimbBridge.lean)
@@ -50,14 +50,16 @@ now have one coefficient per bit and can be combined.
 claim into a [packed inner product](../Spec/Prover/PackedWeights.lean).
 [BEEP](../Spec/Prover/BeepFolds.lean) folds that claim against the message
 committed in Step 1. [Transcript replay](../Spec/Prover/TranscriptReplay.lean)
-reconstructs the challenges across all seven steps. The checker uses the exact
-labels from [the fixed-placement base](https://github.com/zakura-core/common/pull/1431).
-[Common #1482](https://github.com/zakura-core/common/pull/1482) changes two
-of those labels. Switching requires updating the recorder and checker together.
+reconstructs the challenges across all seven steps. The v3 key digest binds the bridge,
+the upper-limb Pallas challenge format and the [DKT26 policy](../Spec/Keygen/BeepPolicy.lean).
+The ring switch starts from the digest of the completed BitZ reduction.
+After the last query, the recorder supplies full rows, siblings and salts for
+Merkle verification. Those three records are outside the transcript. The wire
+omits one recoverable lane from each terminal row.
 
 ## Reproduce
 
-In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `04d93c1a0998392818404368bb2aea0975f9e973`,
+In a checkout of [the recorder](https://github.com/zakura-core/common/pull/1483) at `55cbc29766f3b22b97ccfffd1414e7d7a8225ef2`,
 run `cargo build --locked --release -p hinoki-trace --features capture`. From the pqzcash root,
 set `COMMON` to that checkout and run the following.
 

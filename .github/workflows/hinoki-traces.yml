@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+env:
+  ADAPTER_REV: 55cbc29766f3b22b97ccfffd1414e7d7a8225ef2
+  UPSTREAM_REV: a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6
+
 jobs:
   pinned:
     runs-on: ubuntu-latest
@@ -45,15 +49,16 @@ jobs:
         if: env.RUN_RECORDER == 'true'
         with:
           repository: zakura-core/common
-          ref: 04d93c1a0998392818404368bb2aea0975f9e973
+          ref: ${{ env.ADAPTER_REV }}
           path: common
-          fetch-depth: 7
+          fetch-depth: 8
           persist-credentials: false
       - name: Verify upstream ancestry and build the recorder
         if: env.RUN_RECORDER == 'true'
         working-directory: common
         run: |
-          test "$(git rev-parse HEAD~6)" = c30370ef207b6ea90dc28b92373c050d792b5705
+          test "$(git rev-parse HEAD)" = "$ADAPTER_REV"
+          test "$(git rev-parse HEAD~7)" = "$UPSTREAM_REV"
           cargo build --locked --release -p hinoki-trace --features capture
       - name: Check both pinned recipes and mutations
         if: env.RUN_RECORDER == 'true'
@@ -62,12 +67,12 @@ jobs:
         if: env.RUN_RECORDER == 'true'
         run: python3 scripts/check_hinoki_traces.py common/target/release/hinoki-trace --jobs 2 --fresh
 
-  upstream-drift:
+  adapter-drift:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Report PR head changes separately
+      - name: Check the published recorder branch
         run: |
-          head=$(git ls-remote --exit-code https://github.com/zakura-core/common.git refs/pull/1431/head | cut -f1)
-          echo "Observed common PR 1431 at $head"
-          test "$head" = c30370ef207b6ea90dc28b92373c050d792b5705
+          head=$(git ls-remote --exit-code https://github.com/zakura-core/common.git refs/heads/hinoki-trace | cut -f1)
+          echo "Observed common hinoki-trace branch at $head"
+          test "$head" = "$ADAPTER_REV"

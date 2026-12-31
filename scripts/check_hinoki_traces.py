@@ -12,9 +12,11 @@ import subprocess
 import sys
 import tempfile
 
-UPSTREAM = "c30370ef207b6ea90dc28b92373c050d792b5705"
-ADAPTER = "04d93c1a0998392818404368bb2aea0975f9e973"
+UPSTREAM = "a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6"
+ADAPTER = "55cbc29766f3b22b97ccfffd1414e7d7a8225ef2"
 CIRCUITS = ("js2", "ks-auth")
+# The serialized proof length depends on the Merkle paths drawn from this tape.
+CASE_1_TAPE_1_PROOF_BYTES = {"js2": 58_932, "ks-auth": 55_574}
 
 
 def require(ok, msg):
@@ -30,7 +32,8 @@ def transport(path, circuit, command, case, tape, compare):
         "case": case, "tape": tape, "sink_compared": compare,
     }.items():
         require(manifest[key] == value, f"{path.name} invalid {key}")
-    require(manifest["adapter"].endswith(ADAPTER), f"{path.name} wrong or dirty adapter")
+    adapter = manifest["adapter"]
+    require(adapter == ADAPTER or adapter.endswith("-g" + ADAPTER), f"{path.name} wrong or dirty adapter")
     require(manifest["toolchain"].startswith("rustc "), "missing compiler version")
     files = manifest["files"]
     paths = {p.relative_to(path).as_posix() for p in path.rglob("*") if p.is_file()}
@@ -47,6 +50,9 @@ def transport(path, circuit, command, case, tape, compare):
     require(list(policy) == manifest["policy"], "policy metadata")
     if command != "keygen":
         require((path / "run/tape").read_bytes() == struct.pack("<Q", tape), "tape metadata")
+        if case == tape == 1:
+            require(files["run/result"]["bytes"] == CASE_1_TAPE_1_PROOF_BYTES[circuit],
+                    f"{circuit} pinned proof length")
     return files
 
 
