@@ -1,5 +1,17 @@
 module
 
+public import PQZcash.Hinoki.ZK.Compose
+public import PQZcash.Hinoki.ZK.JointView
+public import PQZcash.Hinoki.ZK.Mask
+public import PQZcash.Hinoki.ZK.Novel
+public import PQZcash.Hinoki.ZK.NovelRows
+public import PQZcash.Hinoki.ZK.Prefix
+public import PQZcash.Hinoki.ZK.RecoveryS
+public import PQZcash.Hinoki.ZK.Sampling
+public import PQZcash.Hinoki.ZK.Stage
+public import PQZcash.Hinoki.ZK.Trace
+public import PQZcash.Hinoki.ZK.TraceBasis
+public import PQZcash.Hinoki.ZK.Xor
 public import PQZcash.Ledger.Model
 public import PQZcash.Ledger.Effects
 public import PQZcash.Ledger.Balance
