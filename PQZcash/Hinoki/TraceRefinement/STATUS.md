@@ -79,6 +79,22 @@ actual transcript. Terminal rows, siblings and salts are capture-only data.
 The model still needs a proof relating its ideal sampling and framing to
 these observations, including the distribution of upper-limb challenges.
 
+## One-attempt comparison
+
+[Publication](Internal/Publication.lean) shows that the length-one seeded
+game has the law of the fixed observer program run with the model's state,
+an independent salt seed and lazy random oracles. [SharedOracle](../ZK/SharedOracle.lean)
+couples two such programs on the same tables. If the proposed prover meets
+`MatchesPublication` on every checked success, the observers meet the
+agreement premise of [Release.simulation](../ZK/Release.lean). The proof
+charges all checked rejections, including the public rank test. The resulting
+[conditional bounds](../ZK/PLAN.md#start-with-one-publication) are loose.
+
+`capture_bytes` proves one byte equality given acceptance, model steps and
+alignment. It imposes no concrete BLAKE2s condition on arbitrary oracle
+tables. The universal byte equality and the correspondence between Rust
+randomness and the model draws remain open.
+
 ## Exact limits
 
 * [Assembly](../Spec/Keygen/Assembly.lean) checks HAS1 syntax, dimensions, fixed

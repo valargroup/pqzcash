@@ -47,6 +47,20 @@ For JS2 the checked policy now uses the same 1,009 disclosures, tree sizes and
 and 63 of 88 dimensions. The updated proof keeps the existing ROM bound.
 [Geometry and premise ledger](../TraceRefinement/STATUS.md)
 
+## One attempt without a production rank check
+
+The [release comparison](Release.lean) keeps the public check in a reference
+game. It charges the full probability of a checked rejection. The proof
+does not ask Rust to check rank, condition on success or retry. It retains
+the model's profile hypotheses. The resulting [one-attempt bounds](PLAN.md#start-with-one-publication)
+are too loose for a negligible-error claim.
+
+[MatchesPublication](../TraceRefinement/Internal/Publication.lean) states the
+byte equality required for every successful model script at fixed effects.
+The same file proves the one-seed game law and derives observer agreement from
+that equality. [SharedOracle](SharedOracle.lean) justifies sharing an oracle
+cache even when the programs issue different queries.
+
 ## Remaining obligations
 
 * **Compiler and circuit.** Preprocessing starts from a supplied compiled
@@ -57,8 +71,9 @@ and 63 of 88 dimensions. The updated proof keeps the existing ROM bound.
   construction, fatal errors, caller exhaustion and scripted failure captures
   remain open. The pinned production recipes run a single attempt. They reject
   zero challenges at level zero. They omit the model’s per-proof rank check
-  and retries. Proving the unchecked prover case would require a separate
-  argument for that control flow. See [common #1386](https://github.com/zakura-core/common/issues/1386).
+  and retries. A tight production bound still needs a proof covering
+  the paths the reference check would reject, or a sufficiently small bound
+  on the probability of those paths. See [common #1386](https://github.com/zakura-core/common/issues/1386).
 * **Model connection.** Applying the fixed-effects observation result requires
   model inputs, a proof of the model steps and aligned public message grouping,
   including the upper-limb Pallas draws and the BitZ digest handoff.

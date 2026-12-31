@@ -13,6 +13,33 @@ open. [Profile theorems](KeyProfilesRom.lean) · [Trace premises](../TraceRefine
 The [Rust recorder](https://github.com/zakura-core/common/pull/1483) at `bd795501`
 uses [fixed pad placement](https://github.com/zakura-core/common/pull/1431) at `a71b2fe4`.
 
+## Start with one publication
+
+[Release.simulation](Release.lean) compares one proposed release with the
+public-input simulator. The intermediate prover runs the model's public
+check once. Keep its pass bit private. If the check passes, the proposed
+release must give the observer the same answer. Otherwise the release can
+do anything. Erasing the bit recovers the checked game, so every observer
+event differs from simulation by at most the checked game's privacy error
+plus its rejection probability.
+
+The last two theorems in that file instantiate the comparison with the
+model games. With the profile hypotheses and agreement on checked
+successes, the one-attempt bounds are 101 / 10⁶ + 2⁻¹⁴⁸ for JS2 and
+2601 / 10⁴ + 2⁻¹⁵¹ for KS. Each includes two ROM terms because the rejection
+estimate already includes one. These conservative bounds do not establish
+negligible error for an unchecked release. They make no prediction about observed
+failure rates. The smaller ε values below concern the checked game.
+
+[SharedOracle](SharedOracle.lean) proves that running both observer programs
+against the same lazy oracle preserves each marginal distribution, even if
+their queries differ. [Publication](../TraceRefinement/Internal/Publication.lean)
+reduces agreement to a concrete goal. For every supported state and salt seed,
+and every fixed table on which the checked attempt succeeds, prove that the
+byte prover publishes the grouped model proof. This uses the model's coin law.
+A capture can witness the bytes for one aligned execution. It cannot establish
+this universal statement or the Rust coin law.
+
 ## How the simulation works
 
 1. **Replay the masked reductions.** The Pallas and binary reductions end
