@@ -7,6 +7,18 @@ public import PQZcash.Fields.Binary128
 public import PQZcash.Fields.Fp64
 public import PQZcash.Hinoki.Merkle
 public import PQZcash.Hinoki.Transcript
+public import PQZcash.Hinoki.ZK.Compose
+public import PQZcash.Hinoki.ZK.JointView
+public import PQZcash.Hinoki.ZK.Mask
+public import PQZcash.Hinoki.ZK.Novel
+public import PQZcash.Hinoki.ZK.NovelRows
+public import PQZcash.Hinoki.ZK.Prefix
+public import PQZcash.Hinoki.ZK.RecoveryS
+public import PQZcash.Hinoki.ZK.Sampling
+public import PQZcash.Hinoki.ZK.Stage
+public import PQZcash.Hinoki.ZK.Trace
+public import PQZcash.Hinoki.ZK.TraceBasis
+public import PQZcash.Hinoki.ZK.Xor
 public import PQZcash.Meta.AxiomCheck
 public import PQZcash.Polynomial.SchwartzZippel
 public import PQZcash.Ledger.Model
@@ -154,6 +166,423 @@ assert_axioms PQZcash.Hinoki.Transcript.chain_prob_le
 assert_computable PQZcash.Hinoki.Merkle.collisionOfClimbs +choice
 assert_computable PQZcash.Hinoki.Merkle.collisionOfOpenings +choice
 assert_axioms PQZcash.Hinoki.Merkle.binding_prob_le
+
+/-! ## Zero knowledge for Hinoki (`PQZcash/Hinoki/ZK/`)
+
+Generic statements, with instances at `F128`, at the random-oracle model of BLAKE2s and at the
+Recovery step list. The Recovery prover is modelled by tables with free parameters
+(`Recovery.tableModel`), and the opening by the placement S (`CompactS.layout`) with the pruned
+public check `Prune.goodCheckPruned`. These results concern the designed prover. The pinned
+recorder uses fixed placement but omits the model's public check and retry policy.
+The trace results above do not transfer the model's privacy bound to Rust.
+
+The generic theorems take the simulator as a parameter, so they do not show that it is an
+algorithm. `assert_computable` pins cover pieces of the simulators. The simulators of the
+random-oracle endpoints (`simAttempt`, `sqSimView₃`, `workSimView₃`, `fsOpenSimProg`) are pinned
+computable relative to their parameters; the simulated game itself is a law. -/
+
+assert_axioms PQZcash.Hinoki.ZK.map_uniform_of_card_fibres
+assert_axioms PQZcash.Hinoki.ZK.map_uniform_equiv
+assert_axioms PQZcash.Hinoki.ZK.map_uniform_addMonoidHom
+assert_axioms PQZcash.Hinoki.ZK.bind_uniform_add_left_hidden
+assert_axioms PQZcash.Hinoki.ZK.piLaw_uniform
+assert_axioms PQZcash.Hinoki.ZK.EventClose.trans
+assert_axioms PQZcash.Hinoki.ZK.StageHVZK.comp
+assert_axioms PQZcash.Hinoki.ZK.stage_comp_hvzk_capstone
+assert_computable PQZcash.Hinoki.ZK.SimStage.comp
+assert_axioms PQZcash.Hinoki.ZK.covers_iff_dual
+assert_axioms PQZcash.Hinoki.ZK.pins_pad_disintegration
+assert_computable PQZcash.Hinoki.ZK.correct
+assert_computable PQZcash.Hinoki.ZK.pinnedWord
+assert_computable PQZcash.Hinoki.ZK.simOpening
+
+-- The ideal-opening game and the compact interactive game, generic (`Ideal.lean`,
+-- `Interactive.lean`).
+assert_axioms PQZcash.Hinoki.ZK.PrefixGame.Simulated.pinsPrefixLaw_eq
+assert_axioms PQZcash.Hinoki.ZK.prodLaw_interchange
+assert_axioms PQZcash.Hinoki.ZK.CoinStage.law_compTapes
+assert_axioms PQZcash.Hinoki.ZK.StageHVZK.compTapes
+assert_axioms PQZcash.Hinoki.ZK.eventClose_bind
+assert_axioms PQZcash.Hinoki.ZK.two_call_map_error_bound_of_reachable
+assert_axioms PQZcash.Hinoki.ZK.interactive_checked_hvzk_error_bound_of_reachable
+assert_axioms PQZcash.Hinoki.ZK.interactive_late_checked_hvzk_error_bound
+assert_axioms PQZcash.Hinoki.ZK.interactive_late_checked_hvzk_capstone
+assert_computable PQZcash.Hinoki.ZK.PrefixGame.simPublic
+assert_computable PQZcash.Hinoki.ZK.PrefixGame.ofStage
+assert_computable PQZcash.Hinoki.ZK.CoinStage.compTapes
+assert_computable PQZcash.Hinoki.ZK.Interactive.realRun
+assert_computable PQZcash.Hinoki.ZK.Interactive.realRunChecked
+assert_computable PQZcash.Hinoki.ZK.Interactive.simFinish
+assert_computable PQZcash.Hinoki.ZK.Interactive.simRun
+assert_computable PQZcash.Hinoki.ZK.Interactive.lateCheck
+
+-- Masked products with a sacrificed triple (`Triple.lean`).
+assert_axioms PQZcash.Hinoki.ZK.Triple.real_eq_bind_recover
+assert_axioms PQZcash.Hinoki.ZK.Triple.triple_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Triple.stage_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Triple.triple_stage_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Triple.checks_of_honest
+assert_axioms PQZcash.Hinoki.ZK.Triple.sacrificeCheck_eq
+assert_computable PQZcash.Hinoki.ZK.Triple.reply
+assert_computable PQZcash.Hinoki.ZK.Triple.recover
+assert_computable PQZcash.Hinoki.ZK.Triple.simulate
+assert_computable PQZcash.Hinoki.ZK.Triple.advance
+assert_computable PQZcash.Hinoki.ZK.Triple.simStage
+
+-- Bounded integers masked by XOR (`Xor.lean`).
+assert_axioms PQZcash.Hinoki.ZK.Xor.stage_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Xor.stage_eq_recover
+assert_axioms PQZcash.Hinoki.ZK.Xor.stage_view_eq
+assert_axioms PQZcash.Hinoki.ZK.Xor.cast_clear_eq
+assert_axioms PQZcash.Hinoki.ZK.Xor.cast_toNat_xor
+assert_axioms PQZcash.Hinoki.ZK.Xor.sum_bit_xor
+assert_axioms PQZcash.Hinoki.ZK.Xor.cast_toNat_eq_sum
+assert_axioms PQZcash.Hinoki.ZK.Xor.bit_xor
+assert_axioms PQZcash.Hinoki.ZK.Xor.simStage_law
+assert_computable PQZcash.Hinoki.ZK.Xor.simStage
+assert_computable PQZcash.Hinoki.ZK.Xor.advance
+assert_computable PQZcash.Hinoki.ZK.Xor.maskAll
+assert_computable PQZcash.Hinoki.ZK.Xor.encode
+assert_computable PQZcash.Hinoki.ZK.Xor.coeff
+
+-- Additively masked messages and sumcheck rounds of any degree (`Mask.lean`).
+assert_axioms PQZcash.Hinoki.ZK.Mask.mask_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Mask.stage_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Mask.mask_stage_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Mask.gateUpdate_eq_eval
+assert_axioms PQZcash.Hinoki.ZK.Mask.gkrUpdate_eq_eval
+assert_axioms PQZcash.Hinoki.ZK.Mask.product_checks_charTwo
+assert_computable PQZcash.Hinoki.ZK.Mask.simulate
+assert_computable PQZcash.Hinoki.ZK.Mask.simStage
+assert_computable PQZcash.Hinoki.ZK.Mask.coinStage
+assert_computable PQZcash.Hinoki.ZK.Mask.gateReplay
+assert_computable PQZcash.Hinoki.ZK.Mask.binaryUpdate
+assert_computable PQZcash.Hinoki.ZK.Mask.maskWeights
+assert_computable PQZcash.Hinoki.ZK.Mask.gkrUpdate +choice
+
+-- Trace packing: trace-zero words masked by `s ↦ s² + s` (`Trace.lean`).
+assert_axioms PQZcash.Hinoki.ZK.Trace.hilbert_eq_zero_iff
+assert_axioms PQZcash.Hinoki.ZK.Trace.tr_hilbert
+assert_axioms PQZcash.Hinoki.ZK.Trace.exists_hilbert_eq
+assert_axioms PQZcash.Hinoki.ZK.Trace.bind_uniform_converse_add
+assert_axioms PQZcash.Hinoki.ZK.Trace.trace_view_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Trace.stage_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Trace.simLaw_publicCoin
+assert_axioms PQZcash.Hinoki.ZK.Trace.packedTarget_honest
+assert_axioms PQZcash.Hinoki.ZK.Trace.Opened.packedTarget_eq
+assert_axioms PQZcash.Hinoki.ZK.Trace.sum_mul_witnessPart
+assert_axioms PQZcash.Hinoki.ZK.Trace.reduce_packed_capstone
+assert_computable PQZcash.Hinoki.ZK.Trace.hilbert
+assert_computable PQZcash.Hinoki.ZK.Trace.announce
+assert_computable PQZcash.Hinoki.ZK.Trace.close
+assert_computable PQZcash.Hinoki.ZK.Trace.settle
+assert_computable PQZcash.Hinoki.ZK.Trace.simulate
+assert_computable PQZcash.Hinoki.ZK.Trace.advance
+assert_computable PQZcash.Hinoki.ZK.Trace.simStage
+assert_computable PQZcash.Hinoki.ZK.Trace.padWeights
+assert_computable PQZcash.Hinoki.ZK.Trace.tr +choice
+assert_computable PQZcash.Hinoki.ZK.Trace.respond +choice
+assert_computable PQZcash.Hinoki.ZK.Trace.packedTarget +choice
+assert_computable PQZcash.Hinoki.ZK.Trace.reduceTarget +choice
+assert_computable PQZcash.Hinoki.ZK.Trace.reduceWeights +choice
+
+-- Chaining stages of different kinds into one run (`Compose.lean`).
+assert_axioms PQZcash.Hinoki.ZK.StageHVZK.mapAbort
+assert_axioms PQZcash.Hinoki.ZK.StageHVZK.of_done
+assert_axioms PQZcash.Hinoki.ZK.CoinStage.law_mapAbort
+assert_axioms PQZcash.Hinoki.ZK.Mask.coinStage_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Triple.coinStage_law
+assert_axioms PQZcash.Hinoki.ZK.Triple.coinStage_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Xor.coinStage_law
+assert_axioms PQZcash.Hinoki.ZK.Xor.coinStage_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Trace.coinStage_law
+assert_axioms PQZcash.Hinoki.ZK.Trace.coinStage_hvzk_capstone
+assert_computable PQZcash.Hinoki.ZK.SimStage.mapAbort
+assert_computable PQZcash.Hinoki.ZK.CoinStage.mapAbort
+assert_computable PQZcash.Hinoki.ZK.Triple.coinStage
+assert_computable PQZcash.Hinoki.ZK.Xor.coinStage
+assert_computable PQZcash.Hinoki.ZK.Trace.coinStage +choice
+
+-- A capped number of attempts in the interactive game (`Retry.lean`). Each attempt has fresh coins.
+-- Nothing here covers a random oracle whose cache outlives an attempt. For that, see the
+-- `FiatShamirTry` and `FiatShamirForget` sections below.
+assert_axioms PQZcash.Hinoki.ZK.Retry.eventClose_bind_kernel
+assert_axioms PQZcash.Hinoki.ZK.Retry.eventClose_piLaw
+assert_computable PQZcash.Hinoki.ZK.Retry.run
+assert_computable PQZcash.Hinoki.ZK.Retry.runOn
+
+-- The Recovery schedule as one prefix game (`Schedule.lean`, `Prefix.lean`). The simulation of a
+-- prefix is conditional on `Honest`, which no model of the real prover discharges.
+assert_axioms PQZcash.Hinoki.ZK.Schedule.Kind.real_done
+assert_axioms PQZcash.Hinoki.ZK.Schedule.Kind.real_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Schedule.step_done
+assert_axioms PQZcash.Hinoki.ZK.Schedule.run_done
+assert_axioms PQZcash.Hinoki.ZK.Schedule.step_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Schedule.run_hvzk
+assert_axioms PQZcash.Hinoki.ZK.Schedule.simulated
+assert_axioms PQZcash.Hinoki.ZK.Recovery.Obligations.honest
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.real +choice
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.sim
+assert_computable PQZcash.Hinoki.ZK.Schedule.simStep
+assert_computable PQZcash.Hinoki.ZK.Schedule.simulate
+assert_computable PQZcash.Hinoki.ZK.Schedule.step +choice
+assert_computable PQZcash.Hinoki.ZK.Schedule.run +choice
+assert_computable PQZcash.Hinoki.ZK.Schedule.game +choice
+assert_computable PQZcash.Hinoki.ZK.Schedule.padsOf
+assert_computable PQZcash.Hinoki.ZK.Recovery.kind
+assert_computable PQZcash.Hinoki.ZK.Recovery.schedule
+assert_axioms PQZcash.Hinoki.ZK.Schedule.map_expose
+assert_axioms PQZcash.Hinoki.ZK.Schedule.prefix_eq
+assert_axioms PQZcash.Hinoki.ZK.Schedule.claim_eq
+assert_computable PQZcash.Hinoki.ZK.Recovery.sorts +choice
+
+-- The cost of pads that are reduced bytes and not exactly uniform (`Sampling.lean`). The output
+-- of the keyed stream is taken as uniform bytes.
+assert_axioms PQZcash.Hinoki.ZK.Sampling.reduceLaw_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Sampling.castLaw_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Sampling.pallasPadLaw_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Sampling.map_uniform_error_bound_of_fibres
+assert_axioms PQZcash.Hinoki.ZK.Sampling.recovery_sampling_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Sampling.sampledPadLaw_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Sampling.sampledProverLaw_error_bound
+assert_computable PQZcash.Hinoki.ZK.Sampling.pallasPadCount
+
+-- A public replay for the Recovery step list and the final claim (`Checks.lean`, `Replay.lean`,
+-- `Claim.lean`, `TraceBasis.lean`). `LocalFacts` has no instance for the real prover.
+assert_axioms PQZcash.Hinoki.ZK.Checks.eval_productChecks
+assert_axioms PQZcash.Hinoki.ZK.Checks.runOpening_masked
+assert_axioms PQZcash.Hinoki.ZK.Checks.tr_clearWord
+assert_axioms PQZcash.Hinoki.ZK.Checks.tr_clearWord_eq_zero
+assert_axioms PQZcash.Hinoki.ZK.Checks.Affine.eval_eq_dense
+assert_axioms PQZcash.Hinoki.ZK.Checks.eval_finishAffine
+assert_axioms PQZcash.Hinoki.ZK.Checks.exists_dualBasis
+assert_axioms PQZcash.Hinoki.ZK.Checks.tr_eq_algebraMap_trace
+assert_axioms PQZcash.Hinoki.ZK.Checks.below_productChecks
+assert_axioms PQZcash.Hinoki.ZK.Checks.below_finishAffine
+
+-- The novel polynomial basis of the code and the independence of its evaluation functionals
+-- (`Novel.lean`). The coverage argument for the compact mask (`CoversS.lean`, `GoodS.lean`,
+-- `PruneGood.lean`) is on abstract tensor points and does not yet use this basis.
+assert_axioms PQZcash.Hinoki.ZK.Novel.S_eq_prod
+assert_axioms PQZcash.Hinoki.ZK.Novel.normalizer_ne_zero
+assert_axioms PQZcash.Hinoki.ZK.Novel.natDegree_Xpoly
+assert_axioms PQZcash.Hinoki.ZK.Novel.eval_Xpoly_of_mem
+assert_axioms PQZcash.Hinoki.ZK.Novel.eval_Xpoly_two_pow_mul
+assert_axioms PQZcash.Hinoki.ZK.Novel.linearIndependent_beta128
+
+-- Folding, one peeling step, and the abstract peeling theorem that concludes `Covers` (`Fold.lean`,
+-- `Peel.lean`). The placement of pads is in `LayoutS.lean`.
+assert_axioms PQZcash.Hinoki.ZK.Fold.sum_eqTable
+assert_axioms PQZcash.Hinoki.ZK.Peel.peel_step
+assert_axioms PQZcash.Hinoki.ZK.Peel.peel_fold
+assert_axioms PQZcash.Hinoki.ZK.Peel.peeling
+assert_axioms PQZcash.Hinoki.ZK.Peel.covers_of_peeling_capstone
+
+-- The rows of the compact opening and the structured placement S (`Level.lean`, `Disclosures.lean`,
+-- `LayoutS.lean`, `CoversS.lean`, `RecoveryS.lean`). `Level0Forced`, the step of the coverage
+-- argument at level 0, is a definition here; `GoodS.lean` derives it from public predicates, and
+-- `Prune.coversSPruned` (`PruneGood.lean`) is the coverage statement. The evaluation vectors are
+-- abstract tensor points, not yet the novel basis of `Novel.lean`.
+assert_axioms PQZcash.Hinoki.ZK.Level.length_foldRows
+assert_axioms PQZcash.Hinoki.ZK.Level.round_peel
+assert_axioms PQZcash.Hinoki.ZK.Level.level_peel
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.length_laterRows
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.eqTable_omitted_ne_zero
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.DataLayout.extend_comp_E
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.DataLayout.extend_comp_P
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.DataLayout.extend_apply_of_mem_cubeWords
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.cubeWords_le_range_P
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.exists_pads_foldN
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.cube_lowFinal_le_map_range_P
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.map_fold_range_P
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.final_step
+
+-- The compact game for placement S (`CompactS.lean`, `NovelRows.lean`). Conditional on a simulated
+-- prefix and on the late check implying coverage. The model draws every opening coin before any
+-- later row. Hinoki's prover sends rows between coins, so a failed attempt of the real prover is
+-- covered only by the success-only statement. The check is not shown to hold at any real geometry.
+assert_axioms PQZcash.Hinoki.ZK.NovelRows.tens_apply
+assert_axioms PQZcash.Hinoki.ZK.NovelRows.laneWeight_pow
+assert_axioms PQZcash.Hinoki.ZK.NovelRows.Xpoly_add_two_pow_mul
+
+-- The simulator as a function of explicit randomness, with exactly the simulated law
+-- (`SimRun.lean`). The entries below include the definitions the simulator's value depends on.
+-- Where an entry has `+choice`, choice enters through proofs and instances, not data. The simulated
+-- game itself is a law and has no computability entry: the uniform draw of the randomness is not
+-- compiled. No running time is bounded.
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.addScaled
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.const
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.dense
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.read
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.scale
+assert_computable PQZcash.Hinoki.ZK.Checks.Affine.weight
+assert_computable PQZcash.Hinoki.ZK.Checks.eqTable
+assert_computable PQZcash.Hinoki.ZK.Checks.finishAffine
+assert_computable PQZcash.Hinoki.ZK.Checks.gateRoundAffine
+assert_computable PQZcash.Hinoki.ZK.Checks.gkrRoundAffine +choice
+assert_computable PQZcash.Hinoki.ZK.Checks.joinAffine
+assert_computable PQZcash.Hinoki.ZK.Checks.openingWeights
+assert_computable PQZcash.Hinoki.ZK.Checks.productChecks
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Final
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.laterCount +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Mid
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Words
+assert_computable PQZcash.Hinoki.ZK.Disclosures.finalRows +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.fold₀ +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.fold₁ +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.level₀
+assert_computable PQZcash.Hinoki.ZK.Disclosures.pinRow
+assert_computable PQZcash.Hinoki.ZK.Disclosures.switchRows +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.weight₀ +choice
+assert_computable PQZcash.Hinoki.ZK.Disclosures.weight₁ +choice
+assert_computable PQZcash.Hinoki.ZK.Fold.coeffTwo
+assert_computable PQZcash.Hinoki.ZK.Fold.coeffZero
+assert_computable PQZcash.Hinoki.ZK.Fold.delta
+assert_computable PQZcash.Hinoki.ZK.Fold.eqBit
+assert_computable PQZcash.Hinoki.ZK.Fold.eqTable +choice
+assert_computable PQZcash.Hinoki.ZK.Fold.foldN +choice
+assert_computable PQZcash.Hinoki.ZK.Fold.foldPair
+assert_computable PQZcash.Hinoki.ZK.Fold.halfSum
+assert_computable PQZcash.Hinoki.ZK.Fold.pairDual
+assert_computable PQZcash.Hinoki.ZK.Fold.skew
+assert_computable PQZcash.Hinoki.ZK.Fold.theta
+assert_computable PQZcash.Hinoki.ZK.Fold.unconsTable
+assert_computable PQZcash.Hinoki.ZK.Interactive.Disclose
+assert_computable PQZcash.Hinoki.ZK.Interactive.View
+assert_computable PQZcash.Hinoki.ZK.LayoutS.DataLayout.E +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.DataLayout.extend +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Lane₀
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Lane₁
+assert_computable PQZcash.Hinoki.ZK.LayoutS.P +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Placement.Blocks
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Placement.HPad
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Placement.PadIdx
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Placement.homePos
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Pos
+assert_computable PQZcash.Hinoki.ZK.LayoutS.coord
+assert_computable PQZcash.Hinoki.ZK.LayoutS.padFun +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.top
+assert_computable PQZcash.Hinoki.ZK.LayoutS.wordAt
+assert_computable PQZcash.Hinoki.ZK.Level.Coins.tail
+assert_computable PQZcash.Hinoki.ZK.Level.Point
+assert_computable PQZcash.Hinoki.ZK.Level.Tab
+assert_computable PQZcash.Hinoki.ZK.Level.coeffRow0 +choice
+assert_computable PQZcash.Hinoki.ZK.Level.coeffRow2 +choice
+assert_computable PQZcash.Hinoki.ZK.Level.deepPt
+assert_computable PQZcash.Hinoki.ZK.Level.deepRow
+assert_computable PQZcash.Hinoki.ZK.Level.endWeight +choice
+assert_computable PQZcash.Hinoki.ZK.Level.evalPt
+assert_computable PQZcash.Hinoki.ZK.Level.fold1
+assert_computable PQZcash.Hinoki.ZK.Level.foldRows +choice
+assert_computable PQZcash.Hinoki.ZK.Level.halves +choice
+assert_computable PQZcash.Hinoki.ZK.Level.openColumn
+assert_computable PQZcash.Hinoki.ZK.Level.roundRows +choice
+assert_computable PQZcash.Hinoki.ZK.Level.stepWeight +choice
+assert_computable PQZcash.Hinoki.ZK.Level.tab0
+assert_computable PQZcash.Hinoki.ZK.Level.tailPt
+assert_computable PQZcash.Hinoki.ZK.Level.tens
+assert_computable PQZcash.Hinoki.ZK.Log.push
+assert_computable PQZcash.Hinoki.ZK.Mask.Abort
+assert_computable PQZcash.Hinoki.ZK.Mask.advance
+assert_computable PQZcash.Hinoki.ZK.Mask.gkrClaimWeight +choice
+assert_computable PQZcash.Hinoki.ZK.Mask.gkrWeight +choice
+assert_computable PQZcash.Hinoki.ZK.Peel.bracket
+assert_computable PQZcash.Hinoki.ZK.Recovery.Profile.batched
+assert_computable PQZcash.Hinoki.ZK.Recovery.Profile.products
+assert_computable PQZcash.Hinoki.ZK.Recovery.bridgeSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.groupSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.layerSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.pallasSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.reductionSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.ringSwitchSteps
+assert_computable PQZcash.Hinoki.ZK.Recovery.terminalSteps
+assert_computable PQZcash.Hinoki.ZK.Result.bind
+assert_computable PQZcash.Hinoki.ZK.Result.map
+assert_computable PQZcash.Hinoki.ZK.Result.mapAbort
+assert_computable PQZcash.Hinoki.ZK.Schedule.Ev
+assert_computable PQZcash.Hinoki.ZK.Schedule.Halt
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.Pad
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.Record
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.Rule
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.SimCoin
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.Stopped
+assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.VCoin
+assert_computable PQZcash.Hinoki.ZK.Schedule.ProverTape
+assert_computable PQZcash.Hinoki.ZK.Schedule.Pub
+assert_computable PQZcash.Hinoki.ZK.Schedule.SimTape
+assert_computable PQZcash.Hinoki.ZK.Schedule.VerifierTape
+assert_computable PQZcash.Hinoki.ZK.Schedule.start
+assert_computable PQZcash.Hinoki.ZK.Schedule.verdict
+assert_computable PQZcash.Hinoki.ZK.SimStage
+assert_computable PQZcash.Hinoki.ZK.Trace.bitLinear +choice
+assert_computable PQZcash.Hinoki.ZK.Trace.packedMap +choice
+assert_computable PQZcash.Hinoki.ZK.Triple.Abort
+assert_computable PQZcash.Hinoki.ZK.Triple.Factors
+assert_computable PQZcash.Hinoki.ZK.Xor.Abort
+assert_computable PQZcash.Hinoki.ZK.Xor.Words
+
+-- Hinoki ZK, the statement-layer block: the statements generic in the geometry
+-- (`notes/generic-geometry.md`).
+-- The three kinds of statement stay apart.
+-- (3) End-to-end ROM zero knowledge, `KeyOpeningRomPlain.lean`, on the games `keyPlainRealGame` and
+-- `keyPlainSimGame` (`KeyPlainRom.lean`), whose first tree has no salts as at zakura-core
+-- `18b3a519` (only the salts are of that revision): `key_rom_successOnly_finite_security` for any
+-- geometry, placement, data layout, pivots, tree heights, caps and profile; per Recovery key
+-- (`joinSplit2_`, `orchardRecovery_`, `saplingRecovery_`, `joinSplit5_`), at its opening with the
+-- fixed placement and committed words that fill its blocks (`hblocks`: 242, 270, 406, 542 blocks of
+-- 128 words, which fixes the data length to one window of 128 words per key), the closed form
+-- `_rom_successOnly_finite_security`, the number `_rom_numeric_successOnly_finite_security_of_le`
+-- (`1/2^149`, at most 357/40, 369/41, 370/43, 394/44 searches; at most 286000379, 286917901,
+-- 287245597, 473498939 blocks in an attempt) and the number at the sizes of the key,
+-- `_rom_numeric_successOnly_finite_security` (`hdata`: 30916, 34525, 51932, 69332 data words); at
+-- the key switch `keySwitch_rom_numeric_successOnly_finite_security` (`1/2^152`, at most 3712
+-- committed words in its 53 occupied blocks) and `keySwitchKey_`. The closed form
+-- `c X (A + 8 Tt) / 2^256` holds under `9 (2^h₁ + 2^h₂) + 21 <= A` (`plain_error_bound_le`), which
+-- every `A` of a key meets, so the numbers equal those of the games with two salted trees. "2^64
+-- queries to each oracle" counts the leaf queries of both kinds (with and without a salt) together.
+-- THE PROFILE IS A PARAMETER: `TF` (the facts on the steps of the clear prover) and `hT` (the sizes
+-- of the search sites of the step list) are hypotheses, and a per-key statement fixes the data
+-- length and the search counts, not a profile or a circuit. THE HEAD IS A PARAMETER: every
+-- statement here, and in the blocks below that point here, holds for every `head` (`hhead`), the
+-- items that the witness-binding and opening chains absorb before the first root, so in both orders
+-- of the transcript: `[]` is the order of upstream `main` (`rustWorkChains_head_nil`), and the
+-- items that the key fixes are the order of the transcripts precomputed at key generation, proposed
+-- on a local branch of the Rust (`KeyOpeningRom.lean`, "Both orders of the transcript"). The
+-- Pallas-form corollaries at these openings are in `KeyOpeningRomPallas.lean` and the instances in
+-- `KeyOpeningInstance.lean` (the circuit-fact block, below); the forms at the measured profile of
+-- each production key are in `KeyProfilesRom.lean` (the key-profiles block), at the same openings.
+-- The schedule (`keyWorkChains`, `KeyOpeningSites.lean`) is given by sizes; it is NOT a
+-- site-by-site reading of the Rust at these sizes. The caps of the searches (128) and of the loops
+-- (64; 128 at the key switch) are of the model.
+-- (2) Completeness of the retry policy, `KeyOpeningRomComplete.lean`, at the four Recovery keys,
+-- for the check of the designed prover (the pruned check AND the zero-coin rule: the terms
+-- `81/2^128`, `82/2^128`, `85/2^128`, `84/2^128`): `joinSplit2_rom_exhaustion_tier2_prob_le` and
+-- its siblings, `(b/10^6)^c + 1/2^149` with `b` = 101, 115, 160, 30, with no hypothesis on the
+-- positions; these are proved upper bounds, not measured rates. The `_indep_prob_le` forms,
+-- `(b/10^12)^c + 1/2^149` with `b` = 73, 81, 102, 11, are CONDITIONAL on `CoinFreeIndepPruned` at
+-- that key, which is not proved and for which no evidence was collected at these keys. At the
+-- key switch completeness is in the degree-count block below: no hypothesis on the positions,
+-- with a weak constant.
+-- (1) Hiding given the check is in the interactive-layer block; nothing here adds to it.
+-- The per-key statements are about the PREFIX MODEL: the disclosures of the Rust's message, read
+-- on the model's words extended by zeros, are the model's (`ZeroSuffixRows.lean`), but these
+-- statements are NOT restated on the message, and that the Rust's prover commits to that
+-- extension is a READING (the interactive-layer block).
+-- Revisions: the tree heights, data lengths and search counts of the four Recovery keys are read
+-- at zakura-core `9e958c4c`, and those of the key switch at `8fd5d966`. The geometries are those of
+-- the fixed placement with 3072 pad words (`notes/fixed-placement.md`): the occupied blocks
+-- follow from the data lengths. KS uses the DKT26 schedule at common a71b2fe4
+-- (`policyBits_keySwitch`). Recovery retains its earlier schedule at 9e958c4c.
+-- The opening sites, step list and decoder reflect aebabca8. The model's public check
+-- and retries remain assumptions about the designed prover. Common a71b2fe4 uses
+-- fixed placement and a single attempt.
+-- `finalRealGame_eq_keyRealGame` and `finalSimGame_eq_keySimGame` say the games of the `2^15`
+-- headline are the generic games with two salted trees (`keyRealGame`, `keySimGame`) at `2^15`;
+-- those games, the `2^15` headline and its chain stay because only the revisions with two salted
+-- trees have that geometry.
+-- BEGIN Hinoki ZK: statements generic in the geometry, statement layer
+-- Game.lean
+assert_axioms PQZcash.Hinoki.ZK.eventClose_iff_abs
 
 /-! ## The ledger (`Ledger/Model.lean`) -/
 
