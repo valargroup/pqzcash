@@ -82,3 +82,17 @@ import PQZcash.Hinoki.TraceRefinement.Release
 #print PQZcash.Hinoki.TraceRefinement.CaptureRefinement
 #print axioms PQZcash.Hinoki.TraceRefinement.capture_refines
 ```
+
+## Detecting upstream changes
+
+The [trace workflow](../../../.github/workflows/hinoki-traces.yml) tests the exact
+recorder pin on ready PRs touching the checker, weekly and on manual dispatch.
+The weekly and manual runs also compare `common/main` with that pin across
+Hinoki, Orchard, the recorder and workspace Cargo files. Before the recorder
+lands, the comparison uses its uninstrumented base and checks the PR head.
+
+Once the recorder lands, a change in those paths triggers a fresh bundle for
+each circuit from the observed main revision. The job flags the diff even if
+both samples pass. Review the changed paths and refresh the pin and provenance
+checks together. These samples cover two successful recipes. Changes outside
+the watched paths and behavior on other inputs still need separate review.

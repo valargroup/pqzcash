@@ -66,13 +66,47 @@ jobs:
       - name: Check fresh cases
         if: env.RUN_RECORDER == 'true'
         run: python3 scripts/check_hinoki_traces.py common/target/release/hinoki-trace --jobs 2 --fresh
-
-  adapter-drift:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check the published recorder branch
+      - name: Compare the pinned prover with common/main
+        if: github.event_name != 'pull_request'
+        id: drift
+        working-directory: common
         run: |
-          head=$(git ls-remote --exit-code https://github.com/zakura-core/common.git refs/heads/hinoki-trace | cut -f1)
-          echo "Observed common hinoki-trace branch at $head"
-          test "$head" = "$ADAPTER_REV"
+          git fetch --no-tags --depth=1 origin refs/heads/main
+          main=$(git rev-parse FETCH_HEAD)
+          echo "Comparing common/main at $main"
+          base=$ADAPTER_REV
+          if ! git cat-file -e "$main:tools/hinoki-trace/Cargo.toml" 2>/dev/null; then
+            # Before the recorder lands, compare the two uninstrumented trees.
+            base=$UPSTREAM_REV
+            head=$(git ls-remote --exit-code origin refs/pull/1483/head | cut -f1)
+            test "$head" = "$ADAPTER_REV"
+          fi
+          paths=(crates/hinoki crates/orchard tools/hinoki-trace Cargo.toml Cargo.lock)
+          git diff --name-only "$base" "$main" -- "${paths[@]}" > "$RUNNER_TEMP/changes"
+          if test -s "$RUNNER_TEMP/changes"; then
+            cat "$RUNNER_TEMP/changes"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            if test "$base" = "$ADAPTER_REV"; then
+              echo "revision=$main" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Replay both circuits on changed common/main
+        if: steps.drift.outputs.revision != ''
+        env:
+          REVISION: ${{ steps.drift.outputs.revision }}
+        run: |
+          # The pinned checks above have finished. Only switch this disposable CI checkout.
+          git -C common switch --detach "$REVISION"
+          (cd common && cargo build --locked --release -p hinoki-trace --features capture)
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for circuit in js2 ks-auth; do
+            common/target/release/hinoki-trace bundle --circuit "$circuit" \
+              --case synthetic-01 --tape 1 --compare-sink --out "$d/$circuit"
+            .lake/build/bin/hinoki-check bundle --key "$d/$circuit" --run "$d/$circuit"
+          done
+      - name: Require review of upstream differences even when the samples pass
+        if: steps.drift.outputs.changed == 'true'
+        run: |
+          echo "::error::Review the common/main changes against the Lean spec and update the recorder pin."
+          exit 1
