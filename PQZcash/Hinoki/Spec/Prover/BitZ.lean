@@ -153,7 +153,9 @@ def factorsAndRows (p : Profile) (l : Layout) (fields grid data weights events b
   let messages := frames.filter fun f => f.tag == 0 && f.offset > domains[1]!.offset && f.offset < domains[2]!.offset
   let header := if p.rowLog == 16 then 8 else 7
   let atMsg := fun i => readLE events messages[header+i]!.payload messages[header+i]!.size
-  unless messages.size ≥ header+2*p.columns+9 do throw "BitZ messages"
+  let stride := (64 + p.rowLog + 7) / 8
+  unless messages.size ≥ header+10 && messages[header]!.size == stride * 2 * p.columns do
+    throw "BitZ messages"
   let rows := eqTable (t.point.extract 0 p.rowLog)
   let mut raw := numbers [p.rowLog,l.logBits-p.rowLog,p.columns,2]
   let mut trees : Factors := #[]
@@ -168,16 +170,16 @@ def factorsAndRows (p : Profile) (l : Layout) (fields grid data weights events b
         if bitAt grid (j*rows.size+row) == 1 then sum := sum + ys[row]!
       let width := 64+p.rowLog
       let value := sum ^^^ (word128 data (l.first+i) % (2^width))
-      unless atMsg i == value do throw s!"masked integer fold {i}"
+      unless readLE events (messages[header]!.payload + i * stride) stride == value do throw s!"masked integer fold {i}"
       folds := folds.push value
       trees := trees.push (256+64*k+j, padFactors (128*(l.first+i)) width value 1)
   let pad := 128*(l.pallasStart+2*p.arith)
   let (ps,goal) ← pallasTerms p l t bridge
   let m := FieldRelation.modulus
   let a ← quotient data ps m goal pad
-  unless a == atMsg (2*p.columns) do throw "Pallas quotient"
+  unless a == atMsg 1 do throw "Pallas quotient"
   for i in [:5] do
-    let prime := if i < 3 then atMsg (2*p.columns+1+i) else q
+    let prime := if i < 3 then atMsg (2+i) else q
     unless prime ≥ 2^63 do throw "fingerprint prime"
     let (terms,target) := if i < 3 then
       let residues := ps.map fun (b,w) => (b,w%prime)
@@ -185,7 +187,7 @@ def factorsAndRows (p : Profile) (l : Layout) (fields grid data weights events b
       else fpTerms p l t folds (i == 4)
     let addr := pad+64*(i+1)
     let z ← quotient data terms prime target addr
-    unless z == atMsg (2*p.columns+4+i) do throw s!"masked quotient {i}"
+    unless z == atMsg (5+i) do throw s!"masked quotient {i}"
     let mut factors : Array Factor := #[(none,image (negate (target+prime*z)))]
     for (b,w) in terms do
       factors := factors.push (some b,image w ^^^ 1)

@@ -150,7 +150,7 @@ def checkCommitments (events masked seed : ByteArray) : Except String Unit := do
   let (frames, _) ← checkedOpening events
   let (_, active, firstRoot) ← readBinding events
   let profile ← openingProfile active
-  let log := if active == 30916 then 16 else 13
+  let log := profile.packedLog
   unless masked.size == 16 * 2 ^ log do throw "BEEP masked message length"
   let message := Array.ofFn (n := 2 ^ log) fun i => word128 masked i.val
   let b := basis log
@@ -159,7 +159,7 @@ def checkCommitments (events masked seed : ByteArray) : Except String Unit := do
   let mut middle := message
   let mut cursor := 4
   for n in profile.first.foldSamples do
-    let challenge := cursor + 3*n + 3
+    let challenge := cursor + n + 3
     middle := foldLow middle (fieldAt events frames[challenge]!)
     cursor := challenge + n + 3
   let salt := Blake2s.digestWords { xofLength := Blake2s.unknownXofLength }

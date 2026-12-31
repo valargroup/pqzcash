@@ -48,9 +48,9 @@ def readFields (events : ByteArray) (frames : Array Frame) (idx : Nat) :
     Array Nat × Nat := Id.run do
   -- The caller has checked the count, tag, width and boundaries of every frame.
   let count := readLength events frames[idx]!.payload
-  let mut result := #[]
-  for i in [:count] do result := result.push (readLE events frames[idx+1+i]!.payload 16)
-  return (result, idx+1+count)
+  let frame := frames[idx + 1]!
+  let result := Array.ofFn (n := count) fun i => readLE events (frame.payload + i.val * fieldBytes) fieldBytes
+  return (result, idx + 2)
 
 /-- Extract the descriptor before the nested BEEP binding and return the active word count with it. -/
 def openingPrefix (events : ByteArray) : Except String (Nat × Array Frame) := do
@@ -86,8 +86,8 @@ def checkWeights (events weights data : ByteArray) : Except String Unit := do
     throw "packed weights: inconsistent data or weight length"
   unless TranscriptReplay.readLength events desc[2]!.payload == active do
     throw "packed weights: active word count differs from binding transcript"
-  let occupied := TranscriptReplay.readLength events desc[5]!.payload
-  let (point,atMap) := PackedWeights.readFields events desc 6
+  let occupied := TranscriptReplay.readLength events desc[6]!.payload
+  let (point,atMap) := PackedWeights.readFields events desc 7
   let (images,atMasks) := PackedWeights.readFields events desc atMap
   let (masks,atTarget) := PackedWeights.readFields events desc atMasks
   unless occupied + masks.size == active && images.size == 128 do

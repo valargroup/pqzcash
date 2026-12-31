@@ -218,11 +218,11 @@ def checkBinarySumcheck (p : Profile) (l : Layout) (s : Sections) (e : Expansion
   let fs ← TranscriptReplay.readFrames events start mid
   let label := fun (f : TranscriptReplay.Frame) (tag : UInt8) (name : String) =>
     f.tag == tag && events.extract f.payload f.stop == name.toUTF8
-  let root := fs.findIdx (label · 2 "Halo2 BitZ ring switch v1")
+  let root := fs.findIdx (label · 2 "Halo2 BitZ ring switch v2")
   let first := fs.findIdx (label · 0 "masked binary gate sumcheck v1")
   let stop := fs.findIdx (label · 0 "Halo2 BitZ binary cell bindings v1")
   unless root < first && first < stop && stop < fs.size do throw "missing binary sumcheck interval"
-  let initial ← TranscriptReplay.startDomain events fs[root]! "Halo2 BitZ ring switch v1"
+  let initial ← TranscriptReplay.startDomain events fs[root]! "Halo2 BitZ ring switch v2"
   let _ ← TranscriptReplay.replay events initial (fs.extract (root+1) stop)
   match BinarySumcheck.rounds g aux e.gates blocks ng np p.productLog pads ⟨events,fs,first+1⟩ with
   | .ok () state => unless state.pos == stop do throw "trailing binary sumcheck frames"

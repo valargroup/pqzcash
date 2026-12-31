@@ -76,12 +76,13 @@ def reduce (p : Profile) (l : Layout) (fields grid data weights events : ByteArr
   let (start,_,_) ← TranscriptReplay.readBinding events
   let all ← TranscriptReplay.readFrames events start (start+(events.size-start)/2)
   let stop := (all.extract 1 all.size).findIdx (·.tag == 2) + 1
-  -- CircuitWire.checkSchedule first requires the exact squeeze sequence and consumes
-  -- every rejected pair. Keep the first canonical pair from each such run.
-  let fs := (all.extract 0 stop).filter fun f =>
-    f.tag != 1 || f.size != 16 || canonicalPair events f.payload
-  let frames := fs.extract (fs.size - (51+5*l.logBits)) fs.size
-  unless frames.size == 51+5*l.logBits do throw "fp64 frame count"
+  let circuit := all.extract 0 stop
+  -- The final Pallas batching challenge is wide. Earlier 16-byte gate
+  -- challenges use Montgomery limbs and are outside the fp64 sampler.
+  let some tail := circuit.reverse.findIdx? (fun f =>
+    f.tag == TranscriptReplay.sampleTag && f.size == CircuitWire.pallasChallengeBytes)
+    | throw "missing Pallas challenge before fp64 columns"
+  let frames ← CircuitWire.fp64Frames events circuit (circuit.size-tail) l.logBits
   let mut mix := #[]
   for i in [:25] do
     let f := frames[25+i]!

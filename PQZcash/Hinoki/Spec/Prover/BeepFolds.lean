@@ -121,7 +121,8 @@ def foldLow (message : Array Nat) (point : Nat) : Array Nat := Id.run do
     out := out.push (lo ^^^ product table (lo ^^^ message[2*i+1]!))
   return out
 
-def fieldAt (events : @& ByteArray) (frame : Frame) : Nat := readLE events frame.payload 16
+def fieldAt (events : @& ByteArray) (frame : Frame) (index : Nat := 0) : Nat :=
+  readLE events (frame.payload + index * fieldBytes) fieldBytes
 
 /-- A dense row of the novel basis with its batching scalar, in coefficient order. -/
 def scaledRow (xs : Array Nat) (scalar : Nat) : Array Nat := Id.run do
@@ -193,8 +194,10 @@ def checkLevelFolds (events : @& ByteArray) (frames : @& Array Frame) (b : Basis
   for i in [:profile.foldSamples.size] do
     let n := profile.foldSamples[i]!
     let lanes := if first && i == 0 then 3 else 0
-    -- n points, 2n DEEP values, two sumcheck coefficients, then the fold nonce.
-    let challenge := offset + 3*n + 3
+    -- The point draws are individual. The DEEP pairs and the polynomial each occupy one frame.
+    let deep := frames[offset + n]!
+    let polynomialFrame := frames[offset + n + 1]!
+    let challenge := offset + n + 3
     let x := fieldAt events frames[challenge]!
     challenges := challenges.push x
     let points := frameValues events frames offset n
@@ -202,14 +205,14 @@ def checkLevelFolds (events : @& ByteArray) (frames : @& Array Frame) (b : Basis
     for j in [:n] do
       let pair := interleaved b message (log-i-1-lanes) lanes points[j]!
       for side in [:2] do
-        let atIndex := offset+n+2*j+side
-        unless pair[side]! == fieldAt events frames[atIndex]! do
-          throw s!"BEEP DEEP sample mismatch at byte {frames[atIndex]!.offset}"
+        let index := 2*j + side
+        unless pair[side]! == fieldAt events deep index do
+          throw s!"BEEP DEEP sample mismatch at byte {deep.payload + index * fieldBytes}"
       claims := claims.push (interp pair[0]! pair[1]! x)
     if let some state := weights then
       let (p₀, p₂) := polynomial message state.weights
-      unless p₀ == fieldAt events frames[challenge-3]! && p₂ == fieldAt events frames[challenge-2]! do
-        throw s!"BEEP sumcheck polynomial mismatch at byte {frames[challenge-3]!.offset}"
+      unless p₀ == fieldAt events polynomialFrame 0 && p₂ == fieldAt events polynomialFrame 1 do
+        throw s!"BEEP sumcheck polynomial mismatch at byte {polynomialFrame.offset}"
       let foldedClaim := p₀ ^^^ gfMul x (state.claim ^^^ gfMul (x ^^^ 1) p₂)
       let folded := ⟨foldLow state.weights x, foldedClaim⟩
       let gamma := frameValues events frames (challenge+2) (n+1)
@@ -225,9 +228,10 @@ def checkQueryRows (events : @& ByteArray) (frames : @& Array Frame) (b : Basis)
     let position := query.positions[i]!
     let row := evalFactors message (factors b rowLog position)
     for lane in [:query.rowWidth] do
-      let frame := frames[query.rowStart + i * query.rowWidth + lane]!
-      unless row[lane]! == fieldAt events frame do
-        throw s!"BEEP message disagrees with queried row {position} lane {lane} at byte {frame.offset}"
+      let frame := frames[query.rowsIndex]!
+      let index := i * query.rowWidth + lane
+      unless row[lane]! == fieldAt events frame index do
+        throw s!"BEEP message disagrees with queried row {position} lane {lane} at byte {frame.payload + index * fieldBytes}"
 
 /-- First binding values and the inner-product target preceding the nested binding domain. -/
 def openingValues (events : @& ByteArray) (start : Nat) : Except String (Frame × Frame) := do
@@ -238,7 +242,7 @@ def openingValues (events : @& ByteArray) (start : Nat) : Except String (Frame �
     if f.tag == domainTag then
       let name := events.extract f.payload f.stop
       if name == "Halo2 BEEP opening v2".toUTF8 then
-        let some pinFrame := frames[i + 4]? | throw "missing BEEP binding values"
+        let some pinFrame := frames[i + 5]? | throw "missing BEEP binding values"
         unless pinFrame.tag == absorbTag && pinFrame.size == 32 do throw "malformed BEEP binding values"
         pins := some pinFrame
       else if name == bindingDomain.toUTF8 then
@@ -262,11 +266,11 @@ def check (events masked : ByteArray) (physical : Option ByteArray) : Except Str
   let p ← openingProfile active
   let pins ← readFrames events 0 bindingEnd
   let (values, target) ← openingValues events bindingEnd
-  let log := if active == 30916 then 16 else 13
+  let log := p.packedLog
   unless masked.size == 16 * 2 ^ log do throw "BEEP masked message length"
   let message := Array.ofFn (n := 2 ^ log) fun i => word128 masked i.val
   let b := basis log
-  let pinPoints := frameValues events pins 4 2
+  let pinPoints := frameValues events pins 5 2
   let mut pinClaims := #[]
   for i in [:2] do
     let value := (interleaved b message (log-4) 4 pinPoints[i]!)[0]!
@@ -282,27 +286,28 @@ def check (events masked : ByteArray) (physical : Option ByteArray) : Except Str
     weights := some (batch b ⟨w, t⟩ log 4 (frameValues events frames 1 3) pinPoints pinClaims)
   let first ← checkLevelFolds events frames b p.first 4 log true message weights
   let rootFrame := first.stop
-  let mut nextPoints := frameValues events frames (rootFrame+1) 2
+  let mut nextPoints := frameValues events frames (rootFrame+1) p.secondPins
   let mut nextClaims := #[]
-  for i in [:2] do
+  for i in [:p.secondPins] do
     let value := (evalFactors first.message (factors b (log-4) nextPoints[i]!))[0]!
-    unless value == fieldAt events frames[rootFrame+3+i]! do throw s!"BEEP second binding {i}"
+    unless value == fieldAt events frames[rootFrame + 1 + p.secondPins]! i do throw s!"BEEP second binding {i}"
     nextClaims := nextClaims.push value
-  let q₀ ← checkQuery events frames (rootFrame+5) p.first false
+  let q₀ := wire.firstQuery
   checkQueryRows events frames b message (log-4) q₀
   weights := none
   if let some state := first.state then
     for i in [:q₀.positions.size] do
-      let row := frameValues events frames (q₀.rowStart+i*q₀.rowWidth) q₀.rowWidth
+      let row := Array.ofFn (n := q₀.rowWidth) fun lane =>
+        fieldAt events frames[q₀.rowsIndex]! (i*q₀.rowWidth + lane.val)
       nextPoints := nextPoints.push q₀.positions[i]!
       nextClaims := nextClaims.push (foldedQuery row first.challenges)
     let gamma := frameValues events frames (q₀.stop+1) (1+nextPoints.size)
     weights := some (batch b state (log-4) 0 gamma nextPoints nextClaims)
-  -- One batch nonce followed by 1+2+q₀ mixing samples.
-  let start := q₀.stop + 4 + p.first.queries
+  -- One batch nonce, then a coefficient for the claim and for each pin and query.
+  let start := q₀.stop + 2 + p.secondPins + p.first.queries
   let last ← checkLevelFolds events frames b p.second start (log-4) false first.message weights
   for i in [:last.message.size] do
-    let value := if i < p.terminalWords then fieldAt events frames[last.stop+i]! else 0
+    let value := if i < p.terminalWords then fieldAt events frames[last.stop]! i else 0
     unless last.message[i]! == value do throw s!"BEEP terminal message word {i}"
   if let some state := last.state then
     unless dot last.message state.weights == state.claim do throw "BEEP terminal inner product"

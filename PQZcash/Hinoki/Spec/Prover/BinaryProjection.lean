@@ -262,11 +262,11 @@ def binaryProjection (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
   let fs ← TranscriptReplay.readFrames events start mid
   let tag := fun (f : TranscriptReplay.Frame) (t : UInt8) (label : String) =>
     f.tag == t && events.extract f.payload f.stop == label.toUTF8
-  let root := fs.findIdx (tag · 2 "Halo2 BitZ ring switch v1")
+  let root := fs.findIdx (tag · 2 "Halo2 BitZ ring switch v2")
   let first := fs.findIdx (tag · 0 "masked binary gate sumcheck v1")
   let stop := fs.findIdx (tag · 0 "Halo2 BitZ binary cell bindings v1")
   unless root < first && first < stop && stop+4 < fs.size do throw "missing binary projection interval"
-  let initial ← TranscriptReplay.startDomain events fs[root]! "Halo2 BitZ ring switch v1"
+  let initial ← TranscriptReplay.startDomain events fs[root]! "Halo2 BitZ ring switch v2"
   let _ ← TranscriptReplay.replay events initial (fs.extract (root+1) (stop+5))
   let seed := fs[stop+1]!
   let arithmetic := fs[stop+2]!

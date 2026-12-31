@@ -54,12 +54,12 @@ def profile : Circuit → Profile
   | .js2 => ⟨3792238,2168353,16,37,5,[2,3,4,5,3],15,21,6,8,14,18,
     "zcash/ironwood-bitz-signed-recovery/native-pallas/v1",
     [[(1,96),(1,96),(1,64),(0,0),(0,0),(0,0),(0,0)],[(1,128),(1,128)],[(2,64)]],
-    bytes [212,181,149,194,210,206,86,193,103,72,239,25,151,250,141,136,
-      98,70,169,252,9,210,236,49,5,30,55,249,48,116,122,21]⟩
+    bytes [11,85,29,125,131,221,164,17,24,125,246,230,151,163,77,146,
+      181,123,230,81,23,91,73,173,252,77,0,75,220,122,84,202]⟩
   | .ks => ⟨357139,189084,14,16,2,[2],11,17,4,7,12,13,"zcash/ironwood-key-binding/native-pallas/v1",
     [List.replicate 8 (1,64),[(1,128),(1,128)]],
-    bytes [103,104,250,127,49,215,172,200,162,146,10,175,7,47,232,78,
-      152,13,0,174,206,11,170,134,142,94,101,231,59,126,133,72]⟩
+    bytes [78,253,170,116,65,237,230,142,173,126,169,192,211,92,32,54,
+      48,149,185,21,132,243,40,30,177,12,55,14,45,247,143,220]⟩
 
 def Profile.shapeBytes (p : Profile) : ByteArray :=
   p.shape.foldl (fun b col => b ++ le col.length ++ bytes (col.flatMap fun (t,n) => [t,n]))
@@ -120,11 +120,16 @@ def layout (p : Profile) (bits : Nat) : Layout :=
 def frame (p : Profile) (l : Layout) :=
   bytes [224+l.packed,p.work,4,p.rate+16*(p.slack-7),3,p.rate'+48]
 
+def transcriptTag := "Halo2 BitZ masked BEEP bridge v2".toUTF8
+def pallasReductionTag := "masked Pallas circuit reduction v2-upper-limb".toUTF8
+
 /-- Bind the relation digest to the circuit domain, grid dimensions and opening parameters. -/
 def keyDigest (p : Profile) (l : Layout) (digest : ByteArray) :=
-  domainHash "zcash/halo2-hinoki/key/v2"
-    (le p.domain.toUTF8.size ++ p.domain.toUTF8 ++ digest ++ bytes [p.rowLog,l.logBits] ++
-     frame p l ++ numbers [l.active,128,128] ++ le 8 4 ++ le 2 ++ bytes [p.slack,10] ++ le 10 4)
+  domainHash "zcash/halo2-hinoki/key/v3"
+    (le transcriptTag.size ++ transcriptTag ++ le pallasReductionTag.size ++ pallasReductionTag ++
+     le p.domain.toUTF8.size ++ p.domain.toUTF8 ++ digest ++ bytes [p.rowLog,l.logBits] ++
+     frame p l ++ numbers [l.active,128,128] ++ le 8 4 ++ le 2 ++ bytes [p.slack,10] ++
+     "beep-dkt26-v1".toUTF8 ++ le 10 4)
 
 /-- Serialized key records compared with the capture, including the digest pinned by the driver. -/
 structure KeyImage where

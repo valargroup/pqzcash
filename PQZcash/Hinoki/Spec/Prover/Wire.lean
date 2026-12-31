@@ -36,8 +36,7 @@ def publish (w : Proof) :=
 
 def absorb (b : ByteArray) := bytes [0] ++ le b.size ++ b
 
-/-- Bind the key and public inputs to the commitment. The final label is Rust’s
-literal `TRANSCRIPT_TAG`, whose historical spelling is part of the hash input. -/
+/-- Bind the key, public inputs and opening protocol version to the commitment. -/
 def circuitHeader (p : Profile) (k : KeyImage) (x : ByteArray) (w : Proof) := Id.run do
   let mut h := absorb k.domain ++ absorb k.relation ++ absorb (le p.rowLog)
   let mut offset := 0
@@ -47,7 +46,7 @@ def circuitHeader (p : Profile) (k : KeyImage) (x : ByteArray) (w : Proof) := Id
       h := h ++ absorb (x.extract offset (offset+32))
       offset := offset + 32
   return h ++ absorb w.root ++ absorb k.frame ++ absorb "masked binary reduction v1".toUTF8 ++
-    absorb w.binding ++ absorb "Halo2 BitZ masked Akita bridge v1".toUTF8
+    absorb w.binding ++ absorb transcriptTag
 
 def circuitWorkBits : Nat := 10
 
@@ -66,7 +65,7 @@ def checkGrind (seed nonce : ByteArray) : Except String Unit := do
 
 namespace CircuitWire
 
-def pallasTag : ByteArray := "masked Pallas circuit reduction v2".toUTF8
+abbrev pallasTag := pallasReductionTag
 def pallasChallengeBytes : Nat := 2 * Blake2s.digestBytes
 def fp64Columns : Nat := 25
 def fp64Modulus : Nat := 2 ^ 64 - 59
@@ -83,10 +82,11 @@ def grind (input : @& ByteArray) (frames : @& Array Frame) (start : Nat) :
   | .error message => throw s!"{message} at circuit byte {nonce.offset}"
   | .ok () => return next
 
-def pallasGrind (input : @& ByteArray) (frames : @& Array Frame) (start : Nat) :
+def pallasGrind (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
+    (width : Nat := pallasChallengeBytes) :
     Except String Nat := do
   let next ← grind input frames start
-  expect frames next sampleTag pallasChallengeBytes 1
+  expect frames next sampleTag width 1
 
 def sacrifice (input : @& ByteArray) (frames : @& Array Frame) (start : Nat) :
     Except String Nat := do
@@ -107,6 +107,27 @@ def fp64Sample (input : @& ByteArray) (frames : @& Array Frame) (start : Nat) :
       return next
   throw s!"missing canonical fp64 sample at circuit frame {start}"
 
+/-- Parse the fp64 suffix and return the canonical samples consumed by the field
+arithmetic. Rejected candidates may occur only at an fp64 sampling site. -/
+def fp64Frames (input : @& ByteArray) (frames : @& Array Frame) (start rounds : Nat) :
+    Except String (Array Frame) := do
+  let mut next ← expect frames start absorbTag lengthBytes fp64Columns
+  let mut selected := frames.extract start next
+  for _ in [:fp64Columns] do
+    next ← fp64Sample input frames next
+    selected := selected.push frames[next-1]!
+  for _ in [:rounds] do
+    let coefficients ← expect frames next absorbTag fieldBytes 2
+    let nonce ← expect frames coefficients sampleTag Blake2s.digestBytes 1
+    let challenge ← expect frames nonce absorbTag lengthBytes 1
+    selected := selected ++ frames.extract next challenge
+    next ← fp64Sample input frames challenge
+    selected := selected.push frames[next-1]!
+  let stop ← expect frames next sampleTag Blake2s.digestBytes 1
+  if let some extra := frames[stop]? then
+    throw s!"surplus circuit transcript frame at byte {extra.offset}"
+  return selected.push frames[next]!
+
 /-- Consume the circuit schedule from its initial grind through the single
 context squeeze passed to the opening reductions. For the pinned profiles
 the equation batching arity, like the gate sumcheck height, is `p.rounds`. -/
@@ -118,7 +139,7 @@ def checkSchedule (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
   next ← expect frames next absorbTag Blake2s.digestBytes 1
   for _ in [:p.rounds] do
     next ← expect frames next absorbTag Blake2s.digestBytes p.degree
-    next ← pallasGrind input frames next
+    next ← pallasGrind input frames next (if p.degree ≤ 256 then fieldBytes else pallasChallengeBytes)
   let batched := decide (p.products ≥ 4)
   for degree in p.groups do
     next ← expect frames next absorbTag Blake2s.digestBytes 1
@@ -136,16 +157,9 @@ def checkSchedule (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
     next ← expect frames next absorbTag Blake2s.digestBytes 2
     next ← sacrifice input frames next
   next ← pallasGrind input frames next
-  next ← expect frames next absorbTag lengthBytes fp64Columns
-  for _ in [:fp64Columns] do
-    next ← fp64Sample input frames next
-  for _ in [:l.logBits] do
-    next ← expect frames next absorbTag fieldBytes 2
-    next ← grind input frames next
-    next ← fp64Sample input frames next
-  next ← expect frames next sampleTag Blake2s.digestBytes 1
-  if let some extra := frames[next]? then
-    throw s!"surplus circuit transcript frame at byte {extra.offset}"
+  let suffix ← fp64Frames input frames next l.logBits
+  for round in [:l.logBits] do
+    let _ ← grind input suffix (2*fp64Columns + 5*round + 2)
 
 end CircuitWire
 
@@ -197,9 +211,12 @@ def checkWire (p : Profile) (l : Layout) (k : KeyImage) (x events : ByteArray) (
     #["masked binary reduction v1".toUTF8,"masked GKR products v1".toUTF8]
   let reduction := sends 1
   let ring := sends 2
+  let reductionDigest := domainHash bitzReductionDomain
+    (events.extract fs[domains[1]!]!.stop fs[domains[2]!]!.offset)
   unless reduction.extract 0 hdr.size == hdr && ring.extract 0 hdr.size == hdr &&
-    ring[hdr.size]? == some w.reduction do throw "reduction context"
-  let prime := hdr.size + 2*p.columns + 1
+    ring[hdr.size]? == some reductionDigest do throw "reduction context"
+  -- The grouped column folds and the quotient each occupy one frame before the primes.
+  let prime := hdr.size + 2
   unless reduction.size ≥ prime+3 && (reduction.extract prime (prime+3)).all (·.size == 8)
     do throw "fingerprint primes"
   let red ← packedWire (reduction.extract hdr.size prime ++ reduction.extract (prime+3) reduction.size) compact
@@ -215,7 +232,7 @@ def checkWire (p : Profile) (l : Layout) (k : KeyImage) (x events : ByteArray) (
     for i in [:min w.opening.size expected.size] do
       if w.opening[i]! != expected[i]! then throw s!"ring switch or BEEP messages at byte {i}"
     throw s!"ring switch or BEEP messages length at byte {min w.opening.size expected.size}"
-  unless (sends 3).extract 0 5 == #[w.root,k.frame,le active,w.binding,context 2] do
+  unless (sends 3).extract 0 6 == #[w.root,k.frame,le active,dktPolicyLabel,w.binding,context 2] do
     throw "BEEP context"
 
 end PQZcash.Hinoki.Spec

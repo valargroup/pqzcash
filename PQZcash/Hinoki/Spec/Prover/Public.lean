@@ -69,19 +69,21 @@ def normalize (events : ByteArray) (w : Proof) : Except String View := do
   let part := fun a b => ((frames.extract a b).filter (·.tag == absorbTag)).toList.map
     fun f => (body f).data.toList
   let row := fun (q : QueryOpening) (i : Nat) =>
-    (List.range q.rowWidth).mapM fun j => sized 16 (body frames[q.rowStart+i*q.rowWidth+j]!)
+    (List.range q.rowWidth).mapM fun j =>
+      sized 16 (elementBytes events frames[q.rowsIndex]! fieldBytes (i * q.rowWidth + j))
   let siblings := fun (q : QueryOpening) =>
-    (frames.extract q.rowStop q.saltStart).toList.mapM fun f => sized 32 (body f)
+    let hashes := frames[q.rowsIndex + 1]!
+    (List.range (hashes.size / 32)).mapM fun i => sized 32 (elementBytes events hashes 32 i)
   let a := wire.firstQuery
   let b := wire.finalQuery
   let plain ← (List.range a.positions.size).mapM fun i => do
     return (a.positions[i]!, ← row a i)
   let salted ← (List.range b.positions.size).mapM fun i => do
-    return (b.positions[i]!, ← row b i, ← sized 32 (body frames[b.saltStart+i]!))
+    return (b.positions[i]!, ← row b i, ← sized 32 (elementBytes events frames[b.rowsIndex + 2]! 32 i))
   let pre := [w.binding,w.nonce,w.pallas,w.bits,w.reduction,ring].map (·.data.toList)
   return ⟨← sized 32 w.root, pre ++ part 0 wire.rootIndex,
-    ← sized 32 (body frames[wire.rootIndex]!), part (wire.rootIndex+1) a.rowStart,
-    plain, ← siblings a, [wire.omittedLane.toUInt8] :: part a.stop b.rowStart,
+    ← sized 32 (body frames[wire.rootIndex]!), part (wire.rootIndex+1) a.rowsIndex,
+    plain, ← siblings a, [wire.omittedLane.toUInt8] :: part a.stop b.rowsIndex,
     salted, ← siblings b⟩
 
 end Public

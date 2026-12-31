@@ -183,10 +183,10 @@ def readHeader (p : Profile) (l : Layout) (events : ByteArray) :
   let mut s ← OpeningWork.reductionHeader fs events (p.rowLog == 16)
   let announcements := s.next
   let integerBytes := (64+p.rowLog+7)/8
-  s ← s.consume absorbTag integerBytes (2*p.columns)
+  s ← s.consume absorbTag (integerBytes * 2 * p.columns) 1
   let mut roots := #[]
   for i in [:2*p.columns] do
-    let value := readLE events fs[announcements+i]!.payload integerBytes
+    let value := readLE events (fs[announcements]!.payload + i * integerBytes) integerBytes
     unless value < 2 ^ (64+p.rowLog) do throw "GKR integer announcement width"
     roots := roots.push (image value)
   s ← s.consume absorbTag 3 1

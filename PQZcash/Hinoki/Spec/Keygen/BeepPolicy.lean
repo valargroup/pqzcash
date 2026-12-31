@@ -25,13 +25,6 @@ def ceilSqrt (n : Nat) : Nat :=
   let root := n.sqrt
   if root * root = n then root else root + 1
 
-/-- The default Johnson parameters enter the fold schedule even with explicit slacks. -/
-def defaultJohnson (positions rateLog : Nat) : Nat × Nat :=
-  let root := ceilSqrt (positions * positions * 2 ^ (16 - rateLog))
-  let bad := (255 * positions - root) / 256
-  let list := ceilDiv (ceilSqrt (2 ^ (50 - rateLog)) - 65536) (2 ^ (18 - rateLog) - 1)
-  (bad, list)
-
 def johnson (positions dimension slackLog : Nat) : Nat × Nat :=
   let agreement := ceilSqrt (positions * dimension) + ceilDiv positions (2 ^ slackLog)
   let overlap := dimension - 1
@@ -62,23 +55,56 @@ structure Level where
   bindingSamples : Nat
   foldSamples : List Nat
 
-/-- Compute the per-level measurements in the explicit-slack policy. `dimension` counts
-the occupied prefix of each lane after this level's folds. -/
+/-- Spend only agreement slack that leaves the number of queries unchanged.
+Both audited profiles use explicit Johnson slack and have no explicit fold raise.
+Each bisection at least halves the remaining interval. -/
+def losslessRaise (positions agreement folds bits queries : Nat) : Nat :=
+  let hi := (positions - 1 - agreement) / folds
+  go (hi.log2 + 1) 0 hi
+where
+  go : Nat → Nat → Nat → Nat
+    | 0, lo, _ => lo
+    | fuel + 1, lo, hi =>
+      if lo ≥ hi then lo else
+      let mid := lo + ceilDiv (hi - lo) 2
+      if distinctQueries positions (agreement + folds * mid) bits = queries then
+        go fuel mid hi
+      else go fuel lo (mid - 1)
+
+/-- Integer DKT26 exceptional count for the two admitted profiles. Start with
+the rounded sufficient multiplicity, then tighten it with the exact square test. -/
+def exceptionalCount (positions dimension agreement : Nat) : Nat :=
+  let r := ceilSqrt ((dimension - 1) * positions)
+  let m := tighten (max 3 (ceilDiv r (2 * (agreement - r))))
+  ceilDiv (positions^2 * (2*m+1)^3) (3*(dimension-1)) + 1
+where
+  tighten : Nat → Nat
+    | 0 => 0
+    | m + 1 =>
+      if 3 ≤ m ∧ (2*m*agreement)^2 ≥ (2*m+1)^2 * (dimension-1) * positions then
+        tighten m
+      else m + 1
+
+/-- Reproduce the DKT26 branch of the explicit-slack policy. The extra work
+bit is used only if it removes at least one sample across the entire level. -/
 def level (log foldLog rateLog slackLog dimension queryWork : Nat) : Level :=
   let positions := 2 ^ (log - foldLog + rateLog)
-  let (defaultBad, defaultList) := defaultJohnson positions rateLog
   let (agreement, list) := johnson positions dimension slackLog
-  let bad := positions - agreement
+  let queries := distinctQueries positions agreement (129 - queryWork)
+  let d := losslessRaise positions agreement foldLog (129 - queryWork) queries
+  let lines := max 2 (1 + ceilDiv (positions - agreement) (d + 1))
+  let prod := exceptionalCount positions dimension agreement * list
+  let samples := fun (work : Nat) =>
+    let t := 2^work - 2*list + 1
+    let bits := 128 + 3 * ceilLog prod - (t * (t-1) * (t-lines)).log2
+    (List.range foldLog).map fun i => ceilDiv bits (128 - (log - (i + 1)))
+  let minimum := ceilLog (lines + 2*list)
+  let foldWork := if minimum < 14 ∧ (samples (minimum+1)).sum < (samples minimum).sum then
+      minimum + 1 else minimum
   let batchWork := ceilLog list
-  let defaultBits := 128 + 3 * (128 + ceilLog defaultList) + 2 * ceilLog (defaultBad + 1)
-  let minimumBits := 128 + 3 * (128 + batchWork) - 2 * (bad + 1).log2
-  let sampleBits := max defaultBits minimumBits
-  { positions
-    queries := distinctQueries positions agreement (129 - queryWork)
-    foldWork := ceilLog (bad + 1 + 2 * list)
-    batchWork
+  { positions, queries, foldWork, batchWork
     bindingSamples := ceilDiv (128 + 2 * batchWork) (128 - log)
-    foldSamples := (List.range foldLog).map fun i => ceilDiv sampleBits (128 - (log - (i + 1))) }
+    foldSamples := samples foldWork }
 
 def Level.fields (l : Level) : List Nat :=
   [l.positions, l.queries, l.foldWork, l.batchWork, l.bindingSamples] ++ l.foldSamples
@@ -105,12 +131,12 @@ theorem policy_length (active packedLog rate0 rate1 slack0 slack1 queryWork : Na
 
 theorem policy_js2 :
     policy 30916 16 6 8 14 10 18 =
-      [30916, 65536, 128, 34048, 2082, 1047, 262144, 32, 18, 13, 2, 6, 6, 6, 5,
-        131072, 25, 17, 9, 2, 5, 5, 5] := by decide +kernel
+      [30916, 65536, 128, 34048, 2082, 1009, 262144, 32, 15, 13, 2, 3, 3, 3, 3,
+        131072, 25, 15, 9, 2, 3, 2, 2] := by decide +kernel
 
 theorem policy_ks_auth :
     policy 3692 13 4 7 12 10 13 =
-      [3692, 8192, 128, 6784, 1624, 1229, 8192, 54, 13, 10, 2, 5, 5, 5, 5,
-        8192, 32, 13, 9, 2, 5, 5, 5] := by decide +kernel
+      [3692, 8192, 128, 6784, 1624, 1195, 8192, 54, 13, 10, 2, 3, 3, 3, 3,
+        8192, 32, 12, 9, 2, 2, 2, 2] := by decide +kernel
 
 end PQZcash.Hinoki.Spec

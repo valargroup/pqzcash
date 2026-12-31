@@ -185,7 +185,7 @@ def ringGateLog (p : Profile) : Nat := if p.rowLog == 16 then 21 else 18
 def bitzSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compact : Bool) :
     Except String (Array Site) := do
   let mut state ← reductionHeader frames input compact
-  state ← state.consume absorbTag (KeyPolicy.ceilDiv (64 + p.rowLog) 8) (2 * p.columns)
+  state ← state.consume absorbTag (KeyPolicy.ceilDiv (64 + p.rowLog) 8 * 2 * p.columns) 1
   state ← state.consume absorbTag quotientBytes 1
   let afterPrimes ← checkPrimeFrames input frames state.next
   state := { state with next := afterPrimes }
@@ -204,8 +204,8 @@ def bitzSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compa
 def ringSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compact : Bool)
     (gateLog : Nat) : Except String (Array Site) := do
   let header ← reductionHeader frames input compact
-  let reduction ← header.consume absorbTag frames[header.next]!.size 1
-  let gate ← reduction.label input "masked binary gate sumcheck v1"
+  let digest ← header.consume absorbTag Blake2s.digestBytes 1
+  let gate ← digest.label input "masked binary gate sumcheck v1"
   let weighted ← gate.challenge gateLog
   let linear ← weighted.message
   let rounds ← linear.rounds p.productLog
@@ -216,7 +216,7 @@ def ringSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compa
   let targets ← seed.consume absorbTag fieldBytes 2
   let batch ← targets.consume sampleTag fieldBytes 1
   let point ← batch.rounds (p.rowLog + columnsLog)
-  let packed ← point.consume absorbTag fieldBytes traceLanes
+  let packed ← point.consume absorbTag (fieldBytes * traceLanes) 1
   let delta ← packed.challenge traceLanes
   let announced ← delta.message
   let eta ← announced.challenge 1
@@ -248,7 +248,8 @@ open TranscriptReplay OpeningWork
 /-- Check the work threshold and first successful nonce at every BitZ, ring-switch and BEEP site.
     Circuit sumcheck work belongs to proof-stream validation. -/
 def checkWork (events : ByteArray) : Except String Unit := do
-  let (openingFrames, _) ← checkedOpening events
+  let (suffix, wire) ← checkedOpening events
+  let openingFrames := suffix.extract 0 wire.finalQuery.rowsIndex
   let (start, active, _) ← readBinding events
   let (circuit, packedLog) ←
     match active with
@@ -264,7 +265,7 @@ def checkWork (events : ByteArray) : Except String Unit := do
   let ring ← readFrames events domains[2]!.stop domains[3]!.offset
   let openingPrefix ← readFrames events domains[3]!.stop domains[4]!.offset
   let bitzState ← startDomain events domains[1]! bitzReductionDomain
-  let ringState ← startDomain events domains[2]! "Halo2 BitZ ring switch v1"
+  let ringState ← startDomain events domains[2]! "Halo2 BitZ ring switch v2"
   let beepState ← startDomain events domains[3]! "Halo2 BEEP opening v2"
   let beepState ← replay events beepState openingPrefix
   checkSites events bitz bitzState (← bitzSites events bitz p compact) compact

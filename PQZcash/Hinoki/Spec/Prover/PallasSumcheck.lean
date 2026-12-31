@@ -73,10 +73,17 @@ def send (x : Nat) : Step Unit := do
   unless (← frame 0 32) == x%q do throw s!"Pallas honest message mismatch at frame {s.pos}"
 
 def challenge : Step Nat := do return (← frame 1 64) % q
-def grind : Step Nat := do
+
+/-- Rust places the low 126 sampled bits in the upper half of a 256-bit
+Montgomery residue. Its ordinary field value is the sample times 2⁻¹²⁸. -/
+def upperLimbChallenge (sample : Nat) : Nat :=
+  mul (sample % 2^126) (Nat.powMod ((q+1)/2) 128 q)
+
+def grind (upperLimb : Bool := false) : Step Nat := do
   let _ ← frame 1 32
   let _ ← frame 0 8
-  challenge
+  if upperLimb then return upperLimbChallenge (← frame 1 16)
+  else challenge
 
 def masked (pads : Array Nat) (value : Nat) : Step Unit := do
   let s ← get
@@ -104,7 +111,7 @@ def rounds (p : Profile) (bat : Batch) (pads : Array Nat) : Step (Array Nat × N
   for _ in [:height] do
     let co := coeffs groups p.degree
     for a in co do masked pads a
-    let r ← grind
+    let r ← grind (p.degree ≤ 256)
     point := point.push r
     -- h(0)+h(1) fixes the omitted linear coefficient.
     let linCoeff := minus (minus claim co[0]!) (co.foldl (· + ·) 0 % q)
@@ -401,7 +408,7 @@ def bridge (p : Profile) (constant : Nat) : Step Affine := do
   for _ in [:p.rounds] do
     let mut c := #[]
     for _ in [:p.degree] do c := c.push (← readPrivate n)
-    claim := advance claim c (← grind)
+    claim := advance claim c (← grind (p.degree ≤ 256))
   let mut checks := #[]
   let mut factors := #[]
   let mut terminal := expression n 0
@@ -465,7 +472,7 @@ def pallasProjection (fields optional shape instanceBytes grid values data event
   let stop := (allFrames.extract 1 allFrames.size).findIdx (·.tag == TranscriptReplay.domainTag) + 1
   let fs := allFrames.extract 1 stop
   let begin := fs.findIdx fun f => f.tag == 0 &&
-    events.extract f.payload f.stop == "masked Pallas circuit reduction v2".toUTF8
+    events.extract f.payload f.stop == pallasReductionTag
   let log := ceilLg nEq
   unless log ≤ begin && begin < fs.size do throw "missing Pallas batching point or domain"
   let mut point := #[]

@@ -140,7 +140,7 @@ def readTerminal (events : @& ByteArray) (logBits : Nat) : Except String Termina
   let frames ← readFrames events domains[2]!.stop domains[3]!.offset
   -- Two targets and their challenge, four frames per round, then the trace
   -- rows, both challenges and nonces, the announced field and the context.
-  let needed := 3 + 4 * logBits + 2 * lanes + 5
+  let needed := 3 + 4 * logBits + lanes + 6
   unless needed ≤ frames.size do
     throw "truncated ring-switch terminal frames"
   let initial := frames.size - needed
@@ -163,7 +163,7 @@ def readTerminal (events : @& ByteArray) (logBits : Nat) : Except String Termina
     point := point.push x
     messages := messages.push (c0, c2)
     target := c0 ^^^ gfMul x (target ^^^ gfMul (x ^^^ 1) c2)
-  let nonce ← expect frames next absorbTag fieldBytes lanes
+  let nonce ← expect frames next absorbTag (fieldBytes * lanes) 1
   let samples ← expect frames nonce absorbTag lengthBytes 1
   let announcement ← expect frames samples sampleTag fieldBytes lanes
   let etaNonce ← expect frames announcement absorbTag fieldBytes 1
@@ -172,7 +172,7 @@ def readTerminal (events : @& ByteArray) (logBits : Nat) : Except String Termina
   let stop ← expect frames context sampleTag Blake2s.digestBytes 1
   unless stop == frames.size do
     throw "surplus ring-switch terminal frames"
-  let values := (frames.extract next nonce).map (field events)
+  let values := (Array.range lanes).map fun i => readLE events (frames[next]!.payload + fieldBytes*i) fieldBytes
   let delta := (frames.extract samples announcement).map (field events)
   return ⟨arithmeticTarget, binaryTarget, batchChallenge, point, messages, target, values, delta,
     field events frames[announcement]!, field events frames[eta]!⟩
@@ -291,7 +291,7 @@ def checkRingSwitch (layout : Layout) (events data terminal inherited : ByteArra
     Except String Unit := do
   checkEvents events
   let (active, descriptor) ← PackedWeights.openingPrefix events
-  let occupied := TranscriptReplay.readLength events descriptor[5]!.payload
+  let occupied := TranscriptReplay.readLength events descriptor[6]!.payload
   let inheritedWords := layout.active - layout.witness - 2 * layout.logBits - traceMaskWords
   let inheritedBytes := inheritedWords * TranscriptReplay.fieldBytes
   unless active == layout.active && occupied == layout.witness &&
@@ -306,7 +306,7 @@ def checkRingSwitch (layout : Layout) (events data terminal inherited : ByteArra
     throw "ring-switch inherited masks differ"
   let claim ← readTerminal events layout.logBits
   let basis ← traceBasis
-  let (point, mapAt) := PackedWeights.readFields events descriptor 6
+  let (point, mapAt) := PackedWeights.readFields events descriptor 7
   let (images, masksAt) := PackedWeights.readFields events descriptor mapAt
   let (masks, targetAt) := PackedWeights.readFields events descriptor masksAt
   let packedPoint := claim.point.extract laneLog claim.point.size

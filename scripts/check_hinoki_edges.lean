@@ -8,10 +8,10 @@ private def frame (tag : Nat) (v : ByteArray) := bytes [tag] ++ le v.size ++ v
 -- One DEEP sample and two batch samples suffice to exercise the fold guard.
 private def foldEvents (x : Nat) : ByteArray :=
   let field := numbers [0,0]
-  let absorb := frame 0 field
+  let pair := frame 0 (field ++ field)
   let sample := frame 1 field
   let nonce := frame 0 (le 0)
-  sample ++ absorb ++ absorb ++ absorb ++ absorb ++ nonce ++
+  sample ++ pair ++ pair ++ nonce ++
     frame 1 (numbers [x,0]) ++ nonce ++ sample ++ sample
 
 private def folds (x y : Nat) (first : Bool) : Except String (Nat × Nat) := do
@@ -20,12 +20,13 @@ private def folds (x y : Nat) (first : Bool) : Except String (Nat × Nat) := do
   TranscriptReplay.checkFolds raw frames 0 ⟨1,1,#[1,1]⟩ first
 
 private def checkBranches : IO Unit := do
-  match folds 0 1 true with
-  | .error e => unless e.startsWith "zero initial BEEP fold challenge" do throw (IO.userError e)
-  | .ok _ => throw (IO.userError "zero initial fold accepted")
-  for (x,y,first,lane) in [(0,1,false,2),(1,0,true,1),(1,1,true,3),(2,2,false,0)] do
+  for (x,y) in [(0,1),(1,0)] do
+    match folds x y true with
+    | .error e => unless e.startsWith "zero first-level BEEP fold challenge" do throw (IO.userError e)
+    | .ok _ => throw (IO.userError "zero first-level fold accepted")
+  for (x,y,first,lane) in [(0,1,false,2),(1,0,false,1),(1,1,true,3),(2,2,false,0)] do
     let (omitted,stop) ← IO.ofExcept (folds x y first)
-    unless omitted == lane && stop == 20 do throw (IO.userError "fold guards or omitted lane")
+    unless omitted == lane && stop == 16 do throw (IO.userError "fold guards or omitted lane")
   -- At zero work bits every candidate qualifies. Only nonce zero is first.
   let digest := numbers [0,0,0,0]
   IO.ofExcept (OpeningWork.checkNonce digest 0 0 17)
@@ -33,10 +34,45 @@ private def checkBranches : IO Unit := do
   | .error e => unless e.endsWith "skipped an earlier valid nonce" do throw (IO.userError e)
   | .ok _ => throw (IO.userError "later nonce accepted")
 
+/-- Exercise both Pallas sampling modes with identical low bytes. The high
+two bits are discarded only in the gate's upper-limb representation. -/
+private def checkPallasSamples : IO Unit := do
+  let sample := 3*2^126 + 2^90 + 19
+  let work := frame 1 (le 0 32) ++ frame 0 (le 0)
+  for (width,upper) in [(16,true),(64,false)] do
+    let raw := work ++ frame 1 (le sample width)
+    let frames ← IO.ofExcept (TranscriptReplay.readFrames raw 0 raw.size)
+    match PallasRun.grind upper ⟨raw,frames,0,0⟩ with
+    | .ok x state =>
+      unless state.pos == 3 && (if upper then x*2^128 % PallasRun.q == sample % 2^126
+        else x == sample) do throw (IO.userError "Pallas challenge decoding")
+    | .error msg _ => throw (IO.userError msg)
+    if let .ok _ _ := PallasRun.grind (!upper) ⟨raw,frames,0,0⟩ then
+      throw (IO.userError "incorrect Pallas challenge width accepted")
+
+private def checkFp64Sites : IO Unit := do
+  let columns := (List.replicate CircuitWire.fp64Columns (frame 0 (le 0))).foldl (· ++ ·) .empty
+  let good := frame 1 (numbers [0,1])
+  let bad := frame 1 (numbers [2^64-59,0])
+  let mixes := (List.replicate CircuitWire.fp64Columns good).foldl (· ++ ·) .empty
+  let round := frame 0 (numbers [0,0]) ++ frame 0 (numbers [0,0]) ++
+    frame 1 (le 0 32) ++ frame 0 (le 0)
+  let context := frame 1 (le 0 32)
+  for (raw,accepted) in [(columns ++ bad ++ mixes ++ round ++ bad ++ good ++ context,true),
+      (columns ++ mixes ++ bad ++ round ++ good ++ context,false),
+      (columns ++ mixes ++ round ++ bad ++ context,false)] do
+    let frames ← IO.ofExcept (TranscriptReplay.readFrames raw 0 raw.size)
+    match CircuitWire.fp64Frames raw frames 0 1 with
+    | .ok fs =>
+      unless accepted && fs.size == 56 do throw (IO.userError "misplaced fp64 rejection accepted")
+    | .error msg => if accepted then throw (IO.userError msg)
+
 -- Controlled primitive effects. None of these examples assert that a captured
 -- random stream contains a rejected coordinate.
 def main : IO Unit := do
   checkBranches
+  checkPallasSamples
+  checkFp64Sites
   let q := 2^64 - 59
   let x := numbers [2,3]
   let y := numbers [q-1,4]
@@ -60,4 +96,4 @@ def main : IO Unit := do
   unless w.record == record do throw (IO.userError "wire round trip")
   for invalid in [record.push 0,record.extract 0 (record.size-1),le (2^32) ++ record] do
     if let .ok _ := decodeWire invalid then throw (IO.userError "invalid wire length accepted")
-  IO.println "fold guards, omitted lanes, work, fp64, entropy and wire edge cases passed"
+  IO.println "fold guards, omitted lanes, work, Pallas, fp64, entropy and wire edge cases passed"
