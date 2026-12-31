@@ -1,0 +1,73 @@
+name: Hinoki traces
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 4 * * 1'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'PQZcash/Hinoki/**'
+      - 'HinokiCheck.lean'
+      - 'scripts/check_hinoki_*'
+      - '.github/workflows/hinoki-traces.yml'
+      - 'lean-toolchain'
+      - 'lake*.toml'
+      - 'lake-manifest.json'
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      RUN_RECORDER: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9
+        with:
+          build-args: "--wfail --no-cache PQZcash.Hinoki.TraceRefinement.Release hinoki-check"
+          use-github-cache: "false"
+      - name: Inspect release dependencies
+        run: |
+          echo 'import PQZcash.Hinoki.TraceRefinement.Release
+          #print axioms PQZcash.Hinoki.TraceRefinement.capture_refines' > "$RUNNER_TEMP/Check.lean"
+          lake env lean "$RUNNER_TEMP/Check.lean"
+          lake env lean --run scripts/check_hinoki_edges.lean
+      - name: Explain deferred recorder checks
+        if: env.RUN_RECORDER != 'true'
+        run: echo "Draft PR. The pinned Rust recorder and trace checks run on ready_for_review." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        if: env.RUN_RECORDER == 'true'
+        with:
+          repository: zakura-core/common
+          ref: 04d93c1a0998392818404368bb2aea0975f9e973
+          path: common
+          fetch-depth: 7
+          persist-credentials: false
+      - name: Verify upstream ancestry and build the recorder
+        if: env.RUN_RECORDER == 'true'
+        working-directory: common
+        run: |
+          test "$(git rev-parse HEAD~6)" = c30370ef207b6ea90dc28b92373c050d792b5705
+          cargo build --locked --release -p hinoki-trace --features capture
+      - name: Check both pinned recipes and mutations
+        if: env.RUN_RECORDER == 'true'
+        run: python3 scripts/check_hinoki_traces.py common/target/release/hinoki-trace --jobs 2
+      - name: Check fresh cases
+        if: env.RUN_RECORDER == 'true'
+        run: python3 scripts/check_hinoki_traces.py common/target/release/hinoki-trace --jobs 2 --fresh
+
+  upstream-drift:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report PR head changes separately
+        run: |
+          head=$(git ls-remote --exit-code https://github.com/zakura-core/common.git refs/pull/1431/head | cut -f1)
+          echo "Observed common PR 1431 at $head"
+          test "$head" = c30370ef207b6ea90dc28b92373c050d792b5705
