@@ -19,6 +19,7 @@ public import PQZcash.Hinoki.ZK.FiatShamirRetry
 public import PQZcash.Hinoki.ZK.GoodCheckCompact
 public import PQZcash.Hinoki.ZK.GoodProbRom
 public import PQZcash.Hinoki.ZK.GoodProbDecoder
+public import PQZcash.Hinoki.ZK.GoodProbLevelRecovery
 public import PQZcash.Hinoki.ZK.JointView
 public import PQZcash.Hinoki.ZK.Mask
 public import PQZcash.Hinoki.ZK.Novel
@@ -28,7 +29,14 @@ public import PQZcash.Hinoki.ZK.ROM
 public import PQZcash.Hinoki.ZK.RecoverySource
 public import PQZcash.Hinoki.ZK.RecoveryRetry
 public import PQZcash.Hinoki.ZK.RecoveryRom
+public import PQZcash.Hinoki.ZK.PruneStruct
 public import PQZcash.Hinoki.ZK.PruneCompact
+public import PQZcash.Hinoki.ZK.PruneComplete
+public import PQZcash.Hinoki.ZK.CoinFreeCoincide
+public import PQZcash.Hinoki.ZK.CoinFreeBound
+public import PQZcash.Hinoki.ZK.PositionsLoopLaw
+public import PQZcash.Hinoki.ZK.RecoveryRomSqueeze
+public import PQZcash.Hinoki.ZK.Blake2sOpenLayout
 public import PQZcash.Hinoki.ZK.RecoveryS
 public import PQZcash.Hinoki.ZK.RootRowsMini
 public import PQZcash.Hinoki.ZK.SaltSeed
@@ -39,6 +47,8 @@ public import PQZcash.Hinoki.ZK.Trace
 public import PQZcash.Hinoki.ZK.TraceBasis
 public import PQZcash.Hinoki.ZK.Trees
 public import PQZcash.Hinoki.ZK.Xor
+public import PQZcash.Hinoki.ZK.CoinFreeCantor
+public import PQZcash.Hinoki.ZK.CoinFreeCantorExists
 public import PQZcash.Ledger.Model
 public import PQZcash.Ledger.Effects
 public import PQZcash.Ledger.Balance
