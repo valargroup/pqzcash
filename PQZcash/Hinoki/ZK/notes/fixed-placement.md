@@ -16,13 +16,13 @@ Marks:
 
 ## 1. The rule [read]
 
-It is the `FixedLayout` of zakura-core/common#1431 (`crates/hinoki/src/pcs/beep/fixed_mask.rs`),
-with its block of 256 words replaced by the block of the key's final fold, 128 words at the five
-keys here, and with a floor on the occupied blocks.
+The [fixed layout in common #1431](https://github.com/zakura-core/common/blob/a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6/crates/hinoki/src/pcs/beep/fixed_mask.rs)
+uses the key’s final fold to determine the block width. Each of the five Lean profiles here
+uses 128 words per block. The [measured KS instance](../../TraceRefinement/Internal/Measured.lean) uses this same rule.
 
 Constants: `PAD_WORDS = 3072`, `RESERVED = 1280`, groups of 16 words, `FIRST_BLOCK_PAD = 88`, block
 `B = 128`. For a key with `a` data words the occupied prefix is
-`E = max(3072 + B ⌈a / B⌉, B · floor)` words, and `lane_end = min(E, 88 B)`.
+`E = 3072 + B ⌈a / B⌉` words, and `lane_end = min(E, 88 B)`.
 
 | Words | Hold |
 | --- | --- |
@@ -46,13 +46,15 @@ region `128 · 24 = 3072 ≤ E − a`.
 * `card PadIdx = 15 · 8 · C + 7 m₁ + F′ = 1200 + 7 m₁ + F′` (`Family.card_padIdx_eq`).
 * The copied pads are `8 (m₁ − 24) + (F′ − m₁)`, at most the 1,680 home slots for every `F′ ≤ 1256`,
   so for every key of `2 ^ 17` words.
-* Each level-0 lane has `8 C = 80` cube coefficients, and `RoomL` and `queries_low` read `m₁ = 88`.
+* Each level-0 lane has `8 C = 80` cube coefficients, and `RoomL` and `queries_low` read `m₁ = 88` for Recovery and 53 for KS.
 
 ## 3. The keys [computed]
 
 The data words are those of the key probe (`notes/key-profiles-tz.md` at `9e958c4c`,
 `notes/key-profiles-3072.md` at `9193b6fe`; SaplingRecovery's 51,932 is from `18b3a519`) [read].
-They were not re-probed at the current `main`.
+The [capture ledger](../../TraceRefinement/STATUS.md#identities-and-geometry) gives the
+separate measurements for JS2 and key switch authorization at the recorder pin. The
+“later disclosures” column below excludes the two initial pins included in that ledger.
 
 | Key | `a` | `E` | `F′` | `(C, H, m₁)` | queries | DEEP L0 / L1 | pads | later disclosures | Lean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,20 +62,20 @@ They were not re-probed at the current `main`.
 | OrchardRecovery | 34,525 | 37,632 | 294 | 10, 14, 88 | 33 / 26 | 6,6,6,5 / 5,5,5 | 2,110 | 1,096 | `KeyOpening.orchardRecovery` |
 | SaplingRecovery | 51,932 | 55,040 | 430 | 10, 14, 88 | 36 / 28 | 6,6,6,5 / 5,5,5 | 2,246 | 1,294 | `KeyOpening.saplingRecovery` |
 | IronwoodJoinSplit, N=5 | 69,332 | 72,448 | 566 | 10, 14, 88 | 33 / 26 | 6,6,6,6 / 6,5,5 | 2,382 | 1,372 | `KeyOpening.joinSplit5` |
-| key switch authorization | 3,692 | 7,552 | 59 | 10, 14, 59 | 56 / 33 | 5,5,5,5 / 5,5,5 | 1,672 | 1,272 | `KeyOpening.keySwitch` |
+| key switch authorization | 3,692 | 6,784 | 53 | 10, 14, 53 | 54 / 32 | 3,3,3,3 / 2,2,2 | 1,624 | 1,193 | `KeyOpening.keySwitch` |
 
 * At the four Recovery keys `E` is upstream's `message_end` with 3,072 pads, and the final words,
   queries, DEEP counts and disclosed values (`2 +` later disclosures) are the seeded key's at
   `9193b6fe` [read: measured by the probe of `notes/key-profiles-3072.md`]. The fixed placement
   moves the pads, not these numbers. The final words 266 and 566 are those of the key table of
   "How Hinoki Works" for the signed Recovery 2×2 and 5×5 keys [read].
-* The grinding bits are the policy formulas at the occupied words (`RecoveryPolicyBits.lean`); the
-  lists are the ones measured at 2,048 pads.
+* The Recovery rows use the earlier schedule. DKT26 changes JS2 to 1,007 later disclosures.
+  KS uses the DKT26 schedule proved in `RecoveryPolicyBits.lean`.
 * The occupancy theorems (`joinSplit2_occupied` and its siblings) give the data lengths each opening
   serves: 30,849–30,976, 34,433–34,560, 51,841–51,968, 69,249–69,376, and at the key switch every
-  `a ≤ 4,480` (`keySwitch_occupied`).
+  `3,585 ≤ a ≤ 3,712` (`keySwitch_occupied`).
 
-### 3.1 Layout conditions, used of available
+### 3.1 Layout conditions and available capacity
 
 | Key | R0, last round | `RoomL`, last round | `q₀ + q₁ ≤ m₁` | Lean |
 | --- | --- | --- | --- | --- |
@@ -81,7 +83,7 @@ They were not re-probed at the current `main`.
 | Orchard | 58 / 80 | 71 / 88 | 59 / 88 | `orchardRecovery_checkRoom` |
 | Sapling | 61 / 80 | 76 / 88 | 64 / 88 | `saplingRecovery_checkRoom` |
 | N=5 | 59 / 80 | 71 / 88 | 59 / 88 | `joinSplit5_checkRoom` |
-| key switch | 78 / 80 | 134 > 118 (fails) | 89 > 59 (fails) | `keySwitch_roomH`: 202 / 236, 106 / 118, 59 / 59 |
+| key switch | 68 / 80 | 92 > 53 (fails) | 86 > 53 (fails) | `keySwitch_roomH` uses 191 / 212, 97 / 106, 51 / 53 |
 
 ### 3.2 Completeness per attempt, as the Lean proves it
 
@@ -96,18 +98,23 @@ They were not re-probed at the current `main`.
 SaplingRecovery's bound moves with its level-1 query (27 at 2,048 pads, 28 here); the other three
 depend only on the queries and the tree sizes, which are unchanged.
 
-## 4. The key switch: a floor of 59 blocks [computed]
+## 4. Why the key switch fits 53 blocks
 
-The key's 3,692 data words occupy 53 blocks after the region. At 53 blocks the grouped-positions
-margin of level 1 (R1c) fails at the last round, 57 > 53, so `CheckRoomHalf` does not hold and no
-Lean bound on the check's failure applies. The least prefix at which it holds is 59 blocks, 7,552
-words: R1c is then 59 ≤ 59. The member is `(10, 14, 59)`, with no block-pad blocks, 280 copied
-pads and 1,672 pads. Against 53 blocks it costs 6 blocks, queries 56 / 33 against 54 / 32 and
-1,274 disclosed values against 1,229.
+Rust rounds the 3,692 payload words up to 29 blocks after the 24 reserved
+blocks. The 6,784 occupied words include 20 filler words and 232 groups
+with copied pads. Adding six more blocks would change the payload offset
+and the query counts.
 
-* R0 is tight: the floor uses 78 of the 80 cube coefficients; a floor of 63 or more uses all 80.
-* The degree count holds for `d` from 14 to 26 (`2 q₀ ≤ 8 d`, `d + 33 ≤ 59`); `d = 14` gives
-  `13 / 50` (`Prune.keySwitch_coinFreeBadPruned_degree_prob_le`).
-* Hiding given the check needs no floor [inferred]; only the completeness bound does. The queries at 59 blocks are computed, not
-  measured, and the Rust has no floor yet. The rejection rate measured at the full-message geometry
-  of 64 final words (`keyswitch-completeness.md`) was not measured at 59 blocks.
+The grouped proof carries a single into the next round only as part of a
+pair. Starting with 54 opened first-level positions leaves at most 27 and
+then 13. The last round also needs the 32 second-level queries, the previous
+and current DEEP samples and two helpers. The former five-sample policy gave
+`32 + 13 + 5 + 5 + 2 = 57`. That motivated the proposed floor of 59, where
+the query counts themselves rose to 56 and 33. It was never a Rust rule.
+
+The DKT26 policy gives `32 + 13 + 2 + 2 + 2 = 51`. All three rounds fit
+([grouped room](../KeyOpeningSwitch.lean)). The regular joint independence
+argument still requires 86 low coordinates. The [degree proof](../KeyOpeningSwitchDegree.lean)
+uses `d = 14`, satisfying both `2 · 54 ≤ 8d` and `d + 32 ≤ 53`. It retains
+the bound `13 / 50` on exceptional positions and the model’s 66-attempt
+corollary. The pinned Rust prover has no such retry loop.

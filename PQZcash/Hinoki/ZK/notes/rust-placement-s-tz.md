@@ -1,5 +1,8 @@
 # rust-placement-s-tz.md — S′ in the Rust: the structured placement on the zero-suffix layout
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 What is implemented of `s-trailing-zero.md` (the design, "the note" below), file by file, and the
 measurements M1–M4 of its §6, with the commands that reproduce them. It replaces, for the
 zero-suffix layout, the Rust half of `rust-placement-s.md`, whose old S was built on the full

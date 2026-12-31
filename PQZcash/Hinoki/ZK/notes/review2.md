@@ -1,5 +1,8 @@
 # Second independent review of `PQZcash/Hinoki/ZK`
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Reviewed: branch `fv-zk`, working tree of 2026-12-24, against the Rust at
 `zakura-core/common/crates/hinoki/src`, revision `aebabca8`. The reviewer wrote none of the
 Lean. Nothing under `PQZcash/` was changed. Scratch files that back the claims below are in a

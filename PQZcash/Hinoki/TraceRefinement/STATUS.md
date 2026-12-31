@@ -1,4 +1,4 @@
-# Hinoki trace coverage
+# Hinoki trace coverage and theorem premises
 
 The release quantifies over accepted decoded records. A successful native run
 is an evaluation of that predicate. It does not create a kernel theorem about
@@ -9,6 +9,9 @@ own provenance and synthetic inputs.
 
 The merged common #1431 commit is `a71b2fe4381f7d80ca62083b8b0bb8b1fc1c08a6`.
 The signed adapter ends at `bd7955017a85abb9cc8d06a4b59f7f342cb43128`.
+[PR #100](https://github.com/zcash/pqzcash/pull/100) adds the [model](../ZK/PLAN.md)
+and the results connecting it to [the checker in #140](https://github.com/zcash/pqzcash/pull/140).
+See the [prover handoff](../ZK/PROVER-REFINEMENT.md) for the outstanding assumptions.
 The earlier verifier reader at `7dc1a629` uses different hashing. The new
 [section derivation](../Spec/Keygen/Preprocess.lean) reconstructs the personalized
 64 KiB chunks, section order, placement, instance shape, relation digest,
@@ -33,18 +36,48 @@ key digest and independent Orchard pin. It checks the six-byte frame separately.
 | Fold, batch, query bits | 15 13 18 / 15 9 18 | 13 10 13 / 12 9 13 |
 | Disclosed words | 1,009 | 1,195 |
 
-## What acceptance checks
+[accepted_profile and accepted_policy](Internal/ZK.lean) connect preprocessing
+acceptance to the existing profiles, pad offsets, logical lengths and opening
+comparison. The parameter for unused committed random bits remains free.
+[Placement](../Spec/Keygen/FixedMask.lean) constructs every copy triple and
+live source index, with no public seed. KS uses the same 53-block opening throughout.
+[Accepted KS room](Internal/ZK.lean) connects the recorded policy to the model
+geometry, all 18 work widths and the grouped room proof at the recorded tree
+sizes. The right-aligned payload starts at 3,092, with 20 filler words after
+the reserve. [Measured](Internal/Measured.lean) uses that same family for
+[packed words](Internal/Packed.lean), where XOR implements F128 addition.
 
-[The composition proof](Internal/Bundle.lean) connects the key, witness, prover
-and publication checks over one public instance and one grid. The release
-theorem applies to any accepted decoded capture for either circuit.
+For JS2, DKT26 changed the DEEP counts and work widths. The measured family
+keeps the same placement. The earlier Recovery ROM theorem still uses 1,047
+disclosures and its earlier work schedule. It does not cover this 1,009-word
+opening.
 
-| Stage | Checked evidence |
-| --- | --- |
-| Key | Compiled sections, binary expansion, dimensions, [fixed placement](../Spec/Keygen/FixedMask.lean), [capacity](Internal/Policy.lean) and Orchard pin |
-| Witness | Assignment from selected advice, public instance, binary inputs and slot program, followed by field and binary constraints |
-| Prover | Seed expansion, packed words, masked messages, private table reductions, BEEP commitments, openings and transcript replay |
-| Publication | Full recorded rows, omitted lane on the wire, exact proof bytes and reported verifier status |
+## Premise ledger
+
+“Proved” means a general Lean statement. “Checked” means a concrete equation
+evaluated by the checker on a supplied execution. An open premise cannot be
+discharged by collecting more successful traces.
+
+| Premise | JS2 | KS authorization |
+| --- | --- | --- |
+| Supplied compiled relation and key | Proved from checked sections, expansion and explicit profile | Proved at the same boundary |
+| Compiler | Structural HAS1 comparison checked, lowering open | Structural HAS1 comparison checked, lowering open |
+| Cm and data embedding | [Packed words](Internal/Packed.lean), [pad law](Internal/PadLaw.lean) and [dual extension](Internal/WeightLaw.lean) proved at the measured geometry | Same proofs using the 53-block model placement |
+| M₀ | Concrete table and transition checks. Universal model instantiation open | Same, with one unbatched product |
+| Src and compiled functions | Derived Pallas and binary projections, GKR factors, trace basis and ring weights checked. Agreement with arbitrary model challenges open | Same, with listed binary gates |
+| Sat | Satisfying witness from input program checked. Orchard synthesis assumed | Same boundary |
+| TableFacts | Open for all satisfying assignments | Open for all satisfying assignments |
+| Profile and ordered sites | Profile and DKT26 widths proved for the measured instance. Earlier Recovery schedule differs | Profile, tree sizes, opening geometry and BEEP widths agree with the KS model |
+| Header and serializers | Concrete initialization and wire checked. [Normalized observation](Internal/Public.lean) proved. Model message grouping open | Same, with full-width reduction nonces |
+| Oracle and randomness | Concrete BLAKE2s, seed expansion and successful searches checked. Uniform raw-tape restriction proved. Joint laws open | Same restriction proved at 53 blocks. Joint laws open |
+| Good events and caps | No proof of the games' good events or caps. Recovery completeness transfer open | Grouped room and degree bounds proved at 53 blocks. Production has no public rank check or retry loop |
+| Rust execution | Trusted recorder, native input and verifier report. Rust refinement open | Same |
+
+The v3 key binds the upper-limb Pallas challenge format. The grouped BitZ
+announcements and the digest handed to the ring switch are checked on the
+actual transcript. Terminal rows, siblings and salts are capture-only data.
+The model still needs a proof relating its ideal sampling and framing to
+these observations, including the distribution of upper-limb challenges.
 
 ## Exact limits
 
@@ -67,7 +100,25 @@ theorem applies to any accepted decoded capture for either circuit.
   rejection and fp64 rejection sampling are checked. Controlled tests exercise
   coordinate redraws, exhaustion, the zero guard, omitted lanes and the first
   valid nonce rule. Scripted failure captures are open.
-* The recorder supplies the verifier result. File loading, recording and
-  native execution remain trusted. The checks establish no relation between
-  the distribution of seeded runs and a zero-knowledge game. Transport
-  hashes support reproducibility only.
+* [Fixed effects](Internal/Fixed.lean) proves ordered queries and the three
+  stages of one `honestTry₃` for `plainLayoutProver` under one set of oracle
+  functions. It characterizes success in both directions. [Attempts](Internal/Attempts.lean)
+  proves that `honestLoop₃` keeps the first successful result and all queries
+  through that attempt. It exhausts exactly when every model attempt fails.
+  [Seeded](Internal/Seeded.lean) shows the salt queries in order and specializes
+  the fixed execution to the `workProver₃` of `keyPlainRealGame` with its decoder,
+  column code, stop rules and default shadow tapes. The observer before the
+  attempt and the observer of its public bytes use the same oracle tables.
+  Applying `key_observation` still requires the model inputs, a proof of
+  `Steps` and an `Aligned` public grouping. The normalized proof carries the
+  derived omitted lane in message metadata and the original rows. The encoder
+  removes that metadata and lane for the wire. Grouping cannot replace roots,
+  rows, siblings or salts. No equality with the model's raw search messages
+  is asserted. [RecoverySites](../ZK/RecoverySites.lean) documents differences
+  in work ordering, context squeezes, caps, headers and rejections. The model
+  also treats cell-binding weights and salt generation differently.
+* No command establishes recorder completeness, the relation-to-Orchard
+  correspondence, a joint implementation and model oracle law, uniformity
+  of a seeded stream or an implementation ZK bound. The theorem uses the Lean
+  primitive implementations. Native evaluations also trust code generation,
+  the runtime and directory loader. Transport hashes support reproducibility only.

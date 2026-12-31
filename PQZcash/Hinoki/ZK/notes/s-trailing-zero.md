@@ -1,5 +1,8 @@
 # S′: the structured placement S on the zero-suffix layout
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 Design note. Repositories: the Rust is `zakura-core/common` (paths under it); the Lean is this
 repository, `PQZcash/Hinoki/ZK/` (paths relative to that directory unless said otherwise).
 Revisions: upstream `9e958c4c` (layout commits `30cc90b9`, `57aa8b76`, `75fe3f35`); the old S at

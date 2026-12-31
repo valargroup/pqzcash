@@ -1,5 +1,8 @@
 # The five key profiles at 3,072 pads, and the Lean literals of `key-profiles-tz.md` they move
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 This note measures the profiles of the five production Hinoki keys on the local Rust branch
 `hinoki-zk-3072` of `common` at `316c2238`, and compares them with the numbers at `9e958c4c`
 (`notes/key-profiles-tz.md`). The branch has three parts:

@@ -1,5 +1,8 @@
 # The five key profiles at `9e958c4c`, and the Lean literals they change
 
+> Historical snapshot. See the [notes guide](README.md) for the current branch,
+> layout and relationship to the Rust recorder.
+
 This note measures the profiles of the five production Hinoki keys at the Rust revision `9e958c4c`
 (upstream `main` of `common`) and compares them with every per-key number that the Lean uses. The
 Lean numbers were measured at `8fd5d966` (`notes/key-profiles.md`). Between the two revisions
