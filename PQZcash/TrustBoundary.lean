@@ -38,7 +38,15 @@ public import PQZcash.Hinoki.ZK.RecoverySource
 public import PQZcash.Hinoki.ZK.RecoveryRetry
 public import PQZcash.Hinoki.ZK.RecoveryRom
 public import PQZcash.Hinoki.ZK.RecoveryRomMini
+public import PQZcash.Hinoki.ZK.RecoveryFinalCompleteTier2
 public import PQZcash.Hinoki.ZK.PruneStruct
+public import PQZcash.Hinoki.ZK.RecoveryAtInstancePublish
+public import PQZcash.Hinoki.ZK.RecoveryPolicyBits
+public import PQZcash.Hinoki.ZK.ZeroSuffix
+public import PQZcash.Hinoki.ZK.ZeroSuffixHiding
+public import PQZcash.Hinoki.ZK.RecoveryFinal
+public import PQZcash.Hinoki.ZK.RecoveryFinalComplete
+public import PQZcash.Hinoki.ZK.RecoveryAtInstance
 public import PQZcash.Hinoki.ZK.RealPassWork
 public import PQZcash.Hinoki.ZK.PruneCompact
 public import PQZcash.Hinoki.ZK.PruneComplete
@@ -102,6 +110,9 @@ public import PQZcash.Hinoki.ZK.Trees
 public import PQZcash.Hinoki.ZK.Xor
 public import PQZcash.Hinoki.ZK.CoinFreeCantor
 public import PQZcash.Hinoki.ZK.CoinFreeCantorExists
+public import PQZcash.Hinoki.ZK.KeyOpeningHiding
+public import PQZcash.Hinoki.ZK.KeyOpeningComplete
+public import PQZcash.Hinoki.ZK.KeyOpeningRust
 public import PQZcash.Meta.AxiomCheck
 public import PQZcash.Polynomial.SchwartzZippel
 public import PQZcash.Ledger.Model
@@ -3674,6 +3685,27 @@ assert_axioms PQZcash.Hinoki.ZK.Prune.recovery_goodCheckPruned_fail_pins_indep_p
 -- satisfies `hwords`.
 -- Not charged: the weights of the cell bindings are a free argument `bindWeight` of the model that
 -- asks no oracle; the Rust expands them from a public seed by the block function of the squeezes.
+assert_computable PQZcash.Hinoki.ZK.Recovery.recoveryBitsList
+assert_computable PQZcash.Hinoki.ZK.Recovery.recoveryBits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryBits_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryWorkBlocks_final
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoverySearchBlocks_final
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryBlocks_final
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_sites_error_bound_of_eq
+assert_axioms PQZcash.Hinoki.ZK.Recovery.finalRealGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.finalSimGame
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_key_relation_iff_data
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_rom_successOnly_finite_security
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_error_bound_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_rom_numeric_successOnly_finite_security
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_rom_exhaustion_prob_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.FinalInstance.pallasCanon
+assert_computable PQZcash.Hinoki.ZK.Recovery.FinalInstance.emptyCircuit
+assert_axioms PQZcash.Hinoki.ZK.Recovery.FinalInstance.FinalInstanceStatement
+assert_axioms PQZcash.Hinoki.ZK.Recovery.FinalInstance.recovery_final_instance_rom_numeric_successOnly_finite_security
+assert_axioms PQZcash.Hinoki.ZK.Recovery.FinalInstance.exists_recovery_final_rom_numeric_successOnly_finite_security
+assert_axioms PQZcash.Hinoki.ZK.Recovery.FinalInstance.recovery_final_instance_exhaustion_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.FinalInstance.recovery_final_instance_one_attempt_silent_prob_le
 assert_axioms PQZcash.Hinoki.ZK.RealPass.le_compl_of_add_le_one
 assert_axioms PQZcash.Hinoki.ZK.RealPass.add_le_one_of_le_compl
 assert_axioms PQZcash.Hinoki.ZK.RealPass.weaveSim_pass_prob_ge
@@ -3754,6 +3786,16 @@ assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.bitsPoint_one
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.linearIndependent_twist3_beta128
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.recovery_value_eq_row_of_low
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.recovery_low_of_value_eq_row
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryAttemptBoundTier2
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryAttemptBoundTier2_ne_top
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryAttemptBoundTier2_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_attempt_fail_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_sampled_attempt_fail_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_sites_sim_attempt_fail_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_sites_pallas_rom_exhaustion_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_rom_exhaustion_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryFinalAttemptTier2_le
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_final_rom_exhaustion_tier2_numeral_prob_le
 assert_axioms PQZcash.Hinoki.ZK.Prune.shiftPoint_zero_snd
 assert_axioms PQZcash.Hinoki.ZK.Prune.prune_fixedSingles_eq
 assert_axioms PQZcash.Hinoki.ZK.Prune.coinFreeBadPruned_subset_tier2
@@ -3815,6 +3857,314 @@ assert_axioms PQZcash.Hinoki.ZK.CoinFreeCantor.linearIndependent_of_cantor
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeCantor.exists_cantor_F128
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeCantor.exists_selfTwisted_F128
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeCantor.exists_basis_recovery_pruned_complete
+
+-- Hinoki ZK, the interactive-layer block: the statements generic in the geometry
+-- (`notes/generic-geometry.md`).
+-- Three kinds of statement, kept apart: (1) exact hiding given the public check
+-- (`KeyOpeningHiding.lean`, per key at the four Recovery keys and the key switch with the fixed
+-- placement (`notes/fixed-placement.md`) on the occupied prefix of the zero-suffix layout, under
+-- `hblocks` and, at the key switch, `hwords`; the `_checked` forms condition on `checkOf`, the
+-- pruned check without the zero-coin rule, and the `_pruned` forms take the check as a parameter);
+-- (2) the probability that the pruned check without the zero-coin rule fails
+-- (`KeyOpeningComplete.lean`, at the four Recovery keys only: `keySwitch_not_checkRoom` says the
+-- sufficient condition used here fails at the key switch); (3) nothing end to end in these files:
+-- the ROM statements are in the statement-layer block below, per key at the same openings. THE
+-- PER-KEY RESULTS ARE ABOUT THE PREFIX MODEL: the occupied words of the message, not the Rust's
+-- message of `2^n` words. `ZeroSuffix.lean` proves that the message and the final message are the
+-- zero extensions of the model's; `ZeroSuffixRows.lean` that the pins and the later disclosures of
+-- the message (geometry `G.withFinal (2^(n-7))`), read on the model's words extended by zeros, are
+-- the model's at the restricted coins with zero final rows after the model's
+-- (`laterRows_comp_extendMsg`), so coverage in the message is coverage in the model
+-- (`covers_extendMsg_iff`); `ZeroSuffixHiding.lean` proves hiding of ONE ATTEMPT on the message
+-- (`placementS_message_late_checked_hvzk_capstone`). The per-key statements are NOT restated on the
+-- message. That the Rust's prover commits to the zero extension of the model's words, and opens it
+-- with the lanes, DEEP counts and queries of the model, is a READING of `compact_mask.rs`. No Rust
+-- revision on upstream `main` masks with the fixed placement; upstream's proposal is `FixedLayout`
+-- (`pcs/beep/fixed_mask.rs`), on blocks of 256 words. The sharp positional rate needs
+-- `CoinFreeIndepPruned` at each key; it is a hypothesis of the `_indep_prob_le` theorems of the
+-- statement-layer block and of nothing in this one.
+-- LayoutSFamily.lean
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.lane₀ +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.lane₁ +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.lane₀_top
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.blk
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_cube
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_home
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_lane
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_block
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.padNum +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.padNum_lt
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.padNum_injective
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.homeSlot +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.homeSlot_injective
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.homeSlot_ne
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.placement +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.cube_first
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.lowFinal_of_low
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.pad_lane
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.pad_block
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.words
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.region
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.pos +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.copy +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.data +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx_eq
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx_le_region
+-- KeyOpening.lean
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.joinSplit2
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.orchardRecovery
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.saplingRecovery
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.joinSplit5
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.keySwitch
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Geometry.joinSplit2_laterCount
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Geometry.orchardRecovery_laterCount
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Geometry.saplingRecovery_laterCount
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Geometry.joinSplit5_laterCount
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Geometry.keySwitch_laterCount
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.dataOf
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.fit_of_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.dataStart_of_occupied
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.recovery15 +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.recovery15_fit
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.opening +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.joinSplit2
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.orchardRecovery
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.saplingRecovery
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.joinSplit5
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.keySwitch
+assert_computable PQZcash.Hinoki.ZK.LayoutS.joinSplit2S +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.orchardRecoveryS +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.saplingRecoveryS +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.joinSplit5S +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.keySwitchS +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit2 +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.orchardRecovery +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.saplingRecovery +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit5 +choice
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.keySwitch +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit2_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.orchardRecovery_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.saplingRecovery_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit5_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.keySwitch_occupied
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.keySwitch_fit
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit2_card_padIdx
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.orchardRecovery_card_padIdx
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.saplingRecovery_card_padIdx
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.joinSplit5_card_padIdx
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.KeyOpening.keySwitch_card_padIdx
+-- ZeroSuffix.lean
+assert_axioms PQZcash.Hinoki.ZK.covers_comp_iff
+assert_axioms PQZcash.Hinoki.ZK.covers_comp_of_ker
+assert_computable PQZcash.Hinoki.ZK.Disclosures.extendFinal
+assert_computable PQZcash.Hinoki.ZK.Disclosures.MsgWords
+assert_computable PQZcash.Hinoki.ZK.Disclosures.extendWords
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.extendWords_apply
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.extendWords_injective
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.mem_range_extendWords_iff
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.foldN_compLeft
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.fold_extendWords
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.typeVal_comp_extendFinal
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.finalWords_le_domain
+-- LevelComap.lean
+assert_axioms PQZcash.Hinoki.ZK.Level.unconsTable_compLeft
+assert_axioms PQZcash.Hinoki.ZK.Level.compLeft_unconsTable_symm
+assert_axioms PQZcash.Hinoki.ZK.Level.bracket_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.tens_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.openColumn_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.halves_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.foldPair_halves_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.fold1_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.coeffRow0_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.coeffRow2_comp
+assert_computable PQZcash.Hinoki.ZK.Level.Coins.comap
+assert_axioms PQZcash.Hinoki.ZK.Level.evalPt_comp
+assert_axioms PQZcash.Hinoki.ZK.Level.Coins.comap_tail
+assert_axioms PQZcash.Hinoki.ZK.Level.deepRow_comap
+assert_axioms PQZcash.Hinoki.ZK.Level.stepWeight_comap
+assert_axioms PQZcash.Hinoki.ZK.Level.roundRows_comap
+assert_axioms PQZcash.Hinoki.ZK.Level.endWeight_comap
+assert_axioms PQZcash.Hinoki.ZK.Level.foldRows_comap
+-- ZeroSuffixRows.lean
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.withFinal
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.map_finRange_dite
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.proj_comp_extendFinal
+assert_computable PQZcash.Hinoki.ZK.Disclosures.extendMid
+assert_computable PQZcash.Hinoki.ZK.Disclosures.extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.extendMsg_eq_extendWords
+assert_computable PQZcash.Hinoki.ZK.Disclosures.truncFinal
+assert_computable PQZcash.Hinoki.ZK.Disclosures.truncWords
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.comp_truncWords_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.openColumn_comp_extendMid
+assert_computable PQZcash.Hinoki.ZK.Disclosures.Coins.restrict
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.evalPt_comp_extendMid
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.level₀_restrict
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.pinRow_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.J_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.fold₀_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.fold₁_comp_extendMid
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.weight₀_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.weight₁_comp_extendMid
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.foldRows₀_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.switchRows_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.openColumns₀_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.foldRows₁_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.finalRows_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.openColumns₁_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.laterRows_comp_extendMsg
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Lmap_eq_zero_iff
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.Lmap_extendMsg_eq_zero_iff
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.covers_extendMsg_iff
+assert_axioms PQZcash.Hinoki.ZK.Disclosures.coversSPruned_extendMsg
+-- ZeroSuffixHiding.lean
+assert_computable PQZcash.Hinoki.ZK.CompactS.Frame.restrict
+assert_computable PQZcash.Hinoki.ZK.CompactS.msgLayout +choice
+assert_axioms PQZcash.Hinoki.ZK.CompactS.msgLayout_sound
+assert_axioms PQZcash.Hinoki.ZK.CompactS.msgLayout_unit
+assert_axioms PQZcash.Hinoki.ZK.CompactS.msgLayout_covers
+assert_axioms PQZcash.Hinoki.ZK.CompactS.placementS_message_late_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.CompactS.placementS_message_late_checked_checked_hvzk_capstone
+-- KeyOpeningHiding.lean
+assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.layout
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery15_layout
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit2Layout +choice
+assert_computable PQZcash.Hinoki.ZK.Recovery.orchardRecoveryLayout +choice
+assert_computable PQZcash.Hinoki.ZK.Recovery.saplingRecoveryLayout +choice
+assert_computable PQZcash.Hinoki.ZK.Recovery.joinSplit5Layout +choice
+assert_computable PQZcash.Hinoki.ZK.Recovery.keySwitchLayout +choice
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_compact_lateChecked_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_compact_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.opening_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.opening_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.orchardRecovery_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.saplingRecovery_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_successOnly_pruned_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_successOnly_checked_hvzk_capstone
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery_compact_sampled_successOnly_checked_hvzk_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit2_sampled_successOnly_checked_hvzk_error_bound
+assert_axioms
+  PQZcash.Hinoki.ZK.Recovery.orchardRecovery_sampled_successOnly_checked_hvzk_error_bound
+assert_axioms
+  PQZcash.Hinoki.ZK.Recovery.saplingRecovery_sampled_successOnly_checked_hvzk_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Recovery.joinSplit5_sampled_successOnly_checked_hvzk_error_bound
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitch_sampled_successOnly_checked_hvzk_error_bound
+-- KeyOpeningRoom.lean
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.low_pos
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.finalWords_pos
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.lanes₀_le
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.words₁
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.low_le_pow
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.recovery15_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.recovery15_checkRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_h2Count_zero
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_room_pins
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2S_cube_first
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_lowFinal_of_low
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_scalarCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_goodCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_h0Count
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_h0ExtraCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_headerCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit2_checkRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_h2Count_zero
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_room_pins
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecoveryS_cube_first
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_lowFinal_of_low
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_scalarCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_goodCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_h0Count
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_h0ExtraCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_headerCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.orchardRecovery_checkRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_h2Count_zero
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_room_pins
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecoveryS_cube_first
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_lowFinal_of_low
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_scalarCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_goodCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_h0Count
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_h0ExtraCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_headerCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.saplingRecovery_checkRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_h2Count_zero
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_room_pins
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5S_cube_first
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_lowFinal_of_low
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_scalarCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_goodCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_h0Count
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_h0ExtraCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_headerCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.joinSplit5_checkRoom
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_h2Count_zero
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_room_pins
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitchS_cube_first
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_scalarCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_h0Count
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_h0ExtraCount
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_not_roomL
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_not_checkRoom
+-- PruneStructAny.lean
+assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.beta128_row_eq_value
+assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.beta128_low_of_value_eq_row
+assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_value_eq_row_full
+assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_value_eq_row_iff
+assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_mem_prune_iff
+assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_exists_pruned_iff
+assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_structLow_exists_pruned
+-- KeyOpeningComplete.lean
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_level₁CheckPruned_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_goodCheckPruned_fail_pins_struct_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_coinFreeBadPruned_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_coinFreeBadPruned_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_exists_pruned_iff
+assert_axioms PQZcash.Hinoki.ZK.Prune.checkRoom_structLow_exists_pruned
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_goodCheckPruned_fail_pins_struct_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_coinFreeBadPruned_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_coinFreeBadPruned_tier2_split_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_coinFreeBadPruned_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_goodCheckPruned_fail_pins_free_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_goodCheckPruned_fail_pins_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_wideBoundReal_sum_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit2_extraWide_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_goodCheckPruned_fail_pins_struct_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_coinFreeBadPruned_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_coinFreeBadPruned_tier2_split_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_coinFreeBadPruned_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_goodCheckPruned_fail_pins_free_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_goodCheckPruned_fail_pins_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_wideBoundReal_sum_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.orchardRecovery_extraWide_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_goodCheckPruned_fail_pins_struct_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_coinFreeBadPruned_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_coinFreeBadPruned_tier2_split_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_coinFreeBadPruned_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_goodCheckPruned_fail_pins_free_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_goodCheckPruned_fail_pins_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_wideBoundReal_sum_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.saplingRecovery_extraWide_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_goodCheckPruned_fail_pins_struct_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_coinFreeBadPruned_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_coinFreeBadPruned_tier2_split_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_coinFreeBadPruned_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_goodCheckPruned_fail_pins_free_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_goodCheckPruned_fail_pins_tier2_prob_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_wideBoundReal_sum_le
+assert_axioms PQZcash.Hinoki.ZK.Prune.joinSplit5_extraWide_prob_le
 
 -- Hinoki ZK, the statement-layer block: the statements generic in the geometry
 -- (`notes/generic-geometry.md`).
@@ -3884,12 +4234,54 @@ assert_axioms PQZcash.Hinoki.ZK.eventClose_iff_abs
 -- in closed form, and the statements at every key on those games
 -- KeyOpeningRomComplete.lean
 -- KeyOpeningRust.lean
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.groupWidth_le_of
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.stage₁_sum
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.joinSplit2_squeezes
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.orchardRecovery_squeezes
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.saplingRecovery_squeezes
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.joinSplit5_squeezes
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.keySwitch_squeezes
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_joinSplit2₀
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_joinSplit2₁
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_orchardRecovery₀
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_orchardRecovery₁
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_saplingRecovery₀
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_saplingRecovery₁
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_joinSplit5₀
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.capBound_joinSplit5₁
+assert_axioms PQZcash.Hinoki.ZK.RustDecoder.rustDecoder_hdec_of_capBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.blk_cube_zero
 -- KeyOpeningSites.lean
 -- RecoveryAtWorkBound.lean
 assert_axioms PQZcash.Hinoki.ZK.Recovery.workBound_prog_le_of
 assert_axioms PQZcash.Hinoki.ZK.Recovery.workBound_junk_le_of
 assert_axioms PQZcash.Hinoki.ZK.Recovery.work_error_bound_le
 -- RecoveryPolicyBits.lean
+assert_computable PQZcash.Hinoki.ZK.Recovery.ceilLog2
+assert_computable PQZcash.Hinoki.ZK.Recovery.johnson
+assert_computable PQZcash.Hinoki.ZK.Recovery.foldWork
+assert_computable PQZcash.Hinoki.ZK.Recovery.batchWork
+assert_computable PQZcash.Hinoki.ZK.Recovery.occupiedWords
+assert_computable PQZcash.Hinoki.ZK.Recovery.policyBits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.johnson_recovery_occupied
+assert_axioms PQZcash.Hinoki.ZK.Recovery.johnson_recovery
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_recovery
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_recovery_occupied
+assert_axioms PQZcash.Hinoki.ZK.Recovery.getD_le_of_forall
+assert_computable PQZcash.Hinoki.ZK.Recovery.recovery16BitsList
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_joinSplit2
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_orchardRecovery
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_saplingRecovery
+assert_computable PQZcash.Hinoki.ZK.Recovery.recovery16Bits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery16Bits_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.recovery17BitsList
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_joinSplit5
+assert_computable PQZcash.Hinoki.ZK.Recovery.recovery17Bits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery17Bits_le
+assert_computable PQZcash.Hinoki.ZK.Recovery.keySwitchBitsList
+assert_axioms PQZcash.Hinoki.ZK.Recovery.policyBits_keySwitch
+assert_computable PQZcash.Hinoki.ZK.Recovery.keySwitchBits
+assert_axioms PQZcash.Hinoki.ZK.Recovery.keySwitchBits_le
 -- RecoverySites.lean
 assert_axioms PQZcash.Hinoki.ZK.Recovery.StepSites
 assert_computable PQZcash.Hinoki.ZK.Recovery.StepSites.all
