@@ -84,13 +84,13 @@ attribute [local instance] zmodModule128
 
 section Any
 
-variable {G : Geometry} {S : Placement G} {N₀ N₁ d : ℕ}
+variable {G : Geometry} {S : Placement G} {N₀ N₁ d : ℕ} {fold : SecondFold}
 
 /-- **The pruned test of level 1 fails with probability at most `(4 + goodCount …) / 2 ^ 128`
 over the field coins, given its part without a coin** (`hcf`, for the pruned singles), for the
 basis `beta128` and every geometry and placement with `CheckRoom`. `k` is the last round of
 level 0. This is completeness. -/
-theorem checkRoom_level₁CheckPruned_fail_prob_le (R : CheckRoom G S N₀ N₁ d)
+theorem checkRoom_level₁CheckPruned_fail_prob_le (R : CheckRoom G S N₀ N₁ d fold)
     (k : Fin G.lanes₀) (hk : (k : ℕ) + 1 = G.lanes₀) (ℓ' : Dual F128 (Words F128 G))
     (z : Fin G.pins → F128) (p₀ : Fin G.queries₀ → F128) (p₁ : Fin G.queries₁ → F128)
     (hcf : CoinFree (lowFinal S) (rows₁ beta128 G p₁)
@@ -106,7 +106,7 @@ theorem checkRoom_level₁CheckPruned_fail_prob_le (R : CheckRoom G S N₀ N₁ 
     omega
   have hdeep := R.deep_fold _ hk₂
   have h := level₁CheckPruned_fail_prob_le beta128 linearIndependent_beta128
-    (by rw [R.lanes₁]; norm_num) R.words₁ S ℓ' z p₀ p₁ ⟨G.lanes₀ - 2, by omega⟩ k hk₂ hk
+    R.lanes₁_lt R.words₁ S ℓ' z p₀ p₁ ⟨G.lanes₀ - 2, by omega⟩ k hk₂ hk
     (by change G.lanes₀ - 2 ≠ 0; omega) (fun i => ⟨i, by omega⟩)
     (fun i j hij => Fin.ext (Fin.mk.inj hij)) hcf (R.room₁ k hk)
   rwa [mul_inv_card_F128] at h
@@ -120,7 +120,7 @@ most `Pr[Struct]` plus three coin terms over `2 ^ 128`: `scalarCount G`,
 
 Named assumptions: `R`, the conditions on sizes. `hk`, `k` is the last round of level 0.
 `hi`, the two binding points of `HeaderBad` are different ones. `hz`. `hcf`. -/
-theorem checkRoom_goodCheckPruned_fail_pins_struct_prob_le (R : CheckRoom G S N₀ N₁ d)
+theorem checkRoom_goodCheckPruned_fail_pins_struct_prob_le (R : CheckRoom G S N₀ N₁ d fold)
     (k : Fin G.lanes₀) (hk : (k : ℕ) + 1 = G.lanes₀) (i₀ i₁ : Fin G.pins) (hi : i₀ ≠ i₁)
     (ℓ' : Dual F128 (Words F128 G)) (z : Fin G.pins → F128)
     (hz : ¬ HeaderBad beta128 N₀ G.lanes₀ i₀ i₁ z)
@@ -150,13 +150,13 @@ theorem checkRoom_goodCheckPruned_fail_pins_struct_prob_le (R : CheckRoom G S N�
 probability at most `queries₀ · queries₁ / (N₁ + 1 - queries₁)`** over the opened positions,
 for every geometry and placement with `CheckRoom`. No hypothesis on the positions. Pruning does
 not improve this bound. -/
-theorem checkRoom_coinFreeBadPruned_prob_le (R : CheckRoom G S N₀ N₁ d) :
+theorem checkRoom_coinFreeBadPruned_prob_le (R : CheckRoom G S N₀ N₁ d fold) :
     (patternLaw N₀ N₁ R.queries₀_le R.queries₁_le).toOuterMeasure
         (coinFreeBadPruned beta128 S N₀ N₁) ≤
       ((G.queries₀ * G.queries₁ : ℕ) : ℝ≥0∞) / ((N₁ + 1 - G.queries₁ : ℕ) : ℝ≥0∞) :=
   (prob_mono _ (coinFreeBadPruned_subset beta128 S _ _)).trans
     (coinFreeBad_prob_le beta128 S linearIndependent_beta128 (d := d)
-      (by rw [R.lanes₁]; norm_num) R.low_le_pow R.low_le
+      R.lanes₁_lt R.low_le_pow R.low_le
       (by have := R.finalWords_pos; omega) R.low N₀ N₁ R.queries₀_le R.queries₁_le R.size₁
       (by have := R.queries₁; omega) R.queries_low)
 
@@ -177,7 +177,7 @@ theorem checkRoom_coinFreeBadPruned_tier2_prob_le (R : CheckRoom G S N₀ N₁ d
             (((N₀ + 1 - G.queries₀) * (N₀ + 2 - G.queries₀) : ℕ) : ℝ≥0∞) *
           (((G.queries₀ * G.queries₁ : ℕ) : ℝ≥0∞) / ((N₁ + 1 - G.queries₁ : ℕ) : ℝ≥0∞)) :=
   coinFreeBadPruned_tier2_prob_le beta128 S linearIndependent_beta128 (d := d)
-    (by rw [R.lanes₁]; norm_num) (by rw [R.lanes₁]; norm_num) R.low_le_pow R.low_le
+    (by rw [R.lanes₁]; decide) R.lanes₁_lt R.low_le_pow R.low_le
     (by have := R.finalWords_pos; omega) R.low N₀ N₁ R.queries₀_le R.queries₁_le R.size₀ R.size₁
     R.queries₀ R.queries₁ R.queries_low (nb := nb) (w := 28) hnb
     (by rw [R.lanes₁]; decide)

@@ -75,23 +75,19 @@ theorem ks_work_widths :
   decide +kernel
 
 /-- Flatten the two model lanes and block into the Rust word number. -/
-def flatWord {G : Geometry} (A : Family G) (pos : Pos G) : Nat :=
-  (A.lane₀ pos.1 : Nat) + 16 * (A.lane₁ pos.2.1 : Nat) + 128 * (pos.2.2 : Nat)
+def flatWord {G : Geometry} (A : Family G) (pos : Pos G) : Nat := A.flat pos
 
 theorem flatWord_pos {G : Geometry} (A : Family G) (w : Nat) (hw : w < 128 * G.finalWords) :
-    flatWord A (A.pos w hw) = w := by
-  simp only [flatWord, Family.pos, Equiv.apply_symm_apply]
-  omega
+    flatWord A (A.pos w hw) = w :=
+  A.flat_pos w hw
 
 /-- Every copied pad of a model family with the 1,280-word reserve has the same physical
 home as the fixed-mask implementation at its model pad number. -/
 theorem model_home {G : Geometry} (A : Family G) (hc : A.cube = 10) (σ : A.placement.HPad) :
     flatWord A (A.placement.homePos σ) = home (A.padNum σ) := by
-  change (A.lane₀ (A.homeSlot σ).1 : Nat) + 16 * (A.lane₁ (A.homeSlot σ).2.1 : Nat) +
-    128 * (A.blk (.inr (.inl (A.homeSlot σ).2.2)) : Nat) = _
-  rw [A.blk_home, hc]
-  simp only [Family.homeSlot, Equiv.apply_symm_apply, home]
-  omega
+  rw [flatWord, Family.flat_homePos, hc, home]
+  change 1280 + 16 * (A.padNum σ / 15) + A.padNum σ % 15 = _
+  rw [Nat.mul_comm 16]
 
 /-- The model and the fixed mask identify the same copy at every occupied payload position
 when the two cutoffs and the 3,072-word pad region agree. -/
@@ -101,17 +97,18 @@ theorem model_copy {G : Geometry} (A : Family G) (active w : Nat)
     (hw : w < 128 * G.finalWords) (hlo : 128 * (A.cube + A.home) ≤ w) :
     copyIndex active 128 w = some (A.padNum (A.copy w hw hlo)) := by
   have hw' : 3072 ≤ w ∧ w < messageEnd active 128 := by omega
-  rw [copyIndex, ite_eq_left hw']
-  unfold Family.copy
-  split
-  · rename_i h
-    have hm : w / 128 < A.laneEnd := by omega
-    simp only [dite_eq_left hm, Family.padNum, Equiv.apply_symm_apply]
-    exact congrArg some (by omega)
-  · rename_i h
-    have hm : ¬w / 128 < A.laneEnd := by omega
-    simp only [dite_eq_right hm, Family.padNum, lanePads]
-    exact congrArg some (by omega)
+  have hregion : A.region = 3072 := by
+    change 128 * (A.cube + A.home) = 3072
+    rw [hr]
+  have hbranch : w < 128 * A.laneEnd ↔ w / 128 < A.laneEnd := by omega
+  have hwA : w < A.words := hw
+  have hloA : A.region ≤ w := hlo
+  change copyIndex active 128 w = some (A.padNum (A.copy w hwA hloA))
+  rw [copyIndex, ite_eq_left hw', lanePads, hl, Family.padNum_copy, hregion]
+  change (if w < 128 * A.laneEnd then _ else _) =
+    some (if w / 128 < A.laneEnd then _ else _)
+  simp only [hbranch]
+  split_ifs <;> rfl
 
 theorem js2_copy (w : Nat) (hw : w < 128 * Geometry.joinSplit2.finalWords)
     (hlo : 128 * (Family.joinSplit2.cube + Family.joinSplit2.home) ≤ w) :
@@ -158,7 +155,7 @@ theorem js2_masked_payload {B : Type} [Field B] (raw logical : Nat → B) (d : F
 private theorem js2_padNum_lt (σ : Family.joinSplit2.placement.HPad) :
     Family.joinSplit2.padNum σ < copiedPads 30916 128 := by
   rcases σ with ⟨j, i⟩ | i
-  · have hj := (Family.joinSplit2.lane₁ j).isLt
+  · have hj : (Family.joinSplit2.lane₁ j).val < 8 := (Family.joinSplit2.lane₁ j).isLt
     have hi : i.val < 64 := i.isLt
     change (Family.joinSplit2.lane₁ j).val + 8 * i.val < 690
     omega
@@ -187,14 +184,16 @@ additional six model blocks still change the offset of the right-aligned logical
 theorem ks_common_copy (w : Nat) (hw : w < messageEnd 3692 128) (hlo : 3072 ≤ w) :
     copyIndex 3692 128 w = some (Family.keySwitch.padNum (Family.keySwitch.copy w
       (by change w < 7552; change w < 6784 at hw; omega) hlo)) := by
+  have hwA : w < Family.keySwitch.words := by change w < 7552; change w < 6784 at hw; omega
+  have hloA : Family.keySwitch.region ≤ w := hlo
+  change copyIndex 3692 128 w = some (Family.keySwitch.padNum (Family.keySwitch.copy w hwA hloA))
   rw [copyIndex, ite_eq_left ⟨hlo, hw⟩, ite_eq_left (show w < laneEnd 3692 128 from hw)]
-  have h : w / 128 < Family.keySwitch.laneEnd := by
+  have h : w / SecondFold.eight.blockWords < Family.keySwitch.laneEnd := by
     change w / 128 < 59
     change w < 6784 at hw
     omega
-  simp only [Family.copy, dite_eq_left h, Family.padNum, Equiv.apply_symm_apply]
-  change some ((w - 3072) / 16) = some (w / 16 % 8 + 8 * (w / 128 - 24))
-  exact congrArg some (by omega)
+  rw [Family.padNum_copy, ite_eq_left h]
+  rfl
 
 /-- The schedule projection is parametric in the slack bits. Neither the
 recorder nor the checker infers an entropy law from a concrete tape. -/

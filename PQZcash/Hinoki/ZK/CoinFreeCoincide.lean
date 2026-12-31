@@ -74,71 +74,79 @@ theorem sVal_beta128_ne_zero {b : ℕ} (hb : b < 128) : sVal beta128 b (beta128 
   rw [sVal_eq]
   exact normalizer_beta128_ne_zero hb
 
-/-- **A column of level 1 at `x` and a value of level 0 at `y` that agree on the coordinates `1`
-and `2` have `x = 0` or `x = 1`, and `Shat 3 y = x`.** Coordinate `1` gives `x = Shat 3 y`.
-Coordinate `2` then compares `x (x + 1)` over the second normalizer of the basis with the same
-over the second normalizer of the basis twisted three times, and the two normalizers differ
-(`coincide_ne_beta128`). -/
-theorem row_eq_value_beta128 {x y : F128} (h1 : xVal beta128 1 x = xVal beta128 8 y)
-    (h2 : xVal beta128 2 x = xVal beta128 16 y) :
-    (x = 0 ∨ x = 1) ∧ shatVal beta128 3 y = x := by
+/-- Agreement on coordinates one and two forces the column and the twisted value to be
+zero or one when their second normalizers differ. -/
+theorem row_eq_value_beta128_of_normalizer {k : ℕ} (hk : k + 1 < 128)
+    (hne : sVal beta128 (k + 1) (beta128 (k + 1)) ≠
+      beta128 1 * (beta128 1 + 1) * (sVal beta128 k (beta128 k) * sVal beta128 k (beta128 k)))
+    {x y : F128} (h1 : xVal beta128 1 x = xVal beta128 (2 ^ k) y)
+    (h2 : xVal beta128 2 x = xVal beta128 (2 ^ (k + 1)) y) :
+    (x = 0 ∨ x = 1) ∧ shatVal beta128 k y = x := by
   have e1 : xVal beta128 1 x = x := by
     rw [show (1 : ℕ) = 2 ^ 0 from rfl, xVal_two_pow, shatVal]
     simp [sVal, beta128_zero]
-  have e8 : xVal beta128 8 y = shatVal beta128 3 y := by
-    rw [show (8 : ℕ) = 2 ^ 3 from rfl, xVal_two_pow]
+  have ey := xVal_two_pow beta128 k y
   have e2 : xVal beta128 2 x = x * (x + 1) * (beta128 1 * (beta128 1 + 1))⁻¹ := by
     rw [show (2 : ℕ) = 2 ^ 1 from rfl, xVal_two_pow, shatVal]
     simp [sVal, beta128_zero]
-  have e16 : xVal beta128 16 y = shatVal beta128 4 y := by
-    rw [show (16 : ℕ) = 2 ^ 4 from rfl, xVal_two_pow]
-  have hτ : shatVal beta128 3 y = x := by rw [← e8, ← h1, e1]
+  have ey' := xVal_two_pow beta128 (k + 1) y
+  have hτ : shatVal beta128 k y = x := by rw [← ey, ← h1, e1]
   refine ⟨?_, hτ⟩
-  have hn3 : sVal beta128 3 (beta128 3) ≠ 0 := sVal_beta128_ne_zero (by norm_num)
-  have hN4 : sVal beta128 4 (beta128 4) ≠ 0 := sVal_beta128_ne_zero (by norm_num)
+  have hn : sVal beta128 k (beta128 k) ≠ 0 := sVal_beta128_ne_zero (by omega)
+  have hn' : sVal beta128 (k + 1) (beta128 (k + 1)) ≠ 0 := sVal_beta128_ne_zero hk
   have hn1 : beta128 1 * (beta128 1 + 1) ≠ 0 := by
     have h := sVal_beta128_ne_zero (b := 1) (by norm_num)
     simpa [sVal, beta128_zero] using h
-  have hs3 : sVal beta128 3 y = x * sVal beta128 3 (beta128 3) := by
-    rw [← hτ, shatVal, mul_assoc, inv_mul_cancel₀ hn3, mul_one]
-  have h4 : shatVal beta128 4 y =
-      x * (x + 1) * (sVal beta128 3 (beta128 3) * sVal beta128 3 (beta128 3) *
-        (sVal beta128 4 (beta128 4))⁻¹) := by
-    rw [shatVal, sVal_succ, hs3]
+  have hs : sVal beta128 k y = x * sVal beta128 k (beta128 k) := by
+    rw [← hτ, shatVal, mul_assoc, inv_mul_cancel₀ hn, mul_one]
+  have hnext : shatVal beta128 (k + 1) y =
+      x * (x + 1) * (sVal beta128 k (beta128 k) * sVal beta128 k (beta128 k) *
+        (sVal beta128 (k + 1) (beta128 (k + 1)))⁻¹) := by
+    rw [shatVal, sVal_succ, hs]
     ring
-  rw [e2, e16, h4] at h2
+  rw [e2, ey', hnext] at h2
   by_contra hx
   push Not at hx
   have hx1 : x + 1 ≠ 0 := fun h => hx.2 (by rwa [CharTwo.add_eq_zero] at h)
   have h3 := mul_left_cancel₀ (mul_ne_zero hx.1 hx1) h2
-  refine coincide_ne_beta128 ?_
-  have e := mul_inv_cancel_left₀ hn1 (sVal beta128 4 (beta128 4))
-  rw [h3, inv_mul_cancel_right₀ hN4] at e
+  refine hne ?_
+  have e := mul_inv_cancel_left₀ hn1 (sVal beta128 (k + 1) (beta128 (k + 1)))
+  rw [h3, inv_mul_cancel_right₀ hn'] at e
   exact e.symm
 
-/-- **For `x ∈ {0, 1}` and `Shat 3 y = x`, the value functional at `y` is the column at `x`**, on
-every final vector: all the basis polynomials but the first, or the first two, vanish at both
-points. -/
-theorem typeVal_eq_of_shatVal_beta128 (m : ℕ) {x y : F128} (hx : x = 0 ∨ x = 1)
-    (hτ : shatVal beta128 3 y = x) : typeVal beta128 3 m y = typeVal beta128 0 m x := by
+/-- The column and the value for three second-stage folds agree at coordinates one and two
+only at the shared evaluations zero and one. -/
+theorem row_eq_value_beta128 {x y : F128} (h1 : xVal beta128 1 x = xVal beta128 8 y)
+    (h2 : xVal beta128 2 x = xVal beta128 16 y) :
+    (x = 0 ∨ x = 1) ∧ shatVal beta128 3 y = x :=
+  row_eq_value_beta128_of_normalizer (k := 3) (by decide) coincide_ne_beta128 h1 h2
+
+/-- The twisted and original evaluations at zero or one agree on every final vector. -/
+theorem typeVal_eq_of_shatVal_beta128_at (m : ℕ) {k : ℕ} (hk : k < 128)
+    {x y : F128} (hx : x = 0 ∨ x = 1) (hτ : shatVal beta128 k y = x) :
+    typeVal beta128 k m y = typeVal beta128 0 m x := by
   have hβ := linearIndependent_beta128
-  have hγ := linearIndependent_twistBasis beta128 hβ (k := 3) (r := 125) (by norm_num)
-    (by norm_num)
-  have h0 : twistBasis beta128 3 0 = 1 := by
-    change (Shat beta128 3).eval (beta128 3) = 1
+  have hγ := linearIndependent_twistBasis beta128 hβ (k := k) (r := 128 - k) hk (by omega)
+  have h0 : twistBasis beta128 k 0 = 1 := by
+    change (Shat beta128 k).eval (beta128 k) = 1
     rw [eval_Shat]
-    exact mul_inv_cancel₀ (normalizer_beta128_ne_zero (by norm_num))
+    exact mul_inv_cancel₀ (normalizer_beta128_ne_zero hk)
   refine LinearMap.ext fun u => ?_
   simp only [typeVal, LinearMap.coe_mk, AddHom.coe_mk]
   refine Finset.sum_congr rfl fun i _ => congrArg (fun z => u i * z) ?_
-  rw [xVal_two_pow_mul beta128 hβ (by norm_num), ← shatVal_eq, hτ, ← xVal_eq, pow_zero, one_mul]
+  rw [xVal_two_pow_mul beta128 hβ hk, ← shatVal_eq, hτ, ← xVal_eq, pow_zero, one_mul]
   rcases hx with rfl | rfl
   · rw [NovelCheckMini.xVal_zero, NovelCheckMini.xVal_zero]
-  · have e1 := NovelCheckMini.xVal_beta_zero (twistBasis beta128 3) hγ (by norm_num) i
+  · have e1 := NovelCheckMini.xVal_beta_zero (twistBasis beta128 k) hγ (by omega) i
     have e2 := NovelCheckMini.xVal_beta_zero beta128 hβ (by norm_num) i
     rw [h0] at e1
     rw [beta128_zero] at e2
     rw [e1, e2]
+
+/-- The shared evaluations for three second-stage folds agree on every final vector. -/
+theorem typeVal_eq_of_shatVal_beta128 (m : ℕ) {x y : F128} (hx : x = 0 ∨ x = 1)
+    (hτ : shatVal beta128 3 y = x) : typeVal beta128 3 m y = typeVal beta128 0 m x :=
+  typeVal_eq_of_shatVal_beta128_at m (by decide) hx hτ
 
 /-- **At Recovery, a column of level 1 at `x` and a value functional of level 0 at `y` that
 agree on the final vectors that the pads reach are equal on every final vector, and `x` is

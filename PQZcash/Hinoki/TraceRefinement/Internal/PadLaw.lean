@@ -19,8 +19,8 @@ theorem flatWord_injective {G : Geometry} (A : Family G) : Function.Injective (f
     (A.lane₀ j').val + 16*(A.lane₁ k').val + 128*b'.val at h
   have := (A.lane₀ j).isLt
   have := (A.lane₀ j').isLt
-  have := (A.lane₁ k).isLt
-  have := (A.lane₁ k').isLt
+  have : (A.lane₁ k).val < 8 := (A.lane₁ k).isLt
+  have : (A.lane₁ k').val < 8 := (A.lane₁ k').isLt
   rw [A.lane₀.injective (show A.lane₀ j = A.lane₀ j' from Fin.ext (by omega)),
     A.lane₁.injective (show A.lane₁ k = A.lane₁ k' from Fin.ext (by omega)),
     (show b = b' from Fin.ext (by omega))]
@@ -77,11 +77,11 @@ theorem draw_bound (i : (family c).placement.PadIdx) : modelDrawIndex (family c)
   rcases i with ⟨j,k,b⟩ | ⟨k,b⟩ | σ
   · change ((family c).lane₀ j).val + 16*((family c).lane₁ k).val + 128*b.val < 3072
     have := ((family c).lane₀ j).isLt
-    have := ((family c).lane₁ k).isLt
+    have : ((family c).lane₁ k).val < 8 := ((family c).lane₁ k).isLt
     have : b.val < 10 := by rw [← cube c]; exact b.isLt
     omega
-  · simp only [modelDrawIndex,flatWord,Family.lane₀_top]
-    have := ((family c).lane₁ k).isLt
+  · simp only [modelDrawIndex,flatWord,Family.flat,Family.lane₀_top]
+    have : ((family c).lane₁ k).val < 8 := ((family c).lane₁ k).isLt
     have : b.val < 14 := by rw [← homes c]; exact b.isLt
     change 15+16*((family c).lane₁ k).val+128*((family c).cube+b.val) < 3072
     rw [cube]
@@ -98,13 +98,13 @@ private theorem copied_lt (σ : (family c).placement.HPad) :
       ((geom c).finalWords - (family c).laneEnd) := by cases c <;> decide +kernel
   rw [counts]
   rcases σ with ⟨k,b⟩ | b
-  · have := ((family c).lane₁ k).isLt
+  · have : ((family c).lane₁ k).val < 8 := ((family c).lane₁ k).isLt
     have hb : b.val < (family c).laneEnd - ((family c).cube + (family c).home) := b.isLt
     rw [cube,homes] at hb
-    simp only [Family.padNum]
+    simp only [Family.padNum,SecondFold.lanes,SecondFold.log,Nat.reducePow]
     omega
   · have hb : b.val < (geom c).finalWords - (family c).laneEnd := b.isLt
-    simp only [Family.padNum,cube,homes]
+    simp only [Family.padNum,cube,homes,SecondFold.lanes,SecondFold.log,Nat.reducePow]
     omega
 
 theorem draw_live (i : (family c).placement.PadIdx) :
@@ -113,16 +113,16 @@ theorem draw_live (i : (family c).placement.PadIdx) :
   rcases i with ⟨j,k,b⟩ | ⟨k,b⟩ | σ
   · let w := ((family c).lane₀ j).val+16*((family c).lane₁ k).val+128*b.val
     have := ((family c).lane₀ j).isLt
-    have := ((family c).lane₁ k).isLt
+    have : ((family c).lane₁ k).val < 8 := ((family c).lane₁ k).isLt
     have : b.val < 10 := by rw [← cube c]; exact b.isLt
     have hw : w < 1280 := by dsimp [w]; omega
     exact ⟨w, by change entropyIndex (size c) 128 w = _; simp [entropyIndex,hw]⟩
   · let g := ((family c).lane₁ k).val+8*b.val
-    have := ((family c).lane₁ k).isLt
+    have : ((family c).lane₁ k).val < 8 := ((family c).lane₁ k).isLt
     have : b.val < 14 := by rw [← homes c]; exact b.isLt
     have hg : g < 112 := by dsimp [g]; omega
     have e : modelDrawIndex (family c) (.inr (.inl (k,b))) = entropyWord (1280+g) := by
-      simp only [modelDrawIndex,flatWord,Family.lane₀_top]
+      simp only [modelDrawIndex,flatWord,Family.flat,Family.lane₀_top]
       change 15+16*((family c).lane₁ k).val+128*((family c).cube+b.val) = entropyWord (1280+g)
       rw [cube]
       simp [entropyWord,show 1280+g < 1392 by omega,g]
@@ -267,12 +267,16 @@ theorem masked_all {B : Type} [Field B] (raw logical : Nat → B) (w : Nat)
       omega
     let σ := (family c).copy w hw hreg
     have hpad : (family c).placement.pad n = some σ := by
-      have e : w/128 < (family c).laneEnd := by have := lane c; omega
+      have e : w / SecondFold.eight.blockWords < (family c).laneEnd := by
+        change w / 128 < (family c).laneEnd
+        have := lane c
+        omega
       change (family c).placement.pad ((family c).pos w _) =
         some ((family c).copy w _ _)
       simp only [Family.copy,dite_eq_left e,Family.pos]
       apply (family c).pad_lane
-      dsimp only
+      change w / 128 = (family c).cube + (family c).home +
+        (w / 128 - ((family c).cube + (family c).home))
       omega
     rw [map_add,E_before c logical n (by omega),zero_add,wordAt_P_of_pad _ hpad]
     change maskedWord _ _ _ _ _ _ w =

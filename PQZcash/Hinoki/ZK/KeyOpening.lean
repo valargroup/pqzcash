@@ -264,9 +264,8 @@ theorem recovery15_fit (n : ℕ) : n + recovery15.region ≤ recovery15.words �
 
 end KeyOpening
 
-/-- The opening of a member of the family: its placement, `128` words for each final word, and
-the cube and home blocks before the data. -/
-def Family.opening {G : Geometry} (A : Family G) : KeyOpening where
+/-- The opening of a member of the family, on the occupied prefix of its message. -/
+def Family.opening {G : Geometry} {fold : SecondFold} (A : Family G fold) : KeyOpening where
   G := G
   S := A.placement
   words := A.words

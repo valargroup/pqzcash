@@ -46,6 +46,8 @@ public import PQZcash.Hinoki.ZK.RecoveryAtInstancePublish
 public import PQZcash.Hinoki.ZK.RecoveryPolicyBits
 public import PQZcash.Hinoki.ZK.ZeroSuffix
 public import PQZcash.Hinoki.ZK.ZeroSuffixHiding
+public import PQZcash.Hinoki.ZK.CommonFixedLayoutHiding
+public import PQZcash.Hinoki.ZK.CommonPaymentComplete
 public import PQZcash.Hinoki.ZK.RecoveryFinal
 public import PQZcash.Hinoki.ZK.RecoveryFinalComplete
 public import PQZcash.Hinoki.ZK.RecoveryAtInstance
@@ -3649,7 +3651,9 @@ assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.xVal_two_pow
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.sVal_succ
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.coincide_ne_beta128
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.sVal_beta128_ne_zero
+assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.row_eq_value_beta128_of_normalizer
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.row_eq_value_beta128
+assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.typeVal_eq_of_shatVal_beta128_at
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.typeVal_eq_of_shatVal_beta128
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.recovery_row_eq_value
 assert_axioms PQZcash.Hinoki.ZK.Recovery.recoveryAttemptBoundOf
@@ -3949,6 +3953,11 @@ assert_axioms PQZcash.Hinoki.ZK.CoinFreeCantor.exists_basis_recovery_pruned_comp
 -- `CoinFreeIndepPruned` at each key; it is a hypothesis of the `_indep_prob_le` theorems of the
 -- statement-layer block and of nothing in this one.
 -- LayoutSFamily.lean
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.SecondFold
+assert_computable PQZcash.Hinoki.ZK.LayoutS.SecondFold.log
+assert_computable PQZcash.Hinoki.ZK.LayoutS.SecondFold.lanes
+assert_computable PQZcash.Hinoki.ZK.LayoutS.SecondFold.blockWords
+assert_computable PQZcash.Hinoki.ZK.LayoutS.SecondFold.homeSlots
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family
 assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.lane₀ +choice
 assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.lane₁ +choice
@@ -3977,6 +3986,10 @@ assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.data +choice
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx_eq
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.card_padIdx_le_region
+assert_computable PQZcash.Hinoki.ZK.LayoutS.Family.flat +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.flat_pos
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.flat_homePos
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.Family.padNum_copy
 -- KeyOpening.lean
 assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.joinSplit2
 assert_computable PQZcash.Hinoki.ZK.Disclosures.Geometry.orchardRecovery
@@ -4092,6 +4105,59 @@ assert_axioms PQZcash.Hinoki.ZK.CompactS.msgLayout_unit
 assert_axioms PQZcash.Hinoki.ZK.CompactS.msgLayout_covers
 assert_axioms PQZcash.Hinoki.ZK.CompactS.placementS_message_late_checked_hvzk_capstone
 assert_axioms PQZcash.Hinoki.ZK.CompactS.placementS_message_late_checked_checked_hvzk_capstone
+-- CommonFixedLayout.lean and CommonFixedLayoutHiding.lean
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.padWords
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.reservedPadWords
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.firstBlockPad
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.padBlocks
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.cubeBlocks
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.homeBlocks
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.occupiedBlocks
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.copiedPads
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.family
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.dataLayout +choice
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.occupied_words
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.occupied_fit
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.occupied_lane_end
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.spec_copied_pads
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.capacity_of_fits
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.family_region
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.family_home_index
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.family_copy_index
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.family_pad_count
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.data_index
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.masked_data_word
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.weighted_opening
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.payment_layout_counts
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.recovery_layout_counts
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.checked_hvzk_capstone
+-- CommonPaymentComplete.lean
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.coincide_ne_four_folds
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.active
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.packedLog
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.positions₀
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.positions₁
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.geometry
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.padFamily
+assert_computable PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.failureBoundPpm
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.policy_matches
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.fits
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.checkRoom
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.coinBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.positionBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.position_failure_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.rank_check_pins_failure_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.OpeningSamples
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.attemptSamples
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.attemptRaw
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.headerBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.zeroBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.attemptBound
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.rejects
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.attempt_rejection_prob_le
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.attemptBound_le
+assert_axioms PQZcash.Hinoki.ZK.LayoutS.CommonFixedLayout.PaymentSize.rank_check_failure_prob_le
 -- KeyOpeningHiding.lean
 assert_computable PQZcash.Hinoki.ZK.LayoutS.KeyOpening.layout
 assert_axioms PQZcash.Hinoki.ZK.Recovery.recovery15_layout
@@ -4128,6 +4194,7 @@ assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.low_pos
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.finalWords_pos
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.lanes₀_le
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.words₁
+assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.lanes₁_lt
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.CheckRoom.low_le_pow
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.recovery15_roomL
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.recovery15_checkRoom
@@ -4184,6 +4251,7 @@ assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_h0ExtraCount
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_not_roomL
 assert_axioms PQZcash.Hinoki.ZK.GoodProb.keySwitch_not_checkRoom
 -- PruneStructAny.lean
+assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.beta128_row_eq_value_of_normalizer
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.beta128_row_eq_value
 assert_axioms PQZcash.Hinoki.ZK.CoinFreeBound.beta128_low_of_value_eq_row
 assert_axioms PQZcash.Hinoki.ZK.Prune.beta128_value_eq_row_full

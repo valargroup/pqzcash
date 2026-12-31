@@ -44,6 +44,33 @@ attribute [local instance] zmodModule128
 
 variable {G : Geometry} (S : Placement G) {d : ℕ}
 
+/-- The low coordinates determine equality of a column and a twisted value when the
+normalizer inequality holds for the second-stage fold count. -/
+theorem beta128_row_eq_value_of_normalizer {k : ℕ} (hk : k + 1 < 128)
+    (hne : sVal beta128 (k + 1) (beta128 (k + 1)) ≠
+      beta128 1 * (beta128 1 + 1) * (sVal beta128 k (beta128 k) * sVal beta128 k (beta128 k)))
+    (hd : 3 ≤ d) (hdm : d ≤ G.finalWords)
+    (hN : ∀ u : Final F128 G, (∀ i : Fin G.finalWords, d ≤ (i : ℕ) → u i = 0) → u ∈ lowFinal S)
+    {x y : F128}
+    (h : (typeVal beta128 0 G.finalWords x).domRestrict (lowFinal S) =
+      (typeVal beta128 k G.finalWords y).domRestrict (lowFinal S)) :
+    (x = 0 ∨ x = 1) ∧ typeVal beta128 k G.finalWords y = typeVal beta128 0 G.finalWords x := by
+  have hmem : ∀ i : Fin G.finalWords, (i : ℕ) < d →
+      (Pi.single i 1 : Final F128 G) ∈ lowFinal S := fun i hi =>
+    hN _ fun j hj => Pi.single_eq_of_ne (fun e => by
+      rw [e] at hj
+      omega) _
+  have hval : ∀ i : Fin G.finalWords, (i : ℕ) < d →
+      xVal beta128 (2 ^ 0 * (i : ℕ)) x = xVal beta128 (2 ^ k * (i : ℕ)) y := fun i hi => by
+    have h1 := LinearMap.congr_fun h ⟨_, hmem i hi⟩
+    rw [LinearMap.domRestrict_apply, LinearMap.domRestrict_apply] at h1
+    rwa [typeVal_single, typeVal_single] at h1
+  have h1 := hval ⟨1, by omega⟩ (show 1 < d by omega)
+  have h2 := hval ⟨2, by omega⟩ (show 2 < d by omega)
+  simp only [pow_zero, one_mul, mul_one] at h1 h2
+  have h := row_eq_value_beta128_of_normalizer hk hne h1 (by simpa only [pow_succ] using h2)
+  exact ⟨h.1, typeVal_eq_of_shatVal_beta128_at _ (by omega) h.1 h.2⟩
+
 /-- **A column of level 1 at `x` and a value functional of level 0 at `y` that agree on the final
 vectors that the pads reach are equal on every final vector, and `x` is `0` or `1`**, for any
 number of final words. `hN`: the reached vectors contain those supported on the first `d ≥ 3`
@@ -53,21 +80,8 @@ theorem beta128_row_eq_value (hd : 3 ≤ d) (hdm : d ≤ G.finalWords)
     {x y : F128}
     (h : (typeVal beta128 0 G.finalWords x).domRestrict (lowFinal S) =
       (typeVal beta128 3 G.finalWords y).domRestrict (lowFinal S)) :
-    (x = 0 ∨ x = 1) ∧ typeVal beta128 3 G.finalWords y = typeVal beta128 0 G.finalWords x := by
-  have hmem : ∀ i : Fin G.finalWords, (i : ℕ) < d →
-      (Pi.single i 1 : Final F128 G) ∈ lowFinal S := fun i hi =>
-    hN _ fun j hj => Pi.single_eq_of_ne (fun e => by
-      rw [e] at hj
-      omega) _
-  have hval : ∀ i : Fin G.finalWords, (i : ℕ) < d →
-      xVal beta128 (2 ^ 0 * (i : ℕ)) x = xVal beta128 (2 ^ 3 * (i : ℕ)) y := fun i hi => by
-    have h1 := LinearMap.congr_fun h ⟨_, hmem i hi⟩
-    rw [LinearMap.domRestrict_apply, LinearMap.domRestrict_apply] at h1
-    rwa [typeVal_single, typeVal_single] at h1
-  have h1 := hval ⟨1, by omega⟩ (show 1 < d by omega)
-  have h2 := hval ⟨2, by omega⟩ (show 2 < d by omega)
-  have h := row_eq_value_beta128 (x := x) (y := y) h1 h2
-  exact ⟨h.1, typeVal_eq_of_shatVal_beta128 _ h.1 h.2⟩
+    (x = 0 ∨ x = 1) ∧ typeVal beta128 3 G.finalWords y = typeVal beta128 0 G.finalWords x :=
+  beta128_row_eq_value_of_normalizer S (k := 3) (by decide) coincide_ne_beta128 hd hdm hN h
 
 /-- **If the column at a position `j` of level 1 and the value at a position `i` of level 0 agree
 on the final vectors that the pads reach, then `j ≤ 1` and `i` is in the block `j` of eight

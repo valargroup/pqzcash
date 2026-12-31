@@ -61,12 +61,12 @@ open PQZcash.Fields LinearMap Module Level Disclosures LayoutS
 All but `cube_first` and `low` are inequalities of integers. `cube_first` and `low` are facts
 of the placement; for the family of `LayoutSFamily.lean` they hold with `d = m₁`
 (`Family.cube_first`, `Family.lowFinal_of_low`). -/
-structure CheckRoom (G : Geometry) (S : Placement G) (N₀ N₁ d : ℕ) : Prop where
+structure CheckRoom (G : Geometry) (S : Placement G) (N₀ N₁ d : ℕ)
+    (fold : SecondFold := .eight) : Prop where
   /-- Level 0 has at least three rounds. -/
   lanes₀ : 3 ≤ G.lanes₀
-  /-- Level 1 has three rounds: the facts on the basis `beta128` are for the basis twisted
-  three times. -/
-  lanes₁ : G.lanes₁ = 3
+  /-- The number of rounds of the second fold stage. -/
+  lanes₁ : G.lanes₁ = fold.log
   /-- The positions of the words of the model, the occupied prefix of the message, have field
   elements of the basis. -/
   words : 2 ^ (G.lanes₀ + G.lanes₁) * G.finalWords ≤ 2 ^ 128
@@ -98,11 +98,11 @@ structure CheckRoom (G : Geometry) (S : Placement G) (N₀ N₁ d : ℕ) : Prop 
 
 namespace CheckRoom
 
-variable {G : Geometry} {S : Placement G} {N₀ N₁ d : ℕ}
+variable {G : Geometry} {S : Placement G} {N₀ N₁ d : ℕ} {fold : SecondFold}
 
 /-- At least four low coordinates: two opened positions at each level fit in them
 (`queries_low`). `KeyOpeningComplete` needs `3 ≤ d` to apply the facts on `beta128`. -/
-theorem low_pos (R : CheckRoom G S N₀ N₁ d) : 4 ≤ d := by
+theorem low_pos (R : CheckRoom G S N₀ N₁ d fold) : 4 ≤ d := by
   have := R.queries_low
   have := R.queries₀
   have := R.queries₁
@@ -110,13 +110,13 @@ theorem low_pos (R : CheckRoom G S N₀ N₁ d) : 4 ≤ d := by
 
 /-- At least four final words, since the low coordinates are among them. Gives the positive
 `finalWords` that `lanes₀_le` and the bounds of `KeyOpeningComplete` need. -/
-theorem finalWords_pos (R : CheckRoom G S N₀ N₁ d) : 4 ≤ G.finalWords :=
+theorem finalWords_pos (R : CheckRoom G S N₀ N₁ d fold) : 4 ≤ G.finalWords :=
   R.low_pos.trans R.low_le
 
 /-- Level 0 has at most `128` rounds: its positions are field elements of the basis
 (`words`). This is the side condition on the number of rounds of
 `rankCheckPruned_fail_posOf_pins_prob_le` in `KeyOpeningComplete`. -/
-theorem lanes₀_le (R : CheckRoom G S N₀ N₁ d) : G.lanes₀ ≤ 128 := by
+theorem lanes₀_le (R : CheckRoom G S N₀ N₁ d fold) : G.lanes₀ ≤ 128 := by
   have h : 2 ^ G.lanes₀ ≤ 2 ^ 128 :=
     calc 2 ^ G.lanes₀ ≤ 2 ^ (G.lanes₀ + G.lanes₁) * G.finalWords :=
           (Nat.pow_le_pow_right two_pos (Nat.le_add_right _ _)).trans
@@ -125,21 +125,24 @@ theorem lanes₀_le (R : CheckRoom G S N₀ N₁ d) : G.lanes₀ ≤ 128 := by
   exact (Nat.pow_le_pow_iff_right (by norm_num)).mp h
 
 /-- The words of level 1 have field elements of the basis. -/
-theorem words₁ (R : CheckRoom G S N₀ N₁ d) : 2 ^ (G.lanes₁ + 1) * G.finalWords ≤ 2 ^ 128 :=
+theorem words₁ (R : CheckRoom G S N₀ N₁ d fold) : 2 ^ (G.lanes₁ + 1) * G.finalWords ≤ 2 ^ 128 :=
   (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right two_pos (by have := R.lanes₀; omega))).trans
     R.words
 
-/-- The low coordinates have field elements of the basis twisted `lanes₁` times. -/
-theorem low_le_pow (R : CheckRoom G S N₀ N₁ d) : d ≤ 2 ^ (128 - G.lanes₁) := by
-  have h3 := R.lanes₁
-  have hw := R.words₁
-  have hd := R.low_le
-  rw [h3] at hw ⊢
-  have e : (2 : ℕ) ^ 128 = 2 ^ (3 + 1) * 2 ^ 124 := by norm_num
-  have e' : (2 : ℕ) ^ (128 - 3) = 2 * 2 ^ 124 := by norm_num
-  rw [e] at hw
-  have := Nat.le_of_mul_le_mul_left hw (by norm_num)
-  omega
+/-- The second-stage twist uses fewer than 128 basis coordinates. -/
+theorem lanes₁_lt (R : CheckRoom G S N₀ N₁ d fold) : G.lanes₁ < 128 := by
+  rw [R.lanes₁]
+  cases fold <;> decide
+
+/-- The low coordinates have field elements of the basis twisted by the second-stage folds. -/
+theorem low_le_pow (R : CheckRoom G S N₀ N₁ d fold) : d ≤ 2 ^ (128 - G.lanes₁) := by
+  have hmul : 2 ^ G.lanes₁ * d ≤ 2 ^ G.lanes₁ * 2 ^ (128 - G.lanes₁) :=
+    calc
+      _ ≤ 2 ^ (G.lanes₁ + 1) * G.finalWords :=
+        Nat.mul_le_mul (Nat.pow_le_pow_right two_pos (Nat.le_succ _)) R.low_le
+      _ ≤ 2 ^ 128 := R.words₁
+      _ = _ := by rw [← Nat.pow_add, Nat.add_sub_of_le R.lanes₁_lt.le]
+  exact Nat.le_of_mul_le_mul_left hmul (Nat.two_pow_pos _)
 
 end CheckRoom
 

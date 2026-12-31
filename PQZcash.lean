@@ -126,6 +126,8 @@ public import PQZcash.Hinoki.ZK.ZeroSuffix
 public import PQZcash.Hinoki.ZK.LevelComap
 public import PQZcash.Hinoki.ZK.ZeroSuffixRows
 public import PQZcash.Hinoki.ZK.ZeroSuffixHiding
+public import PQZcash.Hinoki.ZK.CommonFixedLayoutHiding
+public import PQZcash.Hinoki.ZK.CommonPaymentComplete
 public import PQZcash.Hinoki.ZK.PadFibre
 public import PQZcash.Hinoki.ZK.LeafRank
 public import PQZcash.Hinoki.ZK.LeafRankNovel

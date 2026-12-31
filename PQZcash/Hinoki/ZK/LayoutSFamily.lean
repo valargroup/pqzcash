@@ -5,71 +5,56 @@ public import PQZcash.Hinoki.ZK.LayoutS
 @[expose] public section
 
 /-!
-# The placement S as a function of its block counts
+# The structured pad placement by block count
 
-`RecoveryS.lean` builds the placement S for one geometry, with 8 cube blocks, 8 home blocks and
-lane-pad blocks up to block 80 of 256. This file builds the same placement for every geometry
-with 16 lanes at level 0 and 8 at level 1, from three numbers: the cube blocks `C`, the home
-blocks `H` and the first block-pad block `m₁`. The number of final words is that of the
-geometry, and the words of a member are its `128 * finalWords` words. The members for the
-production keys are in `KeyOpening.lean`: the fixed placement, whose region is the Rust's 3072
-pad words with `C = 10` (the first 1280 words, which hold fresh pads only), `H = 14` and
-`m₁ = 88`, or every occupied block when there are fewer (`notes/fixed-placement.md`).
+This family builds the structured placement at either second fold width supported by Common.
+The first fold stage has 16 lanes and the second has 8 or 16 lanes. A block holds one word for
+each pair of lanes, ordered by first-stage lane, second-stage lane, then block.
 
-## The words are the occupied prefix
+The cube and home blocks precede the data. Cube blocks contain independent pads. In home blocks
+the last first-stage lane holds independent pads, and other words hold the original values of
+copied pads. Each group of 16 words in a lane-pad block shares a pad. Each block-pad block
+shares a single pad. The layout covers the occupied prefix, followed by the full message's
+zero suffix.
 
-Under the zero-suffix layout of the Rust the message has `2 ^ n` words, of which only a prefix
-is occupied: the pad region, then the data rounded up to whole blocks of 128 words. The words
-after it are zero, carry no data and no pad, and are not sent. A member of the family on a
-geometry whose `finalWords` is the number of occupied blocks is the placement S′ of
-`notes/s-trailing-zero.md`: its words are the occupied prefix, and the zero suffix is outside the
-model (`KeyOpening.lean`, `ZeroSuffix.lean`). The fixed placement is one member of it per key.
-
-## Objects
-
-A `Family G` holds `C`, `H`, `m₁` and the conditions under which they give a placement:
-`C + H ≤ m₁ ≤ finalWords`, and at most as many copied pads as home slots. The word with flat
-index `n = j + 16 j' + 128 B` is at lane `j`, lane `j'` and block `B`.
-
-| Blocks | A word holds |
-| --- | --- |
-| `B < C` | a fresh pad |
-| `C ≤ B < C + H`, `j = 15` | a fresh pad `r` |
-| `C ≤ B < C + H`, `j < 15` | the copied pad with home slot here, if any |
-| `C + H ≤ B < m₁` | data and the copied pad of its lane `j'` and block |
-| `m₁ ≤ B` | data and the copied pad of its block |
-
-The copied pad number `σ` has its home slot at lane `σ mod 15`, lane `(σ / 15) mod 8` and home
-block `σ / 120`. This is the table of `notes/coverage-general.md`, section 1.2, and the layout
-`Structured` of the measurement harness that the note describes, whose field `home` is the block
-`C + H` where the home blocks end.
-
-## What is proved
-
-* `Family.placement`: the placement. `Family.data`: for `128 (C + H) ≤ start` the words from
-  `start` on form a `DataLayout`.
-* `Family.cube_first`: the cube blocks are the first blocks of the final index.
-* `Family.lowFinal_of_low`: a final vector supported on the first `m₁` coordinates vanishes on
-  the block-pad blocks.
-* `Family.card_padIdx`, `Family.card_padIdx_le_region`: there are
-  `120 C + 7 m₁ + finalWords` pads, and they fit in the region of `128 (C + H)` words before
-  the data.
-
-Only geometries with 16 and 8 lanes are covered: every production key has them, and with these
-numbers fixed each side condition is linear arithmetic.
+The Recovery profiles use the default second fold of eight lanes. Their pad counts
+and cutoff are described in notes/fixed-placement.md.
 -/
 
 namespace PQZcash.Hinoki.ZK.LayoutS
 
 open Module Disclosures
 
-/-- A member of the family of placements S on a geometry with 16 lanes at level 0 and 8 at
-level 1: the numbers of cube and home blocks, the first block-pad block, and the conditions
-under which they give a placement. `slots` says that the copied pads, 8 for each lane-pad block
-and one for each block-pad block, are at most the `120` home slots of each home block. -/
-structure Family (G : Geometry) where
+/-- The supported widths of the second fold stage. -/
+inductive SecondFold where
+  | eight
+  | sixteen
+
+/-- The logarithm of the number of lanes in the second stage. -/
+def SecondFold.log : SecondFold → ℕ
+  | .eight => 3
+  | .sixteen => 4
+
+/-- The number of lanes in the second stage. -/
+abbrev SecondFold.lanes (fold : SecondFold) : ℕ := 2 ^ fold.log
+
+/-- The number of words in a block after both fold stages. -/
+abbrev SecondFold.blockWords (fold : SecondFold) : ℕ := 16 * fold.lanes
+
+/-- The number of copied-pad homes in one home block. -/
+abbrev SecondFold.homeSlots (fold : SecondFold) : ℕ := 15 * fold.lanes
+
+-- Both fold widths reduce the index bounds to linear arithmetic.
+local macro "fold_omega " fold:ident : tactic =>
+  `(tactic| (cases ($fold) <;>
+    simp only [SecondFold.homeSlots, SecondFold.blockWords, SecondFold.lanes, SecondFold.log,
+      Nat.reducePow, Nat.reduceMul] at * <;> omega))
+
+/-- The block counts and capacity of a structured pad placement. Each lane-pad block takes one
+home per second-stage lane. -/
+structure Family (G : Geometry) (fold : SecondFold := .eight) where
   lanes₀ : G.lanes₀ = 4
-  lanes₁ : G.lanes₁ = 3
+  lanes₁ : G.lanes₁ = fold.log
   /-- The number of cube blocks, the note's `C`. -/
   cube : ℕ
   /-- The number of home blocks, the note's `H`. -/
@@ -78,18 +63,19 @@ structure Family (G : Geometry) where
   laneEnd : ℕ
   cube_home_le : cube + home ≤ laneEnd
   laneEnd_le : laneEnd ≤ G.finalWords
-  slots : 8 * (laneEnd - (cube + home)) + (G.finalWords - laneEnd) ≤ 120 * home
+  slots : fold.lanes * (laneEnd - (cube + home)) + (G.finalWords - laneEnd) ≤
+    fold.homeSlots * home
 
 namespace Family
 
-variable {G : Geometry} (A : Family G)
+variable {G : Geometry} {fold : SecondFold} (A : Family G fold)
 
 /-- The lanes of level 0, numbered by their bits, lowest first. -/
 def lane₀ : Lane₀ G ≃ Fin 16 :=
   ((finCongr A.lanes₀).arrowCongr (Equiv.refl (Fin 2))).trans finFunctionFinEquiv
 
 /-- The lanes of level 1, numbered by their bits, lowest first. -/
-def lane₁ : Lane₁ G ≃ Fin 8 :=
+def lane₁ : Lane₁ G ≃ Fin fold.lanes :=
   ((finCongr A.lanes₁).arrowCongr (Equiv.refl (Fin 2))).trans finFunctionFinEquiv
 
 /-- The top lane of level 0, all bits set, is lane `15`. `homeSlot_ne` uses it: a home slot sits at
@@ -131,60 +117,57 @@ theorem blk_block (i : Fin (G.finalWords - A.laneEnd)) :
   change A.cube + (A.home + (A.laneEnd - (A.cube + A.home) + (i : ℕ))) = A.laneEnd + i
   omega
 
-/-- The number `σ` of a copied pad: `j' + 8 (B - C - H)` for the pad of lane `j'` of lane-pad
-block `B`, and `8 (m₁ - C - H) + (B - m₁)` for the pad of block-pad block `B`. -/
+/-- Copied pads are numbered by block and then by second-stage lane within each lane-pad block.
+The block-pad indices follow the lane-pad indices. -/
 def padNum : (Lane₁ G × Fin (A.laneEnd - (A.cube + A.home))) ⊕ Fin (G.finalWords - A.laneEnd) → ℕ
-  | .inl n => A.lane₁ n.1 + 8 * n.2
-  | .inr i => 8 * (A.laneEnd - (A.cube + A.home)) + i
+  | .inl n => A.lane₁ n.1 + fold.lanes * n.2
+  | .inr i => fold.lanes * (A.laneEnd - (A.cube + A.home)) + i
 
-/-- Every copied pad number is below `120 H`, the number of home slots. This is where the condition
-`slots` enters, and it makes the home block `σ / 120` of `homeSlot` a home block. -/
+/-- Every copied pad number fits in the home region. -/
 theorem padNum_lt
     (σ : (Lane₁ G × Fin (A.laneEnd - (A.cube + A.home))) ⊕ Fin (G.finalWords - A.laneEnd)) :
-    A.padNum σ < 120 * A.home := by
+    A.padNum σ < fold.homeSlots * A.home := by
   have hs := A.slots
   rcases σ with ⟨j', i⟩ | i
   · have h1 := (A.lane₁ j').isLt
     have h2 := i.isLt
     simp only [padNum]
-    omega
+    fold_omega fold
   · have h2 := i.isLt
     simp only [padNum]
     omega
 
-/-- Distinct copied pads get distinct numbers: lane-pad numbers `j' + 8 i` are below
-`8 (m₁ - C - H)` and block-pad numbers start there. The step to `homeSlot_injective`. -/
+/-- Copied-pad indices are unique. -/
 theorem padNum_injective : Function.Injective A.padNum := by
   rintro (⟨j', i⟩ | i) (⟨k', l⟩ | l) h <;> simp only [padNum] at h
   · have h1 := (A.lane₁ j').isLt
     have h2 := (A.lane₁ k').isLt
-    have e1 : A.lane₁ j' = A.lane₁ k' := Fin.ext (by omega)
-    have e2 : i = l := Fin.ext (by omega)
+    have e1 : A.lane₁ j' = A.lane₁ k' := Fin.ext (by fold_omega fold)
+    have e2 : i = l := Fin.ext (by fold_omega fold)
     rw [A.lane₁.injective e1, e2]
   · have h1 := (A.lane₁ j').isLt
     have h2 := i.isLt
-    omega
+    fold_omega fold
   · have h1 := (A.lane₁ k').isLt
     have h2 := l.isLt
-    omega
+    fold_omega fold
   · have e : i = l := Fin.ext (by omega)
     rw [e]
 
-/-- The home slot of the copied pad number `σ`: lane `σ mod 15`, lane `(σ / 15) mod 8`, home
-block `σ / 120`. -/
+/-- The home of a copied pad, numbered in groups of fifteen within each home block. -/
 def homeSlot
     (σ : (Lane₁ G × Fin (A.laneEnd - (A.cube + A.home))) ⊕ Fin (G.finalWords - A.laneEnd)) :
     Lane₀ G × Lane₁ G × Fin A.home :=
-  (A.lane₀.symm ⟨A.padNum σ % 15, by omega⟩, A.lane₁.symm ⟨A.padNum σ / 15 % 8, by omega⟩,
-    ⟨A.padNum σ / 120, by have := A.padNum_lt σ; omega⟩)
+  (A.lane₀.symm ⟨A.padNum σ % 15, by omega⟩,
+    A.lane₁.symm ⟨A.padNum σ / 15 % fold.lanes, by fold_omega fold⟩,
+    ⟨A.padNum σ / fold.homeSlots, by have := A.padNum_lt σ; fold_omega fold⟩)
 
-/-- Distinct copied pads have distinct home slots, since `σ` is recovered from `σ mod 15`,
-`(σ / 15) mod 8` and `σ / 120`. This is the field `home_injective` of `placement`. -/
+/-- The lane and block coordinates recover the copied-pad number. -/
 theorem homeSlot_injective : Function.Injective A.homeSlot := by
   intro σ τ h
   simp only [homeSlot, Prod.mk.injEq, EmbeddingLike.apply_eq_iff_eq, Fin.mk.injEq] at h
   obtain ⟨h1, h2, h3⟩ := h
-  exact A.padNum_injective (by omega)
+  exact A.padNum_injective (by fold_omega fold)
 
 /-- No home slot is at the top lane of level 0, which holds the fresh pads `r` of the home blocks.
 This is the field `home_ne` of `placement`. -/
@@ -253,40 +236,76 @@ theorem pad_block (j : Lane₀ G) (j' : Lane₁ G) (b : Fin G.finalWords)
 
 /-! ## The data -/
 
-/-- The number of words of the model, 128 for each final word. Under the zero-suffix layout
-these are the occupied prefix of the message; the zero suffix after them is outside the model. -/
-def words (_ : Family G) : ℕ := 128 * G.finalWords
+/-- The number of words in the occupied prefix. -/
+def words (_ : Family G fold) : ℕ := fold.blockWords * G.finalWords
 
-/-- The words before the data: the cube blocks and the home blocks, `128 (C + H)` words. -/
-def region : ℕ := 128 * (A.cube + A.home)
+/-- The words in the cube and home blocks before the data. -/
+def region : ℕ := fold.blockWords * (A.cube + A.home)
 
-/-- The position of the word with flat index `n = j + 16 j' + 128 B`. -/
-def pos (n : ℕ) (hn : n < 128 * G.finalWords) : Pos G :=
-  (A.lane₀.symm ⟨n % 16, by omega⟩, A.lane₁.symm ⟨n / 16 % 8, by omega⟩,
-    (⟨n / 128, by omega⟩ : Fin G.finalWords))
+/-- The position of a word in flat index order. -/
+def pos (n : ℕ) (hn : n < A.words) : Pos G :=
+  (A.lane₀.symm ⟨n % 16, by omega⟩,
+    A.lane₁.symm ⟨n / 16 % fold.lanes, by fold_omega fold⟩,
+    ⟨n / fold.blockWords, by unfold words at hn; fold_omega fold⟩)
 
-/-- The copied pad at the word with flat index `n` at or after the region. -/
-def copy (n : ℕ) (hn : n < 128 * G.finalWords) (h : 128 * (A.cube + A.home) ≤ n) :
-    A.placement.HPad :=
-  if hm : n / 128 < A.laneEnd then
-    .inl (A.lane₁.symm ⟨n / 16 % 8, by omega⟩,
-      (⟨n / 128 - (A.cube + A.home), by omega⟩ : Fin (A.laneEnd - (A.cube + A.home))))
-  else .inr (⟨n / 128 - A.laneEnd, by omega⟩ : Fin (G.finalWords - A.laneEnd))
+/-- The copied pad at a word at or after the region. -/
+def copy (n : ℕ) (hn : n < A.words) (h : A.region ≤ n) : A.placement.HPad :=
+  if hm : n / fold.blockWords < A.laneEnd then
+    .inl (A.lane₁.symm ⟨n / 16 % fold.lanes, by fold_omega fold⟩,
+      ⟨n / fold.blockWords - (A.cube + A.home), by
+        change n / fold.blockWords - (A.cube + A.home) < A.laneEnd - (A.cube + A.home)
+        unfold region at h
+        fold_omega fold⟩)
+  else .inr ⟨n / fold.blockWords - A.laneEnd, by
+    change n / fold.blockWords - A.laneEnd < G.finalWords - A.laneEnd
+    unfold words at hn
+    fold_omega fold⟩
+
+/-- The physical index, with the first-stage lane varying fastest. -/
+def flat (p : Pos G) : ℕ :=
+  A.lane₀ p.1 + 16 * A.lane₁ p.2.1 + fold.blockWords * p.2.2
+
+/-- Decoding a physical word index and flattening its position recovers that index. -/
+theorem flat_pos (n : ℕ) (hn : n < A.words) : A.flat (A.pos n hn) = n := by
+  simp only [flat, pos, Equiv.apply_symm_apply]
+  fold_omega fold
+
+/-- The home slot uses the same closed form as the flat layout. -/
+theorem flat_homePos (p : A.placement.HPad) :
+    A.flat (A.placement.homePos p) =
+      fold.blockWords * A.cube + 16 * (A.padNum p / 15) + A.padNum p % 15 := by
+  change (A.lane₀ (A.homeSlot p).1 : ℕ) + 16 * A.lane₁ (A.homeSlot p).2.1 +
+    fold.blockWords * (A.blk (.inr (.inl (A.homeSlot p).2.2)) : ℕ) = _
+  rw [A.blk_home]
+  simp only [homeSlot, Equiv.apply_symm_apply]
+  fold_omega fold
+
+/-- In flat order each 16-word group takes a pad up to the lane-pad boundary, then each whole
+block takes a pad. The numbering includes the mask-only words before the first data word. -/
+theorem padNum_copy (n : ℕ) (hn : n < A.words) (h : A.region ≤ n) :
+    A.padNum (A.copy n hn h) =
+      if n / fold.blockWords < A.laneEnd then (n - A.region) / 16
+      else (fold.blockWords * A.laneEnd - A.region) / 16 +
+        (n - fold.blockWords * A.laneEnd) / fold.blockWords := by
+  have hblocks := A.cube_home_le
+  have hregion : fold.blockWords * (A.cube + A.home) ≤ n := h
+  unfold copy
+  split_ifs <;>
+    simp only [padNum, Equiv.apply_symm_apply, region, SecondFold.blockWords] <;> fold_omega fold
 
 /-- The data of a placement of the family: the words with flat index `start` and above, for
 `start` at or after the region. Each sits in a lane-pad or a block-pad block. -/
 def data (start : ℕ) (hs : A.region ≤ start) (hs' : start ≤ A.words) :
     DataLayout A.placement (Fin (A.words - start)) where
-  pos d := A.pos (start + d) (by have := d.isLt; unfold words at hs' this; omega)
+  pos d := A.pos (start + d) (by have := d.isLt; omega)
   pos_injective := by
     intro d e h
     have h1 := congrArg (fun n : Pos G => (A.lane₀ n.1 : ℕ)) h
     have h2 := congrArg (fun n : Pos G => (A.lane₁ n.2.1 : ℕ)) h
     have h3 := congrArg (fun n : Pos G => (n.2.2 : ℕ)) h
     simp only [pos, Equiv.apply_symm_apply] at h1 h2 h3
-    exact Fin.ext (by omega)
-  copy d := A.copy (start + d) (by have := d.isLt; unfold words at hs' this; omega)
-    (by unfold region at hs; omega)
+    exact Fin.ext (by fold_omega fold)
+  copy d := A.copy (start + d) (by have := d.isLt; omega) (by omega)
   pad_pos d := by
     unfold copy pos
     have hd := d.isLt
@@ -294,43 +313,44 @@ def data (start : ℕ) (hs : A.region ≤ start) (hs' : start ≤ A.words) :
     unfold region at hs
     split_ifs with hm
     · refine A.pad_lane _ _ _ _ ?_
-      change (start + d) / 128 = A.cube + A.home + ((start + d) / 128 - (A.cube + A.home))
-      omega
+      change (start + d) / fold.blockWords =
+        A.cube + A.home + ((start + d) / fold.blockWords - (A.cube + A.home))
+      fold_omega fold
     · refine A.pad_block _ _ _ _ ?_
-      change (start + d) / 128 = A.laneEnd + ((start + d) / 128 - A.laneEnd)
+      change (start + d) / fold.blockWords = A.laneEnd + ((start + d) / fold.blockWords - A.laneEnd)
       omega
 
 /-! ## The number of pads -/
 
-/-- A placement of the family has `128 C` cube pads, `8 H` pads `r`, 8 copied pads for each
-lane-pad block and one for each block-pad block. -/
+/-- The total counts the independent pads in the cube and home blocks and the copied pads. -/
 theorem card_padIdx :
     Fintype.card A.placement.PadIdx =
-      128 * A.cube + (8 * A.home +
-        (8 * (A.laneEnd - (A.cube + A.home)) + (G.finalWords - A.laneEnd))) := by
+      fold.blockWords * A.cube + (fold.lanes * A.home +
+        (fold.lanes * (A.laneEnd - (A.cube + A.home)) + (G.finalWords - A.laneEnd))) := by
   have h₀ : Fintype.card (Lane₀ G) = 16 := by
     rw [Fintype.card_congr A.lane₀, Fintype.card_fin]
-  have h₁ : Fintype.card (Lane₁ G) = 8 := by
+  have h₁ : Fintype.card (Lane₁ G) = fold.lanes := by
     rw [Fintype.card_congr A.lane₁, Fintype.card_fin]
   change Fintype.card ((Lane₀ G × Lane₁ G × Fin A.cube) ⊕ (Lane₁ G × Fin A.home) ⊕
     ((Lane₁ G × Fin (A.laneEnd - (A.cube + A.home))) ⊕ Fin (G.finalWords - A.laneEnd))) = _
-  simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, h₀, h₁]
-  omega
+  simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, h₀, h₁, SecondFold.blockWords,
+    Nat.mul_assoc]
 
 /-- The number of pads in the note's form: `15 m₀ + 7 m₁ + finalWords` with `m₀ = 8 C`. The
 number of home blocks cancels. -/
-theorem card_padIdx_eq :
+theorem card_padIdx_eq (A : Family G) :
     Fintype.card A.placement.PadIdx = 15 * (8 * A.cube) + 7 * A.laneEnd + G.finalWords := by
   have := A.cube_home_le
   have := A.laneEnd_le
   rw [A.card_padIdx]
+  simp only [SecondFold.blockWords, SecondFold.lanes, SecondFold.log, Nat.reducePow, Nat.reduceMul]
   omega
 
 /-- The pads fit in the region before the data. -/
 theorem card_padIdx_le_region : Fintype.card A.placement.PadIdx ≤ A.region := by
   have := A.slots
   rw [A.card_padIdx, region]
-  omega
+  fold_omega fold
 
 end Family
 
