@@ -1,7 +1,16 @@
 module
 public import PQZcash.Hinoki.Spec.Keygen.Measure
-public import PQZcash.Hinoki.Spec.Keygen.Compile
+public import PQZcash.Hinoki.Spec.Keygen.Assembly
 public import PQZcash.Hinoki.Spec.Prover.Wire
+
+/-!
+# One grid for the relation and the commitment
+
+The field equations read whole slots where the binary gates can read individual
+bits. Satisfaction ties both views to one grid. Packing adds the pads drawn from
+the tape and places the result in the BEEP message. At opening time the same
+placement determines how to extend the weights on the logical words.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -20,6 +29,7 @@ def Packs (c : Circuit) (s : Sections) (grid tape seeds reads data message : Byt
   seeds = seedTape tape (redraws seeds) ∧ reads = readCounts (profile c) l (redraws seeds) ∧
   dataWords (profile c) l grid tape (redraws seeds) = some data ∧ masked l data tape (redraws seeds) = message
 
+/-- Require the prover and verifier records to agree on both the logical and physical weights. -/
 def Extends (l : Layout) (weights physical : ByteArray) : Prop :=
   ∃ logical : ByteArray, logical.size = 16*l.active ∧ weights = logical ++ logical ∧
     physical = extended l logical ++ extended l logical

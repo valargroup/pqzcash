@@ -1,16 +1,15 @@
 module
 
-public import PQZcash.Hinoki.Spec.Keygen.Placement
+public import PQZcash.Hinoki.Spec.Keygen.FixedMask
 
 @[expose] public section
 
 /-!
 # The two-level BEEP key policy
 
-The audit drivers use four folds followed by three folds and specify both Johnson slack
-logs. The key policy derives its query counts with the integer rounding of
-`pcs/beep/mod.rs`. The serialized record contains its layout, view count and per-level
-schedules in `trace_policy` order.
+The audit drivers open the packed message with four folds at the first level and three
+at the second. Given the layout and explicit Johnson slacks, reproduce the integer
+rounding in `pcs/beep/mod.rs` to derive query counts and serialize the opening schedule.
 -/
 
 namespace PQZcash.Hinoki.Spec

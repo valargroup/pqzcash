@@ -1,9 +1,22 @@
 module
-public import PQZcash.Hinoki.Spec.Prover.Fp64
-public import PQZcash.Hinoki.Spec.Prover.Rows
+public import PQZcash.Hinoki.Spec.Prover.LimbBridge
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
+
+/-!
+# Step 4. From integer folds to products over the binary field
+
+Split each row weight into its two base-field coordinates. Each coordinate
+gives one bounded integer sum per arithmetic column. For a bit b, the factor
+`g^(d*b) = 1 + (g^d - 1)*b` is affine in b, so a sum in the exponent becomes
+a product of affine leaves. The same trick handles the bits of the XOR pads.
+
+The prover fixes the masked Pallas quotient before the three fingerprint primes
+are sampled. The three residue checks and the two coordinates of the Step 3
+claim give five more products for GKR.
+-/
 
 @[expose] public section
-namespace PQZcash.Hinoki.Spec.Akita
+namespace PQZcash.Hinoki.Spec.BitZ
 
 open Fp64
 open SeparatedBindings (bitAt)
@@ -28,6 +41,7 @@ def appendBits (terms : Array Term) (start width modulus coefficient mask : Nat)
     c := 2*c%modulus
   return out
 
+/-- Recombine the 25 columns in base 2²⁰ and express the remaining Pallas equation in pad bits. -/
 def pallasTerms (p : Profile) (l : Layout) (t : Terminal) (bridge : ByteArray) :
     Except String (Array Term × Nat) := do
   let m := FieldRelation.modulus
@@ -45,6 +59,7 @@ def pallasTerms (p : Profile) (l : Layout) (t : Terminal) (bridge : ByteArray) :
     if w != 0 then terms := appendBits terms (128*l.pallasStart+256*i) 256 m (m-w) 0
   return (terms,goal)
 
+/-- Express one coordinate of the terminal bit claim using the column folds and round pads. -/
 def fpTerms (p : Profile) (l : Layout) (t : Terminal) (folds : Array Nat) (imag : Bool) :
     Array Term × Nat := Id.run do
   let coord := fun (x : F) => if imag then x.2 else x.1
@@ -86,6 +101,7 @@ def powers : Array Nat := Id.run do
     base := x
   return out
 
+/-- Map an integer exponent to the corresponding power of X in the binary field. -/
 def image (exponent : Nat) : Nat := Id.run do
   let mut v := 1
   for i in [:11] do
@@ -95,6 +111,7 @@ def image (exponent : Nat) : Nat := Id.run do
 
 def negate (e : Nat) := 2^128-1-e
 
+/-- Check the congruence and the 24-bit quotient bound before masking the quotient. -/
 def quotient (data : ByteArray) (terms : Array Term) (m target pad : Nat) : Except String Nat := do
   let mut sum := 0
   for (i,a) in terms do
@@ -103,6 +120,7 @@ def quotient (data : ByteArray) (terms : Array Term) (m target pad : Nat) : Exce
   unless sum%m == target && sum/m < 2^24 do throw s!"congruence at bit {pad}"
   return (sum/m) ^^^ readLE data (pad/8) 3
 
+/-- `(none, c)` denotes a constant leaf. `(some i, c)` denotes `1 + c * bit[i]`. -/
 abbrev Factor := Option Nat × Nat
 abbrev Factors := Array (Nat × Array Factor)
 
@@ -113,6 +131,7 @@ def padFactors (start len masked modulus : Nat) : Array Factor := Id.run do
     out := out.push (some (start+j), image (if masked.testBit j then e else negate e) ^^^ 1)
   return out
 
+/-- Evaluate the auxiliary leaves on the committed data in product-lane order. -/
 def materialize (data : ByteArray) (trees : Factors) : ByteArray := Id.run do
   let mut out := le trees.size
   for (lane,fs) in trees do
@@ -122,17 +141,19 @@ def materialize (data : ByteArray) (trees : Factors) : ByteArray := Id.run do
       | (some b,x) => if bitAt data b == 1 then x ^^^ 1 else 1
   return out
 
+/-- Check the masked folds and quotients and return the affine leaves and row powers.
+Keeping the leaves symbolic lets the final GKR projection recover their bit coefficients. -/
 def factorsAndRows (p : Profile) (l : Layout) (fields grid data weights events bridge : ByteArray) :
     Except String (Factors × ByteArray) := do
   let t ← reduce p l fields grid data weights events
   let (start,_,_) ← TranscriptReplay.readBinding events
   let frames ← TranscriptReplay.readFrames events start (start+(events.size-start)/2)
   let domains := frames.filter (·.tag == 2)
-  unless domains.size == 5 && data.size == 16*l.active do throw "Akita input shape"
+  unless domains.size == 5 && data.size == 16*l.active do throw "BitZ input shape"
   let messages := frames.filter fun f => f.tag == 0 && f.offset > domains[1]!.offset && f.offset < domains[2]!.offset
   let header := if p.rowLog == 16 then 8 else 7
   let atMsg := fun i => readLE events messages[header+i]!.payload messages[header+i]!.size
-  unless messages.size ≥ header+2*p.columns+9 do throw "Akita messages"
+  unless messages.size ≥ header+2*p.columns+9 do throw "BitZ messages"
   let rows := eqTable (t.point.extract 0 p.rowLog)
   let mut raw := numbers [p.rowLog,l.logBits-p.rowLog,p.columns,2]
   let mut trees : Factors := #[]
@@ -183,4 +204,4 @@ def check (p : Profile) (l : Layout) (fields grid data weights events bridge for
   let (trees,raw) ← factorsAndRows p l fields grid data weights events bridge
   unless forest == raw ++ materialize data trees do throw "forest leaves"
 
-end PQZcash.Hinoki.Spec.Akita
+end PQZcash.Hinoki.Spec.BitZ

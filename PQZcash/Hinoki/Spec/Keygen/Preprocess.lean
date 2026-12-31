@@ -1,8 +1,17 @@
 module
 public import PQZcash.Hinoki.Spec.Hash
-public import PQZcash.Hinoki.Spec.Keygen.Policy
+public import PQZcash.Hinoki.Spec.Keygen.BeepPolicy
 
 @[expose] public section
+
+/-!
+# Deriving the key image from the compiled relation
+
+Preprocessing binds the serialized relation to a circuit profile. The grid size
+determines the packed layout, which supplies the frame, opening policy and fixed
+pad groups recorded in the key image. The circuit profile pins the expected key digest.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
 def bytes (xs : List Nat) : ByteArray := ⟨(xs.map Nat.toUInt8).toArray⟩
@@ -40,6 +49,7 @@ structure Profile where
   shape : List (List (Nat × Nat))
   pin : ByteArray
 
+/-- Select the pinned dimensions and policy parameters for the requested circuit. -/
 def profile : Circuit → Profile
   | .js2 => ⟨3792238,2168353,16,37,5,[2,3,4,5,3],15,21,6,8,14,18,
     "zcash/ironwood-bitz-signed-recovery/native-pallas/v1",
@@ -55,6 +65,7 @@ def Profile.shapeBytes (p : Profile) : ByteArray :=
   p.shape.foldl (fun b col => b ++ le col.length ++ bytes (col.flatMap fun (t,n) => [t,n]))
     (le p.shape.length)
 
+/-- Compiled relation inputs, including the placement that maps binary wires into the grid. -/
 structure Sections where
   fields : ByteArray
   binary : ByteArray
@@ -83,6 +94,7 @@ def Profile.messages (p : Profile) := 1 + p.degree*p.rounds + p.groups.sum
 def Profile.arith (p : Profile) :=
   p.messages + if p.products < 4 then 6*p.products else 3*p.products + 2*ceilLg p.products + 6
 
+/-- Word offsets in the logical witness and the dimensions of the bit grid and packed message. -/
 structure Layout where
   logBits : Nat
   first : Nat
@@ -92,6 +104,7 @@ structure Layout where
   active : Nat
   packed : Nat
 
+/-- Reserve space for the grid and protocol pads before rounding the BEEP message to a power of two. -/
 def layout (p : Profile) (bits : Nat) : Layout :=
   let first := (bits + 127) / 128
   let start := first + 2*p.columns + 13
@@ -103,14 +116,17 @@ def layout (p : Profile) (bits : Nat) : Layout :=
   let active := witness + rounds + 6*(p.rowLog+1) + (1+2*p.productLog+6) + 2*log + 130
   ⟨log,first,start+2*log,witness,rounds,active,max (log-7) (ceilLg (active+3072))⟩
 
+/-- Encode the six-byte BEEP schedule bound into the key and the transcript. -/
 def frame (p : Profile) (l : Layout) :=
   bytes [224+l.packed,p.work,4,p.rate+16*(p.slack-7),3,p.rate'+48]
 
+/-- Bind the relation digest to the circuit domain, grid dimensions and opening parameters. -/
 def keyDigest (p : Profile) (l : Layout) (digest : ByteArray) :=
   domainHash "zcash/halo2-hinoki/key/v2"
     (le p.domain.toUTF8.size ++ p.domain.toUTF8 ++ digest ++ bytes [p.rowLog,l.logBits] ++
      frame p l ++ numbers [l.active,128,128] ++ le 8 4 ++ le 2 ++ bytes [p.slack,10] ++ le 10 4)
 
+/-- Serialized key records compared with the capture, including the digest pinned by the driver. -/
 structure KeyImage where
   domain : ByteArray
   shape : ByteArray
@@ -122,6 +138,7 @@ structure KeyImage where
   digest : ByteArray
   deriving DecidableEq
 
+/-- Serialize the key records for this profile and relation, including the fixed mask groups. -/
 def derive (p : Profile) (s : Sections) : KeyImage :=
   let l := layout p (readLE s.fields 0 8)
   let d := relationDigest p s
@@ -137,6 +154,7 @@ instance (p : Profile) (s : Sections) : Decidable (Admissible p s) := by
   unfold Admissible
   infer_instance
 
+/-- Require the derived image to match the supplied key and the circuit’s pinned digest. -/
 def DerivesKeyImage (c : Circuit) (s : Sections) (k : KeyImage) : Prop :=
   Admissible (profile c) s ∧ k = derive (profile c) s ∧ k.digest = (profile c).pin
 

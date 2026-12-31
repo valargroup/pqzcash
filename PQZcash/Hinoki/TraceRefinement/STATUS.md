@@ -41,14 +41,14 @@ theorem applies to any accepted decoded capture for either circuit.
 
 | Stage | Checked evidence |
 | --- | --- |
-| Key | Compiled sections, binary expansion, dimensions, [fixed placement](../Spec/Keygen/Placement.lean), [capacity](Internal/Policy.lean) and Orchard pin |
+| Key | Compiled sections, binary expansion, dimensions, [fixed placement](../Spec/Keygen/FixedMask.lean), [capacity](Internal/Policy.lean) and Orchard pin |
 | Witness | Assignment from selected advice, public instance, binary inputs and slot program, followed by field and binary constraints |
 | Prover | Seed expansion, packed words, masked messages, private table reductions, BEEP commitments, openings and transcript replay |
 | Publication | Full absorbed rows, omitted lane on the wire, exact proof bytes and reported verifier status |
 
 ## Exact limits
 
-* [Assembly](../Spec/Keygen/Compile.lean) checks HAS1 syntax, dimensions, fixed
+* [Assembly](../Spec/Keygen/Assembly.lean) checks HAS1 syntax, dimensions, fixed
   dictionaries, lookups, permutations, delegated cells and binding candidates.
   Row specialization, alias resolution, advice elimination and reverse maps,
   inlining, product factoring, lookup conversion, assignment program generation,
@@ -63,7 +63,7 @@ theorem applies to any accepted decoded capture for either circuit.
   errors or exhausted callers. The production recipes do not retry. [Capacity](Internal/Policy.lean)
   reserves 16 words at key construction. This check is distinct from the initial zero fold
   rejection. Later BEEP folds have no such guard. Circuit work uses u64 nonces.
-  Only JS2's compact Akita and ring work use a u16 bound. Concrete prime
+  Only JS2 encodes the BitZ and ring-switch work nonces in two bytes. Concrete prime
   rejection and fp64 rejection sampling are checked. Controlled tests exercise
   coordinate redraws, exhaustion, the zero guard, omitted lanes and the first
   valid nonce rule. Scripted failure captures are open.

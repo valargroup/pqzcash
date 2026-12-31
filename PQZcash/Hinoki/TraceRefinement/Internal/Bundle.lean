@@ -1,6 +1,14 @@
 module
 public import PQZcash.Hinoki.TraceRefinement.Check.Bundle
 
+/-! # From checker success to refinement
+
+Successful sequential checks give a conjunction of stage results.
+A successful decoder also supplies the decoded value to the next check.
+These facts let the stage lemmas turn byte comparisons and successful replay
+into the specification predicates that make up the release statement.
+-/
+
 @[expose] public section
 namespace PQZcash.Hinoki.TraceRefinement.Internal
 open Spec
@@ -49,6 +57,7 @@ theorem dimensions_iff (t : KeyTrace) :
   · intro h
     exact ⟨_, h, by simp; rfl⟩
 
+/-- Identifies key checker success with preprocessing of the supplied artifacts. -/
 theorem key_iff (t : KeyTrace) :
     checkKey t = .ok () ↔ Preprocesses t.circuit t.sections t.expansion t.key := by
   simp only [checkKey, Preprocesses, step, image_iff, dimensions_iff]
@@ -127,6 +136,7 @@ theorem prover_trace_refines (t : KeyTrace) (r : Run) (h : checkProver t r = .ok
     HonestSuccess t.circuit t.sections t.expansion t.key r.x r.grid r.values r.toEvidence :=
   (prover_iff t r).mp h
 
+/-- Characterizes checker success by the conjunction of the capture predicates. -/
 theorem canonical_iff :
     ∀ (t : KeyTrace) (r : Run), checkCapture t r = .ok () ↔
     Preprocesses t.circuit t.sections t.expansion t.key ∧
@@ -148,6 +158,7 @@ theorem canonical_iff :
   · rintro ⟨⟨hi, hd⟩, hc, hk, hs, ha, hp, hw⟩
     exact ⟨hi, hk, hw, hd, hc, ⟨hs, ha⟩, hp⟩
 
+/-- Discharges the release statement from the forward direction of the characterization. -/
 theorem bundle_refines :
     ∀ (t : KeyTrace) (r : Run), checkCapture t r = .ok () →
     Preprocesses t.circuit t.sections t.expansion t.key ∧

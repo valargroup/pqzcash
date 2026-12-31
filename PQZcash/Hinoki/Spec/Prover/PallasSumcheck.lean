@@ -1,8 +1,18 @@
 module
-public import PQZcash.Hinoki.Spec.Keygen.Gates
+public import PQZcash.Hinoki.Spec.Keygen.PallasTables
 
-public import PQZcash.Hinoki.Spec.Prover.Witness
-public import PQZcash.Hinoki.Spec.Prover.Effects
+public import PQZcash.Hinoki.Spec.Prover.WitnessPacking
+public import PQZcash.Hinoki.Spec.Prover.TranscriptReplay
+
+/-!
+# Step 2. From Pallas equations to slot weights
+
+A random point gives each equation a weight. The linear terms already form a
+claim on slots, so sumcheck only needs to reduce the products. Once their factors
+are evaluated at the final point, each is affine in the slots as well. Transposing
+these forms gives one coefficient per slot. The target and its dependence on the
+committed pads travel with those coefficients into the limb bridge.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -81,6 +91,7 @@ def sacrifice (pads : Array Nat) (i : Nat) : Step Unit := do
   send (minus pads[i]! (mul tau pads[i+3]!))
   send (minus pads[i+1]! pads[i+4]!)
 
+/-- Replay the masked products and return the sumcheck point, projection challenge and factor values. -/
 def rounds (p : Profile) (bat : Batch) (pads : Array Nat) : Step (Array Nat × Nat × Array Nat) := do
   let mut point := #[]
   let mut groups := bat.groups
@@ -149,6 +160,7 @@ def rounds (p : Profile) (bat : Batch) (pads : Array Nat) : Step (Array Nat × N
   unless s.pad == p.messages && product == p.products do throw "Pallas message schedule incomplete"
   return (point,eta,terminal)
 
+/-- Slot coefficients and the row and power counts needed to continue with optional constraints. -/
 structure Projected where
   words : Array Nat
   quadraticRows : Nat

@@ -1,17 +1,28 @@
 module
 
-public import PQZcash.Hinoki.Spec.Keygen.Binary
-public import PQZcash.Hinoki.Spec.Keygen.Blocks
-public import PQZcash.Hinoki.Spec.Prover.Witness
-public import PQZcash.Hinoki.Spec.Prover.Rows
+public import PQZcash.Hinoki.Spec.Keygen.BinaryRelation
+public import PQZcash.Hinoki.Spec.Keygen.BinaryBlocks
+public import PQZcash.Hinoki.Spec.Prover.WitnessPacking
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
+
+/-!
+# Step 5. Reducing the binary gates
+
+A gate adds an output bit, an affine expression and a product of two affine
+expressions. Weight each gate by the equality polynomial at the sampled point.
+Only the products need sumcheck. For both supported keys a single product layer
+suffices. Replay its masked coefficients using the witness operands, leaving the
+projection to express the terminal operands in terms of grid bits.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
-namespace BinarySum
+namespace BinarySumcheck
 open FieldRelation (Read failRead available readN)
 open BlockExpansion (Aligned)
 open TranscriptReplay (Frame)
 
+/-- Evaluate the equality polynomial on the occupied prefix in Boolean index order. -/
 def equality (point : Array Nat) (occupied : Nat) : Array Nat := Id.run do
   let mut eq := #[1]
   for x in point do
@@ -24,6 +35,7 @@ def equality (point : Array Nat) (occupied : Nat) : Array Nat := Id.run do
       if n+j < occupied then eq := eq.push hi
   return eq
 
+/-- Recover the interleaving of gates and products, using the identity order for a flat circuit. -/
 def alignment (binary : ByteArray) : Except String (Array Aligned) := do
   let label := "hinoki-interleaved-projections-v1".toUTF8
   if binary.extract 0 label.size != label then
@@ -125,6 +137,7 @@ structure Cursor where
   pos : Nat
 abbrev Step := EStateM String Cursor
 
+/-- Consume one frame with the expected tag and byte width. -/
 def field (tag : UInt8) (w : Nat) : Step Nat := do
   let s ← get
   let some f := s.frames[s.pos]? | throw "truncated binary sumcheck transcript"
@@ -132,6 +145,7 @@ def field (tag : UInt8) (w : Nat) : Step Nat := do
   set {s with pos := s.pos+1}
   return readLE s.events f.payload w
 
+/-- Read the coordinates of a sampled point in transcript order. -/
 def challenge (n : Nat) : Step (Array Nat) := do
   let _ ← field 0 8
   let mut point := #[]
@@ -176,11 +190,11 @@ def rounds (g aux gateCode : ByteArray) (blocks : Array Aligned) (ng np depth : 
   let _eta ← challenge 1
   let _batch ← challenge 4
 
-end BinarySum
+end BinarySumcheck
 
 /-- Replay the masked binary gate sumcheck of the two no-temporary production
 profiles, including its two masked children and the terminal triple sacrifice. -/
-def checkBinarySum (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
+def checkBinarySumcheck (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
     (grid data events : ByteArray) : Except String Unit := do
   let g ← binaryGrid s.placement e.addresses grid
   unless e.counts.size == 48 && readLE e.counts 0 8 == g.size && readLE e.counts 40 8 == 0 do
@@ -190,7 +204,7 @@ def checkBinarySum (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
   unless ng > 0 && np > 0 && np ≤ ng && e.gates.size ≥ 7*ng && ceilLg np == p.productLog do
     throw "binary sumcheck arity mismatch"
   let aux ← FieldRelation.exact "binary sumcheck derived" e.derived (Binary.derivations g (readLE e.counts 16 8))
-  let blocks ← BinarySum.alignment s.binary
+  let blocks ← BinarySumcheck.alignment s.binary
   let base := l.witness+l.gkrRounds+6*(p.rowLog+1)
   let n := 1+2*p.productLog+6
   unless base+n ≤ l.active && data.size == 16*l.active && data.extract 0 grid.size == grid do
@@ -210,7 +224,7 @@ def checkBinarySum (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
   unless root < first && first < stop && stop < fs.size do throw "missing binary sumcheck interval"
   let initial ← TranscriptReplay.startDomain events fs[root]! "Halo2 BitZ ring switch v1"
   let _ ← TranscriptReplay.replay events initial (fs.extract (root+1) stop)
-  match BinarySum.rounds g aux e.gates blocks ng np p.productLog pads ⟨events,fs,first+1⟩ with
+  match BinarySumcheck.rounds g aux e.gates blocks ng np p.productLog pads ⟨events,fs,first+1⟩ with
   | .ok () state => unless state.pos == stop do throw "trailing binary sumcheck frames"
   | .error msg _ => throw msg
 

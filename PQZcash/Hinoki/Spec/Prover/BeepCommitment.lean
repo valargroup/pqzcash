@@ -1,16 +1,17 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.Rows
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
 
 @[expose] public section
 
 /-!
-# Regenerating the two honest BEEP commitments
+# Rebuilding the two BEEP commitments
 
-Each independent coset undergoes the additive FFT of the normalized novel basis. The
-transform visits stages from high to low. The root for each coset is computed from all
-its rows, then adjacent coset roots are paired to give the full commitment. The second
-tree prepends the seed-derived 32-byte salt to every row.
+Step 1 commits to the masked message. An additive FFT evaluates its lanes on each
+coset, and hashing complete rows in position order yields the first Merkle root.
+In Step 7 the first four fold challenges determine a shorter message. Its tree uses
+the same coset construction, with a seed-derived salt prepended to each row.
+Rebuilding both trees checks the recorded roots against every row of each message.
 -/
 
 namespace PQZcash.Hinoki.Spec

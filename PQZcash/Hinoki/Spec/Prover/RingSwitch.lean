@@ -1,18 +1,18 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.Weights
-public import PQZcash.Hinoki.Spec.Prover.Rows
+public import PQZcash.Hinoki.Spec.Prover.PackedWeights
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
 
 @[expose] public section
 
 /-!
-# Ring-switch terminal and trace packing
+# Step 6. From bit weights to a packed opening
 
-Replay the masked sumcheck target updates and evaluate the terminal claim on
-the packed witness. At this boundary the incoming reduction supplies the
-terminal evaluation weight and inherited mask coefficients. The trace-packing
-messages and the outgoing BEEP target and weight descriptor follow from those
-inputs, the witness, and the transcript challenges.
+BEEP opens a linear claim on words of 128 bits. Extracting a bit is linear over
+the two-element field alone. After sumcheck reduces the bit claim to one point,
+the first seven coordinates select a bit within each word. A dual basis writes
+each bit as a field trace. Batching the resulting trace rows gives one linear
+claim on packed words, including the masks inherited from the earlier steps.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -287,7 +287,7 @@ open RingSwitch
 
 /-- Check trace packing relative to the supplied terminal weight and inherited masks.
     Both boundary inputs contain consecutive prover and verifier copies. -/
-def checkRing (layout : Layout) (events data terminal inherited : ByteArray) :
+def checkRingSwitch (layout : Layout) (events data terminal inherited : ByteArray) :
     Except String Unit := do
   checkEvents events
   let (active, descriptor) ← PackedWeights.openingPrefix events
@@ -363,7 +363,7 @@ def checkRing (layout : Layout) (events data terminal inherited : ByteArray) :
 /-- Recompute every honest ring round relative to the supplied initial dense
     weight polynomial. Its entries follow the witness grid's column-major
     bit indices. The folded weight must agree with the supplied terminal. -/
-def checkRingWeights (layout : Layout) (events data terminal weights : ByteArray) :
+def checkRingSwitchWeights (layout : Layout) (events data terminal weights : ByteArray) :
     Except String Unit := do
   checkEvents events
   let rounds := layout.logBits

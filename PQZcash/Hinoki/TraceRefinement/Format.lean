@@ -1,10 +1,20 @@
 module
 public import PQZcash.Hinoki.Spec.Prover.HonestRun
 
+/-! # Capture records and wire framing
+
+The key record pairs supplied compilation artifacts with the resulting key
+image. The run record adds the public instance, witness assignment and
+publication bytes to the evidence consumed by honest prover replay.
+The wire decoder supplies the seven proof parts before replay checks their
+contents.
+-/
+
 @[expose] public section
 namespace PQZcash.Hinoki.TraceRefinement
 open Spec
 
+/-- Supplied compiler artifacts and key image for one pinned circuit profile. -/
 structure KeyTrace where
   circuit : Circuit
   assembly : ByteArray
@@ -13,6 +23,7 @@ structure KeyTrace where
   expansion : Expansion
   program : ByteArray
 
+/-- Witness assignment, prover evidence and published result tied to a key digest. -/
 structure Run extends Evidence where
   keyDigest : ByteArray
   x : ByteArray

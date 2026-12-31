@@ -1,5 +1,13 @@
 import PQZcash.Hinoki.TraceRefinement.Release
 
+/-! # Checking a capture from disk
+
+The command reads the stock capture directory into the Lean trace records.
+It selects the circuit profile from the key domain. Key mode checks
+preprocessing, while bundle mode also reads the prover run and checks it
+against that key.
+-/
+
 open PQZcash.Hinoki.Spec PQZcash.Hinoki.TraceRefinement
 
 private def loadKey (dir : System.FilePath) : IO KeyTrace := do
@@ -28,6 +36,7 @@ private def loadRun (dir : System.FilePath) : IO Run := do
     ← read "values", ← read "advice",
     ← read "wire", ← read "result", ← read "status"⟩
 
+/-- Dispatches key and bundle checks and reports the first rejection. -/
 def main (args : List String) : IO UInt32 := do
   let (key,run) ← match args with
     | ["key","--key",k] => pure (k,none)

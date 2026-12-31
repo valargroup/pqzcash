@@ -1,17 +1,28 @@
 module
-public import PQZcash.Hinoki.Spec.Keygen.Binary
-public import PQZcash.Hinoki.Spec.Keygen.Blocks
-public import PQZcash.Hinoki.Spec.Keygen.Gates
+public import PQZcash.Hinoki.Spec.Keygen.BinaryRelation
+public import PQZcash.Hinoki.Spec.Keygen.BinaryBlocks
+public import PQZcash.Hinoki.Spec.Keygen.PallasTables
 public import PQZcash.Hinoki.Spec.Keygen.Intervals
 
 @[expose] public section
+
+/-!
+# Checking the dimensions used in preprocessing
+
+The key fixes the dimensions used by the field and binary reductions. Parse the
+compiled relation and its expanded binary records to measure those dimensions
+independently of a satisfying witness, then compare them with the circuit profile.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
+/-- Check the circuit-specific block representation and locate the binary metadata. -/
 def expansionOffset (c : Circuit) (s : Sections) (e : Expansion) : Except String Nat :=
   match c with
   | .js2 => checkBlocks s.binary e.shapes e.derived e.gates
   | .ks => if e.shapes.size = 0 then .ok 0 else .error "unexpected projection shapes"
 
+/-- Compute the packed layout using the grid size declared in the field header. -/
 def layoutFor (c : Circuit) (s : Sections) := layout (profile c) (readLE s.fields 0 8)
 
 structure Dimensions where
@@ -65,6 +76,7 @@ def measure (c : Circuit) (s : Sections) (e : Expansion) : Except String Dimensi
   let rounds := bat.groups.foldl (fun r group => max r (ceilLg group.rows.size)) 0
   return ⟨ceilLg eq, ceilLg ng, ceilLg np, (limbs*1048575^2).log2+1, groups, rounds, groups.foldl max 0⟩
 
+/-- Require both the pinned key image and the dimensions measured from its relation. -/
 def Preprocesses (c : Circuit) (s : Sections) (e : Expansion) (k : KeyImage) : Prop :=
   DerivesKeyImage c s k ∧ measure c s e = .ok (expectedDimensions c)
 

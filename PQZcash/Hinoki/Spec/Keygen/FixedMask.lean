@@ -5,12 +5,12 @@ public import Std
 @[expose] public section
 
 /-!
-# The fixed BEEP pad placement
+# Fixed pad placement for the BEEP opening
 
-This is the index arithmetic of `pcs/beep/fixed_mask.rs`. Words are numbered from zero
-and ranges exclude the upper bound. The first 1,280 words and the last word of each
-subsequent 16-word prefix group retain their random draws. The other fifteen words
-of each group are homes. A home retains its draw exactly when it has copies.
+Step 7 opens a linear claim on a masked message. The layout in `pcs/beep/fixed_mask.rs`
+assigns each copied pad a home in the prefix and a range in the payload. Extending the
+logical weights puts the sum over that range on the home, so its contribution cancels
+the copies in characteristic two. Word ranges here exclude the upper bound.
 -/
 
 namespace PQZcash.Hinoki.Spec

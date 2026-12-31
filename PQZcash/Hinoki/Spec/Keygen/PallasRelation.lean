@@ -4,10 +4,15 @@ public import Std
 
 @[expose] public section
 
-namespace PQZcash.Hinoki.Spec
+/-!
+# Evaluating the compiled Pallas equations
 
-/-! Evaluation of the serialized Pallas constraints on one packed grid and public
-instance. The binary circuit and its bindings have a separate semantics. -/
+Read the arithmetic slots from the packed witness grid and combine their values with
+the public instance. Accumulate the linear terms, products and optional constraints
+by equation index. A satisfying assignment makes every accumulator zero.
+-/
+
+namespace PQZcash.Hinoki.Spec
 
 namespace FieldRelation
 variable {α : Type}
@@ -20,6 +25,7 @@ structure Cursor where
   pos : Nat
   sectionName : String
 
+/-- A parser for one compiled section. Failures report the section cursor. -/
 abbrev Read := EStateM String Cursor
 
 def failRead (msg : String) : Read α := do
@@ -30,6 +36,7 @@ def available (n : Nat) : Read Unit := do
   let s ← get
   if s.pos + n > s.bytes.size then failRead s!"expected {n} more bytes"
 
+/-- Run a section parser and require it to consume the entire byte string. -/
 def exact (name : String) (bytes : ByteArray) (read : Read α) : Except String α :=
   match read ⟨bytes, 0, name⟩ with
   | .ok value s =>
@@ -70,6 +77,7 @@ def checked (arr : Array Nat) (i : Nat) (kind : String) : Read Nat := do
   let some value := arr[i]? | failRead s!"{kind} index {i} exceeds count {arr.size}"
   return value
 
+/-- Decode public cells according to the instance shape, checking canonical values and row bounds. -/
 def readShape (shape publicInputs : ByteArray) (nCols rows : Nat) :
     Except String (Array (Array Nat)) := exact "shape" shape do
   unless (← readN 8) == nCols do failRead "instance column count differs from relation"
@@ -101,6 +109,7 @@ def readShape (shape publicInputs : ByteArray) (nCols rows : Nat) :
   if offset != publicInputs.size then failRead s!"instance byte {offset}: trailing data"
   return cols
 
+/-- Reconstruct every field slot from its bit range and compare it with the recorded value. -/
 def readSlots (count bits : Nat) (grid values : ByteArray) : Read (Array Nat) := do
   unless values.size == count * 32 do failRead "slot value byte length differs from slot count"
   unless grid.size == ((bits + 63) / 64) * 8 do failRead "packed grid length differs from bit count"
@@ -119,6 +128,7 @@ def readSlots (count bits : Nat) (grid values : ByteArray) : Read (Array Nat) :=
     slots := slots.push x
   return slots
 
+/-- Evaluate a serialized linear form against the coefficient and slot tables. -/
 def linear (coeff slots : Array Nat) : Read Nat := do
   let n ← readN 4
   available (n * 8)

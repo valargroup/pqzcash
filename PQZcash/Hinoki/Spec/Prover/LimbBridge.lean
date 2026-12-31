@@ -1,6 +1,16 @@
 module
 public import PQZcash.Hinoki.Spec.Prover.Wire
-public import PQZcash.Hinoki.Spec.Keygen.Bindings
+public import PQZcash.Hinoki.Spec.Keygen.BinaryBindings
+
+/-!
+# Step 3. From Pallas slots to a claim on arithmetic bits
+
+A 255-bit coefficient fits in thirteen base-2²⁰ digits. Multiplying by a slot in
+the same base gives 25 columns before carrying. Bounding each column below
+q = 2⁶⁴ − 59 lets us read its integer sum in the smaller field. Mix the columns
+over the quadratic extension of that field and run sumcheck on the underlying
+bits. BitZ takes over at the resulting evaluation point.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -21,6 +31,7 @@ def times (a b : F) : F :=
 def getPair (b : ByteArray) (i : Nat) : F := (readLE b i 8, readLE b (i+8) 8)
 def valid (a : F) : Bool := a.1 < q && a.2 < q
 
+/-- Compute the integer column sums, a common bit bound and the mixed weight of each active bit. -/
 def dense (slots grid weights : ByteArray) (active : Nat) (mix : Array F) :
     Except String (Array Nat × Nat × Array F) := do
   let n := readLE slots 24 8
@@ -50,6 +61,7 @@ def dense (slots grid weights : ByteArray) (active : Nat) (mix : Array F) :
         left := left.modify (off+k) (plus (scale w (2^k)))
   return (sums,(limbs * 1048575^2).log2+1,left)
 
+/-- The final bit claim and the masked column announcements needed to reconnect it to Step 2. -/
 structure Terminal where
   point : Array F
   mixes : Array F
@@ -58,12 +70,13 @@ structure Terminal where
   value : F
   weight : F
 
+/-- Check the XOR-masked column sums and replay the bit sumcheck through its last fold. -/
 def reduce (p : Profile) (l : Layout) (fields grid data weights events : ByteArray) :
     Except String Terminal := do
   let (start,_,_) ← TranscriptReplay.readBinding events
   let all ← TranscriptReplay.readFrames events start (start+(events.size-start)/2)
   let stop := (all.extract 1 all.size).findIdx (·.tag == 2) + 1
-  -- Wire.checkSchedule first requires the exact squeeze sequence and consumes
+  -- CircuitWire.checkSchedule first requires the exact squeeze sequence and consumes
   -- every rejected pair. Keep the first canonical pair from each such run.
   let fs := (all.extract 0 stop).filter fun f =>
     f.tag != 1 || f.size != 16 || canonicalPair events f.payload

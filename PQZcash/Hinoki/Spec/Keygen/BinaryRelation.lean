@@ -1,9 +1,20 @@
 module
-public import PQZcash.Hinoki.Spec.Keygen.Bindings
+public import PQZcash.Hinoki.Spec.Keygen.BinaryBindings
 
 @[expose] public section
+
+/-!
+# Evaluating the binary relation
+
+Step 5 combines gate equations into one claim. Here we check each equation
+directly. Read the logical wires from the packed grid and evaluate derived
+affine forms in dependency order. Word additions also have an integer equality
+that includes the carry bit.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
+/-- The expanded binary instructions and addresses used by assignment and gate evaluation. -/
 structure Expansion where
   counts : ByteArray
   slots : ByteArray
@@ -42,6 +53,7 @@ def form (grid aux : @& ByteArray) (limit : Nat) : Read UInt8 := do
   set {s with pos := s.pos + 5*count}
   return v
 
+/-- Evaluate the derived wires in order so later forms can use earlier results. -/
 def derivations (grid : ByteArray) (n : Nat) : Read ByteArray := do
   available n
   let mut aux := ByteArray.emptyWithCapacity n
@@ -105,6 +117,7 @@ def consume (b : ByteArray) : Read Unit := do
   unless s.bytes.extract s.pos (s.pos+b.size) == b do failRead "section bytes differ"
   set {s with pos := s.pos + b.size}
 
+/-- Match the expansion and binary inputs to the circuit and return the word-addition count. -/
 def metadata (e : Expansion) (listed : Bool) (grid inputs : ByteArray) : Read Nat := do
   label "bitz-binary-circuit-v8"
   let nd ← readN 8
@@ -132,7 +145,8 @@ def metadata (e : Expansion) (listed : Bool) (grid inputs : ByteArray) : Read Na
     let _ ← readN 16
   return na
 
-/-- The caller authenticates the block expansion on the projected path. -/
+/-- Evaluate the binary gates and word additions on the recovered grid bits. The caller
+authenticates the block expansion on the projected path. -/
 def evaluate (p : Profile) (s : Sections) (e : Expansion) (grid inputs : ByteArray)
     (offset : Nat) : Except String Unit := do
   let g ← binaryGrid s.placement e.addresses grid

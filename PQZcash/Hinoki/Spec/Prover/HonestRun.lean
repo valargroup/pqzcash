@@ -1,16 +1,26 @@
 module
 public import PQZcash.Hinoki.Spec.Prover.Execution
-public import PQZcash.Hinoki.Spec.Prover.BinarySum
-public import PQZcash.Hinoki.Spec.Prover.Batch
-public import PQZcash.Hinoki.Spec.Prover.Akita
-public import PQZcash.Hinoki.Spec.Prover.Pallas
-public import PQZcash.Hinoki.Spec.Prover.Commit
-public import PQZcash.Hinoki.Spec.Prover.Ring
-public import PQZcash.Hinoki.Spec.Prover.Program
-public import PQZcash.Hinoki.Spec.Prover.Fp64
-public import PQZcash.Hinoki.Spec.Prover.Work
-public import PQZcash.Hinoki.Spec.Prover.Rows
-public import PQZcash.Hinoki.Spec.Prover.Weights
+public import PQZcash.Hinoki.Spec.Prover.BinarySumcheck
+public import PQZcash.Hinoki.Spec.Prover.ClaimBatch
+public import PQZcash.Hinoki.Spec.Prover.BitZ
+public import PQZcash.Hinoki.Spec.Prover.PallasSumcheck
+public import PQZcash.Hinoki.Spec.Prover.BeepCommitment
+public import PQZcash.Hinoki.Spec.Prover.RingSwitch
+public import PQZcash.Hinoki.Spec.Prover.WitnessProgram
+public import PQZcash.Hinoki.Spec.Prover.LimbBridge
+public import PQZcash.Hinoki.Spec.Prover.OpeningWork
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
+public import PQZcash.Hinoki.Spec.Prover.PackedWeights
+
+/-!
+# Following a successful Hinoki proof
+
+Start with the grid produced by `EncodesWitness`. The commitment binds a masked
+copy of that grid before the challenges arrive. The reductions turn the circuit
+equations into a single opening on that same message. Sharing one `Evidence`
+record across the checks makes each intermediate result the input to the next
+check, even where the checker groups several protocol steps into one pass.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -50,11 +60,11 @@ def HonestSuccess (c : Circuit) (s : Sections) (e : Expansion) (k : KeyImage)
   checkWork r.events = .ok () ∧
   pallasProjection s.fields s.optional k.shape x grid values r.data r.events =
     .ok (r.pallasWeights,r.bridge) ∧
-  openingBatch p l s e grid r.data r.pallasWeights r.events r.bridge r.forest
+  checkClaimBatch p l s e grid r.data r.pallasWeights r.events r.bridge r.forest
     r.ringMasks r.ringWeights = .ok () ∧
-  checkBinarySum p l s e grid r.data r.events = .ok () ∧
-  checkRingWeights l r.events r.data r.ringTerminal r.ringWeights = .ok () ∧
-  checkRing l r.events r.data r.ringTerminal r.ringMasks = .ok () ∧
+  checkBinarySumcheck p l s e grid r.data r.events = .ok () ∧
+  checkRingSwitchWeights l r.events r.data r.ringTerminal r.ringWeights = .ok () ∧
+  checkRingSwitch l r.events r.data r.ringTerminal r.ringMasks = .ok () ∧
   checkCommitments r.events r.message (seedAt r.tape (4+redraws r.seeds)) = .ok () ∧
   checkWeights r.events r.weights r.data = .ok () ∧
   checkFoldsFromWeights r.events r.message r.physical = .ok () ∧

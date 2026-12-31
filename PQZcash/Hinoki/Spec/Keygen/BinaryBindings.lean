@@ -1,9 +1,18 @@
 module
 
-public import PQZcash.Hinoki.Spec.Keygen.Relation
+public import PQZcash.Hinoki.Spec.Keygen.PallasRelation
 public import PQZcash.Hinoki.Spec.Keygen.Preprocess
 
 @[expose] public section
+
+/-!
+# From the witness grid to logical binary wires
+
+Separated placement lets a binary wire read a bit from an arithmetic slot or from
+the binary region of the grid. The address blocks locate those bits in packing order.
+Undoing the packing permutation gives the logical wire order used by the gates.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
 namespace SeparatedBindings

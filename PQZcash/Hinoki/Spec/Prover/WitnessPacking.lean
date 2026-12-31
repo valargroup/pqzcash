@@ -1,10 +1,22 @@
 module
 public import PQZcash.Hinoki.Spec.Keygen.Preprocess
-public import PQZcash.Hinoki.Spec.Keygen.Relation
+public import PQZcash.Hinoki.Spec.Keygen.PallasRelation
 
 @[expose] public section
+
+/-!
+# From witness data to the Step 1 message
+
+The packed grid supplies the witness bits. The recorded randomness tape supplies the
+round pads and the pads for arithmetic and binary claims. Together they form the
+logical data words. Step 1 commits to a larger physical message in which groups of
+words share pads at fixed positions. Step 7 assigns each pad home the sum of the
+weights on its copies so that the physical inner product equals the logical one.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
+/-- Derive draw `i` from the capture driver’s deterministic tape. -/
 def seedAt (tape : ByteArray) (i : Nat) :=
   hash ("hinoki-trace/v1".toUTF8 ++ tape ++ le i)
 
@@ -12,12 +24,15 @@ def seedAt (tape : ByteArray) (i : Nat) :=
 provisional until dataWords verifies every rejection and exhaustion. -/
 def redraws (seeds : ByteArray) := seeds.size / 32 - 5
 
+/-- Reconstruct the five scheduled seeds and any extra draws for rejected round pads. -/
 def seedTape (tape : ByteArray) (extra : Nat) :=
   (List.range (5+extra)).foldl (fun b i => b ++ seedAt tape i) ByteArray.empty
 
+/-- Encode the expected word counts for each mask stream, including single-word redraws. -/
 def readCounts (p : Profile) (l : Layout) (extra : Nat) :=
   numbers ([l.witness-l.first] ++ List.replicate extra 1 ++ [4*p.arith,l.active-l.witness-1,3072])
 
+/-- Multiply two packed field elements modulo X¹²⁸ + X⁷ + X² + X + 1. -/
 def gfMul (a b : Nat) : Nat := Id.run do
   let mut x := a
   let mut y := b
@@ -28,6 +43,7 @@ def gfMul (a b : Nat) : Nat := Id.run do
     y := y >>> 1
   return acc
 
+/-- Read the little-endian field word at word index `i`. -/
 def word128 (b : ByteArray) (i : Nat) := readLE b (16*i) 16
 
 def fieldWords (count : Nat) (f : Nat → Nat) : ByteArray := Id.run do
@@ -86,6 +102,7 @@ def roundPads (raw : ByteArray) (start count extra : Nat) (draw : Nat → ByteAr
   guard (used == extra)
   return out
 
+/-- Assemble logical witness and pad words, requiring the recorded redraw count to match. -/
 def dataWords (p : Profile) (l : Layout) (grid tape : ByteArray) (extra : Nat) : Option ByteArray := do
   guard (grid.size ≤ l.first*16 && tape.size == 8)
   let raw := masks (seedAt tape 0) ((l.witness-l.first)*16)
@@ -96,10 +113,12 @@ def dataWords (p : Profile) (l : Layout) (grid tape : ByteArray) (extra : Nat) :
     tail.extract 0 cut ++ arithmeticPads p (seedAt tape (1+extra)) ++
     tail.extract (cut+32*p.arith) tail.size ++ binaryPads p l (seedAt tape (2+extra))
 
+/-- Place the logical data and tape-derived pads in the physical BEEP message. -/
 def masked (l : Layout) (data tape : ByteArray) (extra : Nat) :=
   let raw := masks (seedAt tape (3+extra)) (3072*16)
   fieldWords (2^l.packed) (maskedWord 0 Nat.xor (word128 raw) (word128 data) l.active 128)
 
+/-- Lift logical weights to the same fixed placement as the masked message. -/
 def extended (l : Layout) (weights : ByteArray) :=
   fieldWords (2^l.packed) (physicalWeight 0 Nat.xor (word128 weights) l.active 128)
 

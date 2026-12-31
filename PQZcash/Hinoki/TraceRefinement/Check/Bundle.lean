@@ -2,6 +2,18 @@ module
 public import PQZcash.Hinoki.Spec.Prover.Public
 public import PQZcash.Hinoki.TraceRefinement.Format
 
+/-! # Checking a captured run
+
+The key digest ties the recorded run to a particular compiled relation. Rebuild
+that key first, then replay assignment and check the equations on the same grid.
+The prover replay uses that grid and the recorded tape to reconstruct the
+commitments and opening.
+
+The last comparison ties the transcript to what a verifier actually receives.
+Both the wire record and the structured public view must encode the recorded
+proof bytes. The verifier outcome itself comes from the recorder.
+-/
+
 @[expose] public section
 namespace PQZcash.Hinoki.TraceRefinement
 open Spec
@@ -34,6 +46,7 @@ def checkDimensions (t : KeyTrace) : Verdict := do
   let d ← measure t.circuit t.sections t.expansion
   if d ≠ expectedDimensions t.circuit then throw s!"relation dimensions {repr d}"
 
+/-- Checks the pinned key image and the dimensions of its supplied expansion. -/
 def checkKey (t : KeyTrace) : Verdict := do
   checkImage t
   checkDimensions t
@@ -72,6 +85,7 @@ def checkView (events result : ByteArray) (w : Proof) : Verdict := do
   | none => throw "invalid structured proof"
   | some b => requireEq "structured publication" b result
 
+/-- Checks canonical wire framing, transcript replay, public encoding and reported status. -/
 def checkPublication (t : KeyTrace) (r : Run) : Verdict := do
   let w ← decodeWire r.wire
   requireEq "wire framing" r.wire w.record
@@ -85,24 +99,27 @@ def checkProjection (t : KeyTrace) (r : Run) : Verdict := do
   requireEq "Pallas projection" projected.1 r.pallasWeights
   requireEq "Pallas affine bridge" projected.2 r.bridge
 
+/-- Checks relation satisfaction and replays the recorded witness assignment. -/
 def checkAssignment (t : KeyTrace) (r : Run) : Verdict := do
   checkWitness t r
   checkProgramFromInputs t.sections t.expansion t.key.shape r.x r.inputs t.program r.advice r.grid r.values
 
+/-- Checks honest prover evidence for the recorded assignment and supplied events. -/
 def checkProver (t : KeyTrace) (r : Run) : Verdict := do
   checkPacking t r
   checkExtension (layoutFor t.circuit t.sections) r
   checkWork r.events
   checkProjection t r
-  openingBatch (profile t.circuit) (layoutFor t.circuit t.sections) t.sections t.expansion r.grid r.data r.pallasWeights r.events r.bridge r.forest r.ringMasks r.ringWeights
-  checkBinarySum (profile t.circuit) (layoutFor t.circuit t.sections) t.sections t.expansion r.grid r.data r.events
-  checkRingWeights (layoutFor t.circuit t.sections) r.events r.data r.ringTerminal r.ringWeights
-  checkRing (layoutFor t.circuit t.sections) r.events r.data r.ringTerminal r.ringMasks
+  checkClaimBatch (profile t.circuit) (layoutFor t.circuit t.sections) t.sections t.expansion r.grid r.data r.pallasWeights r.events r.bridge r.forest r.ringMasks r.ringWeights
+  checkBinarySumcheck (profile t.circuit) (layoutFor t.circuit t.sections) t.sections t.expansion r.grid r.data r.events
+  checkRingSwitchWeights (layoutFor t.circuit t.sections) r.events r.data r.ringTerminal r.ringWeights
+  checkRingSwitch (layoutFor t.circuit t.sections) r.events r.data r.ringTerminal r.ringMasks
   checkCommitments r.events r.message (seedAt r.tape (4+redraws r.seeds))
   checkWeights r.events r.weights r.data
   checkFoldsFromWeights r.events r.message r.physical
   checkSalts r.events (seedAt r.tape (4+redraws r.seeds))
 
+/-- Checks a run against the key named by its recorded digest. -/
 def checkCapture (t : KeyTrace) (r : Run) : Verdict := do
   checkImage t
   requireEq "run key" r.keyDigest t.key.digest

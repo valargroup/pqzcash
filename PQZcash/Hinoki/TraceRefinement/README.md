@@ -7,7 +7,7 @@ these same equations.
 
 For JS2, [preprocessing](../Spec/Keygen/Measure.lean) reads the supplied relation,
 checks its expansion and dimensions, and derives the pinned key with 30,916 active
-words. The [assignment](../Spec/Prover/Program.lean) starts at selected advice,
+words. The [assignment](../Spec/Prover/WitnessProgram.lean) starts at selected advice,
 binary inputs, the public instance and the supplied slot program. Lean checks
 [every constraint](../Spec/Prover/Execution.lean) and uses the same packed grid
 for [the successful run](../Spec/Prover/HonestRun.lean). It reconstructs the
@@ -20,6 +20,38 @@ execution and the reported production verifier outcome remain trusted. Lean
 implements the underlying hashes and arithmetic. Acceptance gives no compiler
 equivalence, failure or distributional guarantee. See [coverage and limits](STATUS.md) for the
 measured key geometry and the checks performed at each stage.
+
+## Following the seven steps in Lean
+
+The step numbers follow “The protocol” in `crates/hinoki/docs/writeup.typ` in
+the common repository. Start with the [witness grid](../Spec/Prover/WitnessProgram.lean).
+The equations read slots and bits from it, while the commitment sees packed words.
+The reductions explain how to check both kinds of equations with one opening.
+
+**Step 1** [packs the witness](../Spec/Prover/WitnessPacking.lean) and
+[commits to the masked message](../Spec/Prover/BeepCommitment.lean).
+For masking, follow [fixed placement](../Spec/Keygen/FixedMask.lean) and Rust’s
+`pcs/beep/fixed_mask.rs`. The older seeded layout and mixer in the writeup
+do not apply to these keys.
+
+**Steps 2–4** start with the [Pallas sumcheck](../Spec/Prover/PallasSumcheck.lean).
+Its output is linear in slots. The [limb bridge](../Spec/Prover/LimbBridge.lean)
+rewrites it in terms of the bits in those slots. [BitZ](../Spec/Prover/BitZ.lean)
+expresses the integer folds as products so [GKR](../Spec/Prover/ProductGKR.lean)
+can reduce them over the same binary field used by the commitment.
+
+**Step 5** reduces the [binary gates](../Spec/Prover/BinarySumcheck.lean) and
+[projects their operands](../Spec/Prover/BinaryProjection.lean) onto the grid.
+After adding the bit equalities, [both claims](../Spec/Prover/ClaimBatch.lean)
+now have one coefficient per bit and can be combined.
+
+**Steps 6–7** close the gap between bits and words. The
+[ring switch](../Spec/Prover/RingSwitch.lean) uses field traces to turn the bit
+claim into a [packed inner product](../Spec/Prover/PackedWeights.lean).
+[BEEP](../Spec/Prover/BeepFolds.lean) folds that claim against the message
+committed in Step 1. [Transcript replay](../Spec/Prover/TranscriptReplay.lean)
+reconstructs the challenges across all seven steps. Two Rust labels still
+contain “Akita” because their exact bytes enter the transcript.
 
 ## Reproduce
 

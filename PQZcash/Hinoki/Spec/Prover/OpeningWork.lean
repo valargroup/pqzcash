@@ -1,16 +1,17 @@
 module
 
 public import PQZcash.Hinoki.Spec.Keygen.Preprocess
-public import PQZcash.Hinoki.Spec.Prover.Effects
+public import PQZcash.Hinoki.Spec.Prover.TranscriptReplay
 
 @[expose] public section
 
 /-!
-# Work and fingerprint sampling
+# Replaying work and fingerprint sampling in Steps 4–7
 
-Check the opening proof-of-work sites in Akita, the ring switch, and BEEP
-against the prover's first-success convention. Reconstruct the three Akita
-fingerprint primes from their samples and rejection decisions.
+A work nonce depends on the transcript just before its absorption. Walk the
+schedule to locate each such state and check that the recorded nonce is the
+first success. In Step 4 the same ordering fixes which samples yield the three
+distinct fingerprint primes. The earlier circuit work is checked in `CircuitWire`.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -38,7 +39,7 @@ structure Site where
   deriving Inhabited
 
 /-- Check the work at each scheduled frame using the digest before absorbing it.
-    Effects replay has already validated all frames and their sampled bytes. -/
+    Transcript replay has already validated all frames and their sampled bytes. -/
 def checkSites (input : @& ByteArray) (frames : @& Array Frame) (initial : State)
     (sites : @& Array Site) (compact : Bool) : Except String Unit := do
   let mut state := initial
@@ -66,7 +67,7 @@ def powMod (base exponent modulus : Nat) : Nat := Id.run do
   return acc
 
 /-- The deterministic Miller–Rabin predicate used for `u64` candidates by the
-    production Akita fingerprint sampler. -/
+    production BitZ fingerprint sampler. -/
 def prime64 (n : Nat) : Bool := Id.run do
   if n < 2 || n ≥ 2 ^ 64 then
     return false
@@ -110,10 +111,10 @@ def checkPrimeFrames (input : @& ByteArray) (frames : @& Array Frame) (start : N
       next ← expect frames next absorbTag lengthBytes 1
       let event := frames[sample]!
       unless readLength input event.payload == candidate do
-        throw s!"Akita fingerprint prime mismatch at byte {event.offset}"
+        throw s!"BitZ fingerprint prime mismatch at byte {event.offset}"
       accepted := accepted.push candidate
   unless accepted.size == primeCount do
-    throw "Akita fingerprint sampling did not produce three distinct primes"
+    throw "BitZ fingerprint sampling did not produce three distinct primes"
   return next
 
 structure Schedule where
@@ -180,7 +181,8 @@ def traceLanes : Nat := 128
 /-- Gate arities of the pinned JS2 and key-switch authorizations. -/
 def ringGateLog (p : Profile) : Nat := if p.rowLog == 16 then 21 else 18
 
-def akitaSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compact : Bool) :
+/-- Locate the Step 4 work frames and check the prime samples between the quotient messages. -/
+def bitzSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compact : Bool) :
     Except String (Array Site) := do
   let mut state ← reductionHeader frames input compact
   state ← state.consume absorbTag (KeyPolicy.ceilDiv (64 + p.rowLog) 8) (2 * p.columns)
@@ -195,9 +197,10 @@ def akitaSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (comp
     state ← state.product input
   state ← state.challenge (productChecks * (p.rowLog + 1))
   if let some extra := frames[state.next]? then
-    throw s!"surplus Akita work transcript frame at byte {extra.offset}"
+    throw s!"surplus BitZ work transcript frame at byte {extra.offset}"
   return state.sites
 
+/-- Locate the binary sumcheck and ring-switch work frames in their shared transcript. -/
 def ringSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compact : Bool)
     (gateLog : Nat) : Except String (Array Site) := do
   let header ← reductionHeader frames input compact
@@ -222,6 +225,7 @@ def ringSites (input : @& ByteArray) (frames : Array Frame) (p : Profile) (compa
     throw s!"surplus ring-switch work transcript frame at byte {extra.offset}"
   return stop.sites
 
+/-- Locate the opening work frames for the two BEEP levels. -/
 def beepSites (frames : @& Array Frame) (p : Profile) (active packedLog : Nat) :
     Except String (Array Site) := do
   let stop := messageEnd active 128
@@ -241,7 +245,7 @@ end OpeningWork
 
 open TranscriptReplay OpeningWork
 
-/-- Check the work threshold and first successful nonce at every Akita, ring-switch and BEEP site.
+/-- Check the work threshold and first successful nonce at every BitZ, ring-switch and BEEP site.
     Circuit sumcheck work belongs to proof-stream validation. -/
 def checkWork (events : ByteArray) : Except String Unit := do
   let (openingFrames, _) ← checkedOpening events
@@ -256,14 +260,14 @@ def checkWork (events : ByteArray) : Except String Unit := do
   let midpoint := start + (events.size - start) / 2
   let frames ← readFrames events start midpoint
   let domains := frames.filter (·.tag == domainTag)
-  let akita ← readFrames events domains[1]!.stop domains[2]!.offset
+  let bitz ← readFrames events domains[1]!.stop domains[2]!.offset
   let ring ← readFrames events domains[2]!.stop domains[3]!.offset
   let openingPrefix ← readFrames events domains[3]!.stop domains[4]!.offset
-  let akitaState ← startDomain events domains[1]! "Halo2 BitZ Akita reduction v1"
+  let bitzState ← startDomain events domains[1]! bitzReductionDomain
   let ringState ← startDomain events domains[2]! "Halo2 BitZ ring switch v1"
   let beepState ← startDomain events domains[3]! "Halo2 BEEP opening v2"
   let beepState ← replay events beepState openingPrefix
-  checkSites events akita akitaState (← akitaSites events akita p compact) compact
+  checkSites events bitz bitzState (← bitzSites events bitz p compact) compact
   checkSites events ring ringState (← ringSites events ring p compact (ringGateLog p)) compact
   checkSites events openingFrames beepState (← beepSites openingFrames p active packedLog) false
 

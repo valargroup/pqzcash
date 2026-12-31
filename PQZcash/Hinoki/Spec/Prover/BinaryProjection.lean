@@ -1,7 +1,17 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.BinarySum
-public import PQZcash.Hinoki.Spec.Prover.Rows
+public import PQZcash.Hinoki.Spec.Prover.BinarySumcheck
+public import PQZcash.Hinoki.Spec.Prover.BeepFolds
+
+/-!
+# Step 5. From gate operands to bits and bit equalities
+
+Follow the binary sumcheck challenges to get a weight for each logical wire.
+A derived wire stands for an affine expression in earlier wires, so substituting
+in reverse order moves its weight back to the inputs. Once the weights reach
+physical bit addresses, add the sampled equality weights at both ends of each
+binding. This gives the binary claim before multiplication by β.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -17,7 +27,7 @@ structure BinaryContribution where
 namespace BinaryProject
 open FieldRelation (Read available readN failRead label)
 open BlockExpansion (Aligned)
-open BinarySum (Step challenge field)
+open BinarySumcheck (Step challenge field)
 
 structure Form where
   publicValue : Nat
@@ -30,8 +40,8 @@ def expression (n v : Nat) (terms : Array (Nat × Nat) := #[]) : Form := Id.run 
   return ⟨v,a⟩
 
 def Form.add (a b : Form) (w : Nat := 1) : Form :=
-  ⟨a.publicValue ^^^ BinarySum.product b.publicValue w,
-   a.coeff.zipWith (fun x y => x ^^^ BinarySum.product y w) b.coeff⟩
+  ⟨a.publicValue ^^^ BinarySumcheck.product b.publicValue w,
+   a.coeff.zipWith (fun x y => x ^^^ BinarySumcheck.product y w) b.coeff⟩
 
 def readMasked (n i : Nat) : Step Form := do
   return expression n (← field 0 16) #[(i,1)]
@@ -128,7 +138,7 @@ def gates (blocks : Array Aligned) (gateEq productEq : Array Nat) (eta nslots nd
         let j := a.productBase+a.lane+(prod-a.product)*a.width
         if j ≥ np then failRead "binary projection product index"
         let left := HonestRows.product mult productEq[j]!
-        let right := BinarySum.product (HonestRows.product mult left) gw
+        let right := BinarySumcheck.product (HonestRows.product mult left) gw
         w ← scatter w left stop
         w ← scatter w right stop
         prod := prod+1
@@ -277,9 +287,9 @@ def binaryProjection (p : Profile) (l : Layout) (s : Sections) (e : Expansion)
       unless state.pos == stop do throw "trailing binary projection frames"
       pure b
     | .error msg _ => throw msg
-  let blocks ← BinarySum.alignment s.binary
+  let blocks ← BinarySumcheck.alignment s.binary
   let w ← FieldRelation.exact "binary projection gates" e.gates (BinaryProject.gates blocks
-    (BinarySum.equality batch.gates ng) (BinarySum.equality batch.products np) batch.eta n nd)
+    (BinarySumcheck.equality batch.gates ng) (BinarySumcheck.equality batch.products np) batch.eta n nd)
   let w ← FieldRelation.exact "binary projection definitions" e.derived (BinaryProject.substitute w)
   let (dense,constant) ← FieldRelation.exact "binary projection placement" s.placement
     (BinaryProject.place e.addresses (events.extract seed.payload seed.stop) w.slots (2^l.logBits))

@@ -1,10 +1,18 @@
 module
 public import PQZcash.Hinoki.TraceRefinement.Internal.Bundle
 
+/-! # Capacity of the pinned key policies
+
+The admitted field-bit count fixes the layout inputs to the policy for each
+profile. This reduces capacity for an accepted key to two concrete checks,
+including space for 16 undisclosed words in a closed first-tree row.
+-/
+
 @[expose] public section
 namespace PQZcash.Hinoki.TraceRefinement.Internal
 open Spec
 
+/-- Derives the policy from the profile and the layout of the supplied sections. -/
 def keyPolicy (c : Circuit) (s : Sections) : List Nat :=
   let p := profile c
   let l := layoutFor c s
@@ -15,6 +23,7 @@ def fixedPolicy : Circuit → List Nat
   | .ks => policy 3692 13 4 7 12 10 13
 
 set_option maxRecDepth 4096 in
+/-- Identifies the derived policy once the field-bit count matches the profile. -/
 theorem fixed_policy (c : Circuit) (s : Sections)
     (h : readLE s.fields 0 8 = (profile c).fieldBits) : keyPolicy c s = fixedPolicy c := by
   simp only [keyPolicy, layoutFor, h]
@@ -34,6 +43,7 @@ def capacity (p : Spec.Profile) (v : List Nat) : Bool :=
     get 10 ≤ 2 && get 7 ≤ get 6 && get 16 ≤ get 15 &&
     fits (get 0) (get 2) (get 1) && get 5 + 16 ≤ get 4
 
+/-- Checks the policy bounds for any key accepted by the preprocessing checker. -/
 theorem accepted_capacity (t : KeyTrace) (h : checkKey t = .ok ()) :
     capacity (profile t.circuit) (keyPolicy t.circuit t.sections) = true := by
   rw [fixed_policy _ _ (key_trace_refines t h).1.1.2.1]

@@ -5,11 +5,14 @@ public import PQZcash.Hinoki.Spec.Hash
 @[expose] public section
 
 /-!
-# Concrete transcript replay
+# Replaying the transcript through the BEEP opening
 
-The recorder writes a BEEP binding transcript, then the circuit, Akita, ring
-switch and opening transcripts from the prover and verifier. The opening runs
-its own copy of the binding transcript without modifying the opening state.
+The recording begins with the Step 1 witness binding. The prover and verifier then
+record their circuit, reduction, ring-switch and opening transcripts. Replay compares
+the two recordings and reproduces the challenges from absorbed bytes. Step 7 also
+replays the binding in a separate transcript state. The resulting opening frames
+locate both sets of sampled rows and their Merkle multiproofs for the row and wire
+checks.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -22,6 +25,7 @@ def lengthBytes : Nat := 8
 def headerBytes : Nat := 1 + lengthBytes
 def fieldBytes : Nat := 16
 
+/-- A tagged event with byte offsets into the recording. The payload ends just before `stop`. -/
 structure Frame where
   tag : UInt8
   offset : Nat
@@ -49,6 +53,7 @@ def readFrame (input : @& ByteArray) (offset limit : Nat) : Except String Frame 
     throw s!"truncated event payload at byte {offset}"
   return ⟨tag, offset, payload, payload + len⟩
 
+/-- Decode whole events covering exactly the interval from `start` up to `limit`. -/
 def readFrames (input : @& ByteArray) (start limit : Nat) : Except String (Array Frame) := do
   let mut frames := #[]
   let mut offset := start
@@ -86,11 +91,13 @@ def State.digest (state : State) : ByteArray :=
   let words := Blake2s.compress state.chain (Blake2s.blockWords state.pending 0) bytes.toUInt64 true
   Blake2s.appendDigest ByteArray.empty words Blake2s.digestBytes
 
+/-- Check the domain label before initializing its transcript state. -/
 def startDomain (input : @& ByteArray) (frame : Frame) (name : String) : Except String State := do
   unless frame.tag == domainTag && input.extract frame.payload frame.stop == name.toUTF8 do
     throw s!"expected transcript domain {name} at byte {frame.offset}"
   return initialState.update (input.extract (frame.offset + 1) frame.stop)
 
+/-- Reproduce each sampled byte string from the transcript state at the corresponding frame. -/
 def replay (input : @& ByteArray) (initial : State) (frames : Array Frame) :
     Except String State := do
   let mut state := initial
@@ -109,8 +116,12 @@ def replay (input : @& ByteArray) (initial : State) (frames : Array Frame) :
       throw s!"unexpected domain event at byte {frame.offset}"
   return state
 
+/-- Rust hashes this exact Step 4 domain label, including its historical spelling. -/
+def bitzReductionDomain : String := "Halo2 BitZ Akita reduction v1"
+
 def bindingDomain : String := "Halo2 BEEP witness binding v2"
 
+/-- Read the binding prefix and return its end offset, active word count and first root. -/
 def readBinding (input : @& ByteArray) : Except String (Nat × Nat × ByteArray) := do
   let domain ← readFrame input 0 input.size
   let state ← startDomain input domain bindingDomain
@@ -325,6 +336,7 @@ def checkOpening (input : @& ByteArray) (frames : @& Array Frame) (p : OpeningPr
     (input.extract secondRoot.payload secondRoot.stop) true
   return ⟨rootIndex, firstQuery, finalQuery, omittedLane⟩
 
+/-- Replay the recording and return the opening frames with the indices of its validated queries. -/
 def checkedOpening (events : ByteArray) : Except String (Array Frame × OpeningWire) := do
   let (bindingEnd, dataWords, bindingRoot) ← readBinding events
   let profile ← openingProfile dataWords
@@ -340,7 +352,7 @@ def checkedOpening (events : ByteArray) : Except String (Array Frame × OpeningW
     if frames[i]!.tag == domainTag then
       domains := domains.push i
   let domainNames := #[
-    "Halo2 BitZ circuit proof v1", "Halo2 BitZ Akita reduction v1",
+    "Halo2 BitZ circuit proof v1", bitzReductionDomain,
     "Halo2 BitZ ring switch v1", "Halo2 BEEP opening v2", bindingDomain
   ]
   unless domains.size == domainNames.size && domains[0]! == 0 do

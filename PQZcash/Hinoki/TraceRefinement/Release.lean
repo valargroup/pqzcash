@@ -2,6 +2,12 @@ module
 public import PQZcash.Hinoki.TraceRefinement.Check.Bundle
 import PQZcash.Hinoki.TraceRefinement.Internal.Bundle
 
+/-! # The capture refinement statement
+
+Checker success relates supplied compilation artifacts and recorded prover
+data to the Lean specification for the pinned profiles.
+-/
+
 @[expose] public section
 namespace PQZcash.Hinoki.TraceRefinement
 open Spec
@@ -23,6 +29,7 @@ def CaptureRefinement : Prop :=
       publish w = r.result ∧ r.status = bytes [1] ∧
       ∃ v, Public.normalize r.events w = .ok v ∧ Public.encode v = some r.result
 
+/-- Every decoded capture accepted by the checker satisfies the stated refinement predicates. -/
 theorem capture_refines : CaptureRefinement := Internal.bundle_refines
 
 end PQZcash.Hinoki.TraceRefinement

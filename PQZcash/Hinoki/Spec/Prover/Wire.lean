@@ -1,11 +1,22 @@
 module
-public import PQZcash.Hinoki.Spec.Prover.Witness
-public import PQZcash.Hinoki.Spec.Prover.Work
+public import PQZcash.Hinoki.Spec.Prover.WitnessPacking
+public import PQZcash.Hinoki.Spec.Prover.OpeningWork
+
+/-!
+# From transcript events to the published proof
+
+A transcript includes challenges and repeated context that the verifier can
+reconstruct. To recover the proof, follow the schedule and keep the messages
+that actually go on the wire. The trace stores each component with an eight-byte
+length. Publication instead prefixes only the variable streams, using four bytes
+for each length.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
 open TranscriptReplay
 
+/-- Proof components in publication order, before adding the wire length prefixes. -/
 structure Proof where
   root : ByteArray
   binding : ByteArray
@@ -16,13 +27,17 @@ structure Proof where
   opening : ByteArray
 
 def Proof.parts (w : Proof) := [w.root,w.binding,w.nonce,w.pallas,w.bits,w.reduction,w.opening]
+/-- Encode all seven components with the capture format’s uniform length prefixes. -/
 def Proof.record (w : Proof) := w.parts.foldl (fun a b => a ++ le b.size ++ b) ByteArray.empty
 def stream (b : ByteArray) := le b.size 4 ++ b
+/-- Assemble the exact proof bytes sent to the verifier. -/
 def publish (w : Proof) :=
   w.root ++ w.binding ++ w.nonce ++ stream w.pallas ++ w.bits ++ stream w.reduction ++ stream w.opening
 
 def absorb (b : ByteArray) := bytes [0] ++ le b.size ++ b
 
+/-- Bind the key and public inputs to the commitment. The final label is Rust’s
+literal `TRANSCRIPT_TAG`, whose historical spelling is part of the hash input. -/
 def circuitHeader (p : Profile) (k : KeyImage) (x : ByteArray) (w : Proof) := Id.run do
   let mut h := absorb k.domain ++ absorb k.relation ++ absorb (le p.rowLog)
   let mut offset := 0
@@ -134,6 +149,7 @@ def checkSchedule (input : @& ByteArray) (frames : @& Array Frame) (start : Nat)
 
 end CircuitWire
 
+/-- Encode the reduction messages, narrowing eight-byte work nonces for compact JS2 proofs. -/
 def packedWire (fs : Array ByteArray) (compact : Bool) : Except String ByteArray := do
   let mut out := ByteArray.empty
   for b in fs do
@@ -143,6 +159,7 @@ def packedWire (fs : Array ByteArray) (compact : Bool) : Except String ByteArray
     else out := out ++ b
   return out
 
+/-- Match the proof to the statement, transcript schedule and reconstructed opening bytes. -/
 def checkWire (p : Profile) (l : Layout) (k : KeyImage) (x events : ByteArray) (w : Proof) :
     Except String Unit := do
   let beep ← beepWire events
@@ -173,7 +190,7 @@ def checkWire (p : Profile) (l : Layout) (k : KeyImage) (x events : ByteArray) (
     w.bits.size == CircuitWire.fp64Columns*lengthBytes + (2*fieldBytes + lengthBytes)*l.logBits &&
     raw == CircuitWire.pallasTag ++ w.pallas ++ w.bits do throw "circuit messages"
   let compact := p.rowLog == 16
-  let _ ← OpeningWork.akitaSites events (phase 1) p compact
+  let _ ← OpeningWork.bitzSites events (phase 1) p compact
   let _ ← OpeningWork.ringSites events (phase 2) p compact (OpeningWork.ringGateLog p)
   let hdr := #[context 0,w.root,w.binding,bytes [p.rowLog,l.logBits-p.rowLog],k.frame] ++
     (if compact then #["compact opening work v1".toUTF8] else #[]) ++

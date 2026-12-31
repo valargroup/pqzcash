@@ -1,9 +1,20 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.Witness
-public import PQZcash.Hinoki.Spec.Prover.Effects
+public import PQZcash.Hinoki.Spec.Prover.WitnessPacking
+public import PQZcash.Hinoki.Spec.Prover.TranscriptReplay
 
 @[expose] public section
+
+/-!
+# Recovering the Step 7 inner product
+
+The opening transcript describes the weights on the packed witness by an evaluation
+point and the images of a binary basis. Applying that linear map to the equality
+polynomial at each occupied index gives the witness coefficients. The descriptor
+supplies the remaining coefficients directly for the pad claims. Their dot product
+with the logical data gives the target that BEEP must open on the physical message.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
 namespace PackedWeights
@@ -41,6 +52,7 @@ def readFields (events : ByteArray) (frames : Array Frame) (idx : Nat) :
   for i in [:count] do result := result.push (readLE events frames[idx+1+i]!.payload 16)
   return (result, idx+1+count)
 
+/-- Extract the descriptor before the nested BEEP binding and return the active word count with it. -/
 def openingPrefix (events : ByteArray) : Except String (Nat × Array Frame) := do
   let (start,active,_) ← readBinding events
   let rest := events.size-start

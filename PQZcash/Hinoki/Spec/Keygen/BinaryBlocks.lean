@@ -1,9 +1,18 @@
 module
 
 public import PQZcash.Hinoki.Spec.Keygen.Preprocess
-public import PQZcash.Hinoki.Spec.Keygen.Relation
+public import PQZcash.Hinoki.Spec.Keygen.PallasRelation
 
 @[expose] public section
+
+/-!
+# Expanding repeated binary blocks
+
+JS2 stores a reusable shape for repeated blocks. A placement supplies the indices
+that turn local instructions into affine forms and gates on logical wires. Checking
+the resulting records byte for byte lets the evaluator use the supplied expansion.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
 namespace BlockExpansion
@@ -46,6 +55,7 @@ def readShapes (raw : ByteArray) (count : Nat) : Except String (Array Shape) :=
       set {s with pos := s.pos+n*w}
     return shapes
 
+/-- The gate and product indices of a block and their destinations in the interleaved tables. -/
 structure Aligned where
   gate : Nat
   product : Nat

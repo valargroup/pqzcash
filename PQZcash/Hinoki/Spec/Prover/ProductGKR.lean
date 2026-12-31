@@ -1,16 +1,18 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.Commit
-public import PQZcash.Hinoki.Spec.Prover.Work
+public import PQZcash.Hinoki.Spec.Prover.BeepCommitment
+public import PQZcash.Hinoki.Spec.Prover.OpeningWork
 
 @[expose] public section
 
 /-!
-# Honest BitZ product forest
+# Step 4. Reducing the BitZ products with GKR
 
-The binary witness chooses one or its row image in each of the first two fold lanes.
-The supplied auxiliary trees occupy separate lanes and are extended with ones. Starting
-from these leaves, recompute all product layers and all masked sumcheck messages.
+Each column fold or auxiliary product is the root of a tree. The prover builds
+the trees from the leaves up. GKR goes the other way, reducing a claim on a
+layer to a claim on its children. Recomputing the layers lets us check every
+masked round. At the leaves, each factor depends on at most one bit, so the
+last evaluation gives a linear claim on the grid and its pads.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -167,7 +169,7 @@ def laneData (input : Input) (grid : @& ByteArray) (i : Nat) : Option (Array Nat
     let bit := col*rows+j.val
     if ((grid[bit/8]?.getD 0) >>> (bit%8).toUInt8) &&& 1 == 1 then image[j.val]! else 1)
 
-/-- Public integer announcements and the initial lane challenge from the Akita domain. -/
+/-- Public integer announcements and the initial lane challenge from the BitZ domain. -/
 def readHeader (p : Profile) (l : Layout) (events : ByteArray) :
     Except String (OpeningWork.Schedule × Array Nat × Array Nat) := do
   let (start,active,_) ← readBinding events
@@ -175,7 +177,7 @@ def readHeader (p : Profile) (l : Layout) (events : ByteArray) :
   let frames ← readFrames events start (start+(events.size-start)/2)
   let domains := frames.filter (·.tag == domainTag)
   unless domains.size == 5 && events.extract domains[1]!.payload domains[1]!.stop ==
-    "Halo2 BitZ Akita reduction v1".toUTF8 do throw "GKR transcript domain"
+    bitzReductionDomain.toUTF8 do throw "GKR transcript domain"
   let fs ← readFrames events domains[1]!.stop domains[2]!.offset
   let laneLog := l.logBits-p.rowLog+2
   let mut s ← OpeningWork.reductionHeader fs events (p.rowLog == 16)
@@ -355,11 +357,12 @@ end ProductForest
 
 /-- Recompute the honest GKR transcript from the committed mask words, witness grid,
 two row-image vectors, and supplied auxiliary lane leaves. -/
-def checkForest (p : Profile) (l : Layout) (events grid data forest : ByteArray) : Except String Unit := do
+def checkProductGKR (p : Profile) (l : Layout) (events grid data forest : ByteArray) : Except String Unit := do
   let f ← FieldRelation.exact "forest" forest (ProductForest.readInput p l)
   let (plans, roots) ← ProductForest.readPlans p l events data
   ProductForest.verify f grid plans roots
 
+/-- The arithmetic side of the Step 5 batch, with grid weights factored by row and column. -/
 structure ArithmeticContribution where
   /-- Three factors of the bit-indexed arithmetic form: row, column, and auxiliary padding.
   The column field multipliers are expanded into byte lookup tables. -/
@@ -370,6 +373,7 @@ structure ArithmeticContribution where
   masks : Array Nat
   target : Nat
 
+/-- Recover one grid or pad coefficient without expanding the full matrix. -/
 @[inline] def ArithmeticContribution.weight (a : @& ArithmeticContribution) (bit : Nat) : Nat :=
   if bit ≥ a.firstBit && bit < a.firstBit + a.padding.size then a.padding[bit-a.firstBit]!
   else

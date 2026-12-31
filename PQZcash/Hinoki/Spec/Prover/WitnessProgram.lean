@@ -1,5 +1,15 @@
 module
-public import PQZcash.Hinoki.Spec.Keygen.Binary
+public import PQZcash.Hinoki.Spec.Keygen.BinaryRelation
+
+/-!
+# From circuit inputs to the witness grid
+
+The supplied program tells the prover how to fill the slots. First evaluate the
+binary instructions and place their bits. Then use the selected advice, public
+instance and earlier slots to compute the field values. A slot can share a word
+with its neighbours, so each write preserves the bits outside its range.
+`Satisfies` separately checks the equations on the resulting grid.
+-/
 
 @[expose] public section
 namespace PQZcash.Hinoki.Spec
@@ -311,6 +321,7 @@ def productValue (coeff produced : Array Nat) : Read Nat := do
   for _ in [:degree] do v := v*(← linear coeff produced)%modulus
   return v*(← checked coeff (← readN 4) "product coefficient")%modulus
 
+/-- Run the field instructions in dependency order, tracking slot values and packed bits together. -/
 def execute (fields initial : ByteArray) (advice : Std.HashMap Nat Nat)
     (t : Tables) (cols : Array (Array Nat)) : Read ByteArray := do
   let mut packed := initial

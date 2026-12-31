@@ -1,7 +1,16 @@
 module
-public import PQZcash.Hinoki.Spec.Keygen.Binary
+public import PQZcash.Hinoki.Spec.Keygen.BinaryRelation
 
 @[expose] public section
+
+/-!
+# Accounting for bit ranges in the witness grid
+
+Several arithmetic slots can view the same bits. Taking the union of their ranges
+gives the extent of the arithmetic allocation. Reconciling the cell bindings then
+lets preprocessing check where separated binary storage begins.
+-/
+
 namespace PQZcash.Hinoki.Spec
 namespace Intervals
 open FieldRelation (Read readN failRead available)

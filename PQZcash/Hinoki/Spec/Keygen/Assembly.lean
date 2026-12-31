@@ -1,24 +1,16 @@
 module
 
-public import PQZcash.Hinoki.Spec.Keygen.Relation
+public import PQZcash.Hinoki.Spec.Keygen.PallasRelation
 
 @[expose] public section
 
 /-!
-# Structural checks at the Halo 2 assembly boundary
+# Checking the Halo 2 assembly against the compiled relation
 
-`checkAssembly` consumes the HAS1 stream written after selector compression. It checks
-the row and column dimensions against the compiled field header and the complete multiset
-of candidate bindings against the binary circuit's binding trailer. These drivers reuse
-the candidate field compilation. A Rust run that discards it and recompiles with different
-bindings is outside this comparison.
-
-The checker validates expression syntax, canonical field constants, references, fixed
-dictionaries, lookup arities, delegated assignments and the copy permutation. It does
-not specialize expressions by row, resolve aliases, eliminate or inline advice, lower
-lookups, prove delegated reads under specialization, or synthesize the compiled field
-equations or binary gates. Context strings are parsed, but the binary binding trailer
-contains no context against which to compare them.
+After selector compression, the HAS1 stream describes the circuit before row specialization.
+Check its column references, expressions, lookup arities and copy permutation. The compiled
+field header supplies the expected dimensions and the binary trailer supplies the multiset
+of candidate bindings. The comparison assumes the drivers reuse the candidate field compilation.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -221,7 +213,10 @@ def bindings (d : Dimensions) (delegated : Delegations) (assigned required : Cel
 
 end HaloAssembly
 
-/-- Check the complete HAS1 input stream and its field and binary boundary measurements. -/
+/-- Check HAS1 syntax, dimensions and binding candidates. The binary trailer omits
+context strings, so only their syntax is checked. This comparison covers the path
+that reuses the candidate compilation. Row specialization, lowering and fallback
+recompilation are outside its scope. -/
 def checkAssembly (assembled fields binary : ByteArray) : Except String Unit :=
   FieldRelation.exact "assembled" assembled do
     let d ← HaloAssembly.dimensions fields

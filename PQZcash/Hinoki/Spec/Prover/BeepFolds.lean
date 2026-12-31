@@ -1,17 +1,19 @@
 module
 
-public import PQZcash.Hinoki.Spec.Prover.Effects
-public import PQZcash.Hinoki.Spec.Prover.Witness
+public import PQZcash.Hinoki.Spec.Prover.TranscriptReplay
+public import PQZcash.Hinoki.Spec.Prover.WitnessPacking
 
 @[expose] public section
 
 /-!
-# Honest BEEP evaluations from the masked words
+# Checking the values disclosed by BEEP
 
-Evaluate the normalized novel basis at the sampled row indices and binding points.
-Between levels the low message coordinate is interpolated at each recorded fold challenge.
-The first binding and the first DEEP round use the interleaved lane polynomial.
-The checks include every disclosed DEEP pair and the padded terminal message.
+Step 7 opens an inner product against the masked message committed in Step 1.
+The checker evaluates that message in the normalized novel basis at the recorded
+binding points and queried rows. Each fold substitutes its transcript challenge for
+the low coordinate, yielding the message for the next round. This lets the checker
+follow the DEEP evaluations through to the padded terminal message. Supplying the
+physical weights also lets it check the sumcheck coefficients against the same folds.
 -/
 
 namespace PQZcash.Hinoki.Spec
@@ -35,6 +37,7 @@ def byteProducts (scalar : Nat) : Array Nat := Id.run do
       x := doubleField x
   return table
 
+/-- Multiply a field word by the scalar used to build the `byteProducts` table. -/
 @[inline] def product (table : @& Array Nat) (word : Nat) : Nat := Id.run do
   if word == 0 then return 0
   let mut lo := word.toUInt64
@@ -56,6 +59,7 @@ structure Basis where
   normalizers : Array Nat
   inverses : Array Nat
 
+/-- Compute the subspace polynomial normalizers shared by the additive FFT and row evaluations. -/
 def basis (log : Nat) : Basis := Id.run do
   let mut norms := #[]
   let mut invs := #[]
@@ -66,6 +70,7 @@ def basis (log : Nat) : Basis := Id.run do
     invs := invs.push (inverse x)
   return ⟨norms, invs⟩
 
+/-- Evaluate the normalized basis factors at one field point. -/
 def factors (b : Basis) (log point : Nat) : Array Nat := Id.run do
   let mut norms := #[]
   let mut x := point
@@ -103,9 +108,11 @@ def evaluationFactors (b : Basis) (outerLog laneLog z : Nat) : Array Nat := Id.r
     p := gfMul p p
   return xs ++ factors b outerLog p
 
+/-- Evaluate the interleaved message at a binding or DEEP point. -/
 def interleaved (b : Basis) (values : Array Nat) (outerLog laneLog z : Nat) : Array Nat :=
   evalFactors values (evaluationFactors b outerLog laneLog z)
 
+/-- Interpolate each adjacent pair at the challenge to eliminate the low message coordinate. -/
 def foldLow (message : Array Nat) (point : Nat) : Array Nat := Id.run do
   let table := byteProducts point
   let mut out := Array.emptyWithCapacity (message.size / 2)

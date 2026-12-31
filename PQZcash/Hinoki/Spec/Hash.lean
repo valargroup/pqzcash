@@ -5,11 +5,11 @@ public import Std
 @[expose] public section
 
 /-!
-# Executable Hinoki BLAKE2s suite
+# The Hinoki BLAKE2s suite
 
-This implements the 32-byte BLAKE2s digests and the unknown-length BLAKE2Xs
-streams used by `crates/hinoki/src/suite.rs`. It computes concrete hash outputs
-from input bytes.
+Domain-separated digests bind serialized records to their role in the protocol.
+When the transcript or mask generator needs a stream of bytes, the suite uses
+BLAKE2Xs with the unknown-length parameter and returns the requested prefix.
 -/
 
 namespace PQZcash.Hinoki.Spec

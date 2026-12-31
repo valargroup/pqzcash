@@ -1,8 +1,17 @@
 module
 
-public import PQZcash.Hinoki.Spec.Keygen.Relation
+public import PQZcash.Hinoki.Spec.Keygen.PallasRelation
 
 @[expose] public section
+
+/-!
+# Preparing the Pallas equations for step 2
+
+Step 2 batches equations with equality-polynomial weights. Read each product as a row
+of factor values and put its equation weight on the last factor. Grouping rows by
+degree gives the tables used by the field sumcheck.
+-/
+
 namespace PQZcash.Hinoki.Spec
 
 namespace PallasRun
@@ -29,6 +38,7 @@ structure Group where
   rows : Array (Array Nat)
   deriving Inhabited
 
+/-- The linear contribution and product groups for the same weighted Pallas equations. -/
 structure Batch where
   slots : Array Nat
   constant : Nat

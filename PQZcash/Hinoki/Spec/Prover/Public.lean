@@ -2,6 +2,17 @@ module
 public import PQZcash.Hinoki.Spec.Prover.Wire
 
 @[expose] public section
+
+/-!
+# From the public prover messages to proof bytes
+
+The public view groups the messages around the two BEEP commitments and keeps the
+queried rows with their positions, Merkle siblings and second-tree salts. Transcript
+replay supplies the row positions and identifies the lane recoverable from the fold
+claim. Encoding uses that lane number to omit one word per final row and appends
+the resulting opening to the earlier proof components.
+-/
+
 namespace PQZcash.Hinoki.Spec
 namespace Public
 
@@ -26,6 +37,7 @@ structure View where
 def digest (x : Digest) : ByteArray := ⟨x.toArray⟩
 def buf (x : List UInt8) : ByteArray := ⟨x.toArray⟩
 
+/-- Serialize the public view in wire order, omitting the derived lane of each salted row. -/
 def encode (v : View) : Option ByteArray := do
   let binding :: nonce :: pallas :: bits :: reduction :: ring :: rest := v.before | none
   let [lane] :: last := v.after | none
@@ -47,6 +59,7 @@ def encode (v : View) : Option ByteArray := do
 def sized (n : Nat) (b : ByteArray) : Except String (Vector UInt8 n) :=
   if h : b.data.size = n then .ok ⟨b.data,h⟩ else .error s!"public element size {n}"
 
+/-- Split the proof opening against the replayed frames and recover both queried row sets. -/
 def normalize (events : ByteArray) (w : Proof) : Except String View := do
   let (frames,wire) ← checkedOpening events
   let beep ← beepWire events
