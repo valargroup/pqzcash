@@ -7,17 +7,34 @@ public import PQZcash.Fields.Binary128
 public import PQZcash.Fields.Fp64
 public import PQZcash.Hinoki.Merkle
 public import PQZcash.Hinoki.Transcript
+public import PQZcash.Hinoki.ZK.Blake2sForget
+public import PQZcash.Hinoki.ZK.Blake2sTrees
+public import PQZcash.Hinoki.ZK.Blake2sWork
+public import PQZcash.Hinoki.ZK.Blake2sWorkRetry
+public import PQZcash.Hinoki.ZK.Blake2sOpen
+public import PQZcash.Hinoki.ZK.FiatShamirOpenBridge
+public import PQZcash.Hinoki.ZK.FiatShamirOpenRun
+public import PQZcash.Hinoki.ZK.SaltSeedOpen
+public import PQZcash.Hinoki.ZK.Blake2sBridge
+public import PQZcash.Hinoki.ZK.Blake2sFormat
+public import PQZcash.Hinoki.ZK.Blake2s
+public import PQZcash.Hinoki.ZK.Blake2sTranscript
+public import PQZcash.Hinoki.ZK.Blake2sMerkle
 public import PQZcash.Hinoki.ZK.Compose
+public import PQZcash.Hinoki.ZK.FiatShamirRetry
 public import PQZcash.Hinoki.ZK.JointView
 public import PQZcash.Hinoki.ZK.Mask
 public import PQZcash.Hinoki.ZK.Novel
 public import PQZcash.Hinoki.ZK.NovelRows
 public import PQZcash.Hinoki.ZK.Prefix
+public import PQZcash.Hinoki.ZK.ROM
 public import PQZcash.Hinoki.ZK.RecoveryS
+public import PQZcash.Hinoki.ZK.SaltSeed
 public import PQZcash.Hinoki.ZK.Sampling
 public import PQZcash.Hinoki.ZK.Stage
 public import PQZcash.Hinoki.ZK.Trace
 public import PQZcash.Hinoki.ZK.TraceBasis
+public import PQZcash.Hinoki.ZK.Trees
 public import PQZcash.Hinoki.ZK.Xor
 public import PQZcash.Meta.AxiomCheck
 public import PQZcash.Polynomial.SchwartzZippel
@@ -303,6 +320,91 @@ assert_computable PQZcash.Hinoki.ZK.Triple.coinStage
 assert_computable PQZcash.Hinoki.ZK.Xor.coinStage
 assert_computable PQZcash.Hinoki.ZK.Trace.coinStage +choice
 
+-- The oracles of the BLAKE2s suite that the Rust calls at `8fd5d966`, its transcript and the
+-- hashes of its Merkle trees (`Blake2s.lean`, `Blake2sTranscript.lean`, `Blake2sMerkle.lean`).
+-- Every answer is 32 bytes. `blake2sCall_injective`: different queries are different calls of
+-- BLAKE2s. One leaf oracle answers both kinds of leaf (`LeafKind`: `HinokiL1` without a salt,
+-- `HinokiA1` salted; `LeafKind.personal_injective`). A sample is the squeeze of the Rust, three
+-- kinds of calls: the digest of the transcript, the root of the stream on the digest, and the
+-- blocks of the stream on the root
+-- (`Transcript.squeeze`). A block of the stream of the salts is a random function of the seed
+-- and the index: the root of that stream is not modelled. The files `Blake3.lean`,
+-- `Transcript.lean` and `Merkle.lean` of `PQZcash/Hinoki/`, pinned above, model an older revision
+-- of the Rust, and nothing in this section uses them.
+assert_axioms PQZcash.Hinoki.ZK.labelBytes_injective
+assert_axioms PQZcash.Hinoki.ZK.domainMessage_inj
+assert_axioms PQZcash.Hinoki.ZK.Context.label_injective
+assert_axioms PQZcash.Hinoki.ZK.Context.length_label_lt
+assert_computable PQZcash.Hinoki.ZK.LeafKind.personal
+assert_axioms PQZcash.Hinoki.ZK.LeafKind.personal_injective
+assert_axioms PQZcash.Hinoki.ZK.blake2sCall_injective
+assert_computable PQZcash.Hinoki.ZK.blake2sCall
+assert_computable PQZcash.Hinoki.ZK.Context.label
+assert_computable PQZcash.Hinoki.ZK.Context.isChain
+assert_computable PQZcash.Hinoki.ZK.transcriptCall
+assert_axioms PQZcash.Hinoki.ZK.transcriptCall_inj
+assert_axioms PQZcash.Hinoki.ZK.transcriptCall_personal
+assert_axioms PQZcash.Hinoki.ZK.transcriptCall_ne_keyedBlock
+assert_computable PQZcash.Hinoki.ZK.Transcript.streamRootQuery
+assert_computable PQZcash.Hinoki.ZK.Transcript.streamBlockQuery
+assert_computable PQZcash.Hinoki.ZK.Transcript.streamBlocks
+assert_computable PQZcash.Hinoki.ZK.Transcript.squeeze
+assert_axioms PQZcash.Hinoki.ZK.Transcript.queries_squeeze
+assert_axioms PQZcash.Hinoki.ZK.Transcript.runTables_squeeze
+assert_axioms PQZcash.Hinoki.ZK.Transcript.length_squeeze
+assert_axioms PQZcash.Hinoki.ZK.Transcript.runTables_sample
+assert_axioms PQZcash.Hinoki.ZK.Transcript.length_sample
+assert_axioms PQZcash.Hinoki.ZK.Transcript.streamRootQuery_inj
+assert_axioms PQZcash.Hinoki.ZK.Transcript.streamBlockQuery_inj
+assert_computable PQZcash.Hinoki.ZK.hashInContext
+assert_computable PQZcash.Hinoki.ZK.rowSaltsBlock
+assert_axioms PQZcash.Hinoki.ZK.Transcript.Valid.absorb
+assert_axioms PQZcash.Hinoki.ZK.Transcript.Valid.sample
+assert_axioms PQZcash.Hinoki.ZK.Transcript.digestQuery_inj
+assert_axioms PQZcash.Hinoki.ZK.Transcript.sampleQuery_inj
+assert_axioms PQZcash.Hinoki.ZK.Transcript.digestQuery_ne_sampleQuery
+assert_axioms PQZcash.Hinoki.ZK.Transcript.workQuery_inj
+assert_axioms PQZcash.Hinoki.ZK.Transcript.circuitWorkQuery_inj
+assert_axioms PQZcash.Hinoki.ZK.Transcript.of_checkWork
+assert_axioms PQZcash.Hinoki.ZK.Transcript.of_checkCircuitWork
+assert_axioms PQZcash.Hinoki.ZK.Transcript.leadingZeros_prob
+assert_computable PQZcash.Hinoki.ZK.Transcript.sample
+assert_computable PQZcash.Hinoki.ZK.Transcript.checkWork
+assert_computable PQZcash.Hinoki.ZK.Transcript.checkCircuitWork
+assert_axioms PQZcash.Hinoki.ZK.Merkle.Parent.bytes_inj
+assert_axioms PQZcash.Hinoki.ZK.Merkle.OpenedRow.bytes_inj
+assert_computable PQZcash.Hinoki.ZK.Merkle.Opening.verify +choice
+
+-- A random oracle that the challenger can program, and the hiding of salted leaves
+-- (`Program.lean`, `ROM.lean`, `Trees.lean`). Generic: not yet composed with Hinoki's prover.
+assert_axioms PQZcash.Oracle.ProgComp.run_lift
+assert_axioms PQZcash.Oracle.MultiOracleComp.runRandom_askAll
+assert_axioms PQZcash.Oracle.MultiOracleComp.askAll_queryBound
+assert_axioms PQZcash.Oracle.twoPhase_eq
+assert_axioms PQZcash.Oracle.expect_runRandom_le_of_hidden
+assert_axioms PQZcash.Oracle.expect_runRandom_ge_of_hidden
+assert_axioms PQZcash.Oracle.ProgComp.expect_run_le_programQueries
+assert_axioms PQZcash.Oracle.ProgComp.expect_programQueries_le_run
+assert_axioms PQZcash.Oracle.programQueries_error_bound
+assert_axioms PQZcash.Oracle.prior_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.coord_prob_le
+assert_axioms PQZcash.Hinoki.ZK.delayedTail_bad_prob_le
+assert_axioms PQZcash.Hinoki.ZK.merkleLevels_queryBound
+assert_computable PQZcash.Oracle.ProgComp.bind +choice
+assert_computable PQZcash.Oracle.ProgComp.lift +choice
+assert_computable PQZcash.Oracle.ProgComp.programAll +choice
+assert_computable PQZcash.Oracle.ProgComp.programQueries +choice
+assert_computable PQZcash.Oracle.twoPhaseComp +choice
+assert_computable PQZcash.Hinoki.ZK.honestCommit +choice
+assert_computable PQZcash.Hinoki.ZK.delayedCommit +choice
+assert_computable PQZcash.Hinoki.ZK.openedEntries +choice
+assert_computable PQZcash.Hinoki.ZK.delayedOpen +choice
+assert_computable PQZcash.Hinoki.ZK.saltedLeafBytes +choice
+assert_computable PQZcash.Oracle.ProgComp.installAll
+assert_computable PQZcash.Oracle.entriesAt
+assert_computable PQZcash.Oracle.MultiOracleComp.askAll
+assert_computable PQZcash.Hinoki.ZK.merkleLevels
+
 -- A capped number of attempts in the interactive game (`Retry.lean`). Each attempt has fresh coins.
 -- Nothing here covers a random oracle whose cache outlives an attempt. For that, see the
 -- `FiatShamirTry` and `FiatShamirForget` sections below.
@@ -370,6 +472,25 @@ assert_axioms PQZcash.Hinoki.ZK.Novel.eval_Xpoly_of_mem
 assert_axioms PQZcash.Hinoki.ZK.Novel.eval_Xpoly_two_pow_mul
 assert_axioms PQZcash.Hinoki.ZK.Novel.linearIndependent_beta128
 
+-- Fiat–Shamir in the programmable random-oracle model, for one commitment and `n` rounds
+-- (`RootGuess.lean`, `FiatShamir.lean`, `FiatShamirRetry.lean`): the failure of the simulator at a
+-- programming step, for one attempt and for a loop on one cache. Generic: there is no instance for
+-- Hinoki.
+assert_axioms PQZcash.Hinoki.ZK.leafInputs_bad_prob_le
+assert_axioms PQZcash.Hinoki.ZK.merkleRoot_guess_le
+assert_axioms PQZcash.Hinoki.ZK.rootGuess_le
+assert_axioms PQZcash.Hinoki.ZK.sampleQuery_root_injective
+assert_axioms PQZcash.Hinoki.ZK.merkleLevels_root_guess_le
+assert_axioms PQZcash.Hinoki.ZK.inputGuess_of_root
+assert_axioms PQZcash.Hinoki.ZK.inputGuess_of_answer
+assert_axioms PQZcash.Hinoki.ZK.fsSim_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.openLaw_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.retryLoop_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.uniform_coord_prob_le
+assert_computable PQZcash.Hinoki.ZK.treeRoot
+assert_computable PQZcash.Hinoki.ZK.fsSim +choice
+assert_computable PQZcash.Hinoki.ZK.retryLoop +choice
+
 -- Folding, one peeling step, and the abstract peeling theorem that concludes `Covers` (`Fold.lean`,
 -- `Peel.lean`). The placement of pads is in `LayoutS.lean`.
 assert_axioms PQZcash.Hinoki.ZK.Fold.sum_eqTable
@@ -377,6 +498,30 @@ assert_axioms PQZcash.Hinoki.ZK.Peel.peel_step
 assert_axioms PQZcash.Hinoki.ZK.Peel.peel_fold
 assert_axioms PQZcash.Hinoki.ZK.Peel.peeling
 assert_axioms PQZcash.Hinoki.ZK.Peel.covers_of_peeling_capstone
+
+-- Hiding of the leaves of one tree across the attempts of a loop on one oracle cache, the attempt
+-- of the simulator with a public test after the rounds, and the format at the random-oracle model
+-- of BLAKE2s (`LeavesRetry.lean`, `FiatShamirTry.lean`, `Blake2sFormat.lean`). One tree, no proof
+-- of work, no instance for Hinoki's prover.
+assert_axioms PQZcash.Hinoki.ZK.delayedLeaves_cache_error_bound
+assert_axioms PQZcash.Hinoki.ZK.delayedCont_bad_prob_le
+assert_axioms PQZcash.Hinoki.ZK.honestLoop_queryBound
+assert_axioms PQZcash.Hinoki.ZK.honestLoop_cache_error_bound
+assert_axioms PQZcash.Hinoki.ZK.delayedLoop_eq_retryLoop
+assert_axioms PQZcash.Hinoki.ZK.honestLoop_twoPhase_error_bound
+assert_axioms PQZcash.Hinoki.ZK.retryLoop_exhaust_prob_le
+assert_axioms PQZcash.Hinoki.ZK.fsTrySim_fail_le
+assert_axioms PQZcash.Hinoki.ZK.blake2sNext_root_injective
+assert_axioms PQZcash.Hinoki.ZK.blake2sNext_block_injective
+assert_axioms PQZcash.Hinoki.ZK.viewInputs_msgsFrom
+assert_computable PQZcash.Hinoki.ZK.honestLoop +choice
+assert_computable PQZcash.Hinoki.ZK.delayedLoop +choice
+assert_computable PQZcash.Hinoki.ZK.delayedTry +choice
+assert_computable PQZcash.Hinoki.ZK.fsTrySim +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sFormat +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sProver +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sNext
+assert_computable PQZcash.Hinoki.ZK.viewInputs
 
 -- The rows of the compact opening and the structured placement S (`Level.lean`, `Disclosures.lean`,
 -- `LayoutS.lean`, `CoversS.lean`, `RecoveryS.lean`). `Level0Forced`, the step of the coverage
@@ -397,6 +542,50 @@ assert_axioms PQZcash.Hinoki.ZK.LayoutS.cube_lowFinal_le_map_range_P
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.map_fold_range_P
 assert_axioms PQZcash.Hinoki.ZK.LayoutS.final_step
 
+-- Retries where only the passing attempt is simulated (`HiddenRun.lean`, `FiatShamirForget.lean`,
+-- `FiatShamirHalt.lean`, `Blake2sForget.lean`). The interactive input is agreement on passing
+-- views and on the probability of failure. A failed attempt may stop after any round. One tree,
+-- no proof of work, a test that does not read the root, the salts or the cache, one published
+-- proof, no instance for Hinoki's prover.
+assert_axioms PQZcash.Oracle.MultiOracleComp.fresh_of_mem_support
+assert_axioms PQZcash.Oracle.expect_run_le_of_hidden
+assert_axioms PQZcash.Oracle.expect_run_ge_of_hidden
+assert_axioms PQZcash.Oracle.log_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.discard_entries
+assert_axioms PQZcash.Hinoki.ZK.discard_hit_expect_le
+assert_axioms PQZcash.Hinoki.ZK.expect_stopEnd_le
+assert_axioms PQZcash.Hinoki.ZK.expect_forgetEnd_le
+assert_axioms PQZcash.Hinoki.ZK.stopEnd_forgetEnd_eventClose
+assert_axioms PQZcash.Hinoki.ZK.stop_forget_twoPhase_eventClose
+assert_axioms PQZcash.Hinoki.ZK.forget_mixture_eventClose
+assert_axioms PQZcash.Hinoki.ZK.forgetLoop_fail_le
+assert_axioms PQZcash.Hinoki.ZK.fsForget_views_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.discardGuess_of_root
+assert_axioms PQZcash.Hinoki.ZK.run_programQueries_fsRoundsHalt
+assert_axioms PQZcash.Hinoki.ZK.run_fsHaltHybrid
+assert_axioms PQZcash.Hinoki.ZK.fsStopSim_fail_le
+assert_axioms PQZcash.Hinoki.ZK.fsHaltHybrid_retry_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.haltGame_views_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.fsHaltRealGame_views_error_bound
+assert_axioms PQZcash.Hinoki.ZK.fiatShamir_halt_forget_error_bound
+assert_axioms PQZcash.Hinoki.ZK.merkleNode_guess_le
+assert_axioms PQZcash.Hinoki.ZK.pairs_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.nodeGuess_le
+assert_axioms PQZcash.Hinoki.ZK.merkleLevels_treeGuess
+assert_axioms PQZcash.Hinoki.ZK.blake2s_discardGuess
+assert_axioms PQZcash.Hinoki.ZK.blake2sForgetBound_ge
+assert_axioms PQZcash.Hinoki.ZK.blake2s_fiatShamir_halt_forget_error_bound
+assert_computable PQZcash.Hinoki.ZK.fsForgetSim +choice
+assert_computable PQZcash.Hinoki.ZK.fsJunk +choice
+assert_computable PQZcash.Hinoki.ZK.fsStopSim +choice
+assert_computable PQZcash.Hinoki.ZK.fsPass +choice
+assert_computable PQZcash.Hinoki.ZK.fsChooseHalt +choice
+assert_computable PQZcash.Hinoki.ZK.fsHaltHybrid +choice
+assert_computable PQZcash.Hinoki.ZK.haltTail +choice
+assert_computable PQZcash.Hinoki.ZK.forgetView
+assert_computable PQZcash.Hinoki.ZK.haltLen
+assert_computable PQZcash.Hinoki.ZK.fsRoundsHalt
+
 -- The compact game for placement S (`CompactS.lean`, `NovelRows.lean`). Conditional on a simulated
 -- prefix and on the late check implying coverage. The model draws every opening coin before any
 -- later row. Hinoki's prover sends rows between coins, so a failed attempt of the real prover is
@@ -405,11 +594,103 @@ assert_axioms PQZcash.Hinoki.ZK.NovelRows.tens_apply
 assert_axioms PQZcash.Hinoki.ZK.NovelRows.laneWeight_pow
 assert_axioms PQZcash.Hinoki.ZK.NovelRows.Xpoly_add_two_pow_mul
 
+-- The round-by-round honest-verifier game and its bridge to the random-oracle layer (`Rounds.lean`,
+-- `FiatShamirBridge.lean`, `Blake2sBridge.lean`, `RoundsToy.lean`, `CompactSBridge.lean`). The
+-- round-by-round law is the coins-first law cut at the first halt. Of a failed attempt only the
+-- fact of failure is simulated. One tree, no proof of work.
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.play_eq_map_replay
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.replay_eq_truncate
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.interleaved_eq_coinsFirst
+assert_axioms PQZcash.Hinoki.ZK.Rounds.cut_eq_none_iff
+assert_axioms PQZcash.Hinoki.ZK.Rounds.passed_truncate
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.interleaved_passed
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.interleaved_forget_eq
+assert_axioms PQZcash.Hinoki.ZK.Rounds.interleaved_successOnly_hvzk_capstone
+assert_computable PQZcash.Hinoki.ZK.Rounds.Prover.rounds
+assert_computable PQZcash.Hinoki.ZK.Rounds.Prover.view
+assert_computable PQZcash.Hinoki.ZK.Rounds.Prover.replay
+assert_computable PQZcash.Hinoki.ZK.Rounds.cut
+assert_computable PQZcash.Hinoki.ZK.Rounds.truncate
+assert_computable PQZcash.Hinoki.ZK.Rounds.pass
+assert_computable PQZcash.Hinoki.ZK.Rounds.passed
+assert_computable PQZcash.Hinoki.ZK.Rounds.classify
+assert_axioms PQZcash.Hinoki.ZK.roundInputs_rounds
+assert_axioms PQZcash.Hinoki.ZK.interactiveView_fsProver
+assert_axioms PQZcash.Hinoki.ZK.interactiveView_forget_eq_interleaved
+assert_axioms PQZcash.Hinoki.ZK.hint_of_interleaved
+assert_computable PQZcash.Hinoki.ZK.roundInputs
+assert_computable PQZcash.Hinoki.ZK.RoundProver.fsProver +choice
+assert_computable PQZcash.Hinoki.ZK.RoundProver.fsHalt +choice
+assert_axioms PQZcash.Hinoki.ZK.viewInputs_roundHist
+assert_axioms PQZcash.Hinoki.ZK.blake2sRoundProver_fsProver
+assert_axioms PQZcash.Hinoki.ZK.blake2s_rounds_fiatShamir_halt_forget_error_bound
+assert_computable PQZcash.Hinoki.ZK.roundHist
+assert_computable PQZcash.Hinoki.ZK.blake2sInput
+assert_computable PQZcash.Hinoki.ZK.blake2sReading +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sRounds +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sRoundProver +choice
+assert_axioms PQZcash.Hinoki.ZK.Rounds.law_one_successOnly
+assert_computable PQZcash.Hinoki.ZK.Rounds.kept
+assert_computable PQZcash.Hinoki.ZK.Rounds.ofOption
+
+-- The proof-of-work test over BLAKE2s (`Blake2sWork.lean`): a uniform hash passes it with
+-- probability `2 ^ -bits`.
+assert_axioms PQZcash.Hinoki.ZK.blake2s_workAccept
+
+-- The compact opening for placement S in rounds, with decoded challenges (`RoundsDecode.lean`,
+-- `LevelRounds.lean`, `OpeningRounds.lean`, `CompactSDecode.lean`, `PlacementSRounds.lean`,
+-- `FiatShamirTreesBridge.lean`). The opening's round layout is proved. Here the step list in rounds
+-- is the hypothesis `PrefixRounds`. `Schedule.prefixRounds` and `CompactS.placementS_rows` below
+-- build it and tie the committed columns to the committed word, for a column code that is a
+-- parameter. One challenge per group of coins, no proof of work, no bound on how often an attempt
+-- fails.
+assert_axioms PQZcash.Hinoki.ZK.Rounds.Prover.drop_rounds
+assert_axioms PQZcash.Hinoki.ZK.uniform_fin_append
+assert_axioms PQZcash.Hinoki.ZK.forgetView_comp
+
+-- The seeds of proof-of-work searches, and salts derived from a seed (`JunkLoop.lean`,
+-- `FiatShamirWork.lean`, `WorkSchedule.lean`, `Blake2sWorkRetry.lean`, `SaltSeed.lean`). The keyed
+-- stream of the salts is a random oracle of the key and the block index.
+assert_axioms PQZcash.Hinoki.ZK.seed_mem_prob_le
+assert_axioms PQZcash.Hinoki.ZK.seedsFresh_prob_le
+assert_axioms PQZcash.Hinoki.ZK.blockSeed_prob_le
+assert_axioms PQZcash.Hinoki.ZK.seed_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.seed_salts_error_bound
+assert_axioms PQZcash.Hinoki.ZK.twoSeedInput_hit_prob_le
+assert_axioms PQZcash.Hinoki.ZK.twoSeedInput_not_injective_prob_le
+assert_axioms PQZcash.Hinoki.ZK.junk_loop_twoPhase_eventClose
+assert_axioms PQZcash.Hinoki.ZK.junkGuessMix_of_fibre
+assert_computable PQZcash.Hinoki.ZK.cutTape
+assert_computable PQZcash.Hinoki.ZK.WState.step
+assert_computable PQZcash.Hinoki.ZK.wrun
+assert_computable PQZcash.Hinoki.ZK.blockSeed
+assert_computable PQZcash.Hinoki.ZK.blake2sWorkQuery
+assert_computable PQZcash.Hinoki.ZK.seedBlocks
+assert_computable PQZcash.Hinoki.ZK.twoSeedInput
+assert_computable PQZcash.Hinoki.ZK.seededTry +choice
+
+-- Definitions the random-oracle statement for Recovery is stated with. The games and the simulator
+-- `attemptSimulator` are laws: they have an axioms entry only and are not shown to be algorithms.
+assert_computable PQZcash.Hinoki.ZK.fsPass₂ +choice
+assert_computable PQZcash.Hinoki.ZK.fsStopSim₂ +choice
+assert_computable PQZcash.Hinoki.ZK.treeStage +choice
+assert_computable PQZcash.Hinoki.ZK.openedRowsAt +choice
+
 -- The simulator as a function of explicit randomness, with exactly the simulated law
 -- (`SimRun.lean`). The entries below include the definitions the simulator's value depends on.
 -- Where an entry has `+choice`, choice enters through proofs and instances, not data. The simulated
 -- game itself is a law and has no computability entry: the uniform draw of the randomness is not
 -- compiled. No running time is bounded.
+assert_computable PQZcash.Fields.F128
+assert_computable PQZcash.Hinoki.ZK.Blake2sComp
+assert_computable PQZcash.Hinoki.ZK.Block
+assert_computable PQZcash.Hinoki.ZK.Digest
+assert_computable PQZcash.Hinoki.ZK.Transcript.Entry.bytes
+assert_computable PQZcash.Hinoki.ZK.Transcript.Entry.payload
+assert_computable PQZcash.Hinoki.ZK.Transcript.Entry.tag
+assert_computable PQZcash.Hinoki.ZK.Transcript.encode
+assert_computable PQZcash.Hinoki.ZK.Transcript.samplePrefix
+assert_computable PQZcash.Hinoki.ZK.Transcript.sampleQuery
 assert_computable PQZcash.Hinoki.ZK.Checks.Affine.addScaled
 assert_computable PQZcash.Hinoki.ZK.Checks.Affine.const
 assert_computable PQZcash.Hinoki.ZK.Checks.Affine.dense
@@ -435,6 +716,8 @@ assert_computable PQZcash.Hinoki.ZK.Disclosures.pinRow
 assert_computable PQZcash.Hinoki.ZK.Disclosures.switchRows +choice
 assert_computable PQZcash.Hinoki.ZK.Disclosures.weight₀ +choice
 assert_computable PQZcash.Hinoki.ZK.Disclosures.weight₁ +choice
+assert_computable PQZcash.Hinoki.ZK.FSFormat₂.tape₁ +choice
+assert_computable PQZcash.Hinoki.ZK.FSFormat₂.tape₂ +choice
 assert_computable PQZcash.Hinoki.ZK.Fold.coeffTwo
 assert_computable PQZcash.Hinoki.ZK.Fold.coeffZero
 assert_computable PQZcash.Hinoki.ZK.Fold.delta
@@ -463,6 +746,7 @@ assert_computable PQZcash.Hinoki.ZK.LayoutS.coord
 assert_computable PQZcash.Hinoki.ZK.LayoutS.padFun +choice
 assert_computable PQZcash.Hinoki.ZK.LayoutS.top
 assert_computable PQZcash.Hinoki.ZK.LayoutS.wordAt
+assert_computable PQZcash.Hinoki.ZK.LeafOut
 assert_computable PQZcash.Hinoki.ZK.Level.Coins.tail
 assert_computable PQZcash.Hinoki.ZK.Level.Point
 assert_computable PQZcash.Hinoki.ZK.Level.Tab
@@ -499,6 +783,7 @@ assert_computable PQZcash.Hinoki.ZK.Recovery.terminalSteps
 assert_computable PQZcash.Hinoki.ZK.Result.bind
 assert_computable PQZcash.Hinoki.ZK.Result.map
 assert_computable PQZcash.Hinoki.ZK.Result.mapAbort
+assert_computable PQZcash.Hinoki.ZK.Rounds.View
 assert_computable PQZcash.Hinoki.ZK.Schedule.Ev
 assert_computable PQZcash.Hinoki.ZK.Schedule.Halt
 assert_computable PQZcash.Hinoki.ZK.Schedule.Kind.Pad
@@ -520,6 +805,99 @@ assert_computable PQZcash.Hinoki.ZK.Triple.Abort
 assert_computable PQZcash.Hinoki.ZK.Triple.Factors
 assert_computable PQZcash.Hinoki.ZK.Xor.Abort
 assert_computable PQZcash.Hinoki.ZK.Xor.Words
+assert_computable PQZcash.Hinoki.ZK.histOf
+assert_computable PQZcash.Hinoki.ZK.reveal +choice
+assert_computable PQZcash.Hinoki.ZK.tapeEntries
+assert_computable PQZcash.Hinoki.ZK.blake2s
+assert_computable PQZcash.Hinoki.ZK.instFintypeRangeBlake2sOracleBlake2s +choice
+assert_computable PQZcash.Oracle.MultiOracleComp.bind
+assert_computable PQZcash.Oracle.MultiOracleComp.instMonad
+assert_computable PQZcash.Oracle.OracleSpec.Log
+assert_computable PQZcash.Oracle.OracleSpec.Query
+assert_computable PQZcash.Oracle.ProgComp.instMonad +choice
+
+-- The success-only retry theorem for a format in which the first tree's opened columns and salts
+-- are absorbed into the transcript before the last chain of challenges, as in the Rust
+-- (`LeavesOpen.lean`, `FiatShamirOpen.lean`, `FiatShamirOpenRoot.lean`,
+-- `FiatShamirOpenBridge.lean`, `SaltSeedOpen.lean`, `Blake2sOpen.lean`, `FiatShamirOpenRun.lean`).
+-- Generic in the prover. Searches enter as stop rules only: the queries of proofs of work are not
+-- modelled in these files. The BLAKE2s format of `Blake2sOpen.lean` keeps one 32-byte block per
+-- round and one transcript context, where the Rust samples 16 bytes per field element and uses
+-- five contexts.
+assert_axioms PQZcash.Hinoki.ZK.openTail_bad_prob_le
+assert_axioms PQZcash.Hinoki.ZK.delayedCont₃_bad_prob_le
+assert_axioms PQZcash.Hinoki.ZK.delayedLeaves₃_cache_error_bound
+assert_axioms PQZcash.Hinoki.ZK.honestLoop₃_cache_error_bound
+assert_axioms PQZcash.Hinoki.ZK.honestLoop₃_twoPhase_error_bound
+assert_axioms PQZcash.Hinoki.ZK.run_fsOpenHybrid
+assert_axioms PQZcash.Hinoki.ZK.fsOpenHybrid_retry_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.fsOpenRealGame_views_error_bound
+assert_axioms PQZcash.Hinoki.ZK.openGame_views_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.openForget_views_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.fiatShamir_open_forget_error_bound
+assert_axioms PQZcash.Hinoki.ZK.fsOpenSimGame_exhaust_prob_le
+assert_axioms PQZcash.Hinoki.ZK.treeStages_fail_le_of_clean
+assert_axioms PQZcash.Hinoki.ZK.openStage_open_fail_prob_le
+assert_axioms PQZcash.Hinoki.ZK.fsPass₃_fail_le_of_clean
+assert_axioms PQZcash.Hinoki.ZK.openPassFail_of_root
+assert_axioms PQZcash.Hinoki.ZK.openStage_junkHit_le
+assert_axioms PQZcash.Hinoki.ZK.fsJunk₃_junkHit_le_of_clean
+assert_axioms PQZcash.Hinoki.ZK.openJunkGuess_of_root
+assert_axioms PQZcash.Hinoki.ZK.cutTape_eq_or
+assert_axioms PQZcash.Hinoki.ZK.lift_honestLoop₃_eq_retryLoop
+assert_axioms PQZcash.Hinoki.ZK.honestLoop₃_twoPhase_eq_uniformSaltGame
+assert_axioms PQZcash.Hinoki.ZK.fsOpenSeededGame_error_bound
+assert_axioms PQZcash.Hinoki.ZK.blake2sOpenFoot_node
+assert_axioms PQZcash.Hinoki.ZK.blake2sOpenFoot_transcript
+assert_axioms PQZcash.Hinoki.ZK.blake2sOpenFoot_leaf
+assert_axioms PQZcash.Hinoki.ZK.fsOpenSimGame_map_uniform
+assert_axioms PQZcash.Hinoki.ZK.FSFormat₃
+assert_axioms PQZcash.Hinoki.ZK.OpenRules
+assert_axioms PQZcash.Hinoki.ZK.FSProver₃
+assert_axioms PQZcash.Hinoki.ZK.Tapes₃
+assert_axioms PQZcash.Hinoki.ZK.openTapes
+assert_axioms PQZcash.Hinoki.ZK.OpenPassFail
+assert_axioms PQZcash.Hinoki.ZK.OpenJunkGuess
+assert_axioms PQZcash.Hinoki.ZK.fsOpenRealGame
+assert_axioms PQZcash.Hinoki.ZK.fsOpenSimGame
+assert_axioms PQZcash.Hinoki.ZK.openDraw
+assert_axioms PQZcash.Hinoki.ZK.openView
+assert_axioms PQZcash.Hinoki.ZK.ViewClean₃
+assert_axioms PQZcash.Hinoki.ZK.OpenClean
+assert_axioms PQZcash.Hinoki.ZK.fsOpenSeededGame
+assert_axioms PQZcash.Hinoki.ZK.Blake2sView₃
+assert_axioms PQZcash.Hinoki.ZK.Blake2sProof₃
+assert_axioms PQZcash.Hinoki.ZK.blake2sOpenBound
+assert_axioms PQZcash.Hinoki.ZK.Choose₃
+assert_axioms PQZcash.Hinoki.ZK.fsOpenRunGame
+assert_computable PQZcash.Hinoki.ZK.honestTry₃ +choice
+assert_computable PQZcash.Hinoki.ZK.honestLoop₃ +choice
+assert_computable PQZcash.Hinoki.ZK.delayedTry₃ +choice
+assert_computable PQZcash.Hinoki.ZK.delayedLoop₃ +choice
+assert_computable PQZcash.Hinoki.ZK.chainStage +choice
+assert_computable PQZcash.Hinoki.ZK.OpenRules.cut₁
+assert_computable PQZcash.Hinoki.ZK.OpenRules.cut₂
+assert_computable PQZcash.Hinoki.ZK.OpenRules.cut₃
+assert_computable PQZcash.Hinoki.ZK.OpenRules.stopOf
+assert_computable PQZcash.Hinoki.ZK.FSFormat₃.tape₃ +choice
+assert_computable PQZcash.Hinoki.ZK.fsOpenChoose₁ +choice
+assert_computable PQZcash.Hinoki.ZK.fsOpenChoose₂ +choice
+assert_computable PQZcash.Hinoki.ZK.fsOpenChoose₃ +choice
+assert_computable PQZcash.Hinoki.ZK.openViewOf +choice
+assert_computable PQZcash.Hinoki.ZK.openStage +choice
+assert_computable PQZcash.Hinoki.ZK.fsPass₃ +choice
+assert_computable PQZcash.Hinoki.ZK.fsJunk₃ +choice
+assert_computable PQZcash.Hinoki.ZK.fsStopSim₃ +choice
+assert_computable PQZcash.Hinoki.ZK.fsForgetSim₃ +choice
+assert_computable PQZcash.Hinoki.ZK.fsFootprint₃
+assert_computable PQZcash.Hinoki.ZK.fsOpenHybrid +choice
+assert_computable PQZcash.Hinoki.ZK.openingEntries +choice
+assert_computable PQZcash.Hinoki.ZK.firstOpening +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sFormat₃ +choice
+assert_computable PQZcash.Hinoki.ZK.openHist +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sProver₃ +choice
+assert_computable PQZcash.Hinoki.ZK.blake2sOpenFoot
+assert_computable PQZcash.Hinoki.ZK.fsOpenSimProg +choice
 
 -- Hinoki ZK, the statement-layer block: the statements generic in the geometry
 -- (`notes/generic-geometry.md`).
@@ -583,6 +961,48 @@ assert_computable PQZcash.Hinoki.ZK.Xor.Words
 -- BEGIN Hinoki ZK: statements generic in the geometry, statement layer
 -- Game.lean
 assert_axioms PQZcash.Hinoki.ZK.eventClose_iff_abs
+
+-- Hinoki ZK: the first tree without salts, generic steps (`LeavesPlain.lean`,
+-- `FiatShamirPlain.lean`; `notes/drop-salts-lean.md` §7). The leaf oracle has two kinds
+-- (`Blake2s.lean`: `HinokiL1` without a salt, `HinokiA1` salted). The plain columns of the first
+-- tree are leaf queries of the first stage; only the salted columns of the second tree are delayed
+-- (`honestLoop₃_twoPhase_error_bound_of_asks`: no condition that the stages avoid the leaf
+-- oracle, extra term `c * c * m * e / |Salt|`). `plainLeaves_fail_prob_le`: the plain columns fail
+-- to be fresh and distinct with probability `<= m * k * δv + C(m, 2) * δp`, on average over the
+-- state. `fsPlainRealGame_hybrid_error_bound`: the real game with an unsalted first tree is within
+-- the salted term of tree 2 and `c * εB` of the loop of attempts with programmed transcript and
+-- plain leaf queries; `PlainPassFail` and the footprint are hypotheses (the footprint is discharged
+-- in `FiatShamirPlainRun.lean`). `fiatShamir_plain_forget_error_bound`
+-- (`FiatShamirPlainForget.lean`): the real game and `fsPlainSimGame` (a new simulated game: it
+-- draws the digests of the first tree and programs only the plain columns that the view opens) are
+-- within `c * εint + Λ + 2 c εB + c ε₁ + c (εg + εd)`; `PlainSimFail`, `PlainColumnGuess` (a closed
+-- plain column given the view) and `PlainJunkGuess` (the entries of a failed attempt, on average
+-- over the digests) are hypotheses. `fiatShamir_plain_root_error_bound`
+-- (`FiatShamirPlainRoot.lean`) discharges `PlainPassFail`, `PlainSimFail` and `PlainJunkGuess` from
+-- the freshness of the first root on average over its digests (`runRandom_frame`: the first tree
+-- never asks the leaf oracle, so the plain columns in the cache do not change the law of its root
+-- and new entries), and the plain columns' terms `m₁ k δv + C(m₁, 2) δp`; `hint` and
+-- `PlainColumnGuess` stay inputs. NOT SHOWN in this block: `PlainColumnGuess` at a key, and the
+-- BLAKE2s format without salts at level 0; the blocks below ("the format", "the view") show them,
+-- and the per-key endpoints on the game without salts are in the statement-layer block.
+-- BEGIN Hinoki ZK: the first tree without salts, generic steps
+-- LeavesPlain.lean
+-- FiatShamirPlain.lean: the real game with the first tree without salts (trusted definitions)
+-- Trees.lean: the plain leaf input of level 0
+assert_computable PQZcash.Hinoki.ZK.plainLeafBytes +choice
+assert_axioms PQZcash.Hinoki.ZK.plainLeafBytes_injective
+assert_axioms PQZcash.Hinoki.ZK.plainLeafBytes_ne_saltedLeafBytes
+-- FiatShamirPlainRun.lean: the programmed attempt as `fsOpenHybrid` after the plain columns, its
+-- footprint (the hypothesis `hfoot` above), `PlainPassFail` from its two parts, the loop's failure
+-- FiatShamirPlainForget.lean: runs that agree on every lookup, the simulator without salts at
+-- level 0 and its game (trusted definitions), the inputs of the forget step, the step itself
+-- FiatShamirPlainRoot.lean: the three programming inputs from the first root, on average over
+-- the digests of the first tree; FiatShamirOpenRoot.lean / FiatShamirWork.lean: the same bounds
+-- with the first tree's chances left explicit (the salted lemmas are their corollaries)
+assert_axioms PQZcash.Hinoki.ZK.treeStages_fail_le_hit
+assert_axioms PQZcash.Hinoki.ZK.fsPass₃_fail_le_hit
+assert_axioms PQZcash.Hinoki.ZK.fsJunk₂_junkHit_le_hit
+assert_axioms PQZcash.Hinoki.ZK.fsJunk₃_junkHit_le_hit
 
 /-! ## The ledger (`Ledger/Model.lean`) -/
 
